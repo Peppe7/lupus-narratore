@@ -1385,6 +1385,17 @@ h3 {
   --icon-window: var(--primary);
 }
 
+/* Correzione iOS 26 (vedi src/ui/viewport.ts): cornice alta quanto lo schermo reale. */
+.vp-fix {
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 34px);
+}
+.vp-fix .app,
+.vp-fix .sky,
+.vp-fix .cover {
+  bottom: auto;
+  height: var(--app-h);
+}
+
 /* iOS ignora l'orientamento del manifest: su telefono in orizzontale chiediamo di ruotare. */
 .rotate-hint {
   display: none;

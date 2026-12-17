@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SilenceMode } from '../../logic';
 import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
 import type { Settings } from '../storage';
+import { viewportInfo } from '../viewport';
 
 interface Props {
   settings: Settings;
@@ -199,6 +200,25 @@ export function SettingsScreen({
       <p className="muted center small">
         Lupus · assistente del narratore. Funziona offline; i dati restano solo su questo telefono.
       </p>
+      <VersionInfo />
     </div>
+  );
+}
+
+function VersionInfo() {
+  const v = viewportInfo();
+  const date = new Date(__BUILD_DATE__);
+  return (
+    <p className="muted center small version">
+      Versione {__APP_VERSION__} del{' '}
+      {date.toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+      {v && (
+        <>
+          <br />
+          Schermo {v.screenH} · pagina {v.innerH} · visibile {v.visualH} · {v.standalone ? 'app Home' : 'browser'}
+          {v.fixed ? ` · correzione attiva (+${v.gap})` : ''}
+        </>
+      )}
+    </p>
   );
 }

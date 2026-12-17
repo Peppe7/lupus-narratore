@@ -8,6 +8,9 @@ import '@fontsource/inter/latin-700.css';
 import './styles.css';
 import App from './App';
 import { registerServiceWorker } from './pwa';
+import { installViewportFix } from './ui/viewport';
+
+installViewportFix();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
