@@ -1,1 +1,91 @@
-# lupus-narratore
+# Lupus · Narratore
+
+Progressive Web App per iPhone che assiste il **narratore** di una variante di lupi e villaggio giocata con le
+carte napoletane. La usa solo il narratore, su un unico telefono, durante la partita dal vivo: le carte si
+distribuiscono a mano e nell’app si annota chi ha quale ruolo.
+
+- Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
+- Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
+- Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.
+- **Annulla ultima azione**, **Riprendi partita** (la partita è salvata sul telefono), **copri schermo**.
+- Storico, statistiche, indicatore di equilibrio, backup JSON condivisibile.
+- Funziona **offline** e tiene lo schermo acceso durante la partita (dove supportato).
+
+## Installazione da iPhone (tutto da telefono)
+
+### 1. Attiva GitHub Pages (una volta sola)
+
+1. Apri il repository su GitHub da Safari (o dall’app GitHub → «Apri nel browser»).
+2. Vai su **Settings → Pages**.
+3. In **Build and deployment → Source** scegli **GitHub Actions**.
+
+> Il repository è privato: GitHub Pages su repository privati richiede un piano a pagamento (Pro, Team o
+> Enterprise). Con un account gratuito rendi il repository pubblico in **Settings → General → Danger Zone →
+> Change visibility**, oppure il deploy fallirà.
+
+### 2. Avvia (o rilancia) la pubblicazione
+
+Ogni push su `main` esegue test, build e pubblicazione. Se hai attivato Pages dopo l’ultimo push:
+
+1. Vai nella scheda **Actions**.
+2. Apri il workflow **«Test, build e pubblicazione su GitHub Pages»**.
+3. Tocca **Run workflow** (oppure apri l’ultima esecuzione fallita e scegli **Re-run all jobs**).
+
+Se i test falliscono, la pubblicazione non parte.
+
+### 3. Trova l’URL
+
+L’indirizzo è `https://<tuo-utente>.github.io/lupus-narratore/` (per questo repository:
+**https://peppe7.github.io/lupus-narratore/**). Lo trovi anche in **Settings → Pages** («Your site is live at…»)
+e nel riepilogo dell’ultima esecuzione in **Actions**, sotto il job «Pubblica».
+
+### 4. Aggiungi alla schermata Home
+
+1. Apri l’URL in **Safari** (non in un altro browser né nell’anteprima dell’app GitHub).
+2. Tocca **Condividi** (il quadrato con la freccia).
+3. Scegli **Aggiungi alla schermata Home** e conferma.
+4. Apri l’app dall’icona: parte a schermo intero e funziona anche senza rete.
+
+Gli aggiornamenti arrivano da soli: alla successiva apertura con la rete, l’app scarica la nuova versione e si
+ricarica. Una partita in corso riprende dal punto in cui era.
+
+## Dati
+
+Tutto resta sul telefono: partita in corso, rubrica e impostazioni in `localStorage`, storico in IndexedDB.
+Nessun account, nessun server. Dalla scheda **Storico** puoi esportare un backup JSON (condivisibile con il
+foglio di condivisione di iOS, per esempio su File o via messaggio) e reimportarlo.
+
+> Se cancelli i dati di Safari o rimuovi l’app dalla Home, iOS cancella anche questi dati: esporta il backup
+> ogni tanto.
+
+## Sviluppo
+
+Stack: Vite, React, TypeScript, Vitest, vite-plugin-pwa. Nessun backend.
+
+```
+src/logic/        logica di gioco pura (reducer, regole, promemoria, statistiche) + test
+src/ui/           componenti, schermate, illustrazioni SVG, suoni Web Audio, archiviazione
+public/icons/     icona SVG originale e PNG generate
+scripts/          generazione delle icone PNG dall’SVG (npm run icons)
+.github/workflows deploy su GitHub Pages
+```
+
+Comandi (servono solo se lavori da computer):
+
+```bash
+npm ci
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run build
+```
+
+Il base path di Vite è `/lupus-narratore/`; il workflow lo imposta dal nome del repository tramite
+`BASE_PATH`, quindi resta corretto anche se rinomini il repository.
+
+Illustrazioni, icone e suoni sono originali (SVG disegnati a mano e sintesi Web Audio). I font Cinzel e Inter
+sono inclusi nel progetto (pacchetti `@fontsource`, licenza SIL OFL).

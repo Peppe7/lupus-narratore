@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // Il base path deve corrispondere al nome del repository su GitHub Pages
 // (https://<utente>.github.io/<repository>/). Il workflow lo passa in BASE_PATH.
@@ -7,7 +8,44 @@ const base = process.env.BASE_PATH ?? '/lupus-narratore/';
 
 export default defineConfig(() => ({
   base,
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: false,
+      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+      manifest: {
+        id: base,
+        name: 'Lupus · Narratore',
+        short_name: 'Narratore',
+        description: 'Assistente per il narratore: notte passo per passo, regole, monete e storico. Funziona offline.',
+        lang: 'it',
+        dir: 'ltr',
+        start_url: base,
+        scope: base,
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#070d26',
+        theme_color: '#070d26',
+        categories: ['games', 'entertainment'],
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+        ],
+      },
+      workbox: {
+        // Tutto il necessario (codice, stili, font, icone) è precaricato: l'app funziona offline.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        navigateFallback: `${base}index.html`,
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',

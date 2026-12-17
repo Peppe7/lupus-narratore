@@ -214,6 +214,9 @@ export default function App() {
           ))}
       </nav>
       {covered && <Cover onUncover={() => setCovered(false)} />}
+      <div className="rotate-hint" aria-hidden="true">
+        <p>Ruota il telefono in verticale</p>
+      </div>
     </div>
   );
 }

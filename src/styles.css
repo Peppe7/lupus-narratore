@@ -1346,6 +1346,24 @@ h3 {
   --icon-window: var(--primary);
 }
 
+/* iOS ignora l'orientamento del manifest: su telefono in orizzontale chiediamo di ruotare. */
+.rotate-hint {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .rotate-hint {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    background: #050915;
+    color: #cfd8f4;
+    font-family: var(--font-title);
+    font-size: 1.3rem;
+  }
+}
+
 /* ---------------- Accessibilità ---------------- */
 
 :focus-visible {
