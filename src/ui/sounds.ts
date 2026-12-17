@@ -1,121 +1,178 @@
-/** Suoni d'ambiente sintetizzati con la Web Audio API: nessun file audio. */
+/**
+ * Audio dell'app: versi reali (registrazioni CC0) e musica notturna in loop (brani CC0).
+ * Tutto passa dalla Web Audio API: i file sono precaricati dal service worker e funzionano offline.
+ */
+
+const BASE = `${import.meta.env.BASE_URL}sounds/`;
+
+export type SoundName = 'gufo' | 'ululato' | 'gallo';
+export type MusicTrack = 'inquietante' | 'orrore' | 'insistente';
+
+export const MUSIC_TRACKS: Record<MusicTrack, { label: string; file: string }> = {
+  inquietante: { label: 'Inquietante', file: 'notte-inquietante.m4a' },
+  orrore: { label: 'Orrore nel buio', file: 'notte-orrore.m4a' },
+  insistente: { label: 'Tensione', file: 'notte-insistente.m4a' },
+};
+
+export const AUDIO_CREDITS: { what: string; author: string; source: string }[] = [
+  { what: 'Ululato del lupo', author: 'killyourpepe', source: 'freesound.org/s/395192 (CC0)' },
+  { what: 'Gufo', author: 'Anthousai', source: 'freesound.org/s/398734 (CC0)' },
+  { what: 'Gallo', author: 'poorenglishjuggler', source: 'freesound.org/s/269496 (CC0)' },
+  { what: 'Grilli', author: 'GB01', source: 'freesound.org/s/530477 (CC0)' },
+  { what: 'Musica «Inquietante» (Creepy Ambient Loop)', author: 'epb9000', source: 'opengameart.org (CC0)' },
+  { what: 'Musica «Orrore nel buio» (Ambient Horror Track 01)', author: 'Cleyton Kauffman', source: 'opengameart.org (CC0)' },
+  { what: 'Musica «Tensione» (Insistent)', author: 'yd', source: 'opengameart.org (CC0)' },
+];
 
 let ctx: AudioContext | null = null;
+const buffers = new Map<string, Promise<AudioBuffer>>();
 
 function audio(): AudioContext | null {
+  if (ctx) return ctx;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
-  if (!ctx) ctx = new AC();
-  if (ctx.state === 'suspended') void ctx.resume();
+  // Su iPhone fa suonare l'app anche con l'interruttore laterale su silenzioso (Safari 16.4+).
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'playback';
+  } catch {
+    /* non supportato */
+  }
+  ctx = new AC();
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.visibilityState === 'hidden') void ctx.suspend();
+    else if (music) void ctx.resume();
+  });
   return ctx;
 }
 
-function envelope(g: GainNode, t: number, attack: number, hold: number, release: number, peak: number) {
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(peak, t + attack);
-  g.gain.setValueAtTime(peak, t + attack + hold);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + release);
+/** iOS sblocca l'audio solo dentro un gesto dell'utente: va chiamata al primo tocco. */
+export function unlockAudio() {
+  const a = audio();
+  if (!a) return;
+  if (a.state !== 'running') void a.resume();
+  const b = a.createBuffer(1, 1, 22050);
+  const s = a.createBufferSource();
+  s.buffer = b;
+  s.connect(a.destination);
+  s.start(0);
 }
 
-/** Gufo: due "uh-uh" morbidi con leggero vibrato. */
-function owl(a: AudioContext) {
-  const t0 = a.currentTime + 0.05;
-  const hoots: [number, number][] = [
-    [0, 0.35],
-    [0.55, 0.25],
-    [0.9, 0.6],
-  ];
-  for (const [off, len] of hoots) {
-    const o = a.createOscillator();
-    const lfo = a.createOscillator();
-    const lfoGain = a.createGain();
-    const g = a.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(390, t0 + off);
-    o.frequency.exponentialRampToValueAtTime(330, t0 + off + len);
-    lfo.frequency.value = 6;
-    lfoGain.gain.value = 8;
-    lfo.connect(lfoGain).connect(o.frequency);
-    envelope(g, t0 + off, 0.06, len * 0.5, len * 0.5, 0.25);
-    o.connect(g).connect(a.destination);
-    o.start(t0 + off);
-    lfo.start(t0 + off);
-    o.stop(t0 + off + len + 0.2);
-    lfo.stop(t0 + off + len + 0.2);
+function load(file: string): Promise<AudioBuffer> {
+  const a = audio();
+  if (!a) return Promise.reject(new Error('Web Audio non disponibile'));
+  let p = buffers.get(file);
+  if (!p) {
+    p = fetch(BASE + file)
+      .then((r) => {
+        if (!r.ok) throw new Error(`audio ${file}: ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then((data) => a.decodeAudioData(data));
+    p.catch(() => buffers.delete(file));
+    buffers.set(file, p);
   }
+  return p;
 }
 
-/** Ululato: glissando lungo filtrato, sale e poi cala. */
-function howl(a: AudioContext) {
-  const t0 = a.currentTime + 0.05;
-  const o = a.createOscillator();
-  const o2 = a.createOscillator();
-  const f = a.createBiquadFilter();
-  const g = a.createGain();
-  const lfo = a.createOscillator();
-  const lfoGain = a.createGain();
-  o.type = 'sawtooth';
-  o2.type = 'sine';
-  for (const osc of [o, o2]) {
-    osc.frequency.setValueAtTime(260, t0);
-    osc.frequency.exponentialRampToValueAtTime(560, t0 + 0.9);
-    osc.frequency.setValueAtTime(560, t0 + 1.8);
-    osc.frequency.exponentialRampToValueAtTime(380, t0 + 3.2);
-  }
-  lfo.frequency.value = 5;
-  lfoGain.gain.value = 6;
-  lfo.connect(lfoGain);
-  lfoGain.connect(o.frequency);
-  lfoGain.connect(o2.frequency);
-  f.type = 'lowpass';
-  f.frequency.value = 1100;
-  f.Q.value = 6;
-  envelope(g, t0, 0.5, 1.8, 1.0, 0.12);
-  o.connect(f);
-  o2.connect(f);
-  f.connect(g).connect(a.destination);
-  for (const osc of [o, o2, lfo]) {
-    osc.start(t0);
-    osc.stop(t0 + 3.5);
-  }
+/** Punti di loop senza il silenzio iniziale/finale introdotto dalla codifica AAC. */
+function loopBounds(b: AudioBuffer): [number, number] {
+  const ch = b.getChannelData(0);
+  const th = 1e-3;
+  let start = 0;
+  let end = ch.length - 1;
+  while (start < ch.length && Math.abs(ch[start]) < th) start++;
+  while (end > start && Math.abs(ch[end]) < th) end--;
+  return [start / b.sampleRate, (end + 1) / b.sampleRate];
 }
 
-/** Gallo: quattro sillabe "chic-chi-ri-chì" con salti di tono. */
-function rooster(a: AudioContext) {
-  const t0 = a.currentTime + 0.05;
-  const notes: [number, number, number, number][] = [
-    [0, 0.12, 700, 900],
-    [0.16, 0.12, 820, 1000],
-    [0.32, 0.14, 900, 1150],
-    [0.5, 0.6, 1200, 820],
-  ];
-  for (const [off, len, f1, f2] of notes) {
-    const o = a.createOscillator();
-    const f = a.createBiquadFilter();
-    const g = a.createGain();
-    o.type = 'square';
-    o.frequency.setValueAtTime(f1, t0 + off);
-    o.frequency.exponentialRampToValueAtTime(f2, t0 + off + len);
-    f.type = 'bandpass';
-    f.frequency.value = 1400;
-    f.Q.value = 2;
-    envelope(g, t0 + off, 0.02, len * 0.6, len * 0.4, 0.08);
-    o.connect(f).connect(g).connect(a.destination);
-    o.start(t0 + off);
-    o.stop(t0 + off + len + 0.1);
-  }
-}
-
-export type SoundName = 'gufo' | 'ululato' | 'gallo';
-
-export function playSound(name: SoundName) {
+export async function playSound(name: SoundName, volume = 1) {
   const a = audio();
   if (!a) return;
   try {
-    if (name === 'gufo') owl(a);
-    else if (name === 'ululato') howl(a);
-    else rooster(a);
+    const buf = await load(`${name}.m4a`);
+    const src = a.createBufferSource();
+    const g = a.createGain();
+    g.gain.value = volume;
+    src.buffer = buf;
+    src.connect(g).connect(a.destination);
+    src.start();
   } catch {
-    // audio non disponibile: ignora
+    /* audio non disponibile: si gioca in silenzio */
   }
+}
+
+/* ---------------- Musica notturna ---------------- */
+
+interface Playing {
+  track: MusicTrack;
+  gain: GainNode;
+  sources: AudioBufferSourceNode[];
+}
+
+let music: Playing | null = null;
+let generation = 0;
+
+function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: number): AudioBufferSourceNode {
+  const [ls, le] = loopBounds(buf);
+  const src = a.createBufferSource();
+  const g = a.createGain();
+  g.gain.value = volume;
+  src.buffer = buf;
+  src.loop = true;
+  src.loopStart = ls;
+  src.loopEnd = le;
+  src.connect(g).connect(dest);
+  src.start(0, ls);
+  return src;
+}
+
+/** Avvia la musica della notte (con i grilli sotto), in dissolvenza. Idempotente. */
+export async function startMusic(track: MusicTrack, volume = 0.7) {
+  const a = audio();
+  if (!a) return;
+  if (music?.track === track) {
+    music.gain.gain.cancelScheduledValues(a.currentTime);
+    music.gain.gain.setTargetAtTime(volume, a.currentTime, 0.4);
+    return;
+  }
+  stopMusic(1);
+  const gen = ++generation;
+  try {
+    const [buf, crickets] = await Promise.all([load(MUSIC_TRACKS[track].file), load('grilli.m4a')]);
+    if (gen !== generation) return; // nel frattempo è stata fermata o cambiata
+    if (a.state !== 'running') void a.resume();
+    const gain = a.createGain();
+    gain.gain.setValueAtTime(0.0001, a.currentTime);
+    gain.gain.exponentialRampToValueAtTime(Math.max(volume, 0.001), a.currentTime + 2.5);
+    gain.connect(a.destination);
+    const sources = [loopSource(a, buf, gain, 1), loopSource(a, crickets, gain, 0.45)];
+    music = { track, gain, sources };
+  } catch {
+    /* audio non disponibile */
+  }
+}
+
+export function setMusicVolume(volume: number) {
+  if (!music || !ctx) return;
+  music.gain.gain.cancelScheduledValues(ctx.currentTime);
+  music.gain.gain.setTargetAtTime(Math.max(volume, 0.001), ctx.currentTime, 0.1);
+}
+
+/** Ferma la musica in dissolvenza (secondi). */
+export function stopMusic(fade = 2) {
+  generation++;
+  const m = music;
+  music = null;
+  if (!m || !ctx) return;
+  const t = ctx.currentTime;
+  m.gain.gain.cancelScheduledValues(t);
+  m.gain.gain.setValueAtTime(Math.max(m.gain.gain.value, 0.0001), t);
+  m.gain.gain.exponentialRampToValueAtTime(0.0001, t + fade);
+  for (const s of m.sources) s.stop(t + fade + 0.05);
+}
+
+export function isMusicPlaying(): boolean {
+  return music !== null;
 }

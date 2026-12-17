@@ -9,6 +9,7 @@ distribuiscono a mano e nell’app si annota chi ha quale ruolo.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.
 - **Annulla ultima azione**, **Riprendi partita** (la partita è salvata sul telefono), **copri schermo**.
 - Storico, statistiche, indicatore di equilibrio, backup JSON condivisibile.
+- Musica notturna inquietante e versi reali di gufo, lupo e gallo (facoltativi, dalle Opzioni).
 - Funziona **offline** e tiene lo schermo acceso durante la partita (dove supportato).
 
 ## Installazione da iPhone (tutto da telefono)
@@ -87,5 +88,20 @@ npm run build
 Il base path di Vite è `/lupus-narratore/`; il workflow lo imposta dal nome del repository tramite
 `BASE_PATH`, quindi resta corretto anche se rinomini il repository.
 
-Illustrazioni, icone e suoni sono originali (SVG disegnati a mano e sintesi Web Audio). I font Cinzel e Inter
-sono inclusi nel progetto (pacchetti `@fontsource`, licenza SIL OFL).
+Illustrazioni e icone sono originali (SVG disegnati a mano). I font Cinzel e Inter sono inclusi nel progetto
+(pacchetti `@fontsource`, licenza SIL OFL).
+
+### Audio (tutto CC0, dominio pubblico)
+
+| File | Contenuto | Autore | Fonte |
+| --- | --- | --- | --- |
+| `public/sounds/ululato.m4a` | ululato di lupo | killyourpepe | freesound.org/s/395192 |
+| `public/sounds/gufo.m4a` | gufo | Anthousai | freesound.org/s/398734 |
+| `public/sounds/gallo.m4a` | gallo | poorenglishjuggler | freesound.org/s/269496 |
+| `public/sounds/grilli.m4a` | grilli (loop) | GB01 | freesound.org/s/530477 |
+| `public/sounds/notte-inquietante.m4a` | «Creepy Ambient Loop» | epb9000 | opengameart.org/content/creepy-ambient-loop |
+| `public/sounds/notte-orrore.m4a` | «Ambient Horror Track 01» | Cleyton Kauffman | opengameart.org/content/ambient-horror-track-01 |
+| `public/sounds/notte-insistente.m4a` | «Insistent: background loop» | yd | opengameart.org/content/insistent-background-loop |
+
+I versi provengono dalla raccolta CC0 del pacchetto [AntumMT/mod-sounds](https://github.com/AntumMT/mod-sounds).
+Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità con iPhone.

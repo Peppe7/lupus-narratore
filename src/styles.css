@@ -76,12 +76,19 @@
   box-sizing: border-box;
 }
 
+/*
+ * Cornice fissa a tutto schermo: il documento non scorre mai (evita i salti di pagina e lo
+ * spazio vuoto sotto il menu delle app aggiunte alla Home su iOS); scorre solo .main.
+ */
 html,
-body {
+body,
+#root {
   margin: 0;
   padding: 0;
+  height: 100%;
+  overflow: hidden;
   background: #050915;
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
 }
 
 body {
@@ -98,7 +105,11 @@ input {
 }
 
 .app {
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   color: var(--text);
   transition: color var(--t-theme) ease;
 }
@@ -240,11 +251,9 @@ input {
 /* ---------------- Barre ---------------- */
 
 .topbar {
-  position: fixed;
+  position: relative;
+  flex: none;
   z-index: 20;
-  top: 0;
-  left: 0;
-  right: 0;
   height: calc(var(--top-h) + var(--safe-top));
   padding: var(--safe-top) calc(10px + var(--safe-right)) 0 calc(12px + var(--safe-left));
   display: flex;
@@ -309,11 +318,9 @@ input {
 }
 
 .bottomnav {
-  position: fixed;
+  position: relative;
+  flex: none;
   z-index: 20;
-  left: 0;
-  right: 0;
-  bottom: 0;
   height: calc(var(--nav-h) + var(--safe-bottom));
   padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
   display: flex;
@@ -346,10 +353,18 @@ input {
 .main {
   position: relative;
   z-index: 1;
-  padding: calc(var(--top-h) + var(--safe-top) + 14px) calc(14px + var(--safe-right))
-    calc(var(--nav-h) + var(--safe-bottom) + 24px) calc(14px + var(--safe-left));
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 14px calc(14px + var(--safe-right)) 24px calc(14px + var(--safe-left));
+}
+.main > * {
   max-width: 640px;
-  margin: 0 auto;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* ---------------- Tipografia ---------------- */
@@ -490,7 +505,7 @@ h3 {
 .actionbar {
   position: sticky;
   z-index: 5;
-  bottom: calc(var(--nav-h) + var(--safe-bottom) + 8px);
+  bottom: 8px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1237,6 +1252,30 @@ h3 {
   align-items: center;
   min-height: 44px;
 }
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 4px;
+}
+.slider input {
+  flex: 1;
+  accent-color: var(--primary);
+  min-height: 36px;
+}
+.credits {
+  padding-left: 18px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.credits strong {
+  color: var(--text);
+}
 .roster {
   list-style: none;
   padding: 0;
@@ -1256,7 +1295,7 @@ h3 {
 /* ---------------- Home ---------------- */
 
 .home {
-  min-height: calc(100dvh - var(--top-h) - var(--nav-h) - var(--safe-top) - var(--safe-bottom) - 40px);
+  min-height: calc(100% - 10px);
   display: flex;
   flex-direction: column;
   justify-content: center;

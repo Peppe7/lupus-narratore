@@ -1,4 +1,5 @@
 import type { GameHistory, GameRecord, SetupPlayer, SilenceMode } from '../logic';
+import type { MusicTrack } from './sounds';
 
 const KEY_GAME = 'lupus.partita.v1';
 const KEY_ROSTER = 'lupus.rubrica.v1';
@@ -7,11 +8,23 @@ const KEY_SETUP = 'lupus.preparazione.v1';
 
 export interface Settings {
   silenceMode: SilenceMode;
+  /** Versi reali: gufo, ululato, gallo. */
   sounds: boolean;
+  /** Musica notturna di sottofondo con i grilli. */
+  music: boolean;
+  musicTrack: MusicTrack;
+  musicVolume: number;
   wakeLock: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { silenceMode: 'dispari', sounds: false, wakeLock: true };
+export const DEFAULT_SETTINGS: Settings = {
+  silenceMode: 'dispari',
+  sounds: false,
+  music: false,
+  musicTrack: 'inquietante',
+  musicVolume: 0.7,
+  wakeLock: true,
+};
 
 function readJSON<T>(key: string): T | null {
   try {

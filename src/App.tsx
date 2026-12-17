@@ -6,6 +6,7 @@ import { RoleCard } from './ui/art/RoleCard';
 import { Sky } from './ui/art/Scene';
 import { Cover, TopBar } from './ui/components';
 import { useWakeLock } from './ui/hooks';
+import { startMusic, stopMusic, unlockAudio } from './ui/sounds';
 import { Game } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RolesScreen, RulesScreen, SummaryScreen } from './ui/screens/Info';
@@ -58,9 +59,27 @@ export default function App() {
   useEffect(() => saveSetup(setupDraft), [setupDraft]);
   useEffect(() => saveGame(history), [history]);
 
+  // iOS sblocca l'audio solo dentro un gesto: lo facciamo al primo tocco.
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true, capture: true });
+    window.addEventListener('touchend', unlock, { once: true, capture: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock, { capture: true });
+      window.removeEventListener('touchend', unlock, { capture: true });
+    };
+  }, []);
+
   const game = history?.present ?? null;
   const active = !!game && game.phase !== 'fine';
   const wake = useWakeLock(active && settings.wakeLock && inGame);
+
+  // Musica notturna: suona per tutta la notte e sfuma all'alba.
+  const night = inGame && game?.phase === 'notte';
+  useEffect(() => {
+    if (settings.music && night) void startMusic(settings.musicTrack, settings.musicVolume);
+    else if (view !== 'impostazioni') stopMusic(night ? 0.5 : 3);
+  }, [settings.music, settings.musicTrack, night, view, settings.musicVolume]);
 
   // Salva nello storico la partita conclusa; se si annulla la fine, la toglie.
   const finished = game?.phase === 'fine';
@@ -80,7 +99,6 @@ export default function App() {
   const stepKey = game ? `${game.phase}-${game.nightStep}-${game.night}-${game.day?.step}-${game.day?.round}-${game.draft.suspectIndex}` : '';
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
-    window.scrollTo({ top: 0 });
   }, [stepKey, view]);
 
   const go = (v: View) => {
@@ -93,10 +111,30 @@ export default function App() {
     setView('setup');
   };
 
-  const onStart = (players: SetupPlayer[]) => {
+  /** Ricomincia dalla notte 1 con gli stessi giocatori e ruoli. */
+  const restartSame = () => {
+    if (!game) return;
+    if (!confirm('Ricominciare da capo con gli stessi giocatori e gli stessi ruoli? La partita in corso andrà persa.')) return;
+    onStart(
+      game.players.map((p) => ({ name: p.name, role: p.role })),
+      game.settings.silenceMode,
+    );
+  };
+
+  /** Abbandona la partita e torna alla preparazione (stessi nomi, ruoli da riassegnare). */
+  const abandon = () => {
+    if (!game) return;
+    if (!confirm('Abbandonare la partita in corso e prepararne una nuova?')) return;
+    setHistory(null);
+    setInGame(false);
+    setSetupDraft(game.players.map((p) => ({ name: p.name, role: null })));
+    setView('setup');
+  };
+
+  const onStart = (players: SetupPlayer[], silenceMode = settings.silenceMode) => {
     const g = createGame({
       players,
-      silenceMode: settings.silenceMode,
+      silenceMode,
       seed: randomSeed(),
       id: newId(),
       now: new Date().toISOString(),
@@ -157,6 +195,9 @@ export default function App() {
           roster={roster}
           onRosterChange={setRoster}
           currentGameMode={active ? game!.settings.silenceMode : null}
+          gameInProgress={active}
+          onRestart={restartSame}
+          onAbandon={abandon}
           wakeStatus={{ attivo: 'attivo', 'non-supportato': 'non supportato da questo browser', inattivo: 'inattivo' }[wake]}
         />
       );

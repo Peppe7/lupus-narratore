@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SilenceMode } from '../../logic';
-import { playSound } from '../sounds';
+import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
 import type { Settings } from '../storage';
 
 interface Props {
@@ -10,6 +10,9 @@ interface Props {
   onRosterChange: (r: string[]) => void;
   currentGameMode: SilenceMode | null;
   wakeStatus: string;
+  gameInProgress: boolean;
+  onRestart: () => void;
+  onAbandon: () => void;
 }
 
 const MODES: [SilenceMode, string, string][] = [
@@ -18,11 +21,46 @@ const MODES: [SilenceMode, string, string][] = [
   ['max2', 'Massimo 2 volte', 'Aiuta il villaggio: utile se i lupi vincono troppo.'],
 ];
 
-export function SettingsScreen({ settings, onChange, roster, onRosterChange, currentGameMode, wakeStatus }: Props) {
+export function SettingsScreen({
+  settings,
+  onChange,
+  roster,
+  onRosterChange,
+  currentGameMode,
+  wakeStatus,
+  gameInProgress,
+  onRestart,
+  onAbandon,
+}: Props) {
   const [name, setName] = useState('');
+  const [preview, setPreview] = useState(isMusicPlaying());
+  const togglePreview = () => {
+    if (preview) {
+      stopMusic(1);
+      setPreview(false);
+    } else {
+      void startMusic(settings.musicTrack, settings.musicVolume);
+      setPreview(true);
+    }
+  };
   return (
     <div className="screen">
       <h1 className="title">Impostazioni</h1>
+
+      {gameInProgress && (
+        <section className="card-panel">
+          <h2>Partita in corso</h2>
+          <div className="stack">
+            <button className="btn" onClick={onRestart}>
+              Ricomincia da capo (stessi giocatori e ruoli)
+            </button>
+            <button className="btn ghost danger" onClick={onAbandon}>
+              Abbandona e prepara una nuova partita
+            </button>
+          </div>
+          <p className="hint">La partita interrotta non viene salvata nello storico.</p>
+        </section>
+      )}
 
       <section className="card-panel">
         <h2>Silenzio dei lupi</h2>
@@ -48,17 +86,61 @@ export function SettingsScreen({ settings, onChange, roster, onRosterChange, cur
       </section>
 
       <section className="card-panel">
-        <h2>Suoni d’ambiente</h2>
+        <h2>Musica della notte</h2>
+        <label className="switch">
+          <input type="checkbox" checked={settings.music} onChange={(e) => onChange({ ...settings, music: e.target.checked })} />
+          <span>Musica inquietante con i grilli per tutta la notte, sfuma all’alba</span>
+        </label>
+        <div className="radio-list" role="radiogroup" aria-label="Brano">
+          {(Object.keys(MUSIC_TRACKS) as MusicTrack[]).map((t) => (
+            <label key={t} className={`radio${settings.musicTrack === t ? ' sel' : ''}`}>
+              <input
+                type="radio"
+                name="track"
+                checked={settings.musicTrack === t}
+                onChange={() => {
+                  onChange({ ...settings, musicTrack: t });
+                  if (preview) void startMusic(t, settings.musicVolume);
+                }}
+              />
+              <span>
+                <strong>{MUSIC_TRACKS[t].label}</strong>
+              </span>
+            </label>
+          ))}
+        </div>
+        <label className="slider">
+          <span>Volume</span>
+          <input
+            type="range"
+            min={0.1}
+            max={1}
+            step={0.05}
+            value={settings.musicVolume}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              onChange({ ...settings, musicVolume: v });
+              if (preview) void startMusic(settings.musicTrack, v);
+            }}
+          />
+        </label>
+        <button className="btn ghost wide" onClick={togglePreview}>
+          {preview ? 'Ferma l’ascolto' : 'Ascolta il brano'}
+        </button>
+      </section>
+
+      <section className="card-panel">
+        <h2>Versi degli animali</h2>
         <label className="switch">
           <input type="checkbox" checked={settings.sounds} onChange={(e) => onChange({ ...settings, sounds: e.target.checked })} />
-          <span>Gufo, ululato e gallo durante la partita</span>
+          <span>Gufo a inizio notte, ululato quando si svegliano i lupi, gallo al mattino</span>
         </label>
         <div className="row">
           <button className="btn ghost small" onClick={() => playSound('gufo')}>Gufo</button>
           <button className="btn ghost small" onClick={() => playSound('ululato')}>Ululato</button>
           <button className="btn ghost small" onClick={() => playSound('gallo')}>Gallo</button>
         </div>
-        <p className="hint">Su iPhone i suoni non si sentono se l’interruttore laterale è su silenzioso.</p>
+        <p className="hint">Registrazioni reali. Se non senti nulla, alza il volume del telefono.</p>
       </section>
 
       <section className="card-panel">
@@ -100,6 +182,17 @@ export function SettingsScreen({ settings, onChange, roster, onRosterChange, cur
             </li>
           ))}
           {!roster.length && <li className="muted">Nessun nome salvato.</li>}
+        </ul>
+      </section>
+
+      <section className="card-panel">
+        <h2>Crediti audio</h2>
+        <ul className="credits">
+          {AUDIO_CREDITS.map((c) => (
+            <li key={c.what}>
+              {c.what}: <strong>{c.author}</strong> · {c.source}
+            </li>
+          ))}
         </ul>
       </section>
 
