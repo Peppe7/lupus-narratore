@@ -1,0 +1,479 @@
+import {
+  alivePlayers,
+  bracciaAvailability,
+  checkWinner,
+  currentSuspectCaller,
+  dayCandidates,
+  doubleVisionAvailability,
+  falseTrailAvailability,
+  falseTrailTargetError,
+  isWolf,
+  nameOf,
+  needsCoinDecision,
+  playerById,
+  protectTargetError,
+  roleAlive,
+  seerAnswer,
+  seerTargetError,
+  silenceAvailability,
+  silenceTargetError,
+  tallyDayVotes,
+  tallySuspicions,
+  topOf,
+  victimError,
+} from './rules';
+import { makeDraft } from './setup';
+import type {
+  CoinOutcome,
+  GameAction,
+  GameState,
+  LogEntry,
+  MorningState,
+  NightStep,
+  VictimFate,
+} from './types';
+
+export const MAX_COINS = 2;
+
+/**
+ * Verifica un'azione: restituisce il motivo del blocco, oppure null se è valida.
+ * Il reducer ignora le azioni non valide (lo stato resta identico).
+ */
+export function validateAction(state: GameState, action: GameAction): string | null {
+  if (state.phase === 'fine') return 'La partita è finita.';
+  switch (action.type) {
+    case 'NEXT':
+      return validateNext(state);
+
+    case 'SUSPECT': {
+      if (state.phase !== 'notte' || state.nightStep !== 'sospetti') return 'Non è il momento dei sospetti.';
+      const caller = currentSuspectCaller(state);
+      if (!caller) return 'Tutti i vivi sono già stati chiamati.';
+      if (action.target === null) return null;
+      const t = playerById(state, action.target);
+      if (!t) return 'Giocatore sconosciuto.';
+      if (!t.alive) return `${t.name} è già morto.`;
+      if (t.id === caller.id) return `${caller.name} non può indicare se stesso.`;
+      return null;
+    }
+
+    case 'WOLVES': {
+      if (state.phase !== 'notte' || state.nightStep !== 'lupi') return 'Non è il turno dei lupi.';
+      const { choice } = action;
+      if (choice.kind === 'braccia') {
+        const a = bracciaAvailability(state);
+        if (!a.ok) return a.reason!;
+      } else {
+        const e = victimError(state, choice.target);
+        if (e) return e;
+      }
+      if (action.silence) {
+        const a = silenceAvailability(state);
+        if (!a.ok) return a.reason!;
+        const e = silenceTargetError(state, action.silence);
+        if (e) return e;
+      }
+      if (action.falseTrail) {
+        const a = falseTrailAvailability(state);
+        if (!a.ok) return a.reason!;
+        const e = falseTrailTargetError(state, action.falseTrail);
+        if (e) return e;
+      }
+      return null;
+    }
+
+    case 'PROTECT': {
+      if (state.phase !== 'notte' || state.nightStep !== 'tenente') return 'Non è il turno del tenente.';
+      if (!roleAlive(state, 'tenente')) return 'Il tenente è morto: chiama e chiudi senza scegliere.';
+      return protectTargetError(state, action.target);
+    }
+
+    case 'SEE': {
+      if (state.phase !== 'notte' || state.nightStep !== 'veggente') return 'Non è il turno del veggente.';
+      if (!roleAlive(state, 'veggente')) return 'Il veggente è morto: chiama e chiudi senza scegliere.';
+      if (state.draft.seer) return 'Il veggente ha già avuto la sua risposta stanotte.';
+      const t = action.targets;
+      if (t.length < 1) return 'Indica almeno un nome.';
+      if (t.length > 2) return 'Al massimo due nomi, con la doppia visione.';
+      if (t.length === 2) {
+        const a = doubleVisionAvailability(state);
+        if (!a.ok) return a.reason!;
+        if (t[0] === t[1]) return 'Con la doppia visione servono due nomi diversi.';
+      }
+      for (const id of t) {
+        const e = seerTargetError(state, id);
+        if (e) return e;
+      }
+      return null;
+    }
+
+    case 'COINS': {
+      if (state.phase !== 'mattina') return 'Le monete si usano al mattino.';
+      if (state.coins < MAX_COINS) return 'Servono 2 monete per usare un potere.';
+      if (state.morning?.coinDecision) return 'Le monete sono già state usate stamattina.';
+      const d = action.decision;
+      if (d.kind === 'rimanda') return null;
+      const p = playerById(state, d.target);
+      if (!p) return 'Giocatore sconosciuto.';
+      if (!p.alive) return `${p.name} è morto.`;
+      return null;
+    }
+
+    case 'DAY_VOTES': {
+      if (state.phase !== 'giorno' || state.day?.step !== 'voto') return 'Non è il momento della votazione.';
+      const cands = new Set(dayCandidates(state).map((p) => p.id));
+      for (const p of alivePlayers(state)) {
+        if (!(p.id in action.votes)) return `Manca il voto di ${p.name}.`;
+      }
+      for (const [voter, target] of Object.entries(action.votes)) {
+        const v = playerById(state, voter);
+        if (!v || !v.alive) return 'Può votare solo chi è vivo.';
+        if (target === null) continue;
+        if (target === voter) return `${v.name} non può votare se stesso.`;
+        if (!cands.has(target)) return `${nameOf(state, target)} non è votabile in questo turno.`;
+      }
+      return null;
+    }
+
+    case 'DAY_ELIMINATE': {
+      if (state.phase !== 'giorno' || state.day?.step !== 'voto') return 'Non è il momento della votazione.';
+      if (action.target === null) return null;
+      const ok = dayCandidates(state).some((p) => p.id === action.target);
+      return ok ? null : `${nameOf(state, action.target)} non è votabile in questo turno.`;
+    }
+  }
+}
+
+function validateNext(state: GameState): string | null {
+  if (state.phase === 'notte') {
+    switch (state.nightStep) {
+      case 'intro':
+      case 'lupetto':
+      case 'giro':
+        return null;
+      case 'sospetti':
+        return 'Inserisci il sospettato di chi è stato chiamato.';
+      case 'lupi':
+        return 'Inserisci la scelta dei lupi.';
+      case 'tenente':
+        return roleAlive(state, 'tenente') ? 'Scegli chi protegge il tenente.' : null;
+      case 'veggente':
+        return roleAlive(state, 'veggente') && !state.draft.seer ? 'Scegli chi interroga il veggente.' : null;
+    }
+  }
+  if (state.phase === 'mattina') {
+    return needsCoinDecision(state) ? 'Prima decidete come usare le 2 monete (o rimandate).' : null;
+  }
+  if (state.phase === 'giorno') {
+    if (state.day?.step === 'voto') return 'Inserisci l’esito della votazione.';
+    return null;
+  }
+  return 'Azione non disponibile.';
+}
+
+function addLog(state: GameState, phase: LogEntry['phase'], text: string): GameState {
+  const n = state.night;
+  return { ...state, log: [...state.log, { n, phase, text }] };
+}
+
+function setStep(state: GameState, step: NightStep): GameState {
+  return { ...state, nightStep: step };
+}
+
+export function gameReducer(state: GameState, action: GameAction): GameState {
+  if (validateAction(state, action)) return state;
+  switch (action.type) {
+    case 'NEXT':
+      return applyNext(state);
+
+    case 'SUSPECT': {
+      const caller = currentSuspectCaller(state)!;
+      const draft = {
+        ...state.draft,
+        suspicions: { ...state.draft.suspicions, [caller.id]: action.target },
+        suspectIndex: state.draft.suspectIndex + 1,
+      };
+      let s: GameState = { ...state, draft };
+      if (draft.suspectIndex >= draft.suspectOrder.length) {
+        const tally = tallySuspicions(s);
+        const parts = Object.entries(tally)
+          .sort((a, b) => b[1] - a[1])
+          .map(([id, v]) => `${nameOf(s, id)} ${v}`);
+        s = addLog(s, 'notte', `Sospetti dei cittadini: ${parts.length ? parts.join(', ') : 'nessuno'}.`);
+        s = setStep(s, 'lupi');
+      }
+      return s;
+    }
+
+    case 'WOLVES': {
+      const silence = action.silence ?? null;
+      const falseTrail = action.falseTrail ?? null;
+      let s: GameState = {
+        ...state,
+        draft: { ...state.draft, wolves: action.choice, silence, falseTrail },
+      };
+      s = addLog(
+        s,
+        'notte',
+        action.choice.kind === 'braccia'
+          ? 'I lupi incrociano le braccia.'
+          : `I lupi scelgono ${nameOf(s, action.choice.target)}.`,
+      );
+      if (silence) s = addLog(s, 'notte', `I lupi zittiscono ${nameOf(s, silence)}.`);
+      if (falseTrail) s = addLog(s, 'notte', `Falsa traccia su ${nameOf(s, falseTrail)}.`);
+      return setStep(s, 'tenente');
+    }
+
+    case 'PROTECT': {
+      const s = addLog(
+        { ...state, draft: { ...state.draft, protect: action.target } },
+        'notte',
+        `Il tenente protegge ${nameOf(state, action.target)}.`,
+      );
+      return setStep(s, 'lupetto');
+    }
+
+    case 'SEE': {
+      const results: Record<string, boolean> = {};
+      for (const id of action.targets) results[id] = seerAnswer(state, id);
+      const double = action.targets.length === 2;
+      let s: GameState = {
+        ...state,
+        draft: { ...state.draft, seer: { targets: action.targets, results } },
+      };
+      if (double) {
+        s = {
+          ...s,
+          used: { ...s.used, doppiaVisione: true },
+          powers: { ...s.powers, doppiaVisione: s.powers.doppiaVisione + 1 },
+        };
+      }
+      const txt = action.targets.map((id) => `${nameOf(s, id)}: ${results[id] ? 'SÌ' : 'NO'}`).join('; ');
+      return addLog(s, 'notte', `${double ? 'Doppia visione' : 'Il veggente interroga'} — ${txt}.`);
+    }
+
+    case 'COINS': {
+      const d = action.decision;
+      const morning = { ...state.morning!, coinDecision: d };
+      if (d.kind === 'rimanda') {
+        const s: GameState = {
+          ...state,
+          morning,
+          coinsHeld: true,
+          powers: { ...state.powers, rimanda: state.powers.rimanda + 1 },
+        };
+        return addLog(s, 'mattina', 'Parità sul potere: le 2 monete sono rimandate a domani.');
+      }
+      const base: GameState = { ...state, morning, coins: 0, coinsHeld: false };
+      if (d.kind === 'doppioVoto') {
+        return addLog(
+          { ...base, doubleVote: d.target, powers: { ...base.powers, doppioVoto: base.powers.doppioVoto + 1 } },
+          'mattina',
+          `Monete spese: doppio voto a ${nameOf(state, d.target)}.`,
+        );
+      }
+      return addLog(
+        { ...base, shield: d.target, powers: { ...base.powers, scudo: base.powers.scudo + 1 } },
+        'mattina',
+        `Monete spese: scudo a ${nameOf(state, d.target)} per la prossima notte.`,
+      );
+    }
+
+    case 'DAY_VOTES': {
+      const tally = tallyDayVotes(state, action.votes);
+      const top = topOf(tally);
+      const day = state.day!;
+      const parts = Object.entries(tally)
+        .sort((a, b) => b[1] - a[1])
+        .map(([id, v]) => `${nameOf(state, id)} ${v}`)
+        .join(', ');
+      let s = addLog(
+        state,
+        'giorno',
+        `${day.round === 2 ? 'Ballottaggio' : 'Votazione'}: ${parts || 'nessun voto'}.`,
+      );
+      if (top.length === 1) return eliminate(s, top[0], tally);
+      if (top.length > 1 && day.round === 1) {
+        s = addLog(s, 'giorno', `Parità tra ${top.map((id) => nameOf(s, id)).join(', ')}: si rivota.`);
+        return { ...s, day: { ...day, round: 2, candidates: top, lastTally: tally } };
+      }
+      s = addLog(s, 'giorno', top.length > 1 ? 'Parità anche al ballottaggio: non esce nessuno.' : 'Nessuno è eliminato.');
+      return {
+        ...s,
+        day: { ...day, step: 'esito', lastTally: tally, eliminated: null, finalTie: top.length > 1 },
+      };
+    }
+
+    case 'DAY_ELIMINATE':
+      if (action.target === null) {
+        const s = addLog(state, 'giorno', 'Nessuno è eliminato.');
+        return { ...s, day: { ...s.day!, step: 'esito', eliminated: null, lastTally: null } };
+      }
+      return eliminate(state, action.target, null);
+  }
+}
+
+function eliminate(state: GameState, id: string, tally: Record<string, number> | null): GameState {
+  const players = state.players.map((p) =>
+    p.id === id ? { ...p, alive: false, death: { phase: 'giorno' as const, n: state.night } } : p,
+  );
+  let s: GameState = { ...state, players };
+  s = addLog(s, 'giorno', `Il villaggio elimina ${nameOf(s, id)}.`);
+  s = { ...s, day: { ...s.day!, step: 'esito', eliminated: id, lastTally: tally, finalTie: false } };
+  const winner = checkWinner(s);
+  if (winner) return endGame(s, winner);
+  return s;
+}
+
+function endGame(state: GameState, winner: GameState['winner']): GameState {
+  const s = addLog(state, state.phase === 'giorno' ? 'giorno' : 'mattina', `Vincono ${winner === 'lupi' ? 'i lupi' : 'il villaggio'}.`);
+  return { ...s, winner, phase: 'fine' };
+}
+
+function applyNext(state: GameState): GameState {
+  if (state.phase === 'notte') {
+    switch (state.nightStep) {
+      case 'intro':
+        return setStep(state, 'sospetti');
+      case 'tenente':
+        return setStep(addLog(state, 'notte', 'Tenente morto: chiamato per copertura.'), 'lupetto');
+      case 'lupetto':
+        return setStep(state, 'veggente');
+      case 'veggente':
+        return setStep(state.draft.seer ? state : addLog(state, 'notte', 'Veggente morto: chiamato per copertura.'), 'giro');
+      case 'giro':
+        return resolveNight(state);
+      default:
+        return state;
+    }
+  }
+  if (state.phase === 'mattina') {
+    return {
+      ...state,
+      phase: 'giorno',
+      day: { step: 'discussione', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false },
+    };
+  }
+  if (state.phase === 'giorno') {
+    if (state.day?.step === 'discussione') return { ...state, day: { ...state.day, step: 'voto' } };
+    if (state.day?.step === 'esito') return startNextNight(state);
+  }
+  return state;
+}
+
+function startNextNight(state: GameState): GameState {
+  const [draft, seed] = makeDraft(state.players, state.rngSeed);
+  return {
+    ...state,
+    night: state.night + 1,
+    phase: 'notte',
+    nightStep: 'intro',
+    draft,
+    rngSeed: seed,
+    silencedToday: null,
+    doubleVote: null,
+    morning: null,
+    day: null,
+  };
+}
+
+/** Risoluzione della notte, nell'ordine del regolamento. */
+export function resolveNight(state: GameState): GameState {
+  const d = state.draft;
+  const n = state.night;
+  let s: GameState = state;
+  const coinsBefore = state.coins;
+  let dead: string | null = null;
+  let victim: MorningState['victim'] = null;
+  let outcome: CoinOutcome = 'nessuno';
+  let capped = false;
+  // Il conteggio dei sospetti usa lo stato di inizio risoluzione: il lupetto trasformato stanotte è innocente.
+  const tally = tallySuspicions(state);
+
+  if (d.wolves?.kind === 'braccia') {
+    // 1. Braccia incrociate: nessuna vittima, monete azzerate, nessuna nuova moneta.
+    s = {
+      ...s,
+      coins: 0,
+      coinsHeld: false,
+      used: { ...s.used, braccia: true },
+      powers: { ...s.powers, braccia: s.powers.braccia + 1 },
+    };
+    outcome = 'sparite';
+    s = addLog(s, 'notte', 'Braccia incrociate: nessuna vittima, le monete spariscono.');
+  } else {
+    // 2. Vittima.
+    if (d.wolves?.kind === 'uccidi') {
+      const target = playerById(s, d.wolves.target)!;
+      let fate: VictimFate;
+      if (d.protect === target.id) fate = 'protetto';
+      else if (s.shield === target.id) fate = 'scudo';
+      else if (target.role === 'lupetto' && s.lupettoTransformedNight === null) fate = 'trasformato';
+      else fate = 'morto';
+      victim = { id: target.id, fate };
+      if (fate === 'morto') {
+        dead = target.id;
+        s = {
+          ...s,
+          players: s.players.map((p) => (p.id === target.id ? { ...p, alive: false, death: { phase: 'notte', n } } : p)),
+        };
+        s = addLog(s, 'notte', `${target.name} viene sbranato.`);
+      } else if (fate === 'trasformato') {
+        s = { ...s, lupettoTransformedNight: n };
+        s = addLog(s, 'notte', `${target.name}, il lupetto, è attaccato e diventa lupo.`);
+      } else {
+        if (fate === 'protetto') s = { ...s, powers: { ...s.powers, protezioniRiuscite: s.powers.protezioniRiuscite + 1 } };
+        s = addLog(s, 'notte', `${target.name} è attaccato ma si salva (${fate === 'protetto' ? 'protetto dal tenente' : 'scudo'}).`);
+      }
+    }
+    // 3. Monete.
+    const top = topOf(tally);
+    if (top.length > 1) {
+      outcome = 'diviso';
+      s = addLog(s, 'notte', 'Sospetti in parità: il villaggio è diviso.');
+    } else if (top.length === 1 && isWolf(state, playerById(state, top[0]))) {
+      outcome = 'fiutato';
+      if (s.coins >= MAX_COINS) {
+        capped = true;
+        s = addLog(s, 'notte', `I cittadini fiutano ${nameOf(s, top[0])}, ma le monete sono già al massimo.`);
+      } else {
+        s = { ...s, coins: s.coins + 1 };
+        s = addLog(s, 'notte', `I cittadini fiutano ${nameOf(s, top[0])}: +1 moneta (${s.coins}).`);
+      }
+    }
+  }
+
+  // Silenzio e protezione.
+  if (d.silence) {
+    s = {
+      ...s,
+      silencedEver: [...s.silencedEver, d.silence],
+      silenceCount: s.silenceCount + 1,
+      silencedToday: d.silence,
+      powers: { ...s.powers, silenzi: s.powers.silenzi + 1 },
+    };
+  }
+  if (d.falseTrail) {
+    s = { ...s, used: { ...s.used, falsaTraccia: true }, powers: { ...s.powers, falsaTraccia: s.powers.falsaTraccia + 1 } };
+  }
+  // 4. Lo scudo scade a fine notte; la falsa traccia vale solo stanotte (resta nella bozza della notte).
+  s = { ...s, shield: null, lastProtected: d.protect };
+
+  const silencedAlive = d.silence && playerById(s, d.silence)?.alive ? d.silence : null;
+  const morning: MorningState = {
+    night: n,
+    dead,
+    victim,
+    outcome,
+    suspicionTally: tally,
+    coinsBefore,
+    coinsAfter: s.coins,
+    capped,
+    silenced: silencedAlive,
+    coinDecision: null,
+  };
+  s = { ...s, phase: 'mattina', morning, silencedToday: silencedAlive };
+  const winner = checkWinner(s);
+  if (winner) return endGame(s, winner);
+  return s;
+}

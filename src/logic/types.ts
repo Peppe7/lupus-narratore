@@ -1,0 +1,146 @@
+export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'cittadino';
+export type Team = 'lupi' | 'villaggio';
+export type SilenceMode = 'dispari' | 'ogni' | 'max2';
+
+export interface Player {
+  id: string;
+  name: string;
+  role: Role;
+  alive: boolean;
+  /** Quando e come è morto. */
+  death?: { phase: 'notte' | 'giorno'; n: number };
+}
+
+export type NightStep = 'intro' | 'sospetti' | 'lupi' | 'tenente' | 'lupetto' | 'veggente' | 'giro';
+
+export type WolfChoice = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
+
+export interface SeerResult {
+  targets: string[];
+  /** true = SÌ (lupo o falsa traccia), false = NO */
+  results: Record<string, boolean>;
+}
+
+export interface NightDraft {
+  /** Vivi all'inizio della notte (contano per le monete anche se muoiono stanotte). */
+  aliveAtStart: string[];
+  suspectOrder: string[];
+  suspectIndex: number;
+  suspicions: Record<string, string | null>;
+  wolves: WolfChoice | null;
+  silence: string | null;
+  falseTrail: string | null;
+  protect: string | null;
+  seer: SeerResult | null;
+}
+
+export type CoinOutcome = 'fiutato' | 'diviso' | 'sparite' | 'nessuno';
+
+export type VictimFate = 'morto' | 'protetto' | 'scudo' | 'trasformato';
+
+export type CoinDecision =
+  | { kind: 'doppioVoto'; target: string }
+  | { kind: 'scudo'; target: string }
+  | { kind: 'rimanda' };
+
+export interface MorningState {
+  night: number;
+  /** Chi è morto stanotte (null = nessuno). */
+  dead: string | null;
+  /** Vittima scelta dai lupi e suo destino (informazione segreta). */
+  victim: { id: string; fate: VictimFate } | null;
+  outcome: CoinOutcome;
+  /** Più indicato dai cittadini e conteggio (segreto). */
+  suspicionTally: Record<string, number>;
+  coinsBefore: number;
+  coinsAfter: number;
+  /** Monete già al tetto: il lupo è stato fiutato ma non si aggiungono monete. */
+  capped: boolean;
+  silenced: string | null;
+  coinDecision: CoinDecision | null;
+}
+
+export interface DayState {
+  step: 'discussione' | 'voto' | 'esito';
+  round: 1 | 2;
+  /** Candidati votabili: null = tutti i vivi; al ballottaggio solo i pari. */
+  candidates: string[] | null;
+  lastTally: Record<string, number> | null;
+  eliminated: string | null;
+  /** Parità rimasta anche al ballottaggio. */
+  finalTie: boolean;
+}
+
+export interface LogEntry {
+  n: number;
+  phase: 'notte' | 'mattina' | 'giorno';
+  text: string;
+}
+
+export interface PowerCounts {
+  braccia: number;
+  falsaTraccia: number;
+  doppiaVisione: number;
+  silenzi: number;
+  doppioVoto: number;
+  scudo: number;
+  rimanda: number;
+  protezioniRiuscite: number;
+}
+
+export interface GameState {
+  version: 1;
+  id: string;
+  startedAt: string;
+  endedAt: string | null;
+  settings: { silenceMode: SilenceMode };
+  players: Player[];
+  rngSeed: number;
+  night: number;
+  phase: 'notte' | 'mattina' | 'giorno' | 'fine';
+  nightStep: NightStep;
+  draft: NightDraft;
+  coins: number;
+  /** "Rimanda": le 2 monete restano fino al mattino seguente senza aggiungerne. */
+  coinsHeld: boolean;
+  lupettoTransformedNight: number | null;
+  lastProtected: string | null;
+  silencedEver: string[];
+  silenceCount: number;
+  used: { braccia: boolean; falsaTraccia: boolean; doppiaVisione: boolean };
+  silencedToday: string | null;
+  doubleVote: string | null;
+  shield: string | null;
+  morning: MorningState | null;
+  day: DayState | null;
+  log: LogEntry[];
+  winner: Team | null;
+  powers: PowerCounts;
+}
+
+export type GameAction =
+  | { type: 'NEXT' }
+  | { type: 'SUSPECT'; target: string | null }
+  | { type: 'WOLVES'; choice: WolfChoice; silence?: string | null; falseTrail?: string | null }
+  | { type: 'PROTECT'; target: string }
+  | { type: 'SEE'; targets: string[] }
+  | { type: 'COINS'; decision: CoinDecision }
+  | { type: 'DAY_VOTES'; votes: Record<string, string | null> }
+  | { type: 'DAY_ELIMINATE'; target: string | null };
+
+export interface SetupPlayer {
+  name: string;
+  role: Role | null;
+}
+
+export interface GameRecord {
+  id: string;
+  date: string;
+  endedAt: string;
+  players: { name: string; role: Role; team: Team; alive: boolean }[];
+  winner: Team;
+  nights: number;
+  log: LogEntry[];
+  powers: PowerCounts;
+  silenceMode: SilenceMode;
+}
