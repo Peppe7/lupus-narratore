@@ -1,0 +1,237 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GameRecord } from '../../logic';
+import { POWER_LABELS, ROLES, computeStats, parseBackup, type PowerKey } from '../../logic';
+import { clearRecords, deleteRecord, listRecords, putRecords } from '../storage';
+
+export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2' | 'ogni') => void }) {
+  const [records, setRecords] = useState<GameRecord[] | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const reload = () =>
+    listRecords()
+      .then(setRecords)
+      .catch(() => {
+        setRecords([]);
+        setMsg('Impossibile leggere lo storico su questo dispositivo.');
+      });
+  useEffect(() => {
+    void reload();
+  }, []);
+
+  const stats = useMemo(() => computeStats(records ?? []), [records]);
+
+  const exportJSON = async () => {
+    const data = { app: 'lupus-narratore', version: 1, exportedAt: new Date().toISOString(), games: records ?? [] };
+    const text = JSON.stringify(data, null, 2);
+    const name = `lupus-storico-${new Date().toISOString().slice(0, 10)}.json`;
+    const file = new File([text], name, { type: 'application/json' });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Storico partite Lupus' });
+        setMsg('Backup condiviso.');
+        return;
+      }
+    } catch (e) {
+      if ((e as DOMException)?.name === 'AbortError') return;
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setMsg('Backup scaricato.');
+  };
+
+  const importJSON = async (f: File) => {
+    try {
+      const parsed = parseBackup(JSON.parse(await f.text()));
+      await putRecords(parsed);
+      await reload();
+      setMsg(`Importate ${parsed.length} partite (quelle già presenti vengono aggiornate).`);
+    } catch (e) {
+      setMsg(`Import non riuscito: ${(e as Error).message}`);
+    }
+  };
+
+  if (!records) return <div className="screen"><p className="muted">Caricamento…</p></div>;
+
+  return (
+    <div className="screen">
+      <h1 className="title">Storico e statistiche</h1>
+      {msg && (
+        <p className="note" role="status">
+          {msg}
+        </p>
+      )}
+
+      <section className="card-panel stats-head">
+        <div className="duel">
+          <div className="duel-side d-wolves">
+            <strong>{stats.wolfWins}</strong>
+            <span>Lupi · {stats.wolfPct}%</span>
+          </div>
+          <div className="duel-side d-village">
+            <strong>{stats.villageWins}</strong>
+            <span>Villaggio · {stats.villagePct}%</span>
+          </div>
+        </div>
+        <div className="duel-bar" aria-hidden="true">
+          <span style={{ width: `${stats.games ? stats.wolfPct : 50}%` }} />
+        </div>
+        <p className="muted">
+          {stats.games === 1 ? '1 partita' : `${stats.games} partite`} · durata media {stats.avgNights} notti
+        </p>
+      </section>
+
+      <section className="card-panel">
+        <h2>Equilibrio</h2>
+        {stats.balance ? (
+          <>
+            <p>
+              {stats.balance.text} ({stats.balance.dominant === 'lupi' ? 'lupi' : 'villaggio'} al {stats.balance.pct}%)
+            </p>
+            <button className="btn" onClick={() => onApplySilence(stats.balance!.suggestion as 'max2' | 'ogni')}>
+              Applica alle prossime partite
+            </button>
+          </>
+        ) : stats.games < 10 ? (
+          <p className="muted">Servono almeno 10 partite per valutare l’equilibrio (ora {stats.games}).</p>
+        ) : (
+          <p>Le squadre sono in equilibrio: nessuna supera il 70% di vittorie.</p>
+        )}
+      </section>
+
+      {stats.players.length > 0 && (
+        <section className="card-panel">
+          <h2>Giocatori</h2>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Giocate</th>
+                <th>Vinte</th>
+                <th>da lupo</th>
+                <th>da villaggio</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.players.map((p) => (
+                <tr key={p.name}>
+                  <td>{p.name}</td>
+                  <td>{p.played}</td>
+                  <td>{p.won}</td>
+                  <td>{p.wonAsWolf}</td>
+                  <td>{p.wonAsVillage}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {stats.games > 0 && (
+        <section className="card-panel">
+          <h2>Uso dei poteri</h2>
+          <ul className="powers">
+            {(Object.keys(stats.powers) as PowerKey[]).map((k) => (
+              <li key={k}>
+                <span>{POWER_LABELS[k]}</span>
+                <span className="bar" style={{ width: `${stats.powers[k].pct}%` }} />
+                <span className="muted">
+                  {stats.powers[k].pct}% delle partite · {stats.powers[k].total} volte
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="card-panel">
+        <h2>Backup</h2>
+        <div className="row">
+          <button className="btn" onClick={exportJSON} disabled={!records.length}>
+            Esporta / condividi
+          </button>
+          <button className="btn ghost" onClick={() => fileRef.current?.click()}>
+            Importa JSON
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void importJSON(f);
+              e.target.value = '';
+            }}
+          />
+        </div>
+      </section>
+
+      <h2>Partite</h2>
+      {!records.length && <p className="muted">Ancora nessuna partita conclusa.</p>}
+      <ul className="games">
+        {records.map((r) => (
+          <li key={r.id} className={`card-panel game-row ${r.winner === 'lupi' ? 'w-wolves' : 'w-village'}`}>
+            <button className="game-row-head" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
+              <strong>{r.winner === 'lupi' ? 'Lupi' : 'Villaggio'}</strong>
+              <span>{formatDate(r.endedAt || r.date)}</span>
+              <span className="muted">
+                {r.players.length} giocatori · {r.nights} notti
+              </span>
+            </button>
+            {open === r.id && (
+              <div className="game-detail">
+                <p>
+                  {r.players.map((p) => `${p.name} (${ROLES[p.role]?.name ?? p.role}${p.alive ? '' : ', †'})`).join(', ')}
+                </p>
+                <details>
+                  <summary>Registro</summary>
+                  <ul className="log-flat">
+                    {r.log.map((e, i) => (
+                      <li key={i}>
+                        {e.n}·{e.phase}: {e.text}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+                <button
+                  className="btn ghost small danger"
+                  onClick={async () => {
+                    if (!confirm('Eliminare questa partita dallo storico?')) return;
+                    await deleteRecord(r.id);
+                    await reload();
+                  }}
+                >
+                  Elimina
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {records.length > 0 && (
+        <button
+          className="btn ghost small danger wide"
+          onClick={async () => {
+            if (!confirm('Cancellare tutto lo storico? Esporta prima un backup se vuoi conservarlo.')) return;
+            await clearRecords();
+            await reload();
+          }}
+        >
+          Cancella tutto lo storico
+        </button>
+      )}
+    </div>
+  );
+}
+
+function formatDate(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
+}

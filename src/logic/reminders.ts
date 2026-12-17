@@ -97,8 +97,8 @@ export function reminders(state: GameState): string[] {
         }
         break;
       case 'giro':
-        if (state.draft.silence) push(`Tocca sulla spalla ${nameOf(state, state.draft.silence)}: domani è zittito.`);
-        else push('Nessuno da zittire stanotte: fai comunque il giro completo.');
+        push('Passa dietro a tutti allo stesso modo, così nessuno capisce chi hai toccato.');
+        if (!state.draft.silence) push('Nessuno da zittire stanotte: fai comunque il giro completo.');
         break;
     }
   } else if (state.phase === 'mattina') {
