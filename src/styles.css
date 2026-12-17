@@ -1081,7 +1081,7 @@ h3 {
   padding-left: 18px;
   margin: 0.3em 0;
 }
-.napcard {
+.rolecard {
   flex-shrink: 0;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
 }
@@ -1270,7 +1270,7 @@ h3 {
   margin: 10px auto 0;
   width: 240px;
 }
-.home-fan .napcard {
+.home-fan .rolecard {
   position: absolute;
   left: 50%;
   bottom: 0;
@@ -1278,17 +1278,17 @@ h3 {
   margin-left: -50px;
   animation: deal 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
-.home-fan .napcard:nth-child(1) {
+.home-fan .rolecard:nth-child(1) {
   --rot: -18deg;
   transform: rotate(-18deg) translateX(-14px);
   animation-delay: 0.05s;
 }
-.home-fan .napcard:nth-child(2) {
+.home-fan .rolecard:nth-child(2) {
   --rot: 0deg;
   transform: rotate(0deg) translateY(-8px);
   animation-delay: 0.2s;
 }
-.home-fan .napcard:nth-child(3) {
+.home-fan .rolecard:nth-child(3) {
   --rot: 18deg;
   transform: rotate(18deg) translateX(14px);
   animation-delay: 0.35s;

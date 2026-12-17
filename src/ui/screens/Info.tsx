@@ -1,6 +1,6 @@
 import type { GameState, LogEntry } from '../../logic';
 import { ROLES, ROLE_ORDER, nameOf, suggestedComposition } from '../../logic';
-import { NapCard } from '../art/NapCard';
+import { RoleCard } from '../art/RoleCard';
 import { RoleList } from './Game';
 
 /* ---------- Scheda Ruoli ---------- */
@@ -14,7 +14,7 @@ export function RolesScreen() {
         return (
           <article key={r} className="role-card card-panel">
             <div className="role-head">
-              <NapCard role={r} width={96} />
+              <RoleCard role={r} width={110} />
               <div>
                 <h2>{info.name}</h2>
                 <p className="muted">

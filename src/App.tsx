@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { GameHistory, HistoryAction, SetupPlayer } from './logic';
 import { createGame, historyReducer, initHistory, toRecord } from './logic';
 import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
-import { NapCard } from './ui/art/NapCard';
+import { RoleCard } from './ui/art/RoleCard';
 import { Sky } from './ui/art/Scene';
 import { Cover, TopBar } from './ui/components';
 import { useWakeLock } from './ui/hooks';
@@ -238,9 +238,9 @@ function Home({
     <div className="screen home">
       <div className="home-hero">
         <div className="home-fan" aria-hidden="true">
-          <NapCard role="veggente" width={100} label={false} />
-          <NapCard role="lupo" width={100} label={false} />
-          <NapCard role="tenente" width={100} label={false} />
+          <RoleCard role="veggente" width={100} />
+          <RoleCard role="lupo" width={100} />
+          <RoleCard role="tenente" width={100} />
         </div>
         <h1 className="home-title">Lupus</h1>
         <p className="home-sub">L’assistente del narratore</p>
