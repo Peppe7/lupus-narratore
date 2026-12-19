@@ -417,7 +417,7 @@ export function RoleList({ g }: { g: GameState }) {
         <li key={p.id} className={p.alive ? '' : 'dead'}>
           <span className="rl-name">{p.name}</span>
           <span className="rl-role">
-            {ROLES[p.role].name}
+            {p.hidden ? 'da scoprire' : ROLES[p.role].name}
             {p.role === 'lupetto' && g.lupettoTransformedNight !== null ? ` (lupo dalla notte ${g.lupettoTransformedNight})` : ''}
           </span>
           <span className="rl-state">
@@ -431,6 +431,6 @@ export function RoleList({ g }: { g: GameState }) {
 
 const RANK = { lupo: 0, lupetto: 1, veggente: 2, tenente: 3, cittadino: 4 } as const;
 function roleRank(p: Player) {
-  return RANK[p.role];
+  return p.hidden ? 5 : RANK[p.role];
 }
 

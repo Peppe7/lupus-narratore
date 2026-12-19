@@ -7,12 +7,17 @@ import {
   doubleVisionAvailability,
   falseTrailAvailability,
   falseTrailTargetError,
+  identifyRole,
+  identifyTargetError,
   isWolf,
   nameOf,
   needsCoinDecision,
+  needsIdentify,
   playerById,
   protectTargetError,
+  ROLE_STEP,
   roleAlive,
+  roleCount,
   seerAnswer,
   seerTargetError,
   silenceAvailability,
@@ -22,6 +27,7 @@ import {
   topOf,
   victimError,
 } from './rules';
+import { ROLES } from './roles';
 import { makeDraft } from './setup';
 import type {
   CoinOutcome,
@@ -30,6 +36,7 @@ import type {
   LogEntry,
   MorningState,
   NightStep,
+  SpecialRole,
   StoryEvent,
   Team,
   VictimFate,
@@ -59,8 +66,23 @@ export function validateAction(state: GameState, action: GameAction): string | n
       return null;
     }
 
+    case 'IDENTIFY': {
+      if (!state.discovering) return 'I ruoli sono già tutti noti.';
+      if (state.phase !== 'notte' || state.nightStep !== ROLE_STEP[action.role]) return 'Non è il turno di questo ruolo.';
+      if (!needsIdentify(state, action.role)) return 'Questo ruolo è già stato indicato.';
+      const want = roleCount(state, action.role);
+      if (new Set(action.ids).size !== action.ids.length) return 'Nomi ripetuti.';
+      if (action.ids.length !== want) return want === 1 ? 'Indica una persona.' : `Indica ${want} persone.`;
+      for (const id of action.ids) {
+        const e = identifyTargetError(state, id);
+        if (e) return e;
+      }
+      return null;
+    }
+
     case 'WOLVES': {
       if (state.phase !== 'notte' || state.nightStep !== 'lupi') return 'Non è il turno dei lupi.';
+      if (needsIdentify(state, 'lupo')) return 'Prima indica chi sono i lupi.';
       const { choice } = action;
       if (choice.kind === 'braccia') {
         const a = bracciaAvailability(state);
@@ -86,12 +108,14 @@ export function validateAction(state: GameState, action: GameAction): string | n
 
     case 'PROTECT': {
       if (state.phase !== 'notte' || state.nightStep !== 'tenente') return 'Non è il turno del tenente.';
+      if (needsIdentify(state, 'tenente')) return 'Prima indica chi è il tenente.';
       if (!roleAlive(state, 'tenente')) return 'Il tenente è morto: chiama e chiudi senza scegliere.';
       return protectTargetError(state, action.target);
     }
 
     case 'SEE': {
       if (state.phase !== 'notte' || state.nightStep !== 'veggente') return 'Non è il turno del veggente.';
+      if (needsIdentify(state, 'veggente')) return 'Prima indica chi è il veggente.';
       if (!roleAlive(state, 'veggente')) return 'Il veggente è morto: chiama e chiudi senza scegliere.';
       if (state.draft.seer) return 'Il veggente ha già avuto la sua risposta stanotte.';
       const t = action.targets;
@@ -147,6 +171,8 @@ export function validateAction(state: GameState, action: GameAction): string | n
 }
 
 function validateNext(state: GameState): string | null {
+  const unknown = identifyRole(state);
+  if (unknown) return `Prima indica ${IDENTIFY_WHO[unknown]}.`;
   if (state.phase === 'notte') {
     switch (state.nightStep) {
       case 'intro':
@@ -201,11 +227,20 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         const parts = Object.entries(tally)
           .sort((a, b) => b[1] - a[1])
           .map(([id, v]) => `${nameOf(s, id)} ${v}`);
-        s = addLog(s, 'notte', `Sospetti dei cittadini: ${parts.length ? parts.join(', ') : 'nessuno'}.`);
+        s = addLog(
+          s,
+          'notte',
+          s.discovering
+            ? 'Sospetti raccolti: si contano a fine notte, quando i ruoli sono noti.'
+            : `Sospetti dei cittadini: ${parts.length ? parts.join(', ') : 'nessuno'}.`,
+        );
         s = setStep(s, 'lupi');
       }
       return s;
     }
+
+    case 'IDENTIFY':
+      return identify(state, action.role, action.ids);
 
     case 'WOLVES': {
       const silence = action.silence ?? null;
@@ -322,6 +357,36 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
       return eliminate(state, action.target, null);
   }
+}
+
+const IDENTIFY_WHO: Record<SpecialRole, string> = {
+  lupo: 'chi sono i lupi',
+  tenente: 'chi è il tenente',
+  lupetto: 'chi è il lupetto',
+  veggente: 'chi è il veggente',
+};
+
+/** Carte coperte: il narratore indica chi ha aperto gli occhi. Dopo il veggente, gli altri sono cittadini. */
+function identify(state: GameState, role: SpecialRole, ids: string[]): GameState {
+  let s: GameState = {
+    ...state,
+    players: state.players.map((p) => (ids.includes(p.id) ? { ...p, role, hidden: false } : p)),
+  };
+  const names = ids.map((id) => nameOf(s, id)).join(', ');
+  s = addLog(s, 'notte', role === 'lupo' ? `I lupi sono: ${names}.` : `${ROLES[role].name}: ${names}.`);
+  if (role === 'veggente') {
+    s = { ...s, discovering: false, players: s.players.map((p) => (p.hidden ? { ...p, hidden: false } : p)) };
+    s = addLog(s, 'notte', 'Tutti gli altri sono cittadini.');
+    const parts = Object.entries(tallySuspicions(s))
+      .sort((a, b) => b[1] - a[1])
+      .map(([id, v]) => `${nameOf(s, id)} ${v}`);
+    s = addLog(s, 'notte', `Sospetti dei cittadini: ${parts.length ? parts.join(', ') : 'nessuno'}.`);
+    if (s.draft.falseTrail && ids.includes(s.draft.falseTrail)) {
+      s = { ...s, draft: { ...s.draft, falseTrail: null } };
+      s = addLog(s, 'notte', 'La falsa traccia era sul veggente: non vale e resta disponibile.');
+    }
+  }
+  return s;
 }
 
 function eliminate(state: GameState, id: string, tally: Record<string, number> | null): GameState {

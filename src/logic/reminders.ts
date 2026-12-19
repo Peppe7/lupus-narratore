@@ -1,11 +1,13 @@
 import {
   awakeWolves,
   bracciaAvailability,
+  identifyRole,
   isLupettoTransformed,
   lupettoWillTransform,
   nameOf,
   playersWithRole,
   roleAlive,
+  roleCount,
   silenceAvailability,
 } from './rules';
 import type { GameState, Role } from './types';
@@ -46,6 +48,16 @@ export function reminders(state: GameState): string[] {
   };
 
   if (state.phase === 'notte') {
+    const unknown = identifyRole(state);
+    if (unknown) {
+      push(
+        unknown === 'lupo'
+          ? `Carte coperte: tocca i ${roleCount(state, 'lupo')} giocatori che aprono gli occhi.`
+          : 'Carte coperte: tocca chi apre gli occhi.',
+      );
+      if (unknown === 'veggente') push('Dopo il veggente, tutti quelli rimasti sono cittadini.');
+      return r;
+    }
     switch (state.nightStep) {
       case 'intro':
         push('Chiama ogni ruolo anche se è morto, per non rivelarlo.');
@@ -55,8 +67,12 @@ export function reminders(state: GameState): string[] {
         break;
       case 'sospetti': {
         push('Chiama tutti i vivi, ma per le monete contano solo i cittadini semplici.');
-        const citt = state.draft.aliveAtStart.filter((id) => state.players.find((p) => p.id === id)?.role === 'cittadino');
-        push(`Cittadini semplici vivi che contano: ${citt.length}.`);
+        if (state.discovering) {
+          push('Non sai ancora chi è cittadino: segna il sospettato di tutti, l’app conterà solo i cittadini a fine notte.');
+        } else {
+          const citt = state.draft.aliveAtStart.filter((id) => state.players.find((p) => p.id === id)?.role === 'cittadino');
+          push(`Cittadini semplici vivi che contano: ${citt.length}.`);
+        }
         if (state.coins >= 2) push('Monete già al massimo (2): un lupo fiutato non ne aggiunge.');
         break;
       }

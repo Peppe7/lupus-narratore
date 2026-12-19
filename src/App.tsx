@@ -112,13 +112,18 @@ export default function App() {
     setView('setup');
   };
 
-  /** Ricomincia dalla notte 1 con gli stessi giocatori e ruoli. */
+  /** Ricomincia dalla notte 1 con gli stessi giocatori e ruoli (con le carte coperte, se i ruoli non erano ancora noti). */
   const restartSame = () => {
     if (!game) return;
-    if (!confirm('Ricominciare da capo con gli stessi giocatori e gli stessi ruoli? La partita in corso andrà persa.')) return;
+    const covered = !!game.discovering;
+    const question = covered
+      ? 'Ricominciare da capo con gli stessi giocatori? I ruoli si scopriranno di nuovo nella prima notte. La partita in corso andrà persa.'
+      : 'Ricominciare da capo con gli stessi giocatori e gli stessi ruoli? La partita in corso andrà persa.';
+    if (!confirm(question)) return;
     onStart(
-      game.players.map((p) => ({ name: p.name, role: p.role })),
+      game.players.map((p) => ({ name: p.name, role: covered ? null : p.role })),
       game.settings.silenceMode,
+      covered,
     );
   };
 
@@ -132,10 +137,11 @@ export default function App() {
     setView('setup');
   };
 
-  const onStart = (players: SetupPlayer[], silenceMode = settings.silenceMode) => {
+  const onStart = (players: SetupPlayer[], silenceMode = settings.silenceMode, discover = false) => {
     const g = createGame({
       players,
       silenceMode,
+      discover,
       seed: randomSeed(),
       id: newId(),
       now: new Date().toISOString(),
@@ -164,7 +170,7 @@ export default function App() {
           onRosterChange={setRoster}
           draft={setupDraft}
           onDraftChange={setSetupDraft}
-          onStart={onStart}
+          onStart={(players, discover) => onStart(players, settings.silenceMode, discover)}
           onCancel={() => setView('partita')}
         />
       );

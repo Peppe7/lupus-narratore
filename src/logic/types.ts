@@ -7,9 +7,14 @@ export interface Player {
   name: string;
   role: Role;
   alive: boolean;
+  /** Ruolo non ancora scoperto: carte distribuite coperte, si scopre nella prima notte. */
+  hidden?: boolean;
   /** Quando e come è morto. */
   death?: { phase: 'notte' | 'giorno'; n: number };
 }
+
+/** Ruoli che si svegliano di notte e si scoprono nella prima notte. */
+export type SpecialRole = Exclude<Role, 'cittadino'>;
 
 export type NightStep = 'intro' | 'sospetti' | 'lupi' | 'tenente' | 'lupetto' | 'veggente' | 'giro';
 
@@ -112,6 +117,8 @@ export interface GameState {
   endedAt: string | null;
   settings: { silenceMode: SilenceMode };
   players: Player[];
+  /** Prima notte con le carte coperte: i ruoli si scoprono man mano che si svegliano. */
+  discovering?: boolean;
   rngSeed: number;
   night: number;
   phase: 'notte' | 'mattina' | 'giorno' | 'fine';
@@ -138,6 +145,7 @@ export interface GameState {
 export type GameAction =
   | { type: 'NEXT' }
   | { type: 'SUSPECT'; target: string | null }
+  | { type: 'IDENTIFY'; role: SpecialRole; ids: string[] }
   | { type: 'WOLVES'; choice: WolfChoice; silence?: string | null; falseTrail?: string | null }
   | { type: 'PROTECT'; target: string }
   | { type: 'SEE'; targets: string[] }

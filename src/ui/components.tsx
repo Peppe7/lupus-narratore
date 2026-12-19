@@ -188,7 +188,7 @@ export function PlayerGrid({ g: game, players, selected = [], onPick, reason, on
             aria-disabled={!!why}
             onClick={() => (why ? onBlocked?.(why) : onPick(p.id))}
           >
-            {showRoles && (
+            {showRoles && !p.hidden && (
               <span className="pbtn-role">
                 <RoleIcon role={isWolf(game, p) ? 'lupo' : p.role} size={18} />
               </span>

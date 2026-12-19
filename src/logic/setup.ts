@@ -19,7 +19,7 @@ export function countRoles(roles: (Role | null)[]): Composition {
 }
 
 /** Restituisce l'elenco dei problemi; vuoto se la partita può iniziare. */
-export function validateSetup(players: SetupPlayer[]): string[] {
+export function validateSetup(players: SetupPlayer[], opts: { rolesLater?: boolean } = {}): string[] {
   const errors: string[] = [];
   const n = players.length;
   if (n < MIN_PLAYERS) errors.push(`Servono almeno ${MIN_PLAYERS} giocatori (ora ${n}).`);
@@ -31,6 +31,7 @@ export function validateSetup(players: SetupPlayer[]): string[] {
     else if (seen.has(key)) errors.push(`Nome ripetuto: ${p.name.trim()}.`);
     seen.add(key);
   }
+  if (opts.rolesLater) return errors;
   const missing = players.filter((p) => !p.role).map((p) => p.name.trim());
   if (missing.length) errors.push(`Ruolo da assegnare: ${missing.join(', ')}.`);
   if (n >= MIN_PLAYERS && n <= MAX_PLAYERS) {
@@ -79,17 +80,19 @@ export interface CreateGameOptions {
   seed?: number;
   id?: string;
   now?: string;
+  /** Carte distribuite coperte: i ruoli si scoprono durante la prima notte. */
+  discover?: boolean;
 }
 
 export function createGame(opts: CreateGameOptions): GameState {
-  const errors = validateSetup(opts.players);
+  const discover = !!opts.discover;
+  const errors = validateSetup(opts.players, { rolesLater: discover });
   if (errors.length) throw new Error(errors.join(' '));
-  const players: Player[] = opts.players.map((p, i) => ({
-    id: `p${i + 1}`,
-    name: p.name.trim(),
-    role: p.role as Role,
-    alive: true,
-  }));
+  const players: Player[] = opts.players.map((p, i) =>
+    discover
+      ? { id: `p${i + 1}`, name: p.name.trim(), role: 'cittadino', alive: true, hidden: true }
+      : { id: `p${i + 1}`, name: p.name.trim(), role: p.role as Role, alive: true },
+  );
   const seed = (opts.seed ?? 1) >>> 0;
   const [draft, nextSeed] = makeDraft(players, seed);
   return {
@@ -99,6 +102,7 @@ export function createGame(opts: CreateGameOptions): GameState {
     endedAt: null,
     settings: { silenceMode: opts.silenceMode ?? 'dispari' },
     players,
+    ...(discover ? { discovering: true } : {}),
     rngSeed: nextSeed,
     night: 1,
     phase: 'notte',

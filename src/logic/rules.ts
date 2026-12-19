@@ -1,4 +1,5 @@
-import type { GameState, Player, Role, Team } from './types';
+import { suggestedComposition } from './setup';
+import type { GameState, NightStep, Player, Role, SpecialRole, Team } from './types';
 
 export function playerById(state: GameState, id: string | null | undefined): Player | undefined {
   if (!id) return undefined;
@@ -41,6 +42,11 @@ export function awakeWolves(state: GameState): Player[] {
 }
 
 export function aliveCounts(state: GameState): { wolves: number; village: number } {
+  if (state.discovering) {
+    // Carte coperte: nella prima notte nessuno è ancora morto, valgono i numeri della composizione.
+    const wolves = roleCount(state, 'lupo');
+    return { wolves, village: state.players.length - wolves };
+  }
   let wolves = 0;
   let village = 0;
   for (const p of state.players) {
@@ -208,4 +214,38 @@ export function dayCandidates(state: GameState): Player[] {
 
 export function needsCoinDecision(state: GameState): boolean {
   return state.phase === 'mattina' && state.coins >= 2 && !state.morning?.coinDecision;
+}
+
+/* ---------------- Carte coperte: scoperta dei ruoli nella prima notte ---------------- */
+
+export const ROLE_STEP: Record<SpecialRole, NightStep> = {
+  lupo: 'lupi',
+  tenente: 'tenente',
+  lupetto: 'lupetto',
+  veggente: 'veggente',
+};
+
+/** Quanti giocatori hanno questo ruolo, secondo la composizione della partita. */
+export function roleCount(state: GameState, role: Role): number {
+  return suggestedComposition(state.players.length)[role];
+}
+
+/** Il ruolo va ancora indicato (prima notte con le carte coperte)? */
+export function needsIdentify(state: GameState, role: SpecialRole): boolean {
+  return !!state.discovering && !state.players.some((p) => p.role === role && !p.hidden);
+}
+
+/** Il ruolo del passo attuale, se va ancora indicato. */
+export function identifyRole(state: GameState): SpecialRole | null {
+  if (state.phase !== 'notte') return null;
+  const role = (Object.keys(ROLE_STEP) as SpecialRole[]).find((r) => ROLE_STEP[r] === state.nightStep);
+  return role && needsIdentify(state, role) ? role : null;
+}
+
+export function identifyTargetError(state: GameState, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (!p.alive) return `${p.name} è già morto.`;
+  if (!p.hidden) return `${p.name} ha già un ruolo.`;
+  return null;
 }

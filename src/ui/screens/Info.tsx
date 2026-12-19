@@ -55,8 +55,9 @@ export function RulesScreen() {
       <p>
         In un villaggio medievale si nascondono alcuni lupi travestiti da cittadini. Di notte sbranano qualcuno, di
         giorno il villaggio discute e vota per eliminare chi ritiene un lupo. Il narratore non gioca: conduce la
-        partita, chiama i ruoli e custodisce i segreti. I ruoli vengono distribuiti in segreto e il narratore annota
-        nell’app chi ha ricevuto quale ruolo.
+        partita, chiama i ruoli e custodisce i segreti. I ruoli vengono distribuiti a carte coperte: il narratore li
+        scopre nella prima notte, quando ogni ruolo apre gli occhi, e li segna nell’app. I sospetti della prima notte
+        vengono contati alla fine della notte, quando si sa chi è cittadino.
       </p>
 
       <h2>I giocatori e i ruoli</h2>

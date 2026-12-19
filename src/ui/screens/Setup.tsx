@@ -9,12 +9,12 @@ interface Props {
   onRosterChange: (r: string[]) => void;
   draft: SetupPlayer[];
   onDraftChange: (d: SetupPlayer[]) => void;
-  onStart: (players: SetupPlayer[]) => void;
+  onStart: (players: SetupPlayer[], discover: boolean) => void;
   onCancel: () => void;
 }
 
 export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, onCancel }: Props) {
-  const [stage, setStage] = useState<'nomi' | 'ruoli'>('nomi');
+  const [stage, setStage] = useState<'nomi' | 'modo' | 'ruoli'>('nomi');
   const [newName, setNewName] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -96,16 +96,65 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
           <button
             className="btn primary"
             disabled={n < MIN_PLAYERS || n > MAX_PLAYERS}
-            onClick={() => setStage('ruoli')}
+            onClick={() => setStage('modo')}
           >
-            Ruoli →
+            Avanti →
           </button>
         </div>
       </div>
     );
   }
 
-  return <AssignRoles draft={draft} onDraftChange={onDraftChange} onBack={() => setStage('nomi')} onStart={onStart} />;
+  if (stage === 'modo') {
+    const want = suggestedComposition(n);
+    return (
+      <div className="screen">
+        <h1 className="title">Distribuisci i ruoli</h1>
+        <p className="muted">Per {n} giocatori servono:</p>
+        <ul className="deal-list">
+          {ROLE_ORDER.map((r, i) => (
+            <li key={r} className={`role-${r}`} style={{ animationDelay: `${i * 70}ms` }}>
+              <RoleScene role={r} width={44} />
+              <span className="deal-name">{want[r] > 1 ? ROLES[r].plural : ROLES[r].name}</span>
+              <span className="deal-count">×{want[r]}</span>
+            </li>
+          ))}
+        </ul>
+
+        <button
+          className="mode-card recommended"
+          onClick={() =>
+            onStart(
+              draft.map((p) => ({ name: p.name, role: null })),
+              true,
+            )
+          }
+        >
+          <span className="mode-tag">Consigliato</span>
+          <strong>Carte coperte: scopro i ruoli di notte</strong>
+          <span>
+            Dai le carte senza guardarle e comincia. Nella prima notte, quando chiami un ruolo, tocchi chi apre gli occhi.
+            I sospetti li conta l’app a fine notte.
+          </span>
+          <span className="mode-go">Inizia la partita →</span>
+        </button>
+
+        <button className="mode-card" onClick={() => setStage('ruoli')}>
+          <strong>Conosco già i ruoli</strong>
+          <span>Li assegni adesso, giocatore per giocatore, prima di cominciare.</span>
+          <span className="mode-go">Assegna i ruoli →</span>
+        </button>
+
+        <button className="btn ghost small" onClick={() => setStage('nomi')}>
+          ← Torna ai nomi
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <AssignRoles draft={draft} onDraftChange={onDraftChange} onBack={() => setStage('modo')} onStart={(p) => onStart(p, false)} />
+  );
 }
 
 function AssignRoles({
@@ -242,7 +291,7 @@ function AssignRoles({
       )}
       <div className="actionbar">
         <button className="btn ghost" onClick={onBack}>
-          ← Nomi
+          ← Indietro
         </button>
         <button className="btn primary" disabled={errors.length > 0} onClick={() => onStart(draft)}>
           {errors.length === 0 ? 'Inizia la partita' : n > assigned ? `Mancano ${n - assigned}` : 'Controlla i ruoli'}

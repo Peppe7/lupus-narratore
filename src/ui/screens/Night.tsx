@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { GameState, NightStep, Player, Role, WolfChoice } from '../../logic';
+import type { GameState, NightStep, Player, Role, SpecialRole, WolfChoice } from '../../logic';
 import {
   ROLES,
   alivePlayers,
@@ -9,12 +9,15 @@ import {
   doubleVisionAvailability,
   falseTrailAvailability,
   falseTrailTargetError,
+  identifyRole,
+  identifyTargetError,
   lupettoSignal,
   nightIntroLine,
   nameOf,
   protectTargetError,
   reminders,
   roleAlive,
+  roleCount,
   seerTargetError,
   silenceAvailability,
   silenceTargetError,
@@ -119,6 +122,8 @@ function DeadCall({ role, closing }: { role: Role; closing: string }) {
 }
 
 export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
+  const unknown = identifyRole(g);
+  if (unknown) return <Identify g={g} dispatch={dispatch} role={unknown} />;
   switch (g.nightStep) {
     case 'intro':
       return <Intro g={g} dispatch={dispatch} />;
@@ -158,6 +163,71 @@ function Intro({ g, dispatch }: StepProps) {
   );
 }
 
+/* ---------------- Carte coperte: chi ha aperto gli occhi? ---------------- */
+
+const WAKE: Record<SpecialRole, { who: string; say: string }> = {
+  lupo: { who: 'Si svegliano i lupi', say: 'Buongiorno lupi, aprite gli occhi.' },
+  tenente: { who: 'Si sveglia il tenente', say: 'Buongiorno tenente, apri gli occhi.' },
+  lupetto: { who: 'Si sveglia il lupetto', say: 'Buongiorno lupetto, apri gli occhi.' },
+  veggente: { who: 'Si sveglia il veggente', say: 'Buongiorno veggente, apri gli occhi.' },
+};
+
+function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
+  const want = roleCount(g, role);
+  const [sel, setSel] = useState<string[]>([]);
+  const [blocked, setBlocked] = useBlocked();
+  const candidates = alivePlayers(g).filter((p) => p.hidden);
+  const pick = (id: string) => {
+    if (sel.includes(id)) setSel(sel.filter((x) => x !== id));
+    else if (want === 1) setSel([id]);
+    else if (sel.length < want) setSel([...sel, id]);
+    else setBlocked(`Sono ${want}: togli prima un nome.`);
+  };
+  const names = sel.map((id) => nameOf(g, id)).join(' e ');
+  return (
+    <Stage
+      g={g}
+      accent={role}
+      sub={`chi-${role}`}
+      art={<RoleScene role={role} width={92} />}
+      who={
+        <>
+          {WAKE[role].who}
+          <span className="who-names">Prima notte: scopri chi {want > 1 ? 'sono' : 'è'}</span>
+        </>
+      }
+    >
+      <Say>{WAKE[role].say}</Say>
+      <Todo>
+        Guarda chi apre gli occhi e tocca {want > 1 ? `i ${want} nomi` : 'il suo nome'}.
+        {role === 'veggente' && ' Tutti quelli che restano saranno cittadini.'}
+        <span className="count-chip yes">
+          {sel.length}/{want} {want > 1 ? 'indicati' : 'indicato'}
+        </span>
+      </Todo>
+      <PlayerGrid
+        g={g}
+        players={candidates}
+        selected={sel}
+        reason={(id) => identifyTargetError(g, id)}
+        onBlocked={setBlocked}
+        onPick={pick}
+      />
+      <Blocked msg={blocked} />
+      <Remind items={reminders(g)} />
+      <ActionBar>
+        <button
+          className="btn primary"
+          disabled={sel.length !== want}
+          onClick={() => dispatch({ type: 'IDENTIFY', role, ids: sel })}
+        >
+          {sel.length === want ? `${want > 1 ? 'Sono' : 'È'} ${names}: avanti` : `Tocca ${want - sel.length > 1 ? `altri ${want - sel.length}` : want > 1 ? 'un altro nome' : 'un nome'}`}
+        </button>
+      </ActionBar>
+    </Stage>
+  );
+}
+
 /* ---------------- 2. Sospetti ---------------- */
 
 function Suspects({ g, dispatch }: StepProps) {
@@ -188,9 +258,13 @@ function Suspects({ g, dispatch }: StepProps) {
       <Say>{caller.name}, indica un sospettato.</Say>
       <Todo>
         {caller.name} apre gli occhi e punta il dito su qualcuno: tocca quel nome. Se non indica nessuno, tocca «Nessuno».
-        <span className={`count-chip ${counts ? 'yes' : 'no'}`}>
-          {counts ? 'Il suo voto conta' : `${ROLES[caller.role].name}: il voto non conta`}
-        </span>
+        {caller.hidden ? (
+          <span className="count-chip no">Carte coperte: se il suo voto conta lo calcola l’app a fine notte</span>
+        ) : (
+          <span className={`count-chip ${counts ? 'yes' : 'no'}`}>
+            {counts ? 'Il suo voto conta' : `${ROLES[caller.role].name}: il voto non conta`}
+          </span>
+        )}
       </Todo>
       <PlayerGrid
         g={g}
