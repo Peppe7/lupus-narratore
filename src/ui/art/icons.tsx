@@ -286,3 +286,18 @@ export function SkullIcon(p: P) {
     </Svg>
   );
 }
+
+/** Pollice su (o giù con down): il segno da fare a lupetto e veggente. */
+export function ThumbIcon({ down = false, ...p }: P & { down?: boolean }) {
+  return (
+    <Svg {...p}>
+      <g transform={down ? 'rotate(180 32 32)' : undefined}>
+        <rect x="6" y="28" width="12" height="28" rx="3" fill="currentColor" />
+        <path
+          d="M22 30 L31 11 Q34 5 39 8 Q43 11 41 19 L39 25 H52 Q59 25 58 32 L55 49 Q54 56 47 56 H22 Z"
+          fill="currentColor"
+        />
+      </g>
+    </Svg>
+  );
+}

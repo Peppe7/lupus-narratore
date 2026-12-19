@@ -131,3 +131,37 @@ export function HowlingWolf({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Villaggio addormentato sotto la luna, nello stesso formato delle scene dei ruoli. */
+export function SleepingVillage({ width = 100 }: { width?: number }) {
+  return (
+    <svg width={width} height={(width * 112) / 100} viewBox="0 0 100 112" aria-hidden="true" className="rolescene">
+      <defs>
+        <linearGradient id="sv-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1c2d6b" />
+          <stop offset="1" stopColor="#070d26" />
+        </linearGradient>
+        <clipPath id="sv-clip">
+          <rect width="100" height="112" rx="12" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#sv-clip)">
+        <rect width="100" height="112" fill="url(#sv-sky)" />
+        <g fill="#f3f5ff">
+          <circle cx="12" cy="14" r="1" />
+          <circle cx="30" cy="30" r=".8" />
+          <circle cx="52" cy="10" r="1.1" />
+          <circle cx="88" cy="46" r=".9" />
+          <circle cx="8" cy="52" r=".8" />
+        </g>
+        <circle cx="72" cy="26" r="13" fill="#eef2fb" />
+        <circle cx="67" cy="23" r="2.4" fill="#c9d1e3" />
+        <circle cx="76" cy="31" r="3" fill="#c9d1e3" />
+        <text x="24" y="58" fill="#cfd8f4" fontSize="9" fontFamily="Cinzel, serif" opacity=".8" className="zzz">z z z</text>
+        <svg x="0" y="62" width="100" height="50" viewBox="0 0 400 160" preserveAspectRatio="xMidYMax slice" style={{ color: '#02050e' }}>
+          <Village />
+        </svg>
+      </g>
+    </svg>
+  );
+}

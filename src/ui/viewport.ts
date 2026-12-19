@@ -1,8 +1,8 @@
 /**
- * Correzione per le app aggiunte alla Home su iOS 26: in alcuni casi l'area della pagina
- * (window.innerHeight) risulta più corta dello schermo e sotto il menu resta una fascia vuota.
- * Se succede, allunghiamo la cornice dell'app fino all'altezza reale dello schermo.
- * Sui dispositivi senza il problema la differenza è zero e non cambia nulla.
+ * Diagnostica dell'area visibile (mostrata in fondo alle Opzioni).
+ * Su alcuni iPhone con iOS 26 l'app aggiunta alla Home riceve un'area più corta dello schermo.
+ * Allungare la cornice non funziona (iOS non disegna oltre), quindi l'app resta nell'area
+ * assegnata e il fondo sotto il menu ha lo stesso colore del menu.
  */
 
 export interface ViewportInfo {
@@ -31,15 +31,7 @@ function apply() {
   const innerH = window.innerHeight;
   const gap = screenH - innerH;
   const standalone = isStandalone();
-  const fixed = standalone && portrait && gap >= 16 && gap <= 220;
-  const root = document.documentElement;
-  if (fixed) {
-    root.style.setProperty('--app-h', `${screenH}px`);
-    root.classList.add('vp-fix');
-  } else {
-    root.style.removeProperty('--app-h');
-    root.classList.remove('vp-fix');
-  }
+  const fixed = false;
   last = {
     standalone,
     screenH,

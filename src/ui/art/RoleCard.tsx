@@ -244,3 +244,38 @@ export function RoleCard({ role, width = 120 }: { role: Role; width?: number }) 
     </svg>
   );
 }
+
+/** Solo l'illustrazione del ruolo (senza cornice di carta), per le schermate della notte. */
+export function RoleScene({ role, width = 100, dim = false }: { role: Role; width?: number; dim?: boolean }) {
+  const uid = useId().replace(/:/g, '');
+  const look = LOOK[role];
+  const Art = ART[role];
+  return (
+    <svg
+      width={width}
+      height={(width * 112) / 100}
+      viewBox="0 0 100 112"
+      aria-hidden="true"
+      className={`rolescene${dim ? ' dim' : ''}`}
+    >
+      <defs>
+        <linearGradient id={`ssky${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={look.sky[0]} />
+          <stop offset="1" stopColor={look.sky[1]} />
+        </linearGradient>
+        <radialGradient id={`ball${uid}`} cx=".4" cy=".35">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset=".6" stopColor="#9fd0ff" />
+          <stop offset="1" stopColor="#4f7fd6" />
+        </radialGradient>
+        <clipPath id={`sclip${uid}`}>
+          <rect width="100" height="112" rx="12" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#sclip${uid})`}>
+        <rect width="100" height="112" fill={`url(#ssky${uid})`} />
+        <Art uid={uid} />
+      </g>
+    </svg>
+  );
+}

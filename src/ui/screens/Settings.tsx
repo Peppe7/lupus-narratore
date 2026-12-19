@@ -216,7 +216,7 @@ function VersionInfo() {
         <>
           <br />
           Schermo {v.screenH} · pagina {v.innerH} · visibile {v.visualH} · {v.standalone ? 'app Home' : 'browser'}
-          {v.fixed ? ` · correzione attiva (+${v.gap})` : ''}
+          {v.gap > 0 ? ` · fascia ${v.gap}` : ''}
         </>
       )}
     </p>

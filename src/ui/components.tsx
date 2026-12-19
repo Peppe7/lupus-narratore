@@ -128,14 +128,16 @@ export function Phrase({ say, close, step }: { say: ReactNode; close?: string; s
 export function Remind({ items }: { items: string[] }) {
   if (!items.length) return null;
   return (
-    <aside className="remind" aria-label="Ricorda">
-      <h3>Ricorda</h3>
+    <details className="remind">
+      <summary>
+        Ricorda <span className="remind-count">{items.length}</span>
+      </summary>
       <ul>
         {items.map((t, i) => (
           <li key={i}>{t}</li>
         ))}
       </ul>
-    </aside>
+    </details>
   );
 }
 
