@@ -1,6 +1,16 @@
 import { useMemo, useState } from 'react';
 import type { Role, SetupPlayer } from '../../logic';
-import { MAX_PLAYERS, MIN_PLAYERS, ROLES, ROLE_ORDER, countRoles, suggestedComposition, validateSetup } from '../../logic';
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  ROLES,
+  ROLE_ORDER,
+  compositionFor,
+  countRoles,
+  maxWolves,
+  suggestedComposition,
+  validateSetup,
+} from '../../logic';
 import { RoleIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
 
@@ -9,11 +19,14 @@ interface Props {
   onRosterChange: (r: string[]) => void;
   draft: SetupPlayer[];
   onDraftChange: (d: SetupPlayer[]) => void;
-  onStart: (players: SetupPlayer[], discover: boolean) => void;
+  onStart: (players: SetupPlayer[], discover: boolean, wolves: number) => void;
   onCancel: () => void;
+  /** Lupi scelti l'ultima volta (null = quelli suggeriti). */
+  wolvesPref: number | null;
+  onWolvesPrefChange: (w: number | null) => void;
 }
 
-export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, onCancel }: Props) {
+export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, onCancel, wolvesPref, onWolvesPrefChange }: Props) {
   const [stage, setStage] = useState<'nomi' | 'modo' | 'ruoli'>('nomi');
   const [newName, setNewName] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -105,18 +118,51 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
     );
   }
 
+  const suggested = suggestedComposition(n).lupo;
+  const wolves = Math.min(Math.max(wolvesPref ?? suggested, 1), maxWolves(n));
+
   if (stage === 'modo') {
-    const want = suggestedComposition(n);
+    const want = compositionFor(n, wolves);
+    const setWolves = (w: number) => onWolvesPrefChange(w === suggested ? null : w);
     return (
       <div className="screen">
         <h1 className="title">Distribuisci i ruoli</h1>
-        <p className="muted">Per {n} giocatori servono:</p>
+        <section className="wolf-pick card-panel">
+          <div className="wolf-pick-row">
+            <RoleScene role="lupo" width={56} />
+            <div className="wolf-pick-text">
+              <strong>Quanti lupi?</strong>
+              <span className="muted small">
+                Da 1 a {maxWolves(n)} con {n} giocatori · suggeriti {suggested}
+              </span>
+            </div>
+            <div className="stepper" role="group" aria-label="Numero di lupi">
+              <button className="btn small" aria-label="Un lupo in meno" disabled={wolves <= 1} onClick={() => setWolves(wolves - 1)}>
+                −
+              </button>
+              <strong key={wolves} className="wolf-num">
+                {wolves}
+              </strong>
+              <button
+                className="btn small"
+                aria-label="Un lupo in più"
+                disabled={wolves >= maxWolves(n)}
+                onClick={() => setWolves(wolves + 1)}
+              >
+                +
+              </button>
+            </div>
+          </div>
+        </section>
+        <p className="muted">Carte da distribuire ({n} giocatori):</p>
         <ul className="deal-list">
           {ROLE_ORDER.map((r, i) => (
             <li key={r} className={`role-${r}`} style={{ animationDelay: `${i * 70}ms` }}>
               <RoleScene role={r} width={44} />
               <span className="deal-name">{want[r] > 1 ? ROLES[r].plural : ROLES[r].name}</span>
-              <span className="deal-count">×{want[r]}</span>
+              <span className="deal-count" key={want[r]}>
+                ×{want[r]}
+              </span>
             </li>
           ))}
         </ul>
@@ -127,6 +173,7 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
             onStart(
               draft.map((p) => ({ name: p.name, role: null })),
               true,
+              wolves,
             )
           }
         >
@@ -153,25 +200,33 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
   }
 
   return (
-    <AssignRoles draft={draft} onDraftChange={onDraftChange} onBack={() => setStage('modo')} onStart={(p) => onStart(p, false)} />
+    <AssignRoles
+      draft={draft}
+      wolves={wolves}
+      onDraftChange={onDraftChange}
+      onBack={() => setStage('modo')}
+      onStart={(p) => onStart(p, false, wolves)}
+    />
   );
 }
 
 function AssignRoles({
   draft,
+  wolves,
   onDraftChange,
   onBack,
   onStart,
 }: {
   draft: SetupPlayer[];
+  wolves: number;
   onDraftChange: (d: SetupPlayer[]) => void;
   onBack: () => void;
   onStart: (p: SetupPlayer[]) => void;
 }) {
   const n = draft.length;
-  const want = suggestedComposition(n);
+  const want = compositionFor(n, wolves);
   const have = countRoles(draft.map((p) => p.role));
-  const errors = useMemo(() => validateSetup(draft), [draft]);
+  const errors = useMemo(() => validateSetup(draft, { wolves }), [draft, wolves]);
   const firstMissing = (h: Record<Role, number>) => ROLE_ORDER.find((r) => h[r] < want[r]) ?? null;
   const [active, setActive] = useState<Role | null>(() => firstMissing(have) ?? 'lupo');
   const assigned = draft.filter((p) => p.role).length;

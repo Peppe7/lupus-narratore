@@ -19,6 +19,8 @@ export interface Settings {
   flavor: boolean;
   /** Durata del timer della discussione, in minuti. */
   timerMinutes: number;
+  /** Numero di lupi scelto nell'ultima preparazione (null = suggerito). */
+  wolves: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wakeLock: true,
   flavor: true,
   timerMinutes: 3,
+  wolves: null,
 };
 
 function readJSON<T>(key: string): T | null {

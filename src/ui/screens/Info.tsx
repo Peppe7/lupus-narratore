@@ -62,10 +62,10 @@ export function RulesScreen() {
 
       <h2>I giocatori e i ruoli</h2>
       <p>
-        Si gioca da 10 a 15 persone, narratore escluso. Fino a 13 giocatori ci sono {c10.lupo} lupi, un veggente, un
-        lupetto, un tenente e tutti gli altri sono cittadini semplici. Con 14 o 15 giocatori i lupi diventano{' '}
-        {c14.lupo}. L’app controlla che la composizione sia esatta
-        prima di cominciare.
+        Si gioca da 10 a 15 persone, narratore escluso. Il numero di lupi lo sceglie il narratore prima di
+        cominciare: quelli suggeriti sono {c10.lupo} fino a 13 giocatori e {c14.lupo} con 14 o 15, ma si può giocare
+        con più o meno lupi (sempre meno di tutti gli altri). Veggente, lupetto e tenente sono sempre uno ciascuno;
+        tutti gli altri sono cittadini semplici. L’app controlla che la composizione sia esatta.
       </p>
 
       <h2>Come si vince</h2>

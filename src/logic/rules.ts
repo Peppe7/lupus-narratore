@@ -1,4 +1,4 @@
-import { suggestedComposition } from './setup';
+import { compositionFor } from './setup';
 import type { GameState, NightStep, Player, Role, SpecialRole, Team } from './types';
 
 export function playerById(state: GameState, id: string | null | undefined): Player | undefined {
@@ -227,7 +227,7 @@ export const ROLE_STEP: Record<SpecialRole, NightStep> = {
 
 /** Quanti giocatori hanno questo ruolo, secondo la composizione della partita. */
 export function roleCount(state: GameState, role: Role): number {
-  return suggestedComposition(state.players.length)[role];
+  return compositionFor(state.players.length, state.settings.wolves)[role];
 }
 
 /** Il ruolo va ancora indicato (prima notte con le carte coperte)? */

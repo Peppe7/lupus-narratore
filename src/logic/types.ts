@@ -115,7 +115,8 @@ export interface GameState {
   id: string;
   startedAt: string;
   endedAt: string | null;
-  settings: { silenceMode: SilenceMode };
+  /** wolves: numero di lupi scelto; se manca vale la composizione suggerita. */
+  settings: { silenceMode: SilenceMode; wolves?: number };
   players: Player[];
   /** Prima notte con le carte coperte: i ruoli si scoprono man mano che si svegliano. */
   discovering?: boolean;

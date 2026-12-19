@@ -12,6 +12,20 @@ export function suggestedComposition(n: number): Composition {
   return { lupo, veggente: 1, lupetto: 1, tenente: 1, cittadino: n - lupo - 3 };
 }
 
+/** Più lupi di così e i lupi vincerebbero subito (devono essere meno di tutti gli altri). */
+export function maxWolves(n: number): number {
+  return Math.max(1, Math.floor((n - 1) / 2));
+}
+
+/**
+ * Composizione della partita: i lupi li sceglie il narratore (predefinito: quelli suggeriti);
+ * veggente, lupetto e tenente sono sempre uno ciascuno; tutti gli altri sono cittadini.
+ */
+export function compositionFor(n: number, wolves?: number | null): Composition {
+  const lupo = wolves ?? suggestedComposition(n).lupo;
+  return { lupo, veggente: 1, lupetto: 1, tenente: 1, cittadino: n - lupo - 3 };
+}
+
 export function countRoles(roles: (Role | null)[]): Composition {
   const c: Composition = { lupo: 0, veggente: 0, lupetto: 0, tenente: 0, cittadino: 0 };
   for (const r of roles) if (r) c[r]++;
@@ -19,7 +33,10 @@ export function countRoles(roles: (Role | null)[]): Composition {
 }
 
 /** Restituisce l'elenco dei problemi; vuoto se la partita può iniziare. */
-export function validateSetup(players: SetupPlayer[], opts: { rolesLater?: boolean } = {}): string[] {
+export function validateSetup(
+  players: SetupPlayer[],
+  opts: { rolesLater?: boolean; wolves?: number | null } = {},
+): string[] {
   const errors: string[] = [];
   const n = players.length;
   if (n < MIN_PLAYERS) errors.push(`Servono almeno ${MIN_PLAYERS} giocatori (ora ${n}).`);
@@ -31,11 +48,14 @@ export function validateSetup(players: SetupPlayer[], opts: { rolesLater?: boole
     else if (seen.has(key)) errors.push(`Nome ripetuto: ${p.name.trim()}.`);
     seen.add(key);
   }
+  const wolves = opts.wolves ?? null;
+  if (wolves !== null && n >= MIN_PLAYERS && n <= MAX_PLAYERS && (!Number.isInteger(wolves) || wolves < 1 || wolves > maxWolves(n)))
+    errors.push(`Con ${n} giocatori i lupi possono essere da 1 a ${maxWolves(n)}.`);
   if (opts.rolesLater) return errors;
   const missing = players.filter((p) => !p.role).map((p) => p.name.trim());
   if (missing.length) errors.push(`Ruolo da assegnare: ${missing.join(', ')}.`);
   if (n >= MIN_PLAYERS && n <= MAX_PLAYERS) {
-    const want = suggestedComposition(n);
+    const want = compositionFor(n, wolves);
     const have = countRoles(players.map((p) => p.role));
     const labels: Record<Role, string> = {
       lupo: 'lupi',
@@ -82,11 +102,13 @@ export interface CreateGameOptions {
   now?: string;
   /** Carte distribuite coperte: i ruoli si scoprono durante la prima notte. */
   discover?: boolean;
+  /** Numero di lupi scelto (predefinito: quello suggerito). */
+  wolves?: number | null;
 }
 
 export function createGame(opts: CreateGameOptions): GameState {
   const discover = !!opts.discover;
-  const errors = validateSetup(opts.players, { rolesLater: discover });
+  const errors = validateSetup(opts.players, { rolesLater: discover, wolves: opts.wolves });
   if (errors.length) throw new Error(errors.join(' '));
   const players: Player[] = opts.players.map((p, i) =>
     discover
@@ -100,7 +122,10 @@ export function createGame(opts: CreateGameOptions): GameState {
     id: opts.id ?? `g-${seed.toString(36)}`,
     startedAt: opts.now ?? new Date(0).toISOString(),
     endedAt: null,
-    settings: { silenceMode: opts.silenceMode ?? 'dispari' },
+    settings: {
+      silenceMode: opts.silenceMode ?? 'dispari',
+      ...(opts.wolves != null ? { wolves: opts.wolves } : {}),
+    },
     players,
     ...(discover ? { discovering: true } : {}),
     rngSeed: nextSeed,

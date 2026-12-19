@@ -1019,6 +1019,44 @@ h3 {
   text-transform: uppercase;
 }
 
+.wolf-pick {
+  margin-top: 6px;
+  border-color: color-mix(in srgb, #ff8c7a 45%, var(--border));
+}
+.wolf-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wolf-pick-row > svg {
+  flex: none;
+  border-radius: 26px 26px 8px 8px;
+}
+.wolf-pick-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wolf-pick-text strong {
+  font-family: var(--font-title);
+  font-size: 1.15rem;
+}
+.wolf-pick .stepper {
+  gap: 8px;
+}
+.wolf-num {
+  min-width: 1.4em;
+  text-align: center;
+  font-family: var(--font-title);
+  font-size: 1.8rem !important;
+  color: #ff8c7a;
+  animation: badge-pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.deal-count {
+  animation: badge-pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
 /* ---------------- Assegnazione dei ruoli ---------------- */
 
 .assign-screen {
