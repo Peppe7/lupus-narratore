@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Role, SetupPlayer } from '../../logic';
 import { MAX_PLAYERS, MIN_PLAYERS, ROLES, ROLE_ORDER, countRoles, suggestedComposition, validateSetup } from '../../logic';
 import { RoleIcon } from '../art/icons';
+import { RoleScene } from '../art/RoleCard';
 
 interface Props {
   roster: string[];
@@ -122,53 +123,117 @@ function AssignRoles({
   const want = suggestedComposition(n);
   const have = countRoles(draft.map((p) => p.role));
   const errors = useMemo(() => validateSetup(draft), [draft]);
+  const firstMissing = (h: Record<Role, number>) => ROLE_ORDER.find((r) => h[r] < want[r]) ?? null;
+  const [active, setActive] = useState<Role | null>(() => firstMissing(have) ?? 'lupo');
+  const assigned = draft.filter((p) => p.role).length;
 
-  const setRole = (i: number, role: Role) => {
+  const tap = (i: number) => {
+    if (!active) return;
     const next = draft.slice();
-    next[i] = { ...next[i], role: next[i].role === role ? null : role };
+    const was = next[i].role;
+    next[i] = { ...next[i], role: was === active ? null : active };
     onDraftChange(next);
+    // Ruolo completo: passa da solo al prossimo che manca.
+    const h = countRoles(next.map((p) => p.role));
+    if (was !== active && h[active] >= want[active]) {
+      const nextRole = firstMissing(h);
+      if (nextRole) setActive(nextRole);
+    }
   };
 
   const fillCitizens = () => onDraftChange(draft.map((p) => (p.role ? p : { ...p, role: 'cittadino' })));
+  const clearAll = () => {
+    onDraftChange(draft.map((p) => ({ ...p, role: null })));
+    setActive('lupo');
+  };
 
   return (
-    <div className="screen">
-      <h1 className="title">Chi ha quale carta?</h1>
-      <p className="muted">Assegna a ogni nome il ruolo della carta ricevuta. Composizione per {n} giocatori:</p>
-      <div className="compo">
-        {ROLE_ORDER.map((r) => (
-          <span key={r} className={`compo-item${have[r] === want[r] ? ' ok' : have[r] > want[r] ? ' over' : ''}`}>
-            <RoleIcon role={r} size={18} /> {ROLES[r].cardShort} · {have[r]}/{want[r]}
-          </span>
-        ))}
+    <div className="screen assign-screen">
+      <h1 className="title">Chi è chi?</h1>
+      <p className="muted">
+        Scegli un ruolo, poi tocca chi l’ha ricevuto. Quando un ruolo è completo si passa da soli al successivo.
+      </p>
+
+      <div className="role-palette" role="radiogroup" aria-label="Ruolo da assegnare">
+        {ROLE_ORDER.map((r) => {
+          const state = have[r] === want[r] ? 'ok' : have[r] > want[r] ? 'over' : 'todo';
+          return (
+            <button
+              key={r}
+              role="radio"
+              aria-checked={active === r}
+              aria-label={`${ROLES[r].name}: ${have[r]} su ${want[r]}`}
+              className={`rp-tile role-${r} ${state}${active === r ? ' active' : ''}`}
+              onClick={() => setActive(r)}
+            >
+              <span className="rp-art">
+                <RoleScene role={r} width={50} />
+              </span>
+              <span className="rp-name">{ROLES[r].name}</span>
+              <span className="rp-count">
+                {state === 'ok' ? '✓ ' : ''}
+                {have[r]}/{want[r]}
+              </span>
+            </button>
+          );
+        })}
       </div>
-      <ul className="assign">
+
+      {active && (
+        <p className={`assign-hint role-${active}`} key={active}>
+          <RoleIcon role={active} size={20} />
+          <span>
+            {want[active] - have[active] > 0 ? (
+              <>
+                Tocca {want[active] - have[active] > 1 ? `i ${want[active] - have[active]} giocatori` : 'il giocatore'} con il
+                ruolo <strong>{ROLES[active].name}</strong>
+              </>
+            ) : (
+              <>
+                <strong>{ROLES[active].name}</strong>: completo. Tocca un nome per toglierlo.
+              </>
+            )}
+          </span>
+        </p>
+      )}
+
+      <div className="assign-progress" aria-label={`${assigned} giocatori su ${n} con un ruolo`}>
+        <span style={{ width: `${(assigned / n) * 100}%` }} />
+      </div>
+
+      <ul className="assign-grid">
         {draft.map((p, i) => (
           <li key={p.name}>
-            <span className="assign-name">{p.name}</span>
-            <span className="seg" role="group" aria-label={`Ruolo di ${p.name}`}>
-              {ROLE_ORDER.map((r) => (
-                <button
-                  key={r}
-                  className={`seg-btn role-${r}${p.role === r ? ' sel' : ''}`}
-                  aria-pressed={p.role === r}
-                  aria-label={ROLES[r].name}
-                  onClick={() => setRole(i, r)}
-                >
-                  <RoleIcon role={r} size={20} />
-                  <small>{ROLES[r].cardShort}</small>
-                </button>
-              ))}
-            </span>
+            <button
+              className={`pcard${p.role ? ` has role-${p.role}` : ''}`}
+              aria-label={`${p.name}: ${p.role ? ROLES[p.role].name : 'nessun ruolo'}`}
+              onClick={() => tap(i)}
+            >
+              <span className="pcard-badge" key={p.role ?? 'none'}>
+                {p.role ? <RoleIcon role={p.role} size={26} /> : '?'}
+              </span>
+              <span className="pcard-text">
+                <span className="pcard-name">{p.name}</span>
+                <span className="pcard-role">{p.role ? ROLES[p.role].name : 'da assegnare'}</span>
+              </span>
+            </button>
           </li>
         ))}
       </ul>
-      {draft.some((p) => !p.role) && (
-        <button className="btn ghost wide" onClick={fillCitizens}>
-          Tutti i non assegnati sono cittadini
-        </button>
-      )}
-      {errors.length > 0 && (
+
+      <div className="row">
+        {draft.some((p) => !p.role) && (
+          <button className="btn ghost" onClick={fillCitizens}>
+            Gli altri sono cittadini
+          </button>
+        )}
+        {assigned > 0 && (
+          <button className="btn ghost small" onClick={clearAll}>
+            Ricomincia
+          </button>
+        )}
+      </div>
+      {errors.length > 0 && assigned === n && (
         <ul className="errors" role="alert">
           {errors.map((e) => (
             <li key={e}>{e}</li>
@@ -180,7 +245,7 @@ function AssignRoles({
           ← Nomi
         </button>
         <button className="btn primary" disabled={errors.length > 0} onClick={() => onStart(draft)}>
-          Inizia la partita
+          {errors.length === 0 ? 'Inizia la partita' : n > assigned ? `Mancano ${n - assigned}` : 'Controlla i ruoli'}
         </button>
       </div>
     </div>

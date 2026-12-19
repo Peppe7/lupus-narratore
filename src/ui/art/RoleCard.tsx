@@ -1,19 +1,19 @@
 import { useId, type ReactNode } from 'react';
 import type { Role } from '../../logic';
 import { ROLES } from '../../logic';
+import { RoleIcon } from './icons';
 
 interface Look {
   band: string;
   sky: [string, string];
-  card: string;
 }
 
 const LOOK: Record<Role, Look> = {
-  lupo: { band: '#9b1c1c', sky: ['#1b2a5e', '#070d26'], card: 'ASSO' },
-  veggente: { band: '#3d3596', sky: ['#3a2c7a', '#120c33'], card: '8 · FANTE' },
-  lupetto: { band: '#b06a12', sky: ['#f0a85a', '#7a3d22'], card: '9 · CAVALLO' },
-  tenente: { band: '#1f6b4f', sky: ['#5f9e86', '#173b30'], card: '10 · RE' },
-  cittadino: { band: '#7a4e2a', sky: ['#f6c98a', '#b8673f'], card: 'DAL 2 AL 7' },
+  lupo: { band: '#9b1c1c', sky: ['#1b2a5e', '#070d26'] },
+  veggente: { band: '#3d3596', sky: ['#3a2c7a', '#120c33'] },
+  lupetto: { band: '#b06a12', sky: ['#f0a85a', '#7a3d22'] },
+  tenente: { band: '#1f6b4f', sky: ['#5f9e86', '#173b30'] },
+  cittadino: { band: '#7a4e2a', sky: ['#f6c98a', '#b8673f'] },
 };
 
 /* Illustrazioni nel riquadro 100×112. Tutte originali, disegnate in SVG. */
@@ -176,7 +176,7 @@ const ART: Record<Role, (p: { uid: string }) => ReactNode> = {
 
 /**
  * Carta del ruolo: nome in alto, il personaggio disegnato al centro
- * e in basso la carta napoletana corrispondente, per riconoscerla al tavolo.
+ * e in basso il simbolo del ruolo con la squadra.
  */
 export function RoleCard({ role, width = 120 }: { role: Role; width?: number }) {
   const uid = useId().replace(/:/g, '');
@@ -189,7 +189,7 @@ export function RoleCard({ role, width = 120 }: { role: Role; width?: number }) 
       height={(width * 190) / 120}
       viewBox="0 0 120 190"
       role="img"
-      aria-label={`Carta ${info.name} (${info.card})`}
+      aria-label={`Ruolo: ${info.name}`}
       className="rolecard"
     >
       <defs>
@@ -234,10 +234,12 @@ export function RoleCard({ role, width = 120 }: { role: Role; width?: number }) 
         </g>
       </g>
       <rect x="10" y="30" width="100" height="112" rx="6" fill="none" stroke="#3b2a1a" strokeWidth="1.5" />
-      {/* carta napoletana e squadra */}
-      <text x="60" y="160" textAnchor="middle" fontFamily="Cinzel, serif" fontWeight="700" fontSize="11" fill="#3b2a1a">
-        {look.card}
-      </text>
+      {/* simbolo del ruolo e squadra */}
+      <line x1="22" y1="157" x2="46" y2="157" stroke={look.band} strokeWidth="1" opacity=".6" />
+      <line x1="74" y1="157" x2="98" y2="157" stroke={look.band} strokeWidth="1" opacity=".6" />
+      <g style={{ color: look.band, ['--icon-cut' as string]: '#f6e9c8' }}>
+        <RoleIcon role={role} size={22} x={49} y={146} />
+      </g>
       <text x="60" y="176" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8.5" fill={look.band}>
         {role === 'lupetto' ? 'villaggio, poi forse lupo' : info.team === 'lupi' ? 'squadra dei lupi' : 'squadra del villaggio'}
       </text>

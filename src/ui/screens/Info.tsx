@@ -18,7 +18,7 @@ export function RolesScreen() {
               <div>
                 <h2>{info.name}</h2>
                 <p className="muted">
-                  Carta: <strong>{info.card}</strong> · Squadra: {info.team === 'lupi' ? 'lupi' : 'villaggio'}
+                  Squadra: <strong>{info.team === 'lupi' ? 'lupi' : 'villaggio'}</strong>
                 </p>
                 <p>{info.power}</p>
               </div>
@@ -55,15 +55,15 @@ export function RulesScreen() {
       <p>
         In un villaggio medievale si nascondono alcuni lupi travestiti da cittadini. Di notte sbranano qualcuno, di
         giorno il villaggio discute e vota per eliminare chi ritiene un lupo. Il narratore non gioca: conduce la
-        partita, chiama i ruoli e custodisce i segreti. Le carte sono napoletane e vengono distribuite a mano; il
-        narratore annota nell’app chi ha ricevuto quale carta.
+        partita, chiama i ruoli e custodisce i segreti. I ruoli vengono distribuiti in segreto e il narratore annota
+        nell’app chi ha ricevuto quale ruolo.
       </p>
 
-      <h2>I giocatori e le carte</h2>
+      <h2>I giocatori e i ruoli</h2>
       <p>
-        Si gioca da 10 a 15 persone, narratore escluso. Fino a 13 giocatori ci sono {c10.lupo} lupi (gli assi), un
-        veggente (l’8), un lupetto (il 9), un tenente (il 10) e tutti gli altri sono cittadini semplici, con le carte
-        dal 2 al 7. Con 14 o 15 giocatori i lupi diventano {c14.lupo}. L’app controlla che la composizione sia esatta
+        Si gioca da 10 a 15 persone, narratore escluso. Fino a 13 giocatori ci sono {c10.lupo} lupi, un veggente, un
+        lupetto, un tenente e tutti gli altri sono cittadini semplici. Con 14 o 15 giocatori i lupi diventano{' '}
+        {c14.lupo}. L’app controlla che la composizione sia esatta
         prima di cominciare.
       </p>
 

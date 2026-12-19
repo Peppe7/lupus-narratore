@@ -95,7 +95,7 @@ export function RoleIcon({ role, ...p }: P & { role: Role }) {
   }
 }
 
-/** Moneta in stile "denari": rosetta a otto petali. */
+/** Moneta con rosetta a otto petali. */
 export function CoinIcon(p: P) {
   const petals = Array.from({ length: 8 }, (_, i) => i * 45);
   return (

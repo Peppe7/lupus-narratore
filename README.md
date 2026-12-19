@@ -1,8 +1,8 @@
 # Lupus · Narratore
 
-Progressive Web App per iPhone che assiste il **narratore** di una variante di lupi e villaggio giocata con le
-carte napoletane. La usa solo il narratore, su un unico telefono, durante la partita dal vivo: le carte si
-distribuiscono a mano e nell’app si annota chi ha quale ruolo.
+Progressive Web App per iPhone che assiste il **narratore** di una variante di lupi e villaggio.
+La usa solo il narratore, su un unico telefono, durante la partita dal vivo: i ruoli si distribuiscono
+in segreto e nell’app si annota chi ha quale ruolo.
 
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.

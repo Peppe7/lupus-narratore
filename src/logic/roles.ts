@@ -4,8 +4,6 @@ export interface RoleInfo {
   role: Role;
   name: string;
   plural: string;
-  card: string;
-  cardShort: string;
   team: Team;
   power: string;
   limits: string[];
@@ -19,8 +17,6 @@ export const ROLES: Record<Role, RoleInfo> = {
     role: 'lupo',
     name: 'Lupo',
     plural: 'Lupi',
-    card: 'Asso',
-    cardShort: 'A',
     team: 'lupi',
     power:
       'Ogni notte i lupi si svegliano insieme e scelgono una vittima da sbranare, oppure incrociano le braccia.',
@@ -39,8 +35,6 @@ export const ROLES: Record<Role, RoleInfo> = {
     role: 'veggente',
     name: 'Veggente',
     plural: 'Veggenti',
-    card: 'Otto (Fante)',
-    cardShort: '8',
     team: 'villaggio',
     power: 'Ogni notte indica un giocatore e il narratore risponde SÌ (lupo) o NO.',
     limits: [
@@ -56,8 +50,6 @@ export const ROLES: Record<Role, RoleInfo> = {
     role: 'lupetto',
     name: 'Lupetto',
     plural: 'Lupetti',
-    card: 'Nove (Cavallo)',
-    cardShort: '9',
     team: 'villaggio',
     power:
       'Gioca con il villaggio finché i lupi non lo attaccano: allora non muore e diventa un lupo a tutti gli effetti.',
@@ -75,8 +67,6 @@ export const ROLES: Record<Role, RoleInfo> = {
     role: 'tenente',
     name: 'Tenente',
     plural: 'Tenenti',
-    card: 'Dieci (Re)',
-    cardShort: '10',
     team: 'villaggio',
     power: 'Ogni notte protegge un giocatore dall’attacco dei lupi.',
     limits: ['Può proteggere anche se stesso.', 'Mai la stessa persona per due notti di fila.'],
@@ -86,8 +76,6 @@ export const ROLES: Record<Role, RoleInfo> = {
     role: 'cittadino',
     name: 'Cittadino',
     plural: 'Cittadini',
-    card: 'Dal 2 al 7',
-    cardShort: '2–7',
     team: 'villaggio',
     power:
       'Ogni notte indica un sospettato. Se il più indicato dai cittadini è un lupo, il villaggio guadagna una moneta.',

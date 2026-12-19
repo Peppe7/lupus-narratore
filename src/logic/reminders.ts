@@ -54,7 +54,7 @@ export function reminders(state: GameState): string[] {
         if (state.coinsHeld) push('Monete rimandate: restano 2, stanotte non se ne aggiungono.');
         break;
       case 'sospetti': {
-        push('Chiama tutti i vivi, ma per le monete contano solo i cittadini semplici (carte 2–7).');
+        push('Chiama tutti i vivi, ma per le monete contano solo i cittadini semplici.');
         const citt = state.draft.aliveAtStart.filter((id) => state.players.find((p) => p.id === id)?.role === 'cittadino');
         push(`Cittadini semplici vivi che contano: ${citt.length}.`);
         if (state.coins >= 2) push('Monete già al massimo (2): un lupo fiutato non ne aggiunge.');
