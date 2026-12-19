@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameRecord } from '../../logic';
 import { POWER_LABELS, ROLES, computeStats, parseBackup, type PowerKey } from '../../logic';
+import { ScrollIcon } from '../art/icons';
 import { clearRecords, deleteRecord, listRecords, putRecords } from '../storage';
+import { StorySheet } from './Story';
 
 export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2' | 'ogni') => void }) {
   const [records, setRecords] = useState<GameRecord[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [story, setStory] = useState<GameRecord | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reload = () =>
@@ -199,16 +202,21 @@ export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2
                     ))}
                   </ul>
                 </details>
-                <button
-                  className="btn ghost small danger"
-                  onClick={async () => {
-                    if (!confirm('Eliminare questa partita dallo storico?')) return;
-                    await deleteRecord(r.id);
-                    await reload();
-                  }}
-                >
-                  Elimina
-                </button>
+                <div className="row">
+                  <button className="btn small" onClick={() => setStory(r)}>
+                    <ScrollIcon size={18} /> Racconto
+                  </button>
+                  <button
+                    className="btn ghost small danger"
+                    onClick={async () => {
+                      if (!confirm('Eliminare questa partita dallo storico?')) return;
+                      await deleteRecord(r.id);
+                      await reload();
+                    }}
+                  >
+                    Elimina
+                  </button>
+                </div>
               </div>
             )}
           </li>
@@ -226,6 +234,7 @@ export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2
           Cancella tutto lo storico
         </button>
       )}
+      {story && <StorySheet record={story} onClose={() => setStory(null)} />}
     </div>
   );
 }

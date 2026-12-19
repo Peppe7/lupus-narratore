@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SilenceMode } from '../../logic';
 import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
 import type { Settings } from '../storage';
+import { ringBell } from '../timer';
 import { viewportInfo } from '../viewport';
 
 interface Props {
@@ -84,6 +85,42 @@ export function SettingsScreen({
         {currentGameMode && currentGameMode !== settings.silenceMode && (
           <p className="hint">La partita in corso mantiene la regola con cui è iniziata; la nuova vale dalla prossima.</p>
         )}
+      </section>
+
+      <section className="card-panel">
+        <h2>Narrazione</h2>
+        <label className="switch">
+          <input type="checkbox" checked={settings.flavor} onChange={(e) => onChange({ ...settings, flavor: e.target.checked })} />
+          <span>Frasi a sorpresa: varianti divertenti per la notte, il mattino, il voto e la vittoria</span>
+        </label>
+        <p className="hint">Le frasi delle monete («Il villaggio ha fiutato qualcosa», ecc.) restano sempre le stesse: sono un segnale di gioco.</p>
+        <div className="stepper-row">
+          <span>Timer della discussione</span>
+          <div className="stepper" role="group" aria-label="Durata del timer in minuti">
+            <button
+              className="btn small"
+              aria-label="Un minuto in meno"
+              disabled={settings.timerMinutes <= 1}
+              onClick={() => onChange({ ...settings, timerMinutes: settings.timerMinutes - 1 })}
+            >
+              −
+            </button>
+            <span>
+              <strong>{settings.timerMinutes}</strong> min
+            </span>
+            <button
+              className="btn small"
+              aria-label="Un minuto in più"
+              disabled={settings.timerMinutes >= 20}
+              onClick={() => onChange({ ...settings, timerMinutes: settings.timerMinutes + 1 })}
+            >
+              +
+            </button>
+          </div>
+        </div>
+        <button className="btn ghost small" onClick={() => ringBell(1)}>
+          Prova la campana
+        </button>
       </section>
 
       <section className="card-panel">
@@ -217,6 +254,9 @@ function VersionInfo() {
           <br />
           Schermo {v.screenH} · pagina {v.innerH} · visibile {v.visualH} · {v.standalone ? 'app Home' : 'browser'}
           {v.gap > 0 ? ` · fascia ${v.gap}` : ''}
+          <br />
+          Documento {v.docH} · lvh {v.lvh}
+          {v.fixed ? ' · correzione attiva' : ''}
         </>
       )}
     </p>

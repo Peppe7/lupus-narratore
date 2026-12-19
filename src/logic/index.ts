@@ -7,3 +7,5 @@ export * from './reducer';
 export * from './history';
 export * from './reminders';
 export * from './stats';
+export * from './flavor';
+export * from './story';

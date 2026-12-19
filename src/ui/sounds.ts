@@ -1,11 +1,11 @@
 /**
- * Audio dell'app: versi reali (registrazioni CC0) e musica notturna in loop (brani CC0).
+ * Audio dell'app: versi reali e campana (registrazioni libere) e musica notturna in loop (brani CC0).
  * Tutto passa dalla Web Audio API: i file sono precaricati dal service worker e funzionano offline.
  */
 
 const BASE = `${import.meta.env.BASE_URL}sounds/`;
 
-export type SoundName = 'gufo' | 'ululato' | 'gallo';
+export type SoundName = 'gufo' | 'ululato' | 'gallo' | 'campana';
 export type MusicTrack = 'inquietante' | 'orrore' | 'insistente';
 
 export const MUSIC_TRACKS: Record<MusicTrack, { label: string; file: string }> = {
@@ -19,6 +19,7 @@ export const AUDIO_CREDITS: { what: string; author: string; source: string }[] =
   { what: 'Gufo', author: 'Anthousai', source: 'freesound.org/s/398734 (CC0)' },
   { what: 'Gallo', author: 'poorenglishjuggler', source: 'freesound.org/s/269496 (CC0)' },
   { what: 'Grilli', author: 'GB01', source: 'freesound.org/s/530477 (CC0)' },
+  { what: 'Campana del timer (Church Bell)', author: 'Ulrich Metzner', source: 'opengameart.org/content/church-bell (CC BY-SA 3.0)' },
   { what: 'Musica «Inquietante» (Creepy Ambient Loop)', author: 'epb9000', source: 'opengameart.org (CC0)' },
   { what: 'Musica «Orrore nel buio» (Ambient Horror Track 01)', author: 'Cleyton Kauffman', source: 'opengameart.org (CC0)' },
   { what: 'Musica «Tensione» (Insistent)', author: 'yd', source: 'opengameart.org (CC0)' },

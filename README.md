@@ -91,7 +91,7 @@ Il base path di Vite è `/lupus-narratore/`; il workflow lo imposta dal nome del
 Illustrazioni e icone sono originali (SVG disegnati a mano). I font Cinzel e Inter sono inclusi nel progetto
 (pacchetti `@fontsource`, licenza SIL OFL).
 
-### Audio (tutto CC0, dominio pubblico)
+### Audio
 
 | File | Contenuto | Autore | Fonte |
 | --- | --- | --- | --- |
@@ -102,6 +102,9 @@ Illustrazioni e icone sono originali (SVG disegnati a mano). I font Cinzel e Int
 | `public/sounds/notte-inquietante.m4a` | «Creepy Ambient Loop» | epb9000 | opengameart.org/content/creepy-ambient-loop |
 | `public/sounds/notte-orrore.m4a` | «Ambient Horror Track 01» | Cleyton Kauffman | opengameart.org/content/ambient-horror-track-01 |
 | `public/sounds/notte-insistente.m4a` | «Insistent: background loop» | yd | opengameart.org/content/insistent-background-loop |
+| `public/sounds/campana.m4a` | «Church Bell» (rintocco del timer) | Ulrich Metzner (tagliato da qubodup) | opengameart.org/content/church-bell |
 
+Tutti i file sono CC0 (dominio pubblico) tranne `campana.m4a`, distribuito con licenza
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (© 2008-2010 Ulrich Metzner).
 I versi provengono dalla raccolta CC0 del pacchetto [AntumMT/mod-sounds](https://github.com/AntumMT/mod-sounds).
 Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità con iPhone.

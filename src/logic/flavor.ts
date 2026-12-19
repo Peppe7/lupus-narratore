@@ -1,0 +1,142 @@
+import { morningLines } from './reminders';
+import { nameOf } from './rules';
+import type { GameState } from './types';
+
+/**
+ * Frasi a sorpresa: varianti delle frasi da leggere ad alta voce.
+ * La scelta è deterministica (dipende da partita, notte e tipo di frase), così la stessa
+ * schermata mostra sempre la stessa frase anche dopo un riavvio o un "Annulla".
+ * Le frasi-segnale delle monete ("Il villaggio ha fiutato qualcosa", ecc.) non cambiano mai:
+ * fanno parte delle regole.
+ */
+
+/** Hash FNV-1a a 32 bit. */
+export function hashString(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+export function pick<T>(seed: string, list: readonly T[]): T {
+  return list[hashString(seed) % list.length];
+}
+
+const VILLAGES = [
+  'Borgo Malaluna',
+  'San Lupino',
+  'Castelbuio',
+  'Montezanna',
+  'Borgo Ululone',
+  'Poggio Nero',
+  'Fosso dei Corvi',
+  'Borgo Lanterna',
+  'Castel Mezzanotte',
+  'San Fiutino',
+] as const;
+
+/** Il nome del villaggio di questa partita. */
+export function villageName(gameId: string): string {
+  return pick(`borgo|${gameId}`, VILLAGES);
+}
+
+function fill(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
+}
+
+const NIGHT_INTRO = [
+  'Buonanotte villaggio. Chiudete gli occhi e tamburellate piano.',
+  'Cala la notte su {borgo}. Chiudete gli occhi e tamburellate piano.',
+  'Le candele si spengono una dopo l’altra… Occhi chiusi, e tamburellate piano.',
+  'Il gufo ha cantato: tutti a nanna. Chiudete gli occhi e tamburellate piano.',
+  'La luna è alta e qualcuno ha fame. Chiudete gli occhi e tamburellate piano.',
+  'Sbarrate le porte e chiudete gli occhi. Tamburellate piano: il bosco ascolta.',
+  'Buonanotte {borgo}. Sogni d’oro… se ci riuscite. Occhi chiusi e tamburellate piano.',
+];
+
+const MORNING_DEATH = [
+  'Buongiorno villaggio. Stanotte ci ha lasciato {x}.',
+  'Il gallo canta, ma qualcuno non si sveglierà: stanotte ci ha lasciato {x}.',
+  'Buongiorno {borgo}. C’è una sedia vuota al tavolo: è quella di {x}.',
+  'Il sole sorge su {borgo}, ma non per tutti. Stanotte ci ha lasciato {x}.',
+  'Brutte notizie dal bosco: stanotte i lupi hanno fatto visita a {x}, che ci ha lasciato.',
+  'Buongiorno villaggio… o quasi. Stanotte ci ha lasciato {x}. Un attimo di silenzio.',
+  'Stamattina il posto di {x} a colazione resta vuoto: stanotte ci ha lasciato.',
+];
+
+const MORNING_NONE = [
+  'Buongiorno villaggio. Stanotte non ci ha lasciato nessuno.',
+  'Buongiorno {borgo}! Contatevi pure: stanotte non ci ha lasciato nessuno.',
+  'Il gallo canta e rispondono tutti all’appello: stanotte non ci ha lasciato nessuno.',
+  'Notte tranquilla… o forse no? Comunque stanotte non ci ha lasciato nessuno.',
+  'Tutti vivi, tutti qui, tutti sospettosi. Stanotte non ci ha lasciato nessuno.',
+  'Nessuna sedia vuota stamattina: stanotte non ci ha lasciato nessuno.',
+];
+
+const ELIMINATED = [
+  'Il villaggio ha eliminato {x}.',
+  'Il popolo ha parlato: il villaggio ha eliminato {x}.',
+  'Forconi alzati e torce accese: il villaggio ha eliminato {x}.',
+  'La sentenza è senza appello: il villaggio ha eliminato {x}.',
+  '{x}, è stato un piacere. Il villaggio ti ha eliminato.',
+  'Il villaggio ha deciso: fuori {x}. Che sia la scelta giusta?',
+];
+
+const NOBODY = [
+  'Oggi non esce nessuno.',
+  'Oggi il villaggio perdona tutti… per ora. Non esce nessuno.',
+  'Nessuno lascia {borgo} oggi. Chissà se i lupi ringraziano.',
+];
+
+const NOBODY_TIE = [
+  'Parità anche al ballottaggio: oggi non esce nessuno.',
+  'Il villaggio non si mette d’accordo: parità anche al ballottaggio, oggi non esce nessuno.',
+  'Due fazioni, nessun vincitore: parità anche al ballottaggio, oggi non esce nessuno.',
+];
+
+const WIN_WOLVES = [
+  'Il branco ha preso il villaggio. Le case restano buie.',
+  'Ululati di festa: {borgo} adesso è una tana di lupi.',
+  'I lupi si leccano i baffi: di {borgo} restano solo le ossa.',
+];
+
+const WIN_VILLAGE = [
+  'Il sole sorge su un villaggio finalmente tranquillo.',
+  'L’ultimo lupo è caduto: stanotte a {borgo} si dorme sereni.',
+  'Festa in piazza! A {borgo} i lupi sono solo un brutto ricordo.',
+];
+
+function choose(state: GameState, key: string, list: readonly string[], on: boolean, vars: Record<string, string> = {}): string {
+  const template = on ? pick(`${key}|${state.id}|${state.night}`, list) : list[0];
+  return fill(template, { borgo: villageName(state.id), ...vars });
+}
+
+export function nightIntroLine(state: GameState, on: boolean): string {
+  return choose(state, 'notte', NIGHT_INTRO, on);
+}
+
+/** Prima frase del mattino (chi è morto); le frasi delle monete restano quelle di morningLines. */
+export function morningOpening(state: GameState, on: boolean): string {
+  const dead = state.morning?.dead;
+  return dead
+    ? choose(state, 'morto', MORNING_DEATH, on, { x: nameOf(state, dead) })
+    : choose(state, 'nessuno', MORNING_NONE, on);
+}
+
+/** Testo del mattino con la prima frase a sorpresa e le frasi delle monete invariate. */
+export function morningLinesFlavored(state: GameState, on: boolean): string[] {
+  const lines = morningLines(state);
+  return lines.length ? [morningOpening(state, on), ...lines.slice(1)] : lines;
+}
+
+export function dayOutcomeLine(state: GameState, on: boolean): string {
+  const day = state.day;
+  if (day?.eliminated) return choose(state, 'eliminato', ELIMINATED, on, { x: nameOf(state, day.eliminated) });
+  return day?.finalTie ? choose(state, 'parita', NOBODY_TIE, on) : choose(state, 'salvi', NOBODY, on);
+}
+
+export function victoryLine(state: GameState, on: boolean): string {
+  return choose(state, 'vittoria', state.winner === 'lupi' ? WIN_WOLVES : WIN_VILLAGE, on);
+}

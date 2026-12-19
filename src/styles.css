@@ -92,6 +92,18 @@ body,
   overscroll-behavior: none;
 }
 
+/*
+ * iOS 26, app aggiunta alla Home con barra di stato trasparente: l'area della pagina viene
+ * accorciata dell'altezza della barra di stato finché il documento non è alto almeno quanto
+ * lo schermo, e sotto resta una fascia vuota. Un documento alto quanto lo schermo riceve
+ * l'area intera; il limite a 100lvh evita che la pagina possa scorrere.
+ */
+html.standalone {
+  height: auto;
+  min-height: 100%;
+  min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
+}
+
 body {
   font-family: var(--font-text);
   font-size: 17px;
@@ -1892,6 +1904,233 @@ h3 {
 }
 .tap-card p {
   margin: 0;
+}
+
+/* ---------------- Timer della discussione ---------------- */
+
+.dtimer {
+  margin: 12px 0;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.dtimer-face {
+  position: relative;
+  width: 170px;
+  height: 170px;
+  margin: 0 auto 10px;
+}
+.dtimer-face svg {
+  width: 100%;
+  height: 100%;
+}
+.dt-track,
+.dt-fill {
+  fill: none;
+  stroke-width: 8;
+}
+.dt-track {
+  stroke: var(--border);
+}
+.dt-fill {
+  stroke: var(--primary);
+  stroke-linecap: round;
+  transition:
+    stroke-dashoffset 0.3s linear,
+    stroke 0.4s ease;
+}
+.dtimer.last .dt-fill {
+  stroke: var(--danger);
+}
+.dtimer-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.dt-time,
+.dt-done {
+  font-family: var(--font-title);
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.dt-sub {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dtimer.last .dt-time {
+  color: var(--danger);
+  animation: dt-beat 1s ease-in-out infinite;
+}
+.dtimer.done .dtimer-face {
+  animation: dt-ring 0.6s ease-in-out 4;
+}
+.dt-done {
+  color: var(--danger);
+}
+@keyframes dt-beat {
+  50% {
+    transform: scale(1.06);
+  }
+}
+@keyframes dt-ring {
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+.dtimer-controls .btn.wide {
+  margin-bottom: 0;
+}
+.dtimer-row {
+  justify-content: center;
+  margin-bottom: 0;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+.stepper .btn {
+  min-width: 44px;
+  font-size: 1.3rem;
+}
+.stepper strong {
+  font-family: var(--font-title);
+  font-size: 1.4rem;
+}
+.stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+
+/* ---------------- Racconto della partita ---------------- */
+
+.story-btn {
+  margin-top: 14px;
+}
+.story-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 12px) 10px calc(var(--safe-bottom) + 10px);
+  background: rgba(3, 5, 14, 0.72);
+  animation: fade-in 0.3s ease both;
+}
+.story {
+  width: 100%;
+  max-width: 560px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  color: #2b1a0e;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.5), transparent 60%),
+    linear-gradient(180deg, #f6e7c4, #ead3a2);
+  border: 1px solid #b98d4f;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  animation: story-up 0.45s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  --icon-cut: #f3e2bc;
+}
+@keyframes story-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+.story-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 8px;
+  color: #7a3b16;
+  border-bottom: 1px solid rgba(122, 59, 22, 0.25);
+}
+.story-head h2 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 1.3rem;
+}
+.story-body {
+  overflow-y: auto;
+  padding: 8px 18px 12px;
+  -webkit-overflow-scrolling: touch;
+}
+.story-body > * {
+  animation: stage-in 0.5s ease both;
+}
+.story-intro,
+.story-end {
+  font-family: var(--font-title);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+.story-end {
+  font-weight: 700;
+  color: #7a3b16;
+}
+.story-ch h3,
+.story-cast h3 {
+  margin: 14px 0 4px;
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.story-ch.ch-night h3 {
+  color: #24306b;
+}
+.story-ch.ch-day h3 {
+  color: #9a4a1c;
+}
+.story-ch p {
+  margin: 4px 0;
+  line-height: 1.45;
+}
+.story-cast ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.story-note {
+  margin: 0 18px;
+  font-size: 0.9rem;
+  color: #2f7a45;
+}
+.story-actions {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px 14px;
+  border-top: 1px solid rgba(122, 59, 22, 0.25);
+}
+.story-actions .btn {
+  flex: 1;
+}
+.story-actions .btn.ghost {
+  color: #2b1a0e;
+  border-color: rgba(122, 59, 22, 0.4);
+}
+.story-actions .btn.primary {
+  background: #9a4a1c;
+  color: #fff8ec;
 }
 
 /* ---------------- Accessibilità ---------------- */

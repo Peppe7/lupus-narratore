@@ -15,6 +15,10 @@ export interface Settings {
   musicTrack: MusicTrack;
   musicVolume: number;
   wakeLock: boolean;
+  /** Varianti divertenti delle frasi da leggere. */
+  flavor: boolean;
+  /** Durata del timer della discussione, in minuti. */
+  timerMinutes: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -24,6 +28,8 @@ export const DEFAULT_SETTINGS: Settings = {
   musicTrack: 'inquietante',
   musicVolume: 0.7,
   wakeLock: true,
+  flavor: true,
+  timerMinutes: 3,
 };
 
 function readJSON<T>(key: string): T | null {

@@ -10,6 +10,7 @@ import {
   falseTrailAvailability,
   falseTrailTargetError,
   lupettoSignal,
+  nightIntroLine,
   nameOf,
   protectTargetError,
   reminders,
@@ -35,7 +36,7 @@ import {
 import { RoleScene } from '../art/RoleCard';
 import { SleepingVillage } from '../art/Scene';
 import { Blocked, PlayerGrid, Remind, useBlocked } from '../components';
-import { ActionBar, NextButton, Say, Todo, type Dispatch } from './shared';
+import { ActionBar, NextButton, Say, Todo, usePrefs, type Dispatch } from './shared';
 
 const STEPS: { step: NightStep; label: string; icon: ReactNode }[] = [
   { step: 'intro', label: 'Si dorme', icon: <MoonIcon size={18} /> },
@@ -144,9 +145,10 @@ interface StepProps {
 /* ---------------- 1. Il villaggio si addormenta ---------------- */
 
 function Intro({ g, dispatch }: StepProps) {
+  const { flavor } = usePrefs();
   return (
     <Stage g={g} accent="villaggio" art={<SleepingVillage width={92} />} who="Scende la notte">
-      <Say>Buonanotte villaggio. Chiudete gli occhi e tamburellate piano.</Say>
+      <Say>{nightIntroLine(g, flavor)}</Say>
       <Todo>Aspetta che tutti abbiano gli occhi chiusi e tamburellino sul tavolo, poi vai avanti.</Todo>
       <Remind items={reminders(g)} />
       <ActionBar>

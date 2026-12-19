@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import type { GameAction, GameState } from '../../logic';
 import { validateAction } from '../../logic';
 
@@ -36,3 +36,14 @@ export function Todo({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/** Preferenze che servono dentro la partita. */
+export interface Prefs {
+  flavor: boolean;
+  timerMinutes: number;
+  setTimerMinutes: (n: number) => void;
+}
+
+export const PrefsContext = createContext<Prefs>({ flavor: true, timerMinutes: 3, setTimerMinutes: () => {} });
+
+export const usePrefs = () => useContext(PrefsContext);

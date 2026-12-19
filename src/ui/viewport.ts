@@ -1,8 +1,8 @@
 /**
  * Diagnostica dell'area visibile (mostrata in fondo alle Opzioni).
  * Su alcuni iPhone con iOS 26 l'app aggiunta alla Home riceve un'area più corta dello schermo.
- * Allungare la cornice non funziona (iOS non disegna oltre), quindi l'app resta nell'area
- * assegnata e il fondo sotto il menu ha lo stesso colore del menu.
+ * Allungare la cornice non funziona (iOS non disegna oltre): la correzione è in CSS
+ * (html.standalone), qui si misura soltanto.
  */
 
 export interface ViewportInfo {
@@ -12,6 +12,8 @@ export interface ViewportInfo {
   visualH: number;
   gap: number;
   fixed: boolean;
+  docH: number;
+  lvh: number;
 }
 
 let last: ViewportInfo | null = null;
@@ -23,6 +25,15 @@ function isStandalone(): boolean {
   );
 }
 
+function measureLvh(): number {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none';
+  document.body.appendChild(probe);
+  const h = probe.getBoundingClientRect().height;
+  probe.remove();
+  return Math.round(h);
+}
+
 function apply() {
   const portrait = window.innerHeight >= window.innerWidth;
   const screenH = portrait
@@ -31,7 +42,8 @@ function apply() {
   const innerH = window.innerHeight;
   const gap = screenH - innerH;
   const standalone = isStandalone();
-  const fixed = false;
+  if (standalone) document.documentElement.classList.add('standalone');
+  const fixed = document.documentElement.classList.contains('standalone');
   last = {
     standalone,
     screenH,
@@ -39,6 +51,8 @@ function apply() {
     visualH: Math.round(window.visualViewport?.height ?? innerH),
     gap,
     fixed,
+    docH: Math.round(document.documentElement.getBoundingClientRect().height),
+    lvh: document.body ? measureLvh() : 0,
   };
 }
 

@@ -12,6 +12,7 @@ import { HistoryScreen } from './ui/screens/History';
 import { RolesScreen, RulesScreen, SummaryScreen } from './ui/screens/Info';
 import { SettingsScreen } from './ui/screens/Settings';
 import { Setup } from './ui/screens/Setup';
+import { PrefsContext } from './ui/screens/shared';
 import {
   deleteRecord,
   loadGame,
@@ -205,13 +206,21 @@ export default function App() {
     default:
       screen =
         history && inGame ? (
-          <Game
-            history={history}
-            dispatch={dispatch}
-            sounds={settings.sounds}
-            onHome={() => setInGame(false)}
-            onNewGame={startNew}
-          />
+          <PrefsContext.Provider
+            value={{
+              flavor: settings.flavor,
+              timerMinutes: settings.timerMinutes,
+              setTimerMinutes: (n) => setSettings((s) => ({ ...s, timerMinutes: n })),
+            }}
+          >
+            <Game
+              history={history}
+              dispatch={dispatch}
+              sounds={settings.sounds}
+              onHome={() => setInGame(false)}
+              onNewGame={startNew}
+            />
+          </PrefsContext.Provider>
         ) : (
           <Home
             canResume={active}

@@ -13,6 +13,11 @@
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Lupus · Narratore</title>
+    <script>
+      // App aggiunta alla Home: va segnata prima del primo disegno (vedi html.standalone in styles.css).
+      if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches)
+        document.documentElement.classList.add('standalone');
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -5,19 +5,24 @@ import {
   alivePlayers,
   canUndo,
   dayCandidates,
-  morningLines,
+  dayOutcomeLine,
+  morningLinesFlavored,
+  toRecord,
+  victoryLine,
   nameOf,
   needsCoinDecision,
   reminders,
   tallyDayVotes,
   topOf,
 } from '../../logic';
-import { CoinIcon, SilenceIcon, UndoIcon } from '../art/icons';
+import { CoinIcon, ScrollIcon, SilenceIcon, UndoIcon } from '../art/icons';
 import { HowlingWolf, Village } from '../art/Scene';
 import { Blocked, Phrase, PlayerGrid, Remind, useBlocked } from '../components';
 import { playSound } from '../sounds';
 import { Night } from './Night';
-import { ActionBar, NextButton, type Dispatch } from './shared';
+import { ActionBar, NextButton, usePrefs, type Dispatch } from './shared';
+import { StorySheet } from './Story';
+import { DiscussionTimer } from './Timer';
 
 
 interface Props {
@@ -71,7 +76,8 @@ function useAmbientSounds(history: GameHistory, enabled: boolean) {
 
 function Morning({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
   const m = g.morning!;
-  const lines = morningLines(g);
+  const { flavor } = usePrefs();
+  const lines = morningLinesFlavored(g, flavor);
   const needCoins = needsCoinDecision(g);
   return (
     <>
@@ -200,6 +206,7 @@ function SecretNight({ g }: { g: GameState }) {
 function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
   const day = g.day!;
   const rem = reminders(g);
+  const { flavor } = usePrefs();
   if (day.step === 'discussione') {
     return (
       <>
@@ -207,6 +214,7 @@ function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
           step={`Giorno ${g.night} · Discussione`}
           say="Il villaggio discute: chi sono i lupi? Poi si vota."
         />
+        <DiscussionTimer timerKey={`${g.id}-${g.night}`} />
         <Remind items={rem} />
         <ActionBar>
           <NextButton g={g} dispatch={dispatch} label="Passa alla votazione" />
@@ -219,13 +227,7 @@ function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
     <>
       <Phrase
         step={`Giorno ${g.night} · Esito`}
-        say={
-          day.eliminated
-            ? `Il villaggio ha eliminato ${nameOf(g, day.eliminated)}.`
-            : day.finalTie
-              ? 'Parità anche al ballottaggio: oggi non esce nessuno.'
-              : 'Oggi non esce nessuno.'
-        }
+        say={dayOutcomeLine(g, flavor)}
       />
       {day.lastTally && <TallyView g={g} tally={day.lastTally} />}
       <Remind items={['Zittito e doppio voto si azzerano con la nuova notte.']} />
@@ -374,23 +376,26 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
 function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; onNewGame: () => void }) {
   const wolves = g.winner === 'lupi';
   const day = g.day;
+  const { flavor } = usePrefs();
+  const [story, setStory] = useState(false);
+  const record = useMemo(() => toRecord(g, g.endedAt ?? new Date().toISOString()), [g]);
   return (
     <>
       {day?.eliminated ? (
-        <Phrase step="Leggi ad alta voce" say={`Il villaggio ha eliminato ${nameOf(g, day.eliminated)}.`} />
+        <Phrase step="Leggi ad alta voce" say={dayOutcomeLine(g, flavor)} />
       ) : g.morning ? (
-        <Phrase step="Leggi ad alta voce" say={<MultiLine lines={morningLines(g)} />} />
+        <Phrase step="Leggi ad alta voce" say={<MultiLine lines={morningLinesFlavored(g, flavor)} />} />
       ) : null}
       <section className={`victory ${wolves ? 'v-wolves' : 'v-village'}`}>
         {wolves ? <HowlingWolf className="v-art" /> : <Village className="v-art" />}
         <h1>{wolves ? 'Vincono i lupi' : 'Vince il villaggio'}</h1>
-        <p>
-          {wolves
-            ? 'Il branco ha preso il villaggio. Le case restano buie.'
-            : 'Il sole sorge su un villaggio finalmente tranquillo.'}
-        </p>
+        <p>{victoryLine(g, flavor)}</p>
         <p className="muted">Notti giocate: {g.night}. La partita è stata salvata nello storico.</p>
+        <button className="btn wide story-btn" onClick={() => setStory(true)}>
+          <ScrollIcon size={22} /> Racconto della partita
+        </button>
       </section>
+      {story && <StorySheet record={record} onClose={() => setStory(false)} />}
       <RoleList g={g} />
       <ActionBar>
         <button className="btn ghost" onClick={onHome}>

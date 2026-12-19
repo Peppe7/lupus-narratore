@@ -71,10 +71,27 @@ export interface DayState {
   finalTie: boolean;
 }
 
+/** Evento strutturato per il racconto della partita (i nomi, non gli id: così vale anche nello storico). */
+export type StoryEvent =
+  | { k: 'braccia' }
+  | { k: 'ucciso'; who: string }
+  | { k: 'salvato'; who: string; by: 'tenente' | 'scudo' }
+  | { k: 'trasformato'; who: string }
+  | { k: 'zittito'; who: string }
+  | { k: 'traccia'; who: string }
+  | { k: 'visione'; seen: { who: string; yes: boolean }[] }
+  | { k: 'fiutato'; who: string }
+  | { k: 'diviso' }
+  | { k: 'monete'; power: 'doppioVoto' | 'scudo' | 'rimanda'; who?: string }
+  | { k: 'eliminato'; who: string }
+  | { k: 'salvi'; tie: boolean }
+  | { k: 'vittoria'; team: Team };
+
 export interface LogEntry {
   n: number;
   phase: 'notte' | 'mattina' | 'giorno';
   text: string;
+  ev?: StoryEvent;
 }
 
 export interface PowerCounts {

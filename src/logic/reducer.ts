@@ -30,6 +30,8 @@ import type {
   LogEntry,
   MorningState,
   NightStep,
+  StoryEvent,
+  Team,
   VictimFate,
 } from './types';
 
@@ -171,9 +173,9 @@ function validateNext(state: GameState): string | null {
   return 'Azione non disponibile.';
 }
 
-function addLog(state: GameState, phase: LogEntry['phase'], text: string): GameState {
+function addLog(state: GameState, phase: LogEntry['phase'], text: string, ev?: StoryEvent): GameState {
   const n = state.night;
-  return { ...state, log: [...state.log, { n, phase, text }] };
+  return { ...state, log: [...state.log, ev ? { n, phase, text, ev } : { n, phase, text }] };
 }
 
 function setStep(state: GameState, step: NightStep): GameState {
@@ -219,8 +221,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           ? 'I lupi incrociano le braccia.'
           : `I lupi scelgono ${nameOf(s, action.choice.target)}.`,
       );
-      if (silence) s = addLog(s, 'notte', `I lupi zittiscono ${nameOf(s, silence)}.`);
-      if (falseTrail) s = addLog(s, 'notte', `Falsa traccia su ${nameOf(s, falseTrail)}.`);
+      if (silence) s = addLog(s, 'notte', `I lupi zittiscono ${nameOf(s, silence)}.`, { k: 'zittito', who: nameOf(s, silence) });
+      if (falseTrail)
+        s = addLog(s, 'notte', `Falsa traccia su ${nameOf(s, falseTrail)}.`, { k: 'traccia', who: nameOf(s, falseTrail) });
       return setStep(s, 'tenente');
     }
 
@@ -249,7 +252,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         };
       }
       const txt = action.targets.map((id) => `${nameOf(s, id)}: ${results[id] ? 'SÌ' : 'NO'}`).join('; ');
-      return addLog(s, 'notte', `${double ? 'Doppia visione' : 'Il veggente interroga'} — ${txt}.`);
+      return addLog(s, 'notte', `${double ? 'Doppia visione' : 'Il veggente interroga'} — ${txt}.`, {
+        k: 'visione',
+        seen: action.targets.map((id) => ({ who: nameOf(s, id), yes: results[id] })),
+      });
     }
 
     case 'COINS': {
@@ -262,7 +268,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           coinsHeld: true,
           powers: { ...state.powers, rimanda: state.powers.rimanda + 1 },
         };
-        return addLog(s, 'mattina', 'Parità sul potere: le 2 monete sono rimandate a domani.');
+        return addLog(s, 'mattina', 'Parità sul potere: le 2 monete sono rimandate a domani.', { k: 'monete', power: 'rimanda' });
       }
       const base: GameState = { ...state, morning, coins: 0, coinsHeld: false };
       if (d.kind === 'doppioVoto') {
@@ -270,12 +276,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           { ...base, doubleVote: d.target, powers: { ...base.powers, doppioVoto: base.powers.doppioVoto + 1 } },
           'mattina',
           `Monete spese: doppio voto a ${nameOf(state, d.target)}.`,
+          { k: 'monete', power: 'doppioVoto', who: nameOf(state, d.target) },
         );
       }
       return addLog(
         { ...base, shield: d.target, powers: { ...base.powers, scudo: base.powers.scudo + 1 } },
         'mattina',
         `Monete spese: scudo a ${nameOf(state, d.target)} per la prossima notte.`,
+        { k: 'monete', power: 'scudo', who: nameOf(state, d.target) },
       );
     }
 
@@ -297,7 +305,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         s = addLog(s, 'giorno', `Parità tra ${top.map((id) => nameOf(s, id)).join(', ')}: si rivota.`);
         return { ...s, day: { ...day, round: 2, candidates: top, lastTally: tally } };
       }
-      s = addLog(s, 'giorno', top.length > 1 ? 'Parità anche al ballottaggio: non esce nessuno.' : 'Nessuno è eliminato.');
+      s = addLog(s, 'giorno', top.length > 1 ? 'Parità anche al ballottaggio: non esce nessuno.' : 'Nessuno è eliminato.', {
+        k: 'salvi',
+        tie: top.length > 1,
+      });
       return {
         ...s,
         day: { ...day, step: 'esito', lastTally: tally, eliminated: null, finalTie: top.length > 1 },
@@ -306,7 +317,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'DAY_ELIMINATE':
       if (action.target === null) {
-        const s = addLog(state, 'giorno', 'Nessuno è eliminato.');
+        const s = addLog(state, 'giorno', 'Nessuno è eliminato.', { k: 'salvi', tie: false });
         return { ...s, day: { ...s.day!, step: 'esito', eliminated: null, lastTally: null } };
       }
       return eliminate(state, action.target, null);
@@ -318,15 +329,18 @@ function eliminate(state: GameState, id: string, tally: Record<string, number> |
     p.id === id ? { ...p, alive: false, death: { phase: 'giorno' as const, n: state.night } } : p,
   );
   let s: GameState = { ...state, players };
-  s = addLog(s, 'giorno', `Il villaggio elimina ${nameOf(s, id)}.`);
+  s = addLog(s, 'giorno', `Il villaggio elimina ${nameOf(s, id)}.`, { k: 'eliminato', who: nameOf(s, id) });
   s = { ...s, day: { ...s.day!, step: 'esito', eliminated: id, lastTally: tally, finalTie: false } };
   const winner = checkWinner(s);
   if (winner) return endGame(s, winner);
   return s;
 }
 
-function endGame(state: GameState, winner: GameState['winner']): GameState {
-  const s = addLog(state, state.phase === 'giorno' ? 'giorno' : 'mattina', `Vincono ${winner === 'lupi' ? 'i lupi' : 'il villaggio'}.`);
+function endGame(state: GameState, winner: Team): GameState {
+  const s = addLog(state, state.phase === 'giorno' ? 'giorno' : 'mattina', `Vincono ${winner === 'lupi' ? 'i lupi' : 'il villaggio'}.`, {
+    k: 'vittoria',
+    team: winner,
+  });
   return { ...s, winner, phase: 'fine' };
 }
 
@@ -400,7 +414,7 @@ export function resolveNight(state: GameState): GameState {
       powers: { ...s.powers, braccia: s.powers.braccia + 1 },
     };
     outcome = 'sparite';
-    s = addLog(s, 'notte', 'Braccia incrociate: nessuna vittima, le monete spariscono.');
+    s = addLog(s, 'notte', 'Braccia incrociate: nessuna vittima, le monete spariscono.', { k: 'braccia' });
   } else {
     // 2. Vittima.
     if (d.wolves?.kind === 'uccidi') {
@@ -417,28 +431,38 @@ export function resolveNight(state: GameState): GameState {
           ...s,
           players: s.players.map((p) => (p.id === target.id ? { ...p, alive: false, death: { phase: 'notte', n } } : p)),
         };
-        s = addLog(s, 'notte', `${target.name} viene sbranato.`);
+        s = addLog(s, 'notte', `${target.name} viene sbranato.`, { k: 'ucciso', who: target.name });
       } else if (fate === 'trasformato') {
         s = { ...s, lupettoTransformedNight: n };
-        s = addLog(s, 'notte', `${target.name}, il lupetto, è attaccato e diventa lupo.`);
+        s = addLog(s, 'notte', `${target.name}, il lupetto, è attaccato e diventa lupo.`, { k: 'trasformato', who: target.name });
       } else {
         if (fate === 'protetto') s = { ...s, powers: { ...s.powers, protezioniRiuscite: s.powers.protezioniRiuscite + 1 } };
-        s = addLog(s, 'notte', `${target.name} è attaccato ma si salva (${fate === 'protetto' ? 'protetto dal tenente' : 'scudo'}).`);
+        s = addLog(s, 'notte', `${target.name} è attaccato ma si salva (${fate === 'protetto' ? 'protetto dal tenente' : 'scudo'}).`, {
+          k: 'salvato',
+          who: target.name,
+          by: fate === 'protetto' ? 'tenente' : 'scudo',
+        });
       }
     }
     // 3. Monete.
     const top = topOf(tally);
     if (top.length > 1) {
       outcome = 'diviso';
-      s = addLog(s, 'notte', 'Sospetti in parità: il villaggio è diviso.');
+      s = addLog(s, 'notte', 'Sospetti in parità: il villaggio è diviso.', { k: 'diviso' });
     } else if (top.length === 1 && isWolf(state, playerById(state, top[0]))) {
       outcome = 'fiutato';
       if (s.coins >= MAX_COINS) {
         capped = true;
-        s = addLog(s, 'notte', `I cittadini fiutano ${nameOf(s, top[0])}, ma le monete sono già al massimo.`);
+        s = addLog(s, 'notte', `I cittadini fiutano ${nameOf(s, top[0])}, ma le monete sono già al massimo.`, {
+          k: 'fiutato',
+          who: nameOf(s, top[0]),
+        });
       } else {
         s = { ...s, coins: s.coins + 1 };
-        s = addLog(s, 'notte', `I cittadini fiutano ${nameOf(s, top[0])}: +1 moneta (${s.coins}).`);
+        s = addLog(s, 'notte', `I cittadini fiutano ${nameOf(s, top[0])}: +1 moneta (${s.coins}).`, {
+          k: 'fiutato',
+          who: nameOf(s, top[0]),
+        });
       }
     }
   }
