@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
-import type { Role, SetupPlayer } from '../../logic';
+import type { CSSProperties } from 'react';
+import type { ExtraRole, Role, SetupPlayer } from '../../logic';
 import {
+  EXTRA_ROLES,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
@@ -19,14 +21,39 @@ interface Props {
   onRosterChange: (r: string[]) => void;
   draft: SetupPlayer[];
   onDraftChange: (d: SetupPlayer[]) => void;
-  onStart: (players: SetupPlayer[], discover: boolean, wolves: number) => void;
+  onStart: (players: SetupPlayer[], discover: boolean, wolves: number, extras: ExtraRole[]) => void;
   onCancel: () => void;
   /** Lupi scelti l'ultima volta (null = quelli suggeriti). */
   wolvesPref: number | null;
   onWolvesPrefChange: (w: number | null) => void;
+  /** Ruoli facoltativi scelti l'ultima volta. */
+  extras: ExtraRole[];
+  onExtrasChange: (e: ExtraRole[]) => void;
 }
 
-export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, onCancel, wolvesPref, onWolvesPrefChange }: Props) {
+/** Nome corto per le tessere piccole. */
+function shortName(r: Role, plural = false): string {
+  if (r === 'criceto') return plural ? 'Criceti' : 'Criceto';
+  return plural ? ROLES[r].plural : ROLES[r].name;
+}
+
+const EXTRA_TEXT: Record<ExtraRole, string> = {
+  gufo: 'Manda qualcuno al ballottaggio',
+  criceto: 'Gioca da solo, i lupi non lo uccidono',
+};
+
+export function Setup({
+  roster,
+  onRosterChange,
+  draft,
+  onDraftChange,
+  onStart,
+  onCancel,
+  wolvesPref,
+  onWolvesPrefChange,
+  extras,
+  onExtrasChange,
+}: Props) {
   const [stage, setStage] = useState<'nomi' | 'modo' | 'ruoli'>('nomi');
   const [newName, setNewName] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -118,11 +145,15 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
     );
   }
 
-  const suggested = suggestedComposition(n).lupo;
-  const wolves = Math.min(Math.max(wolvesPref ?? suggested, 1), maxWolves(n));
+  const maxW = maxWolves(n, extras);
+  const suggested = Math.min(suggestedComposition(n).lupo, maxW);
+  const wolves = Math.min(Math.max(wolvesPref ?? suggested, 1), maxW);
 
   if (stage === 'modo') {
-    const want = compositionFor(n, wolves);
+    const want = compositionFor(n, wolves, extras);
+    const shown = ROLE_ORDER.filter((r) => want[r] > 0);
+    const toggleExtra = (r: ExtraRole) =>
+      onExtrasChange(extras.includes(r) ? extras.filter((x) => x !== r) : EXTRA_ROLES.filter((x) => x === r || extras.includes(x)));
     const setWolves = (w: number) => onWolvesPrefChange(w === suggested ? null : w);
     return (
       <div className="screen">
@@ -133,7 +164,7 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
             <div className="wolf-pick-text">
               <strong>Quanti lupi?</strong>
               <span className="muted small">
-                Da 1 a {maxWolves(n)} con {n} giocatori · suggeriti {suggested}
+                Da 1 a {maxW} con {n} giocatori · suggeriti {suggested}
               </span>
             </div>
             <div className="stepper" role="group" aria-label="Numero di lupi">
@@ -146,7 +177,7 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
               <button
                 className="btn small"
                 aria-label="Un lupo in più"
-                disabled={wolves >= maxWolves(n)}
+                disabled={wolves >= maxW}
                 onClick={() => setWolves(wolves + 1)}
               >
                 +
@@ -154,12 +185,35 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
             </div>
           </div>
         </section>
+        <section className="extra-pick">
+          <h2>Ruoli in più</h2>
+          <div className="extra-grid">
+            {EXTRA_ROLES.map((r) => {
+              const on = extras.includes(r);
+              return (
+                <button
+                  key={r}
+                  className={`extra-card role-${r}${on ? ' on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => toggleExtra(r)}
+                >
+                  <RoleScene role={r} width={44} />
+                  <span>
+                    <strong>{ROLES[r].name}</strong>
+                    <span className="extra-state">{on ? '✓ In partita' : EXTRA_TEXT[r]}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="muted small">Ogni ruolo in più prende il posto di un cittadino. Le regole sono nella scheda Ruoli.</p>
+        </section>
         <p className="muted">Carte da distribuire ({n} giocatori):</p>
-        <ul className="deal-list">
-          {ROLE_ORDER.map((r, i) => (
+        <ul className="deal-list" style={{ '--cols': shown.length } as CSSProperties}>
+          {shown.map((r, i) => (
             <li key={r} className={`role-${r}`} style={{ animationDelay: `${i * 70}ms` }}>
               <RoleScene role={r} width={44} />
-              <span className="deal-name">{want[r] > 1 ? ROLES[r].plural : ROLES[r].name}</span>
+              <span className="deal-name">{shortName(r, want[r] > 1)}</span>
               <span className="deal-count" key={want[r]}>
                 ×{want[r]}
               </span>
@@ -174,6 +228,7 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
               draft.map((p) => ({ name: p.name, role: null })),
               true,
               wolves,
+              extras,
             )
           }
         >
@@ -203,9 +258,10 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
     <AssignRoles
       draft={draft}
       wolves={wolves}
+      extras={extras}
       onDraftChange={onDraftChange}
       onBack={() => setStage('modo')}
-      onStart={(p) => onStart(p, false, wolves)}
+      onStart={(p) => onStart(p, false, wolves, extras)}
     />
   );
 }
@@ -213,21 +269,24 @@ export function Setup({ roster, onRosterChange, draft, onDraftChange, onStart, o
 function AssignRoles({
   draft,
   wolves,
+  extras,
   onDraftChange,
   onBack,
   onStart,
 }: {
   draft: SetupPlayer[];
   wolves: number;
+  extras: ExtraRole[];
   onDraftChange: (d: SetupPlayer[]) => void;
   onBack: () => void;
   onStart: (p: SetupPlayer[]) => void;
 }) {
   const n = draft.length;
-  const want = compositionFor(n, wolves);
+  const want = compositionFor(n, wolves, extras);
   const have = countRoles(draft.map((p) => p.role));
-  const errors = useMemo(() => validateSetup(draft, { wolves }), [draft, wolves]);
+  const errors = useMemo(() => validateSetup(draft, { wolves, extras }), [draft, wolves, extras]);
   const firstMissing = (h: Record<Role, number>) => ROLE_ORDER.find((r) => h[r] < want[r]) ?? null;
+  const palette = ROLE_ORDER.filter((r) => want[r] > 0 || have[r] > 0);
   const [active, setActive] = useState<Role | null>(() => firstMissing(have) ?? 'lupo');
   const assigned = draft.filter((p) => p.role).length;
 
@@ -258,8 +317,13 @@ function AssignRoles({
         Scegli un ruolo, poi tocca chi l’ha ricevuto. Quando un ruolo è completo si passa da soli al successivo.
       </p>
 
-      <div className="role-palette" role="radiogroup" aria-label="Ruolo da assegnare">
-        {ROLE_ORDER.map((r) => {
+      <div
+        className={`role-palette${palette.length > 5 ? ' many' : ''}`}
+        role="radiogroup"
+        aria-label="Ruolo da assegnare"
+        style={{ '--cols': palette.length } as CSSProperties}
+      >
+        {palette.map((r) => {
           const state = have[r] === want[r] ? 'ok' : have[r] > want[r] ? 'over' : 'todo';
           return (
             <button
@@ -273,7 +337,7 @@ function AssignRoles({
               <span className="rp-art">
                 <RoleScene role={r} width={50} />
               </span>
-              <span className="rp-name">{ROLES[r].name}</span>
+              <span className="rp-name">{shortName(r)}</span>
               <span className="rp-count">
                 {state === 'ok' ? '✓ ' : ''}
                 {have[r]}/{want[r]}

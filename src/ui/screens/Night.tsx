@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GameState, NightStep, Player, Role, SpecialRole, WolfChoice } from '../../logic';
 import {
   ROLES,
@@ -14,10 +14,13 @@ import {
   lupettoSignal,
   nightIntroLine,
   nameOf,
+  nightSteps,
+  owlTargetError,
   protectTargetError,
   reminders,
   roleAlive,
   roleCount,
+  rolesToIdentify,
   seerTargetError,
   silenceAvailability,
   silenceTargetError,
@@ -26,7 +29,9 @@ import {
 import {
   BracciaIcon,
   CittadinoIcon,
+  CricetoIcon,
   DoubleEyeIcon,
+  GufoIcon,
   LupettoIcon,
   MoonIcon,
   PawIcon,
@@ -48,17 +53,25 @@ const STEPS: { step: NightStep; label: string; icon: ReactNode }[] = [
   { step: 'tenente', label: 'Tenente', icon: <TenenteIcon size={18} /> },
   { step: 'lupetto', label: 'Lupetto', icon: <LupettoIcon size={18} /> },
   { step: 'veggente', label: 'Veggente', icon: <SeerIcon size={18} /> },
+  { step: 'gufo', label: 'Gufo', icon: <GufoIcon size={18} /> },
+  { step: 'criceto', label: 'Criceto', icon: <CricetoIcon size={18} /> },
   { step: 'giro', label: 'Giro', icon: <SilenceIcon size={18} /> },
 ];
 
 /* ---------------- Struttura comune di ogni passo ---------------- */
 
 /** Percorso della notte: dove siamo e cosa manca. */
-function NightPath({ step }: { step: NightStep }) {
-  const idx = STEPS.findIndex((s) => s.step === step);
+function NightPath({ g }: { g: GameState }) {
+  const active = nightSteps(g);
+  const steps = STEPS.filter((s) => active.includes(s.step));
+  const idx = steps.findIndex((s) => s.step === g.nightStep);
   return (
-    <ol className="nightpath" aria-label={`Passo ${idx + 1} di ${STEPS.length}`}>
-      {STEPS.map((s, i) => (
+    <ol
+      className={`nightpath${steps.length > 7 ? ' many' : ''}`}
+      style={{ '--n': steps.length } as CSSProperties}
+      aria-label={`Passo ${idx + 1} di ${steps.length}`}
+    >
+      {steps.map((s, i) => (
         <li key={s.step} className={i < idx ? 'done' : i === idx ? 'now' : ''} aria-current={i === idx ? 'step' : undefined}>
           <span className="np-dot">{s.icon}</span>
           <span className="np-label">{s.label}</span>
@@ -81,7 +94,7 @@ interface StageProps {
 function Stage({ g, accent, art, who, children, sub }: StageProps) {
   return (
     <div className={`stage accent-${accent}`}>
-      <NightPath step={g.nightStep} />
+      <NightPath g={g} />
       <div className="stage-body" key={sub ?? g.nightStep}>
         <div className="stage-head">
           <div className="stage-art">{art}</div>
@@ -137,6 +150,10 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       return <Lupetto g={g} dispatch={dispatch} />;
     case 'veggente':
       return <Seer g={g} dispatch={dispatch} />;
+    case 'gufo':
+      return <Owl g={g} dispatch={dispatch} />;
+    case 'criceto':
+      return <Hamster g={g} dispatch={dispatch} />;
     case 'giro':
       return <Round g={g} dispatch={dispatch} />;
   }
@@ -170,6 +187,8 @@ const WAKE: Record<SpecialRole, { who: string; say: string }> = {
   tenente: { who: 'Si sveglia il tenente', say: 'Buongiorno tenente, apri gli occhi.' },
   lupetto: { who: 'Si sveglia il lupetto', say: 'Buongiorno lupetto, apri gli occhi.' },
   veggente: { who: 'Si sveglia il veggente', say: 'Buongiorno veggente, apri gli occhi.' },
+  gufo: { who: 'Si sveglia il gufo', say: 'Buongiorno gufo, apri gli occhi.' },
+  criceto: { who: 'Si sveglia il criceto mannaro', say: 'Buongiorno criceto mannaro, apri gli occhi.' },
 };
 
 function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
@@ -200,7 +219,8 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
       <Say>{WAKE[role].say}</Say>
       <Todo>
         Guarda chi apre gli occhi e tocca {want > 1 ? `i ${want} nomi` : 'il suo nome'}.
-        {role === 'veggente' && ' Tutti quelli che restano saranno cittadini.'}
+        {rolesToIdentify(g).length === 1 && ' Tutti quelli che restano saranno cittadini.'}
+        {role === 'criceto' && ' Poi di’ «Buonanotte criceto mannaro.»'}
         <span className="count-chip yes">
           {sel.length}/{want} {want > 1 ? 'indicati' : 'indicato'}
         </span>
@@ -560,6 +580,9 @@ function Seer({ g, dispatch }: StepProps) {
             ))}
           </div>
           <Todo>Fai il segno al veggente: pollice in SU se è un lupo, in GIÙ se non lo è. Poi di’ «Buonanotte veggente.»</Todo>
+          {res.targets.some((id) => g.players.find((p) => p.id === id)?.role === 'criceto') && (
+            <p className="hint secret-note">Solo per te: era il criceto mannaro. Per il veggente è NO, ma a fine notte muore.</p>
+          )}
         </>
       ) : (
         <>
@@ -600,6 +623,64 @@ function Seer({ g, dispatch }: StepProps) {
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Fatto: avanti" />
         )}
+      </ActionBar>
+    </Stage>
+  );
+}
+
+/* ---------------- Gufo ---------------- */
+
+function Owl({ g, dispatch }: StepProps) {
+  const [blocked, setBlocked] = useBlocked();
+  const [target, setTarget] = useState<string | null>(null);
+  const alive = roleAlive(g, 'gufo');
+  return (
+    <Stage g={g} accent="gufo" art={<RoleScene role="gufo" width={92} dim={!alive} />} who="Si sveglia il gufo">
+      <Say>Buongiorno gufo, chi vuoi mandare al ballottaggio?</Say>
+      {alive ? (
+        <>
+          <Todo>
+            Il gufo indica una persona: domani andrà comunque al ballottaggio. Tocca il nome e conferma, oppure «Nessuno».
+          </Todo>
+          <PlayerGrid
+            g={g}
+            players={alivePlayers(g)}
+            selected={target ? [target] : []}
+            reason={(id) => owlTargetError(g, id)}
+            onBlocked={setBlocked}
+            onPick={setTarget}
+          />
+          <Blocked msg={blocked} />
+        </>
+      ) : (
+        <DeadCall role="gufo" closing="Buonanotte gufo." />
+      )}
+      <Remind items={reminders(g)} />
+      <ActionBar>
+        {alive ? (
+          <>
+            <button className="btn ghost" onClick={() => dispatch({ type: 'OWL', target: null })}>
+              Nessuno
+            </button>
+            <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'OWL', target })}>
+              {target ? `${nameOf(g, target)} · Buonanotte gufo` : 'Scegli un nome'}
+            </button>
+          </>
+        ) : (
+          <NextButton g={g} dispatch={dispatch} label="Avanti" />
+        )}
+      </ActionBar>
+    </Stage>
+  );
+}
+
+/** Criceto mannaro già riconosciuto: niente da fare, si passa oltre. */
+function Hamster({ g, dispatch }: StepProps) {
+  return (
+    <Stage g={g} accent="criceto" art={<RoleScene role="criceto" width={92} />} who="Il criceto mannaro">
+      <Todo>Il criceto mannaro non ha poteri di notte. Di’ «Buonanotte criceto mannaro.»</Todo>
+      <ActionBar>
+        <NextButton g={g} dispatch={dispatch} label="Avanti" />
       </ActionBar>
     </Stage>
   );

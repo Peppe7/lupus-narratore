@@ -16,6 +16,7 @@ import {
   topOf,
 } from '../../logic';
 import { CoinIcon, ScrollIcon, SilenceIcon, UndoIcon } from '../art/icons';
+import { RoleScene } from '../art/RoleCard';
 import { HowlingWolf, Village } from '../art/Scene';
 import { Blocked, Phrase, PlayerGrid, Remind, useBlocked } from '../components';
 import { playSound } from '../sounds';
@@ -179,6 +180,7 @@ function SecretNight({ g }: { g: GameState }) {
     protetto: 'salvato dal tenente',
     scudo: 'salvato dallo scudo',
     trasformato: 'era il lupetto: ora è lupo',
+    criceto: 'era il criceto mannaro: i lupi non possono ucciderlo',
   };
   const tally = Object.entries(m.suspicionTally).sort((a, b) => b[1] - a[1]);
   return (
@@ -189,6 +191,8 @@ function SecretNight({ g }: { g: GameState }) {
           Vittima dei lupi:{' '}
           {m.victim ? `${nameOf(g, m.victim.id)} — ${fate[m.victim.fate]}` : 'nessuna (braccia incrociate)'}
         </li>
+        {m.seerDead && <li>Criceto mannaro scoperto dal veggente: {nameOf(g, m.seerDead)} lascia il villaggio.</li>}
+        {m.owl && <li>Indicato dal gufo: {nameOf(g, m.owl)}</li>}
         <li>
           Sospetti dei cittadini: {tally.length ? tally.map(([id, v]) => `${nameOf(g, id)} ${v}`).join(', ') : 'nessuno'}
         </li>
@@ -265,6 +269,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
   const [elim, setElim] = useState<string | null | undefined>(undefined);
   const [blocked, setBlocked] = useBlocked();
   const title = day.round === 2 ? 'Ballottaggio' : 'Votazione';
+  const owl = day.round === 1 && g.owlToday && g.players.find((p) => p.id === g.owlToday)?.alive ? g.owlToday : null;
 
   const done = i >= voters.length;
   const tally = useMemo(() => tallyDayVotes(g, votes), [g, votes]);
@@ -283,7 +288,9 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
         say={
           day.round === 2
             ? `Si rivota solo tra ${cands.map((c) => c.name).join(' e ')}.`
-            : 'È il momento di votare. Ognuno indichi chi eliminare.'
+            : owl
+              ? `È il momento di votare. Ognuno indichi chi eliminare: il più votato andrà al ballottaggio con ${nameOf(g, owl)}, indicato dal gufo.`
+              : 'È il momento di votare. Ognuno indichi chi eliminare.'
         }
       />
       <div className="seg wide-seg" role="tablist">
@@ -300,7 +307,11 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
           <>
             <TallyView g={g} tally={tally} />
             <p className="progress">
-              {top.length === 1
+              {owl && top.length >= 1
+                ? top.length === 1 && top[0] === owl
+                  ? `Esce ${nameOf(g, owl)}: è il più votato ed era indicato dal gufo.`
+                  : `Al ballottaggio: ${[...top.filter((id) => id !== owl), owl].map((id) => nameOf(g, id)).join(', ')}.`
+                : top.length === 1
                 ? `Esce ${nameOf(g, top[0])}.`
                 : top.length > 1
                   ? day.round === 1
@@ -345,6 +356,9 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
         )
       ) : (
         <>
+          {owl && (
+            <p className="hint">Tocca il più votato: se non è {nameOf(g, owl)}, i due vanno al ballottaggio.</p>
+          )}
           <PlayerGrid
             g={g}
             players={cands}
@@ -361,7 +375,13 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
               disabled={elim === undefined}
               onClick={() => elim !== undefined && dispatch({ type: 'DAY_ELIMINATE', target: elim })}
             >
-              {elim ? `Elimina ${nameOf(g, elim)}` : elim === null ? 'Conferma: nessuno' : 'Scegli l’esito'}
+              {elim
+                ? owl && elim !== owl
+                  ? `Ballottaggio: ${nameOf(g, elim)} e ${nameOf(g, owl)}`
+                  : `Elimina ${nameOf(g, elim)}`
+                : elim === null
+                  ? 'Conferma: nessuno'
+                  : 'Scegli l’esito'}
             </button>
           </ActionBar>
         </>
@@ -375,6 +395,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
 
 function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; onNewGame: () => void }) {
   const wolves = g.winner === 'lupi';
+  const hamster = g.winner === 'criceto';
   const day = g.day;
   const { flavor } = usePrefs();
   const [story, setStory] = useState(false);
@@ -386,9 +407,17 @@ function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; o
       ) : g.morning ? (
         <Phrase step="Leggi ad alta voce" say={<MultiLine lines={morningLinesFlavored(g, flavor)} />} />
       ) : null}
-      <section className={`victory ${wolves ? 'v-wolves' : 'v-village'}`}>
-        {wolves ? <HowlingWolf className="v-art" /> : <Village className="v-art" />}
-        <h1>{wolves ? 'Vincono i lupi' : 'Vince il villaggio'}</h1>
+      <section className={`victory ${wolves ? 'v-wolves' : hamster ? 'v-hamster' : 'v-village'}`}>
+        {wolves ? (
+          <HowlingWolf className="v-art" />
+        ) : hamster ? (
+          <div className="v-art v-art-role">
+            <RoleScene role="criceto" width={150} />
+          </div>
+        ) : (
+          <Village className="v-art" />
+        )}
+        <h1>{wolves ? 'Vincono i lupi' : hamster ? 'Vince il criceto mannaro' : 'Vince il villaggio'}</h1>
         <p>{victoryLine(g, flavor)}</p>
         <p className="muted">Notti giocate: {g.night}. La partita è stata salvata nello storico.</p>
         <button className="btn wide story-btn" onClick={() => setStory(true)}>
@@ -429,8 +458,8 @@ export function RoleList({ g }: { g: GameState }) {
   );
 }
 
-const RANK = { lupo: 0, lupetto: 1, veggente: 2, tenente: 3, cittadino: 4 } as const;
+const RANK = { lupo: 0, lupetto: 1, veggente: 2, tenente: 3, gufo: 4, criceto: 5, cittadino: 6 } as const;
 function roleRank(p: Player) {
-  return p.hidden ? 5 : RANK[p.role];
+  return p.hidden ? 7 : RANK[p.role];
 }
 

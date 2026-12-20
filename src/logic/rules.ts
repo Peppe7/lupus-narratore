@@ -1,5 +1,5 @@
-import { compositionFor } from './setup';
-import type { GameState, NightStep, Player, Role, SpecialRole, Team } from './types';
+import { compositionFor, normalizeExtras } from './setup';
+import type { ExtraRole, GameState, NightStep, Player, Role, SpecialRole, Team } from './types';
 
 export function playerById(state: GameState, id: string | null | undefined): Player | undefined {
   if (!id) return undefined;
@@ -25,7 +25,18 @@ export function isWolf(state: GameState, p: Player | undefined): boolean {
 }
 
 export function teamOf(state: GameState, p: Player): Team {
-  return isWolf(state, p) ? 'lupi' : 'villaggio';
+  if (isWolf(state, p)) return 'lupi';
+  return p.role === 'criceto' ? 'criceto' : 'villaggio';
+}
+
+/** Ruoli facoltativi scelti per questa partita. */
+export function gameExtras(state: GameState): ExtraRole[] {
+  return normalizeExtras(state.settings.extras);
+}
+
+/** Il ruolo è in partita (anche se ancora coperto)? */
+export function roleInGame(state: GameState, role: Role): boolean {
+  return roleCount(state, role) > 0;
 }
 
 export function playersWithRole(state: GameState, role: Role): Player[] {
@@ -57,11 +68,17 @@ export function aliveCounts(state: GameState): { wolves: number; village: number
   return { wolves, village };
 }
 
+/**
+ * Chi vince adesso (null = si continua). Il criceto mannaro conta tra i non lupi;
+ * se è vivo quando la partita finisce, la vittoria è sua.
+ */
 export function checkWinner(state: GameState): Team | null {
   const { wolves, village } = aliveCounts(state);
-  if (wolves === 0) return 'villaggio';
-  if (wolves >= village) return 'lupi';
-  return null;
+  let team: Team | null = null;
+  if (wolves === 0) team = 'villaggio';
+  else if (wolves >= village) team = 'lupi';
+  if (team && roleAlive(state, 'criceto')) return 'criceto';
+  return team;
 }
 
 export interface Availability {
@@ -127,6 +144,14 @@ export function protectTargetError(state: GameState, id: string): string | null 
   if (!p) return 'Giocatore sconosciuto.';
   if (!p.alive) return `${p.name} è già morto.`;
   if (state.lastProtected === id) return `Il tenente non può proteggere ${p.name}: l’ha protetto la notte scorsa.`;
+  return null;
+}
+
+export function owlTargetError(state: GameState, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (!p.alive) return `${p.name} è già morto.`;
+  if (p.role === 'gufo') return 'Il gufo non può indicare se stesso.';
   return null;
 }
 
@@ -223,16 +248,44 @@ export const ROLE_STEP: Record<SpecialRole, NightStep> = {
   tenente: 'tenente',
   lupetto: 'lupetto',
   veggente: 'veggente',
+  gufo: 'gufo',
+  criceto: 'criceto',
 };
+
+/** Ordine dei passi della notte. */
+const STEP_ORDER: NightStep[] = ['intro', 'sospetti', 'lupi', 'tenente', 'lupetto', 'veggente', 'gufo', 'criceto', 'giro'];
+
+/**
+ * Passi di questa notte: il gufo solo se è in partita; il criceto mannaro non ha poteri
+ * e si sveglia solo nella prima notte a carte coperte, per farsi riconoscere.
+ */
+export function nightSteps(state: GameState): NightStep[] {
+  return STEP_ORDER.filter((s) => {
+    if (s === 'gufo') return roleInGame(state, 'gufo');
+    if (s === 'criceto') return roleInGame(state, 'criceto') && !!state.discovering;
+    return true;
+  });
+}
+
+/** Passo successivo della notte. */
+export function stepAfter(state: GameState, step: NightStep): NightStep {
+  const steps = nightSteps(state);
+  return steps[steps.indexOf(step) + 1] ?? 'giro';
+}
 
 /** Quanti giocatori hanno questo ruolo, secondo la composizione della partita. */
 export function roleCount(state: GameState, role: Role): number {
-  return compositionFor(state.players.length, state.settings.wolves)[role];
+  return compositionFor(state.players.length, state.settings.wolves, gameExtras(state))[role];
 }
 
 /** Il ruolo va ancora indicato (prima notte con le carte coperte)? */
 export function needsIdentify(state: GameState, role: SpecialRole): boolean {
-  return !!state.discovering && !state.players.some((p) => p.role === role && !p.hidden);
+  return !!state.discovering && roleInGame(state, role) && !state.players.some((p) => p.role === role && !p.hidden);
+}
+
+/** Ruoli ancora da indicare in questa prima notte. */
+export function rolesToIdentify(state: GameState): SpecialRole[] {
+  return (Object.keys(ROLE_STEP) as SpecialRole[]).filter((r) => needsIdentify(state, r));
 }
 
 /** Il ruolo del passo attuale, se va ancora indicato. */

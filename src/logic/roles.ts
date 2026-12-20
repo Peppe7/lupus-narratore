@@ -8,9 +8,11 @@ export interface RoleInfo {
   power: string;
   limits: string[];
   special: string[];
+  /** Ruolo facoltativo: si mette in partita solo se scelto. */
+  optional?: boolean;
 }
 
-export const ROLE_ORDER: Role[] = ['lupo', 'veggente', 'lupetto', 'tenente', 'cittadino'];
+export const ROLE_ORDER: Role[] = ['lupo', 'veggente', 'lupetto', 'tenente', 'gufo', 'criceto', 'cittadino'];
 
 export const ROLES: Record<Role, RoleInfo> = {
   lupo: {
@@ -71,6 +73,41 @@ export const ROLES: Record<Role, RoleInfo> = {
     power: 'Ogni notte protegge un giocatore dall’attacco dei lupi.',
     limits: ['Può proteggere anche se stesso.', 'Mai la stessa persona per due notti di fila.'],
     special: ['Se protegge il lupetto attaccato, il lupetto non si trasforma.'],
+  },
+  gufo: {
+    role: 'gufo',
+    name: 'Gufo',
+    plural: 'Gufi',
+    team: 'villaggio',
+    optional: true,
+    power: 'Ogni notte indica un giocatore: il giorno dopo quella persona va comunque al ballottaggio.',
+    limits: [
+      'Non può indicare se stesso; può anche non indicare nessuno.',
+      'Se l’indicato muore nella notte, l’effetto si perde.',
+    ],
+    special: [
+      'Al mattino il narratore annuncia chi ha indicato il gufo, senza dire chi è il gufo.',
+      'Dopo il primo voto vanno al ballottaggio il più votato e l’indicato dal gufo. Se il più votato è proprio lui, esce subito.',
+      'Il suo voto nei sospetti non conta per le monete.',
+    ],
+  },
+  criceto: {
+    role: 'criceto',
+    name: 'Criceto mannaro',
+    plural: 'Criceti mannari',
+    team: 'criceto',
+    optional: true,
+    power: 'Gioca da solo: se è ancora vivo quando la partita finisce, vince lui al posto di lupi o villaggio.',
+    limits: [
+      'I lupi non possono ucciderlo: se lo attaccano, quella notte non muore nessuno.',
+      'Se il veggente lo interroga, risulta NO ma muore a fine notte.',
+      'Al voto del giorno muore come tutti.',
+    ],
+    special: [
+      'Di notte non si sveglia; con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.',
+      'Per lupi e villaggio conta come un non lupo.',
+      'Il suo voto nei sospetti non conta per le monete.',
+    ],
   },
   cittadino: {
     role: 'cittadino',

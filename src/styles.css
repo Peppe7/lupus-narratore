@@ -944,8 +944,16 @@ h3 {
   margin: 8px 0 16px;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
   gap: 6px;
+}
+.deal-list li > svg,
+.rp-art > svg {
+  width: 100%;
+  height: auto;
+}
+.deal-list li > svg {
+  max-width: 44px;
 }
 .deal-list li {
   display: flex;
@@ -1064,6 +1072,8 @@ h3 {
   --r-veggente: #b9a4ff;
   --r-lupetto: #ffb36b;
   --r-tenente: #8fd3ff;
+  --r-gufo: #b5d98a;
+  --r-criceto: #ff9ccf;
   --r-cittadino: #e9c46a;
 }
 .assign-screen .role-lupo {
@@ -1081,6 +1091,12 @@ h3 {
 .assign-screen .role-cittadino {
   --rc: var(--r-cittadino);
 }
+.assign-screen .role-gufo {
+  --rc: var(--r-gufo);
+}
+.assign-screen .role-criceto {
+  --rc: var(--r-criceto);
+}
 
 .role-palette {
   /* -14px: si attacca al bordo superiore dell'area che scorre (che ha 14px di margine interno) */
@@ -1088,7 +1104,7 @@ h3 {
   top: -14px;
   z-index: 4;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
   gap: 6px;
   margin: 10px -4px 8px;
   padding: 10px 4px 8px;
@@ -1115,6 +1131,7 @@ h3 {
 }
 .rp-art {
   display: block;
+  width: min(50px, 100%);
   line-height: 0;
   border-radius: 24px 24px 8px 8px;
   overflow: hidden;
@@ -1370,6 +1387,20 @@ h3 {
 .v-village .village-windows {
   fill: #fff3c4;
 }
+.v-hamster {
+  background: radial-gradient(circle at 50% 35%, #ffd6ec 0 40px, transparent 170px), linear-gradient(180deg, #6b2d6e, #2a0f2e);
+  color: #fff0f8;
+  box-shadow: 0 0 60px rgba(255, 156, 207, 0.35);
+}
+.v-art-role {
+  display: flex;
+  justify-content: center;
+  animation: rise 1.6s ease-out;
+}
+.v-art-role svg {
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
 @keyframes rise {
   from {
     transform: translateY(40px);
@@ -1527,6 +1558,9 @@ h3 {
 }
 .game-row.w-village {
   border-left: 5px solid var(--primary);
+}
+.game-row.w-hamster {
+  border-left: 5px solid #ff9ccf;
 }
 .game-row-head {
   width: 100%;
@@ -1754,6 +1788,12 @@ h3 {
 .stage.accent-cittadino {
   --role: #e9c46a;
 }
+.stage.accent-gufo {
+  --role: #b5d98a;
+}
+.stage.accent-criceto {
+  --role: #ff9ccf;
+}
 .stage.accent-villaggio {
   --role: #cfd8f4;
 }
@@ -1768,7 +1808,7 @@ h3 {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr));
   position: relative;
 }
 .nightpath::before {
@@ -2437,4 +2477,94 @@ h3 {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------------- Ruoli facoltativi ---------------- */
+
+.extra-pick {
+  margin: 0 0 14px;
+}
+.extra-pick h2 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+.extra-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.extra-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  transition: border-color 0.2s, background 0.2s, transform 0.15s;
+}
+.extra-card:active {
+  transform: scale(0.97);
+}
+.extra-card .rolescene {
+  filter: grayscale(0.85) brightness(0.7);
+  transition: filter 0.3s;
+}
+.extra-card.on {
+  border-color: var(--xc);
+  background: color-mix(in srgb, var(--xc) 14%, transparent);
+}
+.extra-card.on .rolescene {
+  filter: none;
+}
+.extra-card.role-gufo {
+  --xc: #b5d98a;
+}
+.extra-card.role-criceto {
+  --xc: #ff9ccf;
+}
+.extra-card strong {
+  display: block;
+  font-size: 0.95rem;
+}
+.extra-card .extra-state {
+  font-size: 0.78rem;
+  opacity: 0.75;
+}
+.extra-card.on .extra-state {
+  color: var(--xc);
+  opacity: 1;
+}
+.nightpath.many::before {
+  top: 22px;
+}
+.nightpath.many .np-dot {
+  width: 28px;
+  height: 28px;
+}
+.nightpath.many .np-dot svg {
+  width: 15px;
+  height: 15px;
+}
+.nightpath.many li:not(.now) .np-label {
+  visibility: hidden;
+}
+.secret-note {
+  border-left: 3px solid #ff9ccf;
+  padding-left: 8px;
+}
+.role-palette.many {
+  gap: 4px;
+}
+.role-palette.many .rp-tile {
+  padding: 6px 0;
+}
+.role-palette.many .rp-name {
+  font-size: 0.58rem;
+  letter-spacing: 0;
+  text-overflow: clip;
 }

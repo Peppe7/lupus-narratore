@@ -1,4 +1,4 @@
-import { isWolf } from './rules';
+import { teamOf } from './rules';
 import type { GameRecord, GameState, PowerCounts, SilenceMode, Team } from './types';
 
 export function toRecord(state: GameState, endedAt: string): GameRecord {
@@ -10,7 +10,7 @@ export function toRecord(state: GameState, endedAt: string): GameRecord {
     players: state.players.map((p) => ({
       name: p.name,
       role: p.role,
-      team: isWolf(state, p) ? 'lupi' : 'villaggio',
+      team: teamOf(state, p),
       alive: p.alive,
     })),
     winner: state.winner,
@@ -100,7 +100,7 @@ export function balanceAdvice(games: number, wolfWins: number, villageWins: numb
 export function computeStats(records: GameRecord[]): Stats {
   const games = records.length;
   const wolfWins = records.filter((r) => r.winner === 'lupi').length;
-  const villageWins = games - wolfWins;
+  const villageWins = records.filter((r) => r.winner === 'villaggio').length;
   const byName = new Map<string, PlayerStats>();
   const powers = Object.fromEntries(POWER_KEYS.map((k) => [k, { games: 0, total: 0, pct: 0 }])) as Stats['powers'];
   let nights = 0;
@@ -113,7 +113,7 @@ export function computeStats(records: GameRecord[]): Stats {
       if (p.team === r.winner) {
         s.won++;
         if (p.team === 'lupi') s.wonAsWolf++;
-        else s.wonAsVillage++;
+        else if (p.team === 'villaggio') s.wonAsVillage++;
       }
       byName.set(key, s);
     }
@@ -145,13 +145,13 @@ export function parseBackup(json: unknown): GameRecord[] {
     const r = g as Partial<GameRecord>;
     if (
       typeof r?.id !== 'string' ||
-      (r.winner !== 'lupi' && r.winner !== 'villaggio') ||
+      !isTeam(r.winner) ||
       !Array.isArray(r.players) ||
       typeof r.nights !== 'number'
     )
       throw new Error(`Partita ${i + 1} non valida.`);
     for (const p of r.players) {
-      if (typeof p?.name !== 'string' || (p.team !== 'lupi' && p.team !== 'villaggio') || typeof p.role !== 'string')
+      if (typeof p?.name !== 'string' || !isTeam(p.team) || typeof p.role !== 'string')
         throw new Error(`Partita ${i + 1}: giocatore non valido.`);
     }
     return {
@@ -166,6 +166,10 @@ export function parseBackup(json: unknown): GameRecord[] {
       silenceMode: r.silenceMode ?? 'dispari',
     } as GameRecord;
   });
+}
+
+function isTeam(x: unknown): x is Team {
+  return x === 'lupi' || x === 'villaggio' || x === 'criceto';
 }
 
 export function emptyPowers(): PowerCounts {

@@ -80,6 +80,37 @@ export function CittadinoIcon(p: P) {
   );
 }
 
+/** Gufo frontale con i ciuffi: il gufo. */
+export function GufoIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path fill="currentColor" d="M14 10 L24 20 Q32 16 40 20 L50 10 L50 40 Q50 58 32 60 Q14 58 14 40 Z" />
+      <circle cx="24" cy="30" r="8" fill="var(--icon-cut, #0b1430)" />
+      <circle cx="40" cy="30" r="8" fill="var(--icon-cut, #0b1430)" />
+      <circle cx="24" cy="30" r="3.5" fill="currentColor" />
+      <circle cx="40" cy="30" r="3.5" fill="currentColor" />
+      <path d="M29 38 L35 38 L32 45 Z" fill="var(--icon-cut, #0b1430)" />
+      <path d="M22 50 L26 47 L30 50 M34 50 L38 47 L42 50" stroke="var(--icon-cut, #0b1430)" strokeWidth="2" fill="none" opacity=".6" />
+    </Svg>
+  );
+}
+
+/** Criceto tondo con le guance piene e i dentini aguzzi: il criceto mannaro. */
+export function CricetoIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <circle cx="17" cy="16" r="7" fill="currentColor" />
+      <circle cx="47" cy="16" r="7" fill="currentColor" />
+      <ellipse cx="32" cy="36" rx="24" ry="22" fill="currentColor" />
+      <circle cx="17" cy="16" r="3" fill="var(--icon-cut, #0b1430)" opacity=".45" />
+      <circle cx="47" cy="16" r="3" fill="var(--icon-cut, #0b1430)" opacity=".45" />
+      <path d="M19 30 L28 33 L20 35 Z M45 30 L36 33 L44 35 Z" fill="var(--icon-cut, #0b1430)" />
+      <ellipse cx="32" cy="41" rx="3" ry="2.2" fill="var(--icon-cut, #0b1430)" />
+      <path d="M26 46 L29 53 L31 47 Z M38 46 L35 53 L33 47 Z" fill="var(--icon-cut, #0b1430)" />
+    </Svg>
+  );
+}
+
 export function RoleIcon({ role, ...p }: P & { role: Role }) {
   switch (role) {
     case 'lupo':
@@ -90,6 +121,10 @@ export function RoleIcon({ role, ...p }: P & { role: Role }) {
       return <LupettoIcon {...p} />;
     case 'tenente':
       return <TenenteIcon {...p} />;
+    case 'gufo':
+      return <GufoIcon {...p} />;
+    case 'criceto':
+      return <CricetoIcon {...p} />;
     case 'cittadino':
       return <CittadinoIcon {...p} />;
   }

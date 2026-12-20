@@ -1,5 +1,8 @@
-export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'cittadino';
-export type Team = 'lupi' | 'villaggio';
+export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'gufo' | 'criceto' | 'cittadino';
+/** Ruoli facoltativi: il narratore sceglie se metterli in partita. */
+export type ExtraRole = 'gufo' | 'criceto';
+/** Il criceto mannaro gioca da solo. */
+export type Team = 'lupi' | 'villaggio' | 'criceto';
 export type SilenceMode = 'dispari' | 'ogni' | 'max2';
 
 export interface Player {
@@ -16,7 +19,7 @@ export interface Player {
 /** Ruoli che si svegliano di notte e si scoprono nella prima notte. */
 export type SpecialRole = Exclude<Role, 'cittadino'>;
 
-export type NightStep = 'intro' | 'sospetti' | 'lupi' | 'tenente' | 'lupetto' | 'veggente' | 'giro';
+export type NightStep = 'intro' | 'sospetti' | 'lupi' | 'tenente' | 'lupetto' | 'veggente' | 'gufo' | 'criceto' | 'giro';
 
 export type WolfChoice = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
 
@@ -37,11 +40,13 @@ export interface NightDraft {
   falseTrail: string | null;
   protect: string | null;
   seer: SeerResult | null;
+  /** Chi indica il gufo stanotte (andrà al ballottaggio domani). */
+  owl?: string | null;
 }
 
 export type CoinOutcome = 'fiutato' | 'diviso' | 'sparite' | 'nessuno';
 
-export type VictimFate = 'morto' | 'protetto' | 'scudo' | 'trasformato';
+export type VictimFate = 'morto' | 'protetto' | 'scudo' | 'trasformato' | 'criceto';
 
 export type CoinDecision =
   | { kind: 'doppioVoto'; target: string }
@@ -50,8 +55,12 @@ export type CoinDecision =
 
 export interface MorningState {
   night: number;
-  /** Chi è morto stanotte (null = nessuno). */
+  /** Chi è morto stanotte per mano dei lupi (null = nessuno). */
   dead: string | null;
+  /** Criceto mannaro interrogato dal veggente: muore anche lui. */
+  seerDead?: string | null;
+  /** Chi ha indicato il gufo (vivo): oggi va comunque al ballottaggio. */
+  owl?: string | null;
   /** Vittima scelta dai lupi e suo destino (informazione segreta). */
   victim: { id: string; fate: VictimFate } | null;
   outcome: CoinOutcome;
@@ -90,6 +99,9 @@ export type StoryEvent =
   | { k: 'monete'; power: 'doppioVoto' | 'scudo' | 'rimanda'; who?: string }
   | { k: 'eliminato'; who: string }
   | { k: 'salvi'; tie: boolean }
+  | { k: 'gufo'; who: string }
+  | { k: 'pelliccia'; who: string }
+  | { k: 'smascherato'; who: string }
   | { k: 'vittoria'; team: Team };
 
 export interface LogEntry {
@@ -116,7 +128,7 @@ export interface GameState {
   startedAt: string;
   endedAt: string | null;
   /** wolves: numero di lupi scelto; se manca vale la composizione suggerita. */
-  settings: { silenceMode: SilenceMode; wolves?: number };
+  settings: { silenceMode: SilenceMode; wolves?: number; extras?: ExtraRole[] };
   players: Player[];
   /** Prima notte con le carte coperte: i ruoli si scoprono man mano che si svegliano. */
   discovering?: boolean;
@@ -135,6 +147,8 @@ export interface GameState {
   used: { braccia: boolean; falsaTraccia: boolean; doppiaVisione: boolean };
   silencedToday: string | null;
   doubleVote: string | null;
+  /** Indicato dal gufo: oggi va comunque al ballottaggio. */
+  owlToday?: string | null;
   shield: string | null;
   morning: MorningState | null;
   day: DayState | null;
@@ -150,6 +164,7 @@ export type GameAction =
   | { type: 'WOLVES'; choice: WolfChoice; silence?: string | null; falseTrail?: string | null }
   | { type: 'PROTECT'; target: string }
   | { type: 'SEE'; targets: string[] }
+  | { type: 'OWL'; target: string | null }
   | { type: 'COINS'; decision: CoinDecision }
   | { type: 'DAY_VOTES'; votes: Record<string, string | null> }
   | { type: 'DAY_ELIMINATE'; target: string | null };

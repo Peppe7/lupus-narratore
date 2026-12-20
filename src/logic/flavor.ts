@@ -1,4 +1,4 @@
-import { morningLines } from './reminders';
+import { morningDeaths, morningLines } from './reminders';
 import { nameOf } from './rules';
 import type { GameState } from './types';
 
@@ -61,9 +61,15 @@ const MORNING_DEATH = [
   'Il gallo canta, ma qualcuno non si sveglierà: stanotte ci ha lasciato {x}.',
   'Buongiorno {borgo}. C’è una sedia vuota al tavolo: è quella di {x}.',
   'Il sole sorge su {borgo}, ma non per tutti. Stanotte ci ha lasciato {x}.',
-  'Brutte notizie dal bosco: stanotte i lupi hanno fatto visita a {x}, che ci ha lasciato.',
+  'Brutte notizie dal bosco: stanotte ci ha lasciato {x}.',
   'Buongiorno villaggio… o quasi. Stanotte ci ha lasciato {x}. Un attimo di silenzio.',
   'Stamattina il posto di {x} a colazione resta vuoto: stanotte ci ha lasciato.',
+];
+
+const MORNING_TWO = [
+  'Buongiorno villaggio. Stanotte ci hanno lasciato {x}.',
+  'Il gallo canta, ma due sedie restano vuote: stanotte ci hanno lasciato {x}.',
+  'Notte nera su {borgo}: stanotte ci hanno lasciato {x}.',
 ];
 
 const MORNING_NONE = [
@@ -102,6 +108,12 @@ const WIN_WOLVES = [
   'I lupi si leccano i baffi: di {borgo} restano solo le ossa.',
 ];
 
+const WIN_HAMSTER = [
+  'Tra lupi e villaggio, a ridere è il criceto mannaro: la vittoria è sua.',
+  'Nessuno ci aveva pensato, e il criceto mannaro se la ride: vince lui.',
+  'Zanne o forconi? Né l’uno né l’altro: {borgo} appartiene al criceto mannaro.',
+];
+
 const WIN_VILLAGE = [
   'Il sole sorge su un villaggio finalmente tranquillo.',
   'L’ultimo lupo è caduto: stanotte a {borgo} si dorme sereni.',
@@ -119,7 +131,9 @@ export function nightIntroLine(state: GameState, on: boolean): string {
 
 /** Prima frase del mattino (chi è morto); le frasi delle monete restano quelle di morningLines. */
 export function morningOpening(state: GameState, on: boolean): string {
-  const dead = state.morning?.dead;
+  const deaths = morningDeaths(state);
+  if (deaths.length > 1) return choose(state, 'morti', MORNING_TWO, on, { x: deaths.map((id) => nameOf(state, id)).join(' e ') });
+  const dead = deaths[0];
   return dead
     ? choose(state, 'morto', MORNING_DEATH, on, { x: nameOf(state, dead) })
     : choose(state, 'nessuno', MORNING_NONE, on);
@@ -138,5 +152,6 @@ export function dayOutcomeLine(state: GameState, on: boolean): string {
 }
 
 export function victoryLine(state: GameState, on: boolean): string {
-  return choose(state, 'vittoria', state.winner === 'lupi' ? WIN_WOLVES : WIN_VILLAGE, on);
+  const list = state.winner === 'lupi' ? WIN_WOLVES : state.winner === 'criceto' ? WIN_HAMSTER : WIN_VILLAGE;
+  return choose(state, 'vittoria', list, on);
 }

@@ -179,9 +179,9 @@ export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2
       {!records.length && <p className="muted">Ancora nessuna partita conclusa.</p>}
       <ul className="games">
         {records.map((r) => (
-          <li key={r.id} className={`card-panel game-row ${r.winner === 'lupi' ? 'w-wolves' : 'w-village'}`}>
+          <li key={r.id} className={`card-panel game-row ${r.winner === 'lupi' ? 'w-wolves' : r.winner === 'criceto' ? 'w-hamster' : 'w-village'}`}>
             <button className="game-row-head" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
-              <strong>{r.winner === 'lupi' ? 'Lupi' : 'Villaggio'}</strong>
+              <strong>{r.winner === 'lupi' ? 'Lupi' : r.winner === 'criceto' ? 'Criceto' : 'Villaggio'}</strong>
               <span>{formatDate(r.endedAt || r.date)}</span>
               <span className="muted">
                 {r.players.length} giocatori · {r.nights} notti

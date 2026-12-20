@@ -13,15 +13,18 @@ import {
   nameOf,
   needsCoinDecision,
   needsIdentify,
+  owlTargetError,
   playerById,
   protectTargetError,
   ROLE_STEP,
   roleAlive,
   roleCount,
+  rolesToIdentify,
   seerAnswer,
   seerTargetError,
   silenceAvailability,
   silenceTargetError,
+  stepAfter,
   tallyDayVotes,
   tallySuspicions,
   topOf,
@@ -133,6 +136,14 @@ export function validateAction(state: GameState, action: GameAction): string | n
       return null;
     }
 
+    case 'OWL': {
+      if (state.phase !== 'notte' || state.nightStep !== 'gufo') return 'Non è il turno del gufo.';
+      if (needsIdentify(state, 'gufo')) return 'Prima indica chi è il gufo.';
+      if (!roleAlive(state, 'gufo')) return 'Il gufo è morto: chiama e chiudi senza scegliere.';
+      if (action.target === null) return null;
+      return owlTargetError(state, action.target);
+    }
+
     case 'COINS': {
       if (state.phase !== 'mattina') return 'Le monete si usano al mattino.';
       if (state.coins < MAX_COINS) return 'Servono 2 monete per usare un potere.';
@@ -187,6 +198,10 @@ function validateNext(state: GameState): string | null {
         return roleAlive(state, 'tenente') ? 'Scegli chi protegge il tenente.' : null;
       case 'veggente':
         return roleAlive(state, 'veggente') && !state.draft.seer ? 'Scegli chi interroga il veggente.' : null;
+      case 'gufo':
+        return roleAlive(state, 'gufo') ? 'Scegli chi indica il gufo (o nessuno).' : null;
+      case 'criceto':
+        return null;
     }
   }
   if (state.phase === 'mattina') {
@@ -293,6 +308,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       });
     }
 
+    case 'OWL': {
+      const s: GameState = { ...state, draft: { ...state.draft, owl: action.target } };
+      const logged = action.target
+        ? addLog(s, 'notte', `Il gufo indica ${nameOf(s, action.target)}.`, { k: 'gufo', who: nameOf(s, action.target) })
+        : addLog(s, 'notte', 'Il gufo non indica nessuno.');
+      return setStep(logged, stepAfter(logged, 'gufo'));
+    }
+
     case 'COINS': {
       const d = action.decision;
       const morning = { ...state.morning!, coinDecision: d };
@@ -335,6 +358,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         'giorno',
         `${day.round === 2 ? 'Ballottaggio' : 'Votazione'}: ${parts || 'nessun voto'}.`,
       );
+      const owl = owlCandidate(s);
+      if (owl && top.length >= 1) return withOwl(s, top, owl, tally);
       if (top.length === 1) return eliminate(s, top[0], tally);
       if (top.length > 1 && day.round === 1) {
         s = addLog(s, 'giorno', `Parità tra ${top.map((id) => nameOf(s, id)).join(', ')}: si rivota.`);
@@ -355,18 +380,47 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         const s = addLog(state, 'giorno', 'Nessuno è eliminato.', { k: 'salvi', tie: false });
         return { ...s, day: { ...s.day!, step: 'esito', eliminated: null, lastTally: null } };
       }
+      {
+        // Con il gufo, "solo l'eliminato" indica il più votato: se non è l'indicato dal gufo si va al ballottaggio.
+        const owl = owlCandidate(state);
+        if (owl) return withOwl(state, [action.target], owl, null);
+      }
       return eliminate(state, action.target, null);
   }
 }
 
-const IDENTIFY_WHO: Record<SpecialRole, string> = {
+/** L'indicato dal gufo partecipa al ballottaggio di oggi (solo al primo turno di voto). */
+function owlCandidate(state: GameState): string | null {
+  const id = state.owlToday ?? null;
+  if (!id || state.day?.round !== 1 || !playerById(state, id)?.alive) return null;
+  return id;
+}
+
+/** Primo turno con il gufo: al ballottaggio vanno i più votati e l'indicato dal gufo. */
+function withOwl(state: GameState, top: string[], owl: string, tally: Record<string, number> | null): GameState {
+  const cands = top.includes(owl) ? top : [...top, owl];
+  if (cands.length === 1) return eliminate(state, owl, tally);
+  const s = addLog(
+    state,
+    'giorno',
+    `Al ballottaggio: ${cands.map((id) => nameOf(state, id)).join(', ')}${top.includes(owl) ? '' : ` (${nameOf(state, owl)} per il gufo)`}.`,
+  );
+  return { ...s, day: { ...s.day!, round: 2, candidates: cands, lastTally: tally } };
+}
+
+export const IDENTIFY_WHO: Record<SpecialRole, string> = {
   lupo: 'chi sono i lupi',
   tenente: 'chi è il tenente',
   lupetto: 'chi è il lupetto',
   veggente: 'chi è il veggente',
+  gufo: 'chi è il gufo',
+  criceto: 'chi è il criceto mannaro',
 };
 
-/** Carte coperte: il narratore indica chi ha aperto gli occhi. Dopo il veggente, gli altri sono cittadini. */
+/**
+ * Carte coperte: il narratore indica chi ha aperto gli occhi.
+ * Quando l'ultimo ruolo è stato indicato, tutti gli altri sono cittadini.
+ */
 function identify(state: GameState, role: SpecialRole, ids: string[]): GameState {
   let s: GameState = {
     ...state,
@@ -374,18 +428,20 @@ function identify(state: GameState, role: SpecialRole, ids: string[]): GameState
   };
   const names = ids.map((id) => nameOf(s, id)).join(', ');
   s = addLog(s, 'notte', role === 'lupo' ? `I lupi sono: ${names}.` : `${ROLES[role].name}: ${names}.`);
-  if (role === 'veggente') {
+  if (role === 'veggente' && s.draft.falseTrail && ids.includes(s.draft.falseTrail)) {
+    s = { ...s, draft: { ...s.draft, falseTrail: null } };
+    s = addLog(s, 'notte', 'La falsa traccia era sul veggente: non vale e resta disponibile.');
+  }
+  if (!rolesToIdentify(s).length) {
     s = { ...s, discovering: false, players: s.players.map((p) => (p.hidden ? { ...p, hidden: false } : p)) };
     s = addLog(s, 'notte', 'Tutti gli altri sono cittadini.');
     const parts = Object.entries(tallySuspicions(s))
       .sort((a, b) => b[1] - a[1])
       .map(([id, v]) => `${nameOf(s, id)} ${v}`);
     s = addLog(s, 'notte', `Sospetti dei cittadini: ${parts.length ? parts.join(', ') : 'nessuno'}.`);
-    if (s.draft.falseTrail && ids.includes(s.draft.falseTrail)) {
-      s = { ...s, draft: { ...s.draft, falseTrail: null } };
-      s = addLog(s, 'notte', 'La falsa traccia era sul veggente: non vale e resta disponibile.');
-    }
   }
+  // Il criceto mannaro si sveglia solo per farsi riconoscere: si passa subito oltre.
+  if (role === 'criceto') s = setStep(s, stepAfter(state, 'criceto'));
   return s;
 }
 
@@ -402,7 +458,8 @@ function eliminate(state: GameState, id: string, tally: Record<string, number> |
 }
 
 function endGame(state: GameState, winner: Team): GameState {
-  const s = addLog(state, state.phase === 'giorno' ? 'giorno' : 'mattina', `Vincono ${winner === 'lupi' ? 'i lupi' : 'il villaggio'}.`, {
+  const text = winner === 'lupi' ? 'Vincono i lupi.' : winner === 'criceto' ? 'Vince il criceto mannaro.' : 'Vince il villaggio.';
+  const s = addLog(state, state.phase === 'giorno' ? 'giorno' : 'mattina', text, {
     k: 'vittoria',
     team: winner,
   });
@@ -419,7 +476,14 @@ function applyNext(state: GameState): GameState {
       case 'lupetto':
         return setStep(state, 'veggente');
       case 'veggente':
-        return setStep(state.draft.seer ? state : addLog(state, 'notte', 'Veggente morto: chiamato per copertura.'), 'giro');
+        return setStep(
+          state.draft.seer ? state : addLog(state, 'notte', 'Veggente morto: chiamato per copertura.'),
+          stepAfter(state, 'veggente'),
+        );
+      case 'gufo':
+        return setStep(addLog(state, 'notte', 'Gufo morto: chiamato per copertura.'), stepAfter(state, 'gufo'));
+      case 'criceto':
+        return setStep(state, stepAfter(state, 'criceto'));
       case 'giro':
         return resolveNight(state);
       default:
@@ -451,6 +515,7 @@ function startNextNight(state: GameState): GameState {
     rngSeed: seed,
     silencedToday: null,
     doubleVote: null,
+    owlToday: null,
     morning: null,
     day: null,
   };
@@ -488,6 +553,7 @@ export function resolveNight(state: GameState): GameState {
       if (d.protect === target.id) fate = 'protetto';
       else if (s.shield === target.id) fate = 'scudo';
       else if (target.role === 'lupetto' && s.lupettoTransformedNight === null) fate = 'trasformato';
+      else if (target.role === 'criceto') fate = 'criceto';
       else fate = 'morto';
       victim = { id: target.id, fate };
       if (fate === 'morto') {
@@ -497,6 +563,11 @@ export function resolveNight(state: GameState): GameState {
           players: s.players.map((p) => (p.id === target.id ? { ...p, alive: false, death: { phase: 'notte', n } } : p)),
         };
         s = addLog(s, 'notte', `${target.name} viene sbranato.`, { k: 'ucciso', who: target.name });
+      } else if (fate === 'criceto') {
+        s = addLog(s, 'notte', `${target.name}, il criceto mannaro, è attaccato ma i lupi non possono ucciderlo.`, {
+          k: 'pelliccia',
+          who: target.name,
+        });
       } else if (fate === 'trasformato') {
         s = { ...s, lupettoTransformedNight: n };
         s = addLog(s, 'notte', `${target.name}, il lupetto, è attaccato e diventa lupo.`, { k: 'trasformato', who: target.name });
@@ -532,6 +603,18 @@ export function resolveNight(state: GameState): GameState {
     }
   }
 
+  // Il criceto mannaro interrogato dal veggente muore.
+  let seerDead: string | null = null;
+  const hamster = d.seer?.targets.map((id) => playerById(s, id)).find((p) => p?.role === 'criceto' && p.alive);
+  if (hamster) {
+    seerDead = hamster.id;
+    s = {
+      ...s,
+      players: s.players.map((p) => (p.id === hamster.id ? { ...p, alive: false, death: { phase: 'notte', n } } : p)),
+    };
+    s = addLog(s, 'notte', `Il veggente ha guardato ${hamster.name}, il criceto mannaro: muore.`, { k: 'smascherato', who: hamster.name });
+  }
+
   // Silenzio e protezione.
   if (d.silence) {
     s = {
@@ -549,9 +632,12 @@ export function resolveNight(state: GameState): GameState {
   s = { ...s, shield: null, lastProtected: d.protect };
 
   const silencedAlive = d.silence && playerById(s, d.silence)?.alive ? d.silence : null;
+  const owlAlive = d.owl && playerById(s, d.owl)?.alive ? d.owl : null;
   const morning: MorningState = {
     night: n,
     dead,
+    seerDead,
+    owl: owlAlive,
     victim,
     outcome,
     suspicionTally: tally,
@@ -561,7 +647,7 @@ export function resolveNight(state: GameState): GameState {
     silenced: silencedAlive,
     coinDecision: null,
   };
-  s = { ...s, phase: 'mattina', morning, silencedToday: silencedAlive };
+  s = { ...s, phase: 'mattina', morning, silencedToday: silencedAlive, owlToday: owlAlive };
   const winner = checkWinner(s);
   if (winner) return endGame(s, winner);
   return s;

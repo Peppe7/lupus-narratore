@@ -74,6 +74,12 @@ const LINES: Record<string, readonly string[]> = {
   ],
   salviParita: ['Voti in parità anche al ballottaggio: nessuno lasciò il villaggio.'],
   salvi: ['Quel giorno il villaggio non cacciò nessuno.'],
+  gufo: ['Dal ramo più alto il gufo fissò {x}: il giorno dopo, ballottaggio assicurato.', 'Un gufo bubolò sotto la finestra di {x}. Cattivo presagio.'],
+  pelliccia: [
+    'I lupi azzannarono {x}… e si ruppero i denti: era il criceto mannaro.',
+    'Assalto a {x}, ma la pelliccia del criceto mannaro era più dura delle zanne.',
+  ],
+  smascherato: ['Lo sguardo del veggente cadde su {x}: il criceto mannaro, scoperto, non vide l’alba.'],
   quieta: ['Una notte senza storia: si sentiva solo russare.', 'Notte calma. Troppo calma.'],
 };
 
@@ -82,6 +88,8 @@ const ROLE_REVEAL: Record<Role, string> = {
   lupetto: 'Era il lupetto.',
   veggente: 'Peccato: era il veggente.',
   tenente: 'Peccato: era il tenente.',
+  gufo: 'Era il gufo.',
+  criceto: 'Era il criceto mannaro!',
   cittadino: 'Era un semplice cittadino.',
 };
 
@@ -129,7 +137,15 @@ export function buildStory(r: GameRecord): Story {
       }
       case 'salvi':
         return [say(ev.tie ? 'salviParita' : 'salvi')];
+      case 'gufo':
+        return [say('gufo', { x: ev.who })];
+      case 'pelliccia':
+        return [say('pelliccia', { x: ev.who })];
+      case 'smascherato':
+        return [say('smascherato', { x: ev.who })];
       case 'vittoria':
+        return [];
+      default:
         return [];
     }
   };
@@ -161,7 +177,9 @@ export function buildStory(r: GameRecord): Story {
   const ending =
     r.winner === 'lupi'
       ? `Alla fine i lupi erano tanti quanti gli abitanti: ${borgo} diventò la loro tana. Vincono i lupi.`
-      : `L’ultimo lupo cadde e ${borgo} tornò a dormire sonni tranquilli. Vince il villaggio.`;
+      : r.winner === 'criceto'
+        ? `Lupi e villaggio si diedero battaglia fino all’ultimo, ma a ${borgo} l’ultima risata fu del criceto mannaro. Vince il criceto.`
+        : `L’ultimo lupo cadde e ${borgo} tornò a dormire sonni tranquilli. Vince il villaggio.`;
 
   const names = (pred: (p: GameRecord['players'][number]) => boolean) =>
     r.players
@@ -173,6 +191,8 @@ export function buildStory(r: GameRecord): Story {
     `Lupetto: ${names((p) => p.role === 'lupetto')}`,
     `Veggente: ${names((p) => p.role === 'veggente')}`,
     `Tenente: ${names((p) => p.role === 'tenente')}`,
+    `Gufo: ${names((p) => p.role === 'gufo')}`,
+    `Criceto mannaro: ${names((p) => p.role === 'criceto')}`,
     `Cittadini: ${names((p) => p.role === 'cittadino')}`,
   ].filter((l) => !l.endsWith(': '));
 

@@ -1,4 +1,4 @@
-import type { GameHistory, GameRecord, SetupPlayer, SilenceMode } from '../logic';
+import type { ExtraRole, GameHistory, GameRecord, SetupPlayer, SilenceMode } from '../logic';
 import type { MusicTrack } from './sounds';
 
 const KEY_GAME = 'lupus.partita.v1';
@@ -21,6 +21,8 @@ export interface Settings {
   timerMinutes: number;
   /** Numero di lupi scelto nell'ultima preparazione (null = suggerito). */
   wolves: number | null;
+  /** Ruoli facoltativi scelti nell'ultima preparazione. */
+  extras: ExtraRole[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   flavor: true,
   timerMinutes: 3,
   wolves: null,
+  extras: [],
 };
 
 function readJSON<T>(key: string): T | null {

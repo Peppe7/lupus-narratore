@@ -7,6 +7,8 @@ in segreto e nell’app si annota chi ha quale ruolo.
 - **Carte coperte**: si inseriscono solo i nomi; nella prima notte, quando un ruolo apre gli occhi, si tocca chi è.
   I sospetti della prima notte si contano a fine notte, quando i ruoli sono noti. Chi preferisce può assegnare i
   ruoli prima di cominciare.
+- **Composizione a scelta**: numero di lupi deciso dal narratore; veggente, lupetto e tenente sempre uno; ruoli
+  facoltativi **gufo** (manda qualcuno al ballottaggio) e **criceto mannaro** (gioca da solo, i lupi non lo uccidono).
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.

@@ -8,9 +8,18 @@ import {
   playersWithRole,
   roleAlive,
   roleCount,
+  roleInGame,
+  rolesToIdentify,
   silenceAvailability,
 } from './rules';
 import type { GameState, Role } from './types';
+
+/** Il criceto mannaro è in gioco e vivo (o ancora coperto)? */
+function hamsterAround(state: GameState): boolean {
+  if (!roleInGame(state, 'criceto')) return false;
+  const known = playersWithRole(state, 'criceto');
+  return !known.length || known.some((p) => p.alive);
+}
 
 function deadRoleLine(state: GameState, role: Role, label: string): string | null {
   const ps = playersWithRole(state, role);
@@ -55,7 +64,8 @@ export function reminders(state: GameState): string[] {
           ? `Carte coperte: tocca i ${roleCount(state, 'lupo')} giocatori che aprono gli occhi.`
           : 'Carte coperte: tocca chi apre gli occhi.',
       );
-      if (unknown === 'veggente') push('Dopo il veggente, tutti quelli rimasti sono cittadini.');
+      if (rolesToIdentify(state).length === 1) push('Dopo questo ruolo, tutti quelli rimasti sono cittadini.');
+      if (unknown === 'criceto') push('Il criceto mannaro non ha poteri di notte: si sveglia solo adesso per farsi riconoscere.');
       return r;
     }
     switch (state.nightStep) {
@@ -85,6 +95,7 @@ export function reminders(state: GameState): string[] {
         push(falseTrailLine(state));
         if (!state.used.falsaTraccia) push('La falsa traccia va su un non lupo vivo, mai sul veggente (il lupetto non trasformato è ammesso).');
         if (state.shield) push(`${nameOf(state, state.shield)} ha lo scudo: stanotte non può essere ucciso né trasformato.`);
+        if (hamsterAround(state)) push('Se scelgono il criceto mannaro non muore nessuno: non far capire niente.');
         break;
       }
       case 'tenente':
@@ -110,6 +121,15 @@ export function reminders(state: GameState): string[] {
           if (state.draft.falseTrail)
             push(`Falsa traccia stanotte su ${nameOf(state, state.draft.falseTrail)}: se interrogato risulta SÌ.`);
           if (lupettoWillTransform(state)) push('Il lupetto si trasforma stanotte: per il veggente risulta ancora NO.');
+          if (hamsterAround(state))
+            push('Se interroga il criceto mannaro risulta NO, ma il criceto muore a fine notte.');
+        }
+        break;
+      case 'gufo':
+        push(deadRoleLine(state, 'gufo', 'Il gufo'));
+        if (roleAlive(state, 'gufo')) {
+          push('Non può indicare se stesso. Domattina annuncerai il nome, senza dire chi è il gufo.');
+          push('L’indicato va al ballottaggio insieme al più votato del primo voto.');
         }
         break;
       case 'giro':
@@ -125,6 +145,8 @@ export function reminders(state: GameState): string[] {
   } else if (state.phase === 'giorno') {
     if (state.silencedToday) push(`${nameOf(state, state.silencedToday)} è zittito: non parla e non fa segni, ma vota.`);
     if (state.doubleVote) push(`${nameOf(state, state.doubleVote)} ha il doppio voto: vale 2 (contato in automatico).`);
+    if (state.owlToday && state.day?.round === 1 && state.players.find((p) => p.id === state.owlToday)?.alive)
+      push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}: va al ballottaggio con il più votato (se il più votato è proprio questa persona, esce subito).`);
     if (state.day?.round === 2 && state.day.candidates)
       push(`Ballottaggio solo tra: ${state.day.candidates.map((id) => nameOf(state, id)).join(', ')}. Se resta la parità non esce nessuno.`);
     else push('Il più votato è eliminato; con la parità si rivota solo tra i pari.');
@@ -132,17 +154,29 @@ export function reminders(state: GameState): string[] {
   return r;
 }
 
+/** Morti della notte, nell'ordine del tavolo: così l'ordine non rivela chi è morto per cosa. */
+export function morningDeaths(state: GameState): string[] {
+  const m = state.morning;
+  if (!m) return [];
+  const ids = [m.dead, m.seerDead].filter((x): x is string => !!x);
+  return state.players.filter((p) => ids.includes(p.id)).map((p) => p.id);
+}
+
 /** Testo del mattino da leggere ad alta voce. */
 export function morningLines(state: GameState): string[] {
   const m = state.morning;
   if (!m) return [];
+  const deaths = morningDeaths(state).map((id) => nameOf(state, id));
   const lines = [
-    m.dead
-      ? `Buongiorno villaggio. Stanotte ci ha lasciato ${nameOf(state, m.dead)}.`
-      : 'Buongiorno villaggio. Stanotte non ci ha lasciato nessuno.',
+    deaths.length > 1
+      ? `Buongiorno villaggio. Stanotte ci hanno lasciato ${deaths.join(' e ')}.`
+      : deaths.length
+        ? `Buongiorno villaggio. Stanotte ci ha lasciato ${deaths[0]}.`
+        : 'Buongiorno villaggio. Stanotte non ci ha lasciato nessuno.',
   ];
   if (m.outcome === 'fiutato') lines.push('Il villaggio ha fiutato qualcosa.');
   else if (m.outcome === 'diviso') lines.push('Il villaggio è diviso.');
   else if (m.outcome === 'sparite') lines.push('Le monete sono sparite.');
+  if (m.owl && state.phase !== 'fine') lines.push(`Il gufo ha indicato ${nameOf(state, m.owl)}: oggi andrà comunque al ballottaggio.`);
   return lines;
 }

@@ -13,6 +13,8 @@ const LOOK: Record<Role, Look> = {
   veggente: { band: '#3d3596', sky: ['#3a2c7a', '#120c33'] },
   lupetto: { band: '#b06a12', sky: ['#f0a85a', '#7a3d22'] },
   tenente: { band: '#1f6b4f', sky: ['#5f9e86', '#173b30'] },
+  gufo: { band: '#4a5a2a', sky: ['#2c4a52', '#0d1c24'] },
+  criceto: { band: '#a0346e', sky: ['#5b2a5e', '#1e0d24'] },
   cittadino: { band: '#7a4e2a', sky: ['#f6c98a', '#b8673f'] },
 };
 
@@ -136,6 +138,82 @@ function Tenente() {
   );
 }
 
+function Gufo() {
+  return (
+    <g>
+      <circle cx="78" cy="20" r="12" fill="#f4ecd0" />
+      <g fill="#fff8d6">
+        <circle cx="14" cy="14" r="1.2" />
+        <circle cx="30" cy="8" r="1" />
+        <circle cx="92" cy="44" r="1.1" />
+      </g>
+      {/* ramo */}
+      <path d="M-4 96 Q40 88 104 94 L104 100 Q40 96 -4 103 Z" fill="#3b2516" />
+      <path d="M78 93 Q88 84 96 86" stroke="#3b2516" strokeWidth="3" fill="none" strokeLinecap="round" />
+      {/* corpo */}
+      <ellipse cx="50" cy="66" rx="23" ry="28" fill="#7a5a3a" />
+      <path d="M27 62 Q20 80 32 92 Q36 76 34 62 Z M73 62 Q80 80 68 92 Q64 76 66 62 Z" fill="#5c4129" />
+      <ellipse cx="50" cy="74" rx="14" ry="18" fill="#d6b98a" />
+      <g stroke="#9c7a4e" strokeWidth="1.4" fill="none" strokeLinecap="round">
+        <path d="M43 66 L46 69 L49 66 M51 66 L54 69 L57 66" />
+        <path d="M43 74 L46 77 L49 74 M51 74 L54 77 L57 74" />
+        <path d="M45 82 L48 85 L51 82 M53 82 L56 85" />
+      </g>
+      {/* ciuffi */}
+      <path d="M30 38 L28 22 L40 34 Z M70 38 L72 22 L60 34 Z" fill="#5c4129" />
+      {/* faccia */}
+      <circle cx="40" cy="48" r="11" fill="#ead8b5" />
+      <circle cx="60" cy="48" r="11" fill="#ead8b5" />
+      <circle cx="40" cy="48" r="6.5" fill="#ffc93c" />
+      <circle cx="60" cy="48" r="6.5" fill="#ffc93c" />
+      <circle cx="40" cy="48" r="3.4" fill="#16120c" />
+      <circle cx="60" cy="48" r="3.4" fill="#16120c" />
+      <circle cx="41.3" cy="46.6" r="1.2" fill="#fff" />
+      <circle cx="61.3" cy="46.6" r="1.2" fill="#fff" />
+      <path d="M46.5 55 L53.5 55 L50 62 Z" fill="#e08a2c" />
+      {/* zampe */}
+      <path d="M41 92 l-3 5 M44 92 v6 M47 92 l3 5 M53 92 l-3 5 M56 92 v6 M59 92 l3 5" stroke="#e08a2c" strokeWidth="2.2" strokeLinecap="round" />
+    </g>
+  );
+}
+
+function Criceto() {
+  return (
+    <g>
+      <circle cx="50" cy="40" r="30" fill="#f3e6c2" opacity=".18" />
+      <circle cx="50" cy="40" r="22" fill="#f6edd2" opacity=".9" />
+      <path d="M0 102 Q50 94 100 102 V112 H0 Z" fill="#160a1a" />
+      {/* corpo */}
+      <ellipse cx="50" cy="86" rx="29" ry="21" fill="#d49452" />
+      <ellipse cx="50" cy="92" rx="17" ry="13" fill="#f4e1c1" />
+      {/* orecchie */}
+      <circle cx="31" cy="44" r="8" fill="#d49452" />
+      <circle cx="69" cy="44" r="8" fill="#d49452" />
+      <circle cx="31" cy="44" r="4.5" fill="#e79aa8" />
+      <circle cx="69" cy="44" r="4.5" fill="#e79aa8" />
+      {/* testa e guance */}
+      <ellipse cx="50" cy="62" rx="24" ry="20" fill="#d49452" />
+      <ellipse cx="33" cy="70" rx="10" ry="8" fill="#f4e1c1" />
+      <ellipse cx="67" cy="70" rx="10" ry="8" fill="#f4e1c1" />
+      <path d="M44 48 L47 40 L50 47 L53 40 L56 48 Z" fill="#a8642c" />
+      {/* occhi da mannaro */}
+      <path d="M36 57 L46 60 L37 63 Z M64 57 L54 60 L63 63 Z" fill="#ff5a3d" />
+      <circle cx="40.5" cy="60" r="1.4" fill="#2a0a0a" />
+      <circle cx="59.5" cy="60" r="1.4" fill="#2a0a0a" />
+      {/* naso, baffi e dentini */}
+      <ellipse cx="50" cy="67" rx="3.2" ry="2.2" fill="#e06d86" />
+      <g stroke="#6b3a1a" strokeWidth="1" strokeLinecap="round">
+        <path d="M40 68 L27 65 M40 70 L27 71 M60 68 L73 65 M60 70 L73 71" />
+      </g>
+      <path d="M46 71 Q50 74 54 71" stroke="#3a1a0a" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      <path d="M46.5 72 L48 78 L49.5 72.6 Z M53.5 72 L52 78 L50.5 72.6 Z" fill="#fff" />
+      {/* zampine */}
+      <ellipse cx="42" cy="80" rx="4.5" ry="3.5" fill="#f0c7a8" />
+      <ellipse cx="58" cy="80" rx="4.5" ry="3.5" fill="#f0c7a8" />
+    </g>
+  );
+}
+
 function Cittadino() {
   return (
     <g>
@@ -171,6 +249,8 @@ const ART: Record<Role, (p: { uid: string }) => ReactNode> = {
   veggente: Seer,
   lupetto: Lupetto,
   tenente: Tenente,
+  gufo: Gufo,
+  criceto: Criceto,
   cittadino: Cittadino,
 };
 
@@ -241,7 +321,13 @@ export function RoleCard({ role, width = 120 }: { role: Role; width?: number }) 
         <RoleIcon role={role} size={22} x={49} y={146} />
       </g>
       <text x="60" y="176" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8.5" fill={look.band}>
-        {role === 'lupetto' ? 'villaggio, poi forse lupo' : info.team === 'lupi' ? 'squadra dei lupi' : 'squadra del villaggio'}
+        {role === 'lupetto'
+          ? 'villaggio, poi forse lupo'
+          : info.team === 'lupi'
+            ? 'squadra dei lupi'
+            : info.team === 'criceto'
+              ? 'gioca da solo'
+              : 'squadra del villaggio'}
       </text>
     </svg>
   );

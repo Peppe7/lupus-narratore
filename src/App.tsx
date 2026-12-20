@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { GameHistory, HistoryAction, SetupPlayer } from './logic';
-import { createGame, historyReducer, initHistory, toRecord } from './logic';
+import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer } from './logic';
+import { createGame, historyReducer, initHistory, normalizeExtras, toRecord } from './logic';
 import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { RoleCard } from './ui/art/RoleCard';
 import { Sky } from './ui/art/Scene';
@@ -125,6 +125,7 @@ export default function App() {
       game.settings.silenceMode,
       covered,
       game.settings.wolves,
+      game.settings.extras ?? [],
     );
   };
 
@@ -138,12 +139,19 @@ export default function App() {
     setView('setup');
   };
 
-  const onStart = (players: SetupPlayer[], silenceMode = settings.silenceMode, discover = false, wolves?: number) => {
+  const onStart = (
+    players: SetupPlayer[],
+    silenceMode = settings.silenceMode,
+    discover = false,
+    wolves?: number,
+    extras: ExtraRole[] = [],
+  ) => {
     const g = createGame({
       players,
       silenceMode,
       discover,
       wolves,
+      extras,
       seed: randomSeed(),
       id: newId(),
       now: new Date().toISOString(),
@@ -172,9 +180,11 @@ export default function App() {
           onRosterChange={setRoster}
           draft={setupDraft}
           onDraftChange={setSetupDraft}
-          onStart={(players, discover, wolves) => onStart(players, settings.silenceMode, discover, wolves)}
+          onStart={(players, discover, wolves, extras) => onStart(players, settings.silenceMode, discover, wolves, extras)}
           wolvesPref={settings.wolves}
           onWolvesPrefChange={(w) => setSettings((s) => ({ ...s, wolves: w }))}
+          extras={normalizeExtras(settings.extras)}
+          onExtrasChange={(e) => setSettings((s) => ({ ...s, extras: e }))}
           onCancel={() => setView('partita')}
         />
       );

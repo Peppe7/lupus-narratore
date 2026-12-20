@@ -18,7 +18,8 @@ export function RolesScreen() {
               <div>
                 <h2>{info.name}</h2>
                 <p className="muted">
-                  Squadra: <strong>{info.team === 'lupi' ? 'lupi' : 'villaggio'}</strong>
+                  Squadra: <strong>{info.team === 'lupi' ? 'lupi' : info.team === 'criceto' ? 'gioca da solo' : 'villaggio'}</strong>
+                  {info.optional && ' · facoltativo'}
                 </p>
                 <p>{info.power}</p>
               </div>
@@ -66,6 +67,20 @@ export function RulesScreen() {
         cominciare: quelli suggeriti sono {c10.lupo} fino a 13 giocatori e {c14.lupo} con 14 o 15, ma si può giocare
         con più o meno lupi (sempre meno di tutti gli altri). Veggente, lupetto e tenente sono sempre uno ciascuno;
         tutti gli altri sono cittadini semplici. L’app controlla che la composizione sia esatta.
+      </p>
+
+      <h2>Ruoli facoltativi</h2>
+      <p>
+        Prima di distribuire le carte si possono aggiungere il gufo e il criceto mannaro; ognuno prende il posto di
+        un cittadino. Il gufo gioca con il villaggio: ogni notte, dopo il veggente, indica una persona che il giorno
+        dopo va comunque al ballottaggio insieme al più votato (se il più votato è proprio quella persona, esce
+        subito). Il narratore lo annuncia al mattino senza dire chi è il gufo.
+      </p>
+      <p>
+        Il criceto mannaro gioca da solo. I lupi non possono ucciderlo: se lo scelgono, quella notte non muore
+        nessuno. Se il veggente lo interroga risulta NO, ma muore a fine notte. Se è ancora vivo quando lupi o
+        villaggio vincono, la vittoria è sua. Di notte non si sveglia; con le carte coperte apre gli occhi solo nella
+        prima notte, per farsi riconoscere.
       </p>
 
       <h2>Come si vince</h2>
