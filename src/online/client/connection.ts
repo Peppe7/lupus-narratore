@@ -1,8 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMsg, RoomView, ServerMsg } from '../protocol';
 
-const KEY_TOKEN = 'lupus.online.token';
-const KEY_NAME = 'lupus.online.nome';
+/**
+ * Giocatore in più sullo stesso computer (?g=2-ab12cd34): ha un codice e un nome suoi,
+ * altrimenti due schede dello stesso browser sarebbero la stessa persona.
+ */
+const G = new URLSearchParams(location.search).get('g');
+export const GUEST = G && /^\d{1,3}-[a-z0-9]{4,12}$/.test(G) ? G : null;
+export const guestKey = (key: string) => (GUEST ? `${key}.${GUEST}` : key);
+
+const KEY_TOKEN = guestKey('lupus.online.token');
+const KEY_NAME = guestKey('lupus.online.nome');
+
+/** Indirizzo di questa scheda, dentro o fuori da una stanza. */
+export function pageUrl(code: string | null): string {
+  const q = new URLSearchParams();
+  if (code) q.set('s', code);
+  if (GUEST) q.set('g', GUEST);
+  return q.size ? `?${q}` : location.pathname;
+}
+
+export function openGuest(code: string, n: number) {
+  window.open(`/?s=${code}&g=${n}-${crypto.randomUUID().slice(0, 8)}`, '_blank', 'noopener');
+}
 
 /** Codice segreto di questo telefono: serve per rientrare nella stanza dopo una disconnessione. */
 export function deviceToken(): string {
@@ -14,7 +34,7 @@ export function deviceToken(): string {
   return t;
 }
 
-export const savedName = () => localStorage.getItem(KEY_NAME) ?? '';
+export const savedName = () => localStorage.getItem(KEY_NAME) ?? (GUEST ? `Giocatore ${GUEST.split('-')[0]}` : '');
 export const saveName = (n: string) => localStorage.setItem(KEY_NAME, n);
 
 export type Status = 'connessione' | 'online' | 'offline';

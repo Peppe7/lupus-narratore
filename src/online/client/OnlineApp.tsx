@@ -1,14 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { EXTRA_ROLES, capital, MAX_PLAYERS, MIN_PLAYERS, ROLES, maxWolves, suggestedComposition, toRecord, universeOf, wakeTitle } from '../../logic';
+import {
+  EXTRA_ROLES,
+  capital,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  ROLES,
+  maxWolves,
+  suggestedComposition,
+  toRecord,
+  universeOf,
+  wakeTitle,
+} from '../../logic';
 import type { NightStep, Role, UniverseId } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, SilenceIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
-import { HowlingWolf, Sky, Village } from '../../ui/art/Scene';
+import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { playSound, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
-import { createRoomCode, saveName, savedName, useRoom } from './connection';
+import { Backdrop } from './Backdrop';
+import { createRoomCode, GUEST, guestKey, openGuest, pageUrl, saveName, savedName, useRoom } from './connection';
 
 type Send = (msg: ClientMsg) => void;
 
@@ -19,12 +31,17 @@ interface AudioPrefs {
   sounds: boolean;
   voice: boolean;
 }
-const KEY_AUDIO = 'lupus.online.audio';
+const KEY_AUDIO = guestKey('lupus.online.audio');
+// Le schede in più partono mute: suona e parla solo la prima.
+const AUDIO_ON: AudioPrefs = { music: !GUEST, sounds: !GUEST, voice: !GUEST };
 function loadAudio(): AudioPrefs {
   try {
-    return { music: true, sounds: true, voice: true, ...JSON.parse(localStorage.getItem(KEY_AUDIO) ?? '{}') };
+    return {
+      ...AUDIO_ON,
+      ...JSON.parse(localStorage.getItem(KEY_AUDIO) ?? '{}'),
+    };
   } catch {
-    return { music: true, sounds: true, voice: true };
+    return AUDIO_ON;
   }
 }
 
@@ -67,7 +84,7 @@ export function OnlineApp() {
     saveName(n);
     setName(n);
     setCode(c);
-    history.replaceState(null, '', `?s=${c}`);
+    history.replaceState(null, '', pageUrl(c));
     setEntered(true);
   };
 
@@ -81,7 +98,7 @@ export function OnlineApp() {
       onLeave={() => {
         setEntered(false);
         setCode(null);
-        history.replaceState(null, '', location.pathname);
+        history.replaceState(null, '', pageUrl(null));
       }}
     />
   );
@@ -101,7 +118,7 @@ function Shell({
   return (
     <UniverseContext.Provider value={universe}>
       <div className={`app online theme-${sky}`} data-universe={universe}>
-        <Sky mode={sky} />
+        <Backdrop mode={sky} />
         {top ?? (
           <header className="topbar">
             <span className="topbar-title">
@@ -140,45 +157,54 @@ function Home({ code, name, onEnter }: { code: string | null; name: string; onEn
   return (
     <div className="screen online-home">
       <div className="online-hero">
-        <RoleScene role="lupo" width={120} />
+        <div className="hero-phone">
+          <RoleScene role="lupo" width={120} />
+        </div>
+        <div className="hero-fan" aria-hidden="true">
+          <RoleCard role="veggente" width={210} />
+          <RoleCard role="lupo" width={230} />
+          <RoleCard role="tenente" width={210} />
+        </div>
         <h1 className="title">Lupi e villaggio, online</h1>
-        <p className="muted">Ognuno gioca dal suo telefono. Voce e risate restano su Discord.</p>
+        <p className="muted">Ognuno gioca dal suo telefono o dal computer. Voce e risate restano su Discord.</p>
       </div>
-      <label className="field">
-        <span>Il tuo nome</span>
-        <input value={n} onChange={(e) => setN(e.target.value)} maxLength={24} autoComplete="nickname" placeholder="Come ti chiamano" />
-      </label>
-      {code ? (
-        <>
-          <p className="room-invite">
-            Sei invitato nella stanza <strong>{code}</strong>
-          </p>
-          <button className="btn primary big wide" disabled={!cleanName} onClick={() => onEnter(code, cleanName)}>
-            Entra
-          </button>
-        </>
-      ) : (
-        <>
-          <button className="btn primary big wide" disabled={!cleanName || busy} onClick={create}>
-            Crea una stanza
-          </button>
-          <div className="or">oppure</div>
-          <div className="add-row">
-            <input
-              value={c}
-              onChange={(e) => setC(e.target.value)}
-              placeholder="Codice stanza"
-              autoCapitalize="characters"
-              maxLength={8}
-              aria-label="Codice stanza"
-            />
-            <button className="btn" disabled={!cleanName || cleanCode.length < 4} onClick={() => onEnter(cleanCode, cleanName)}>
+      <div className="home-form">
+        <label className="field">
+          <span>Il tuo nome</span>
+          <input value={n} onChange={(e) => setN(e.target.value)} maxLength={24} autoComplete="nickname" placeholder="Come ti chiamano" />
+        </label>
+        {code ? (
+          <>
+            <p className="room-invite">
+              Sei invitato nella stanza <strong>{code}</strong>
+            </p>
+            <button className="btn primary big wide" disabled={!cleanName} onClick={() => onEnter(code, cleanName)}>
               Entra
             </button>
-          </div>
-        </>
-      )}
-      {err && <p className="blocked-inline">{err}</p>}
+          </>
+        ) : (
+          <>
+            <button className="btn primary big wide" disabled={!cleanName || busy} onClick={create}>
+              Crea una stanza
+            </button>
+            <div className="or">oppure</div>
+            <div className="add-row">
+              <input
+                value={c}
+                onChange={(e) => setC(e.target.value)}
+                placeholder="Codice stanza"
+                autoCapitalize="characters"
+                maxLength={8}
+                aria-label="Codice stanza"
+              />
+              <button className="btn" disabled={!cleanName || cleanCode.length < 4} onClick={() => onEnter(cleanCode, cleanName)}>
+                Entra
+              </button>
+            </div>
+          </>
+        )}
+        {err && <p className="blocked-inline">{err}</p>}
+      </div>
     </div>
   );
 }
@@ -218,10 +244,20 @@ function Room({ code, name, onLeave }: { code: string; name: string; onLeave: ()
 
   const g = view.game;
   const sky: 'notte' | 'giorno' | 'sangue' =
-    view.stage !== 'gioco' || !g ? 'notte' : g.phase === 'notte' ? 'notte' : g.phase === 'fine' && g.winner === 'lupi' ? 'sangue' : 'giorno';
+    view.stage !== 'gioco' || !g
+      ? 'notte'
+      : g.phase === 'notte'
+        ? 'notte'
+        : g.phase === 'fine' && g.winner === 'lupi'
+          ? 'sangue'
+          : 'giorno';
 
   return (
-    <Shell sky={sky} universe={universeOf(view.config.universe).id} top={<RoomBar view={view} status={status} audio={audio} setAudio={setAudio} />}>
+    <Shell
+      sky={sky}
+      universe={universeOf(view.config.universe).id}
+      top={<RoomBar view={view} status={status} audio={audio} setAudio={setAudio} />}
+    >
       {view.error && <p className="blocked-inline toast">{view.error}</p>}
       {view.stage === 'lobby' || !g ? (
         <Lobby view={view} send={send} onLeave={onLeave} />
@@ -331,6 +367,15 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
   const link = `${location.origin}/?s=${view.code}`;
   const [copied, setCopied] = useState(false);
 
+  // Numero libero per il prossimo giocatore aperto da questo computer.
+  const lastGuest = useRef(1);
+  const addGuest = () => {
+    let k = lastGuest.current + 1;
+    while (view.members.some((m) => m.name === `Giocatore ${k}`)) k++;
+    lastGuest.current = k;
+    openGuest(view.code, k);
+  };
+
   const share = async () => {
     const text = `Vieni a giocare a lupi e villaggio! Stanza ${view.code}: ${link}`;
     try {
@@ -346,62 +391,70 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
 
   return (
     <div className="screen lobby">
-      <section className="room-code card-panel">
-        <span className="muted small">Codice della stanza</span>
-        <strong className="code">{view.code}</strong>
-        <button className="btn wide" onClick={share}>
-          {copied ? 'Link copiato: incollalo su Discord' : 'Invita (copia il link per Discord)'}
-        </button>
-      </section>
-
-      <h2>
-        Al tavolo <span className="muted small">({playing} giocatori · servono da {MIN_PLAYERS} a {MAX_PLAYERS})</span>
-      </h2>
-      <ul className="members">
-        {view.members.map((m) => (
-          <li key={m.id} className={m.online ? '' : 'away'}>
-            <span className={`dot${m.online ? ' on' : ''}`} />
-            <span className="m-name">
-              {m.name}
-              {m.id === me.id && <span className="muted"> (tu)</span>}
-            </span>
-            {m.host && <span className="badge">crea</span>}
-            {m.narrator && <span className="badge narr">narratore</span>}
-            {host && config.mode === 'umano' && !m.narrator && !m.bot && (
-              <button className="btn ghost small" onClick={() => send({ t: 'narrator', id: m.id })}>
-                Narratore
-              </button>
-            )}
-            {host && m.id !== me.id && (
-              <button className="btn ghost small" aria-label={`Togli ${m.name}`} onClick={() => send({ t: 'kick', id: m.id })}>
-                ✕
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      {host && (playing < MIN_PLAYERS || bots > 0) && (
-        <section className="bots card-panel">
-          <p>
-            {bots > 0
-              ? `Partita di prova: ${bots} giocatori finti scelgono a caso. Se entra qualcuno, prende il posto di uno di loro.`
-              : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
-          </p>
-          <div className="row">
-            {playing < MIN_PLAYERS && (
-              <button className="btn" onClick={() => send({ t: 'bots', fill: true })}>
-                Aggiungi giocatori di prova
-              </button>
-            )}
-            {bots > 0 && (
-              <button className="btn ghost" onClick={() => send({ t: 'bots', fill: false })}>
-                Togli i giocatori di prova
-              </button>
-            )}
-          </div>
+      <div className="lobby-side">
+        <section className="room-code card-panel">
+          <span className="muted small">Codice della stanza</span>
+          <strong className="code">{view.code}</strong>
+          <button className="btn wide" onClick={share}>
+            {copied ? 'Link copiato: incollalo su Discord' : 'Invita (copia il link per Discord)'}
+          </button>
         </section>
-      )}
+
+        <h2>
+          Al tavolo{' '}
+          <span className="muted small">
+            ({playing} giocatori · servono da {MIN_PLAYERS} a {MAX_PLAYERS})
+          </span>
+        </h2>
+        <ul className="members">
+          {view.members.map((m) => (
+            <li key={m.id} className={m.online ? '' : 'away'}>
+              <span className={`dot${m.online ? ' on' : ''}`} />
+              <span className="m-name">
+                {m.name}
+                {m.id === me.id && <span className="muted"> (tu)</span>}
+              </span>
+              {m.host && <span className="badge">crea</span>}
+              {m.narrator && <span className="badge narr">narratore</span>}
+              {host && config.mode === 'umano' && !m.narrator && !m.bot && (
+                <button className="btn ghost small" onClick={() => send({ t: 'narrator', id: m.id })}>
+                  Narratore
+                </button>
+              )}
+              {host && m.id !== me.id && (
+                <button className="btn ghost small" aria-label={`Togli ${m.name}`} onClick={() => send({ t: 'kick', id: m.id })}>
+                  ✕
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        {host && (playing < MIN_PLAYERS || bots > 0) && (
+          <section className="bots card-panel">
+            <p>
+              {bots > 0
+                ? `Partita di prova: ${bots} giocatori finti scelgono a caso. Se entra qualcuno, prende il posto di uno di loro.`
+                : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
+            </p>
+            <div className="row">
+              {playing < MIN_PLAYERS && (
+                <button className="btn" onClick={() => send({ t: 'bots', fill: true })}>
+                  Aggiungi giocatori di prova
+                </button>
+              )}
+              {bots > 0 && (
+                <button className="btn ghost" onClick={() => send({ t: 'bots', fill: false })}>
+                  Togli i giocatori di prova
+                </button>
+              )}
+              <button className="btn ghost only-desktop" onClick={addGuest}>
+                Apri un altro giocatore in una nuova scheda
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
 
       <section className="card-panel settings-online">
         <h2>Universo</h2>
@@ -432,11 +485,19 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
         <div className="opt-row">
           <span>Lupi</span>
           <div className="stepper">
-            <button className="btn small" disabled={!host || wolves <= 1} onClick={() => send({ t: 'config', config: { wolves: wolves - 1 } })}>
+            <button
+              className="btn small"
+              disabled={!host || wolves <= 1}
+              onClick={() => send({ t: 'config', config: { wolves: wolves - 1 } })}
+            >
               −
             </button>
             <strong className="wolf-num">{wolves}</strong>
-            <button className="btn small" disabled={!host || wolves >= maxW} onClick={() => send({ t: 'config', config: { wolves: wolves + 1 } })}>
+            <button
+              className="btn small"
+              disabled={!host || wolves >= maxW}
+              onClick={() => send({ t: 'config', config: { wolves: wolves + 1 } })}
+            >
               +
             </button>
           </div>
@@ -453,7 +514,12 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
                 aria-pressed={on}
                 disabled={!host}
                 onClick={() =>
-                  send({ t: 'config', config: { extras: on ? config.extras.filter((x) => x !== r) : [...config.extras, r] } })
+                  send({
+                    t: 'config',
+                    config: {
+                      extras: on ? config.extras.filter((x) => x !== r) : [...config.extras, r],
+                    },
+                  })
                 }
               >
                 <RoleScene role={r} width={40} />
@@ -522,28 +588,28 @@ function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset
   if (narrator) return <NarratorPanel view={view} send={send} offset={offset} />;
 
   return (
-    <div className={`screen play phase-${g.phase}`}>
-      {ghost && (
-        <p className="ghost-banner">
-          Sei un fantasma: vedi tutto, ma non puoi parlare né fare segni ai vivi.
-        </p>
-      )}
-      {me.silenced && (
-        <p className="silenced-banner">
-          <SilenceIcon size={18} /> Oggi sei zittito: non parlare su Discord (puoi votare).
-        </p>
-      )}
-      {!ghost && <MyCard view={view} />}
-      {g.phase === 'notte' ? (
-        task ? (
-          <TaskPanel view={view} task={task} send={send} />
+    <div className={`screen play table phase-${g.phase}`}>
+      <aside className="t-card">
+        {ghost && <p className="ghost-banner">Sei un fantasma: vedi tutto, ma non puoi parlare né fare segni ai vivi.</p>}
+        {me.silenced && (
+          <p className="silenced-banner">
+            <SilenceIcon size={18} /> Oggi sei zittito: non parlare su Discord (puoi votare).
+          </p>
+        )}
+        {!ghost && <MyCard view={view} />}
+      </aside>
+      <div className="t-main">
+        {g.phase === 'notte' ? (
+          task ? (
+            <TaskPanel view={view} task={task} send={send} />
+          ) : (
+            <Sleeping view={view} ghost={ghost} />
+          )
         ) : (
-          <Sleeping view={view} ghost={ghost} />
-        )
-      ) : (
-        <DayArea view={view} send={send} offset={offset} />
-      )}
-      {ghost && <SeeAll view={view} />}
+          <DayArea view={view} send={send} offset={offset} />
+        )}
+      </div>
+      <aside className="t-players">{ghost ? <SeeAll view={view} /> : <Roster view={view} />}</aside>
     </div>
   );
 }
@@ -561,19 +627,20 @@ function MyCard({ view }: { view: RoomView }) {
       <button className="mycard-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
         {open ? 'Copri la carta' : 'Guarda la tua carta'}
       </button>
+      {!open && <button className="mycard-back" tabIndex={-1} aria-hidden="true" onClick={() => setOpen(true)} />}
       {open && (
         <div className="mycard-body">
           <RoleCard role={shown} width={130} />
           <div>
             <p className="mycard-role">
               Sei{' '}
-              {role === 'lupetto' && view.me.wolf
-                ? `${u.cast.lupetto.the}, ormai ${u.foe}`
-                : role === 'lupo'
-                  ? u.foe
-                  : u.cast[role].the}
+              {role === 'lupetto' && view.me.wolf ? `${u.cast.lupetto.the}, ormai ${u.foe}` : role === 'lupo' ? u.foe : u.cast[role].the}
             </p>
-            {u.id !== 'classico' && <p className="small">Ruolo di gioco: {ROLES[shown].name.toLowerCase()}. {u.cast[shown].who}</p>}
+            {u.id !== 'classico' && (
+              <p className="small">
+                Ruolo di gioco: {ROLES[shown].name.toLowerCase()}. {u.cast[shown].who}
+              </p>
+            )}
             <p className="small">{ROLES[shown].power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
             {view.me.notes.length > 0 && (
@@ -705,7 +772,16 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
     case 'wolves':
       return <WolvesTask view={view} task={task} send={send} />;
     case 'protect':
-      return <PickOne view={view} role="tenente" title={`Tocca a te, ${u.cast.tenente.call}`} text="Chi vuoi proteggere stanotte?" choices={task.choices} onConfirm={(id) => send({ t: 'protect', target: id })} />;
+      return (
+        <PickOne
+          view={view}
+          role="tenente"
+          title={`Tocca a te, ${u.cast.tenente.call}`}
+          text="Chi vuoi proteggere stanotte?"
+          choices={task.choices}
+          onConfirm={(id) => send({ t: 'protect', target: id })}
+        />
+      );
     case 'owl':
       return (
         <PickOne
@@ -785,19 +861,30 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
       {task.silence.ok && (
         <>
           <h3>Zittire qualcuno? (facoltativo)</h3>
-          <Grid view={view} choices={task.silence.choices} selected={[d.silence]} onPick={(id) => set({ silence: d.silence === id ? null : id })} />
+          <Grid
+            view={view}
+            choices={task.silence.choices}
+            selected={[d.silence]}
+            onPick={(id) => set({ silence: d.silence === id ? null : id })}
+          />
         </>
       )}
       {task.trail.ok && (
         <>
           <h3>Falsa traccia? (una volta a partita)</h3>
-          <p className="muted small">Se stanotte il veggente guarda quella persona, gli sembrerà {u.foe}. Sul veggente stesso non ha effetto.</p>
+          <p className="muted small">
+            Se stanotte il veggente guarda quella persona, gli sembrerà {u.foe}. Sul veggente stesso non ha effetto.
+          </p>
           <Grid view={view} choices={task.trail.choices} selected={[d.trail]} onPick={(id) => set({ trail: d.trail === id ? null : id })} />
         </>
       )}
       {task.error && <p className="blocked-inline">{task.error}</p>}
       <div className="actionbar">
-        <button className={`btn ${ready ? 'ghost' : 'primary'} wide`} disabled={!d.pick} onClick={() => send({ t: 'wolfReady', ready: !ready })}>
+        <button
+          className={`btn ${ready ? 'ghost' : 'primary'} wide`}
+          disabled={!d.pick}
+          onClick={() => send({ t: 'wolfReady', ready: !ready })}
+        >
           {ready ? 'Aspetto il branco… (tocca per cambiare)' : d.pick ? 'Siamo d’accordo' : 'Scegliete la vittima'}
         </button>
       </div>
@@ -932,7 +1019,9 @@ function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: n
     <>
       <SayBox lines={g.say} step={step} />
       {g.owlToday && day?.step !== 'esito' && g.phase !== 'mattina' && (
-        <p className="muted small">{capital(u.cast.gufo.the)} ha indicato {nameIn(view, g.owlToday)}: va al ballottaggio con il più votato.</p>
+        <p className="muted small">
+          {capital(u.cast.gufo.the)} ha indicato {nameIn(view, g.owlToday)}: va al ballottaggio con il più votato.
+        </p>
       )}
       {g.doubleVote && <p className="muted small">{nameIn(view, g.doubleVote)} oggi ha il doppio voto.</p>}
       {day?.step === 'discussione' && g.timer && <TimerView timer={g.timer} offset={offset} />}
@@ -1019,6 +1108,27 @@ function Tally({ view, tally }: { view: RoomView; tally: Record<string, number> 
   );
 }
 
+/** Il tavolo sempre in vista, solo sugli schermi larghi (sul telefono c'è AliveList). */
+function Roster({ view }: { view: RoomView }) {
+  const g = view.game!;
+  return (
+    <section className="t-roster card-panel">
+      <h3>
+        Al tavolo <span className="muted small">{g.players.filter((p) => p.alive).length} vivi</span>
+      </h3>
+      <ul>
+        {g.players.map((p) => (
+          <li key={p.id} className={p.alive ? '' : 'dead'}>
+            <span className="ro-name">{p.name}</span>
+            {p.id === myPid(view) && <span className="muted small">tu</span>}
+            {!p.alive && <span aria-label="fuori dal gioco">†</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function AliveList({ view }: { view: RoomView }) {
   const u = useUniverse();
   const g = view.game!;
@@ -1032,7 +1142,9 @@ function AliveList({ view }: { view: RoomView }) {
           <li key={p.id} className={p.alive ? '' : 'dead'}>
             {p.name}
             {!p.alive && ' †'}
-            {p.role && <span className="muted"> · {p.wolf && p.role === 'lupetto' ? `${u.cast.lupetto.name} (lupo)` : u.cast[p.role].name}</span>}
+            {p.role && (
+              <span className="muted"> · {p.wolf && p.role === 'lupetto' ? `${u.cast.lupetto.name} (lupo)` : u.cast[p.role].name}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -1081,7 +1193,9 @@ function SeeAll({ view }: { view: RoomView }) {
         {g.players.map((p) => (
           <li key={p.id} className={p.alive ? '' : 'dead'}>
             <span className="rl-name">{p.name}</span>
-            <span className="rl-role">{p.role ? (p.wolf && p.role === 'lupetto' ? `${u.cast.lupetto.name} (lupo)` : u.cast[p.role].name) : '?'}</span>
+            <span className="rl-role">
+              {p.role ? (p.wolf && p.role === 'lupetto' ? `${u.cast.lupetto.name} (lupo)` : u.cast[p.role].name) : '?'}
+            </span>
             <span className="rl-state">{p.alive ? 'vivo' : 'morto'}</span>
           </li>
         ))}
@@ -1108,42 +1222,54 @@ function NarratorPanel({ view, send, offset }: { view: RoomView; send: Send; off
         ? `Mattina del giorno ${g.night}`
         : `Giorno ${g.night} · ${day?.step === 'discussione' ? 'Discussione' : day?.step === 'voto' ? 'Votazione' : 'Esito'}`;
   return (
-    <div className="screen narrator">
-      <p className="narr-banner">Sei il narratore: leggi ad alta voce su Discord e vai avanti quando è il momento.</p>
-      {g.phase === 'notte' && <NightTrail view={view} />}
-      <SayBox lines={g.say} step={step} />
-      {g.waiting && <p className="waiting">{g.waiting}</p>}
-      {g.phase === 'notte' && !g.canNext && g.nextBlock && <p className="muted small">In attesa: {g.nextBlock}</p>}
-      {day?.step === 'discussione' && (
-        <>
-          <TimerView timer={g.timer} offset={offset} />
-          <div className="row">
-            <button className="btn" onClick={() => send({ t: 'timer', action: g.timer?.endsAt ? 'pause' : 'start' })}>
-              {g.timer?.endsAt ? 'Pausa' : 'Avvia timer'}
-            </button>
-            <button className="btn ghost" onClick={() => send({ t: 'timer', action: 'add' })}>
-              +1 min
-            </button>
-            <button className="btn ghost" onClick={() => send({ t: 'timer', action: 'reset' })}>
-              Azzera
-            </button>
-          </div>
-        </>
-      )}
-      {day?.step === 'esito' && day.lastTally && <Tally view={view} tally={day.lastTally} />}
-      {view.reminders.length > 0 && (
-        <details className="remind" open>
-          <summary>
-            Ricorda <span className="remind-count">{view.reminders.length}</span>
-          </summary>
-          <ul>
-            {view.reminders.map((t, i) => (
-              <li key={i}>{t}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-      <SeeAll view={view} />
+    <div className="screen narrator table">
+      <div className="t-main">
+        <p className="narr-banner">Sei il narratore: leggi ad alta voce su Discord e vai avanti quando è il momento.</p>
+        {g.phase === 'notte' && <NightTrail view={view} />}
+        <SayBox lines={g.say} step={step} />
+        {g.waiting && <p className="waiting">{g.waiting}</p>}
+        {g.phase === 'notte' && !g.canNext && g.nextBlock && <p className="muted small">In attesa: {g.nextBlock}</p>}
+        {day?.step === 'discussione' && (
+          <>
+            <TimerView timer={g.timer} offset={offset} />
+            <div className="row">
+              <button
+                className="btn"
+                onClick={() =>
+                  send({
+                    t: 'timer',
+                    action: g.timer?.endsAt ? 'pause' : 'start',
+                  })
+                }
+              >
+                {g.timer?.endsAt ? 'Pausa' : 'Avvia timer'}
+              </button>
+              <button className="btn ghost" onClick={() => send({ t: 'timer', action: 'add' })}>
+                +1 min
+              </button>
+              <button className="btn ghost" onClick={() => send({ t: 'timer', action: 'reset' })}>
+                Azzera
+              </button>
+            </div>
+          </>
+        )}
+        {day?.step === 'esito' && day.lastTally && <Tally view={view} tally={day.lastTally} />}
+        {view.reminders.length > 0 && (
+          <details className="remind" open>
+            <summary>
+              Ricorda <span className="remind-count">{view.reminders.length}</span>
+            </summary>
+            <ul>
+              {view.reminders.map((t, i) => (
+                <li key={i}>{t}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+      <aside className="t-players">
+        <SeeAll view={view} />
+      </aside>
       <div className="actionbar">
         <button className="btn primary wide" disabled={!g.canNext} onClick={() => send({ t: 'next' })}>
           {g.canNext ? nextLabel(view) : 'Aspetta i giocatori…'}
