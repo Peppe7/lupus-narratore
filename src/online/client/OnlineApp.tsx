@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { EXTRA_ROLES, MAX_PLAYERS, MIN_PLAYERS, ROLES, maxWolves, suggestedComposition, toRecord } from '../../logic';
-import type { NightStep, Role } from '../../logic';
+import { EXTRA_ROLES, capital, MAX_PLAYERS, MIN_PLAYERS, ROLES, maxWolves, suggestedComposition, toRecord, universeOf, wakeTitle } from '../../logic';
+import type { NightStep, Role, UniverseId } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, SilenceIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
+import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Sky, Village } from '../../ui/art/Scene';
 import { playSound, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { StorySheet } from '../../ui/screens/Story';
@@ -86,19 +87,31 @@ export function OnlineApp() {
   );
 }
 
-function Shell({ sky, top, children }: { sky: 'notte' | 'giorno' | 'sangue'; top?: ReactNode; children: ReactNode }) {
+function Shell({
+  sky,
+  top,
+  universe = 'classico',
+  children,
+}: {
+  sky: 'notte' | 'giorno' | 'sangue';
+  top?: ReactNode;
+  universe?: UniverseId;
+  children: ReactNode;
+}) {
   return (
-    <div className={`app online theme-${sky}`}>
-      <Sky mode={sky} />
-      {top ?? (
-        <header className="topbar">
-          <span className="topbar-title">
-            <MoonIcon size={20} /> Lupus online
-          </span>
-        </header>
-      )}
-      <main className="main">{children}</main>
-    </div>
+    <UniverseContext.Provider value={universe}>
+      <div className={`app online theme-${sky}`} data-universe={universe}>
+        <Sky mode={sky} />
+        {top ?? (
+          <header className="topbar">
+            <span className="topbar-title">
+              <MoonIcon size={20} /> Lupus online
+            </span>
+          </header>
+        )}
+        <main className="main">{children}</main>
+      </div>
+    </UniverseContext.Provider>
   );
 }
 
@@ -208,7 +221,7 @@ function Room({ code, name, onLeave }: { code: string; name: string; onLeave: ()
     view.stage !== 'gioco' || !g ? 'notte' : g.phase === 'notte' ? 'notte' : g.phase === 'fine' && g.winner === 'lupi' ? 'sangue' : 'giorno';
 
   return (
-    <Shell sky={sky} top={<RoomBar view={view} status={status} audio={audio} setAudio={setAudio} />}>
+    <Shell sky={sky} universe={universeOf(view.config.universe).id} top={<RoomBar view={view} status={status} audio={audio} setAudio={setAudio} />}>
       {view.error && <p className="blocked-inline toast">{view.error}</p>}
       {view.stage === 'lobby' || !g ? (
         <Lobby view={view} send={send} onLeave={onLeave} />
@@ -307,6 +320,7 @@ function useGameAudio(view: RoomView | null, audio: AudioPrefs) {
 
 function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: () => void }) {
   const { config, me } = view;
+  const u = useUniverse();
   const host = me.host;
   const playing = view.members.filter((m) => !m.narrator).length;
   const n = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, playing));
@@ -367,6 +381,8 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
       </ul>
 
       <section className="card-panel settings-online">
+        <h2>Universo</h2>
+        <UniversePicker value={u.id} disabled={!host} onChange={(universe) => send({ t: 'config', config: { universe } })} />
         <h2>Come giochiamo</h2>
         <div className="seg wide-seg" role="radiogroup" aria-label="Narratore">
           <button
@@ -419,7 +435,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
               >
                 <RoleScene role={r} width={40} />
                 <span>
-                  <strong>{ROLES[r].name}</strong>
+                  <strong>{u.cast[r].name}</strong>
                   <span className="extra-state">{on ? '✓ In partita' : 'Non in partita'}</span>
                 </span>
               </button>
@@ -511,6 +527,7 @@ function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset
 
 /** La propria carta: coperta finché non la tieni premuta o la tocchi. */
 function MyCard({ view }: { view: RoomView }) {
+  const u = useUniverse();
   const [open, setOpen] = useState(false);
   const role = view.me.role;
   if (!role) return null;
@@ -526,8 +543,14 @@ function MyCard({ view }: { view: RoomView }) {
           <RoleCard role={shown} width={130} />
           <div>
             <p className="mycard-role">
-              Sei {role === 'lupetto' && view.me.wolf ? 'il lupetto, ormai lupo' : ROLES[role].name.toLowerCase()}
+              Sei{' '}
+              {role === 'lupetto' && view.me.wolf
+                ? `${u.cast.lupetto.the}, ormai ${u.foe}`
+                : role === 'lupo'
+                  ? u.foe
+                  : u.cast[role].the}
             </p>
+            {u.id !== 'classico' && <p className="small">Ruolo di gioco: {ROLES[shown].name.toLowerCase()}. {u.cast[shown].who}</p>}
             <p className="small">{ROLES[shown].power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
             {view.me.notes.length > 0 && (
@@ -652,19 +675,20 @@ function Wake({ role, title, children }: { role: Role; title: string; children: 
 }
 
 function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Send }) {
+  const u = useUniverse();
   switch (task.k) {
     case 'suspect':
       return <SuspectTask view={view} task={task} send={send} />;
     case 'wolves':
       return <WolvesTask view={view} task={task} send={send} />;
     case 'protect':
-      return <PickOne view={view} role="tenente" title="Tocca a te, tenente" text="Chi vuoi proteggere stanotte?" choices={task.choices} onConfirm={(id) => send({ t: 'protect', target: id })} />;
+      return <PickOne view={view} role="tenente" title={`Tocca a te, ${u.cast.tenente.call}`} text="Chi vuoi proteggere stanotte?" choices={task.choices} onConfirm={(id) => send({ t: 'protect', target: id })} />;
     case 'owl':
       return (
         <PickOne
           view={view}
           role="gufo"
-          title="Tocca a te, gufo"
+          title={`Tocca a te, ${u.cast.gufo.call}`}
           text="Chi vuoi mandare al ballottaggio domani?"
           choices={task.choices}
           onConfirm={(id) => send({ t: 'owl', target: id })}
@@ -673,11 +697,11 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
       );
     case 'lupetto':
       return (
-        <Wake role="lupetto" title="Tocca a te, lupetto">
+        <Wake role="lupetto" title={`Tocca a te, ${u.cast.lupetto.call}`}>
           <div className={`thumb-big ${task.signal === 'si' ? 'yes' : 'no'}`}>{task.signal === 'si' ? 'SÌ' : 'NO'}</div>
           <p>
             {task.signal === 'si'
-              ? 'I lupi ti hanno morso: da domani notte ti svegli con il branco.'
+              ? `${capital(u.cast.lupo.the)} ti hanno preso con loro: da domani notte ti svegli con il branco.`
               : 'Per ora resti con il villaggio.'}
           </p>
           {!task.acked ? (
@@ -710,13 +734,14 @@ function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task,
 }
 
 function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'wolves' }>; send: Send }) {
+  const u = useUniverse();
   const d = task.draft;
   const myId = myPid(view);
   const ready = !!(myId && task.ready[myId]);
   const set = (patch: Partial<typeof d>) => send({ t: 'wolfDraft', draft: { ...d, ...patch } });
   const victimId = d.pick?.kind === 'uccidi' ? d.pick.target : null;
   return (
-    <Wake role="lupo" title="Si svegliano i lupi">
+    <Wake role="lupo" title={wakeTitle('lupo', u)}>
       <p className="pack">
         Branco:{' '}
         {task.pack.map((w) => (
@@ -743,7 +768,7 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
       {task.trail.ok && (
         <>
           <h3>Falsa traccia? (una volta a partita)</h3>
-          <p className="muted small">Se stanotte il veggente guarda quella persona, gli sembrerà un lupo. Sul veggente stesso non ha effetto.</p>
+          <p className="muted small">Se stanotte il veggente guarda quella persona, gli sembrerà {u.foe}. Sul veggente stesso non ha effetto.</p>
           <Grid view={view} choices={task.trail.choices} selected={[d.trail]} onPick={(id) => set({ trail: d.trail === id ? null : id })} />
         </>
       )}
@@ -794,18 +819,19 @@ function PickOne({
 }
 
 function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'see' }>; send: Send }) {
+  const u = useUniverse();
   const [double, setDouble] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const max = double ? 2 : 1;
   if (task.result) {
     return (
-      <Wake role="veggente" title="La sfera risponde">
+      <Wake role="veggente" title="Ecco la risposta">
         <div className="seer-results">
           {task.result.map((r) => (
             <div key={r.id} className={`thumb-card flip ${r.yes ? 'yes' : 'no'}`}>
               <p className="sig-name">{nameIn(view, r.id)}</p>
               <p className="thumb-word">{r.yes ? 'SÌ' : 'NO'}</p>
-              <p className="small">{r.yes ? 'è un lupo' : 'non è un lupo'}</p>
+              <p className="small">{r.yes ? `è ${u.foe}` : `non è ${u.foe}`}</p>
             </div>
           ))}
         </div>
@@ -820,8 +846,8 @@ function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k
     );
   }
   return (
-    <Wake role="veggente" title="Tocca a te, veggente">
-      <p>Di chi vuoi sapere se è un lupo?</p>
+    <Wake role="veggente" title={`Tocca a te, ${u.cast.veggente.call}`}>
+      <p>Di chi vuoi sapere se è {u.foe}?</p>
       {task.double.ok && (
         <button
           className={`chip-toggle${double ? ' sel' : ''}`}
@@ -842,7 +868,7 @@ function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k
       />
       <div className="actionbar">
         <button className="btn primary" disabled={sel.length !== max} onClick={() => send({ t: 'see', targets: sel })}>
-          Guarda nella sfera
+          Mostrami la risposta
         </button>
       </div>
     </Wake>
@@ -867,6 +893,7 @@ function SayBox({ lines, step }: { lines: string[]; step?: string }) {
 }
 
 function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: number }) {
+  const u = useUniverse();
   const g = view.game!;
   const task = view.task;
   const day = g.day;
@@ -882,7 +909,7 @@ function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: n
     <>
       <SayBox lines={g.say} step={step} />
       {g.owlToday && day?.step !== 'esito' && g.phase !== 'mattina' && (
-        <p className="muted small">Il gufo ha indicato {nameIn(view, g.owlToday)}: va al ballottaggio con il più votato.</p>
+        <p className="muted small">{capital(u.cast.gufo.the)} ha indicato {nameIn(view, g.owlToday)}: va al ballottaggio con il più votato.</p>
       )}
       {g.doubleVote && <p className="muted small">{nameIn(view, g.doubleVote)} oggi ha il doppio voto.</p>}
       {day?.step === 'discussione' && g.timer && <TimerView timer={g.timer} offset={offset} />}
@@ -970,6 +997,7 @@ function Tally({ view, tally }: { view: RoomView; tally: Record<string, number> 
 }
 
 function AliveList({ view }: { view: RoomView }) {
+  const u = useUniverse();
   const g = view.game!;
   return (
     <details className="alive-list">
@@ -981,7 +1009,7 @@ function AliveList({ view }: { view: RoomView }) {
           <li key={p.id} className={p.alive ? '' : 'dead'}>
             {p.name}
             {!p.alive && ' †'}
-            {p.role && <span className="muted"> · {p.wolf && p.role === 'lupetto' ? 'lupetto (lupo)' : ROLES[p.role].name}</span>}
+            {p.role && <span className="muted"> · {p.wolf && p.role === 'lupetto' ? `${u.cast.lupetto.name} (lupo)` : u.cast[p.role].name}</span>}
           </li>
         ))}
       </ul>
@@ -1021,6 +1049,7 @@ function TimerView({ timer, offset }: { timer: NonNullable<RoomView['game']>['ti
 /* ---------- Narratore e fantasmi ---------- */
 
 function SeeAll({ view }: { view: RoomView }) {
+  const u = useUniverse();
   const g = view.game!;
   return (
     <section className="seeall card-panel">
@@ -1029,7 +1058,7 @@ function SeeAll({ view }: { view: RoomView }) {
         {g.players.map((p) => (
           <li key={p.id} className={p.alive ? '' : 'dead'}>
             <span className="rl-name">{p.name}</span>
-            <span className="rl-role">{p.role ? (p.wolf && p.role === 'lupetto' ? 'Lupetto (lupo)' : ROLES[p.role].name) : '?'}</span>
+            <span className="rl-role">{p.role ? (p.wolf && p.role === 'lupetto' ? `${u.cast.lupetto.name} (lupo)` : u.cast[p.role].name) : '?'}</span>
             <span className="rl-state">{p.alive ? 'vivo' : 'morto'}</span>
           </li>
         ))}
@@ -1113,6 +1142,7 @@ function nextLabel(view: RoomView): string {
 /* ---------- Vittoria ---------- */
 
 function Victory({ view, send }: { view: RoomView; send: Send }) {
+  const u = useUniverse();
   const g = view.game!;
   const [story, setStory] = useState(false);
   const record = useMemo(() => (view.full ? toRecord(view.full, new Date().toISOString()) : null), [view.full]);
@@ -1130,7 +1160,7 @@ function Victory({ view, send }: { view: RoomView; send: Send }) {
         ) : (
           <Village className="v-art" />
         )}
-        <h1>{g.winner === 'lupi' ? 'Vincono i lupi' : g.winner === 'criceto' ? 'Vince il criceto mannaro' : 'Vince il villaggio'}</h1>
+        <h1>{u.win[g.winner!]}</h1>
         {record && (
           <button className="btn wide story-btn" onClick={() => setStory(true)}>
             <ScrollIcon size={22} /> Racconto della partita

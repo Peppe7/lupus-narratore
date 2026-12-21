@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer } from './logic';
-import { createGame, historyReducer, initHistory, normalizeExtras, toRecord } from './logic';
+import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
+import { createGame, historyReducer, initHistory, normalizeExtras, toRecord, universeOf } from './logic';
 import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { RoleCard } from './ui/art/RoleCard';
+import { UniverseContext } from './ui/art/universe';
 import { Sky } from './ui/art/Scene';
 import { Cover, TopBar } from './ui/components';
 import { useWakeLock } from './ui/hooks';
@@ -126,6 +127,7 @@ export default function App() {
       covered,
       game.settings.wolves,
       game.settings.extras ?? [],
+      game.settings.universe ?? 'classico',
     );
   };
 
@@ -145,6 +147,7 @@ export default function App() {
     discover = false,
     wolves?: number,
     extras: ExtraRole[] = [],
+    universe: UniverseId = settings.universe,
   ) => {
     const g = createGame({
       players,
@@ -152,6 +155,7 @@ export default function App() {
       discover,
       wolves,
       extras,
+      universe,
       seed: randomSeed(),
       id: newId(),
       now: new Date().toISOString(),
@@ -185,6 +189,7 @@ export default function App() {
           onWolvesPrefChange={(w) => setSettings((s) => ({ ...s, wolves: w }))}
           extras={normalizeExtras(settings.extras)}
           onExtrasChange={(e) => setSettings((s) => ({ ...s, extras: e }))}
+          onUniverseChange={(universe) => setSettings((s) => ({ ...s, universe }))}
           onCancel={() => setView('partita')}
         />
       );
@@ -252,6 +257,9 @@ export default function App() {
         );
   }
 
+  // In partita vale l'universo della partita; altrove quello scelto per la prossima.
+  const universe = universeOf(view !== 'setup' && inGame && game ? game.settings.universe : settings.universe).id;
+
   const nav: [View, string, ReactNode][] = [
     ['partita', 'Partita', <MoonIcon size={24} />],
     ['ruoli', 'Ruoli', <CardsIcon size={24} />],
@@ -262,32 +270,34 @@ export default function App() {
   ];
 
   return (
-    <div className={`app theme-${sky}`}>
-      <Sky mode={sky} />
-      <TopBar game={inGame || view === 'riepilogo' ? game : null} onCover={() => setCovered(true)} />
-      <main ref={mainRef} className="main" aria-hidden={covered}>
-        {screen}
-      </main>
-      <nav className="bottomnav" aria-label="Sezioni">
-        {nav
-          .filter(([v]) => v !== 'riepilogo' || !!game)
-          .map(([v, label, icon]) => (
-            <button
-              key={v}
-              className={view === v || (v === 'partita' && view === 'setup') ? 'on' : ''}
-              aria-current={view === v ? 'page' : undefined}
-              onClick={() => go(v)}
-            >
-              {icon}
-              <span>{label}</span>
-            </button>
-          ))}
-      </nav>
-      {covered && <Cover onUncover={() => setCovered(false)} />}
-      <div className="rotate-hint" aria-hidden="true">
-        <p>Ruota il telefono in verticale</p>
+    <UniverseContext.Provider value={universe}>
+      <div className={`app theme-${sky}`} data-universe={universe}>
+        <Sky mode={sky} />
+        <TopBar game={inGame || view === 'riepilogo' ? game : null} onCover={() => setCovered(true)} />
+        <main ref={mainRef} className="main" aria-hidden={covered}>
+          {screen}
+        </main>
+        <nav className="bottomnav" aria-label="Sezioni">
+          {nav
+            .filter(([v]) => v !== 'riepilogo' || !!game)
+            .map(([v, label, icon]) => (
+              <button
+                key={v}
+                className={view === v || (v === 'partita' && view === 'setup') ? 'on' : ''}
+                aria-current={view === v ? 'page' : undefined}
+                onClick={() => go(v)}
+              >
+                {icon}
+                <span>{label}</span>
+              </button>
+            ))}
+        </nav>
+        {covered && <Cover onUncover={() => setCovered(false)} />}
+        <div className="rotate-hint" aria-hidden="true">
+          <p>Ruota il telefono in verticale</p>
+        </div>
       </div>
-    </div>
+    </UniverseContext.Provider>
   );
 }
 

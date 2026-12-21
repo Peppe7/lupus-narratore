@@ -1,23 +1,34 @@
+import { useState } from 'react';
 import type { GameState, LogEntry } from '../../logic';
-import { ROLES, ROLE_ORDER, nameOf, suggestedComposition } from '../../logic';
+import { ROLES, ROLE_ORDER, nameOf, suggestedComposition, universeOf } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
+import { UniversePicker, useUniverse } from '../art/universe';
 import { RoleList } from './Game';
 
 /* ---------- Scheda Ruoli ---------- */
 
 export function RolesScreen() {
+  const [id, setId] = useState(useUniverse().id);
+  const u = universeOf(id);
   return (
     <div className="screen">
       <h1 className="title">Ruoli</h1>
+      <UniversePicker value={id} onChange={setId} />
       {ROLE_ORDER.map((r) => {
         const info = ROLES[r];
         return (
           <article key={r} className="role-card card-panel">
             <div className="role-head">
-              <RoleCard role={r} width={110} />
+              <RoleCard role={r} width={110} universe={id} />
               <div>
-                <h2>{info.name}</h2>
+                <h2>{u.cast[r].name}</h2>
+                <p className="role-who">{u.cast[r].who}</p>
                 <p className="muted">
+                  {id !== 'classico' && (
+                    <>
+                      Ruolo: <strong>{info.name.toLowerCase()}</strong> ·{' '}
+                    </>
+                  )}
                   Squadra: <strong>{info.team === 'lupi' ? 'lupi' : info.team === 'criceto' ? 'gioca da solo' : 'villaggio'}</strong>
                   {info.optional && ' · facoltativo'}
                 </p>
@@ -81,6 +92,13 @@ export function RulesScreen() {
         nessuno. Se il veggente lo interroga risulta NO, ma muore a fine notte. Se è ancora vivo quando lupi o
         villaggio vincono, la vittoria è sua. Di notte non si sveglia; con le carte coperte apre gli occhi solo nella
         prima notte, per farsi riconoscere.
+      </p>
+
+      <h2>Universi</h2>
+      <p>
+        Prima di cominciare si sceglie l’ambientazione: Villaggio, Mitologia greca, Fiaba, Pirati o Giganti. Cambiano
+        carte, nomi, luoghi e frasi del narratore. Regole, poteri e frasi delle monete restano gli stessi; sulle carte,
+        sotto il personaggio, c’è sempre scritto il ruolo di gioco.
       </p>
 
       <h2>Come si vince</h2>

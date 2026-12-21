@@ -41,7 +41,7 @@ export default defineConfig(() => ({
       },
       workbox: {
         // Tutto il necessario (codice, stili, font, icone) è precaricato: l'app funziona offline.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a,webp}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,

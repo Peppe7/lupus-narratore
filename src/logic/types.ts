@@ -1,3 +1,5 @@
+import type { UniverseId } from './universes';
+
 export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'gufo' | 'criceto' | 'cittadino';
 /** Ruoli facoltativi: il narratore sceglie se metterli in partita. */
 export type ExtraRole = 'gufo' | 'criceto';
@@ -128,7 +130,7 @@ export interface GameState {
   startedAt: string;
   endedAt: string | null;
   /** wolves: numero di lupi scelto; se manca vale la composizione suggerita. */
-  settings: { silenceMode: SilenceMode; wolves?: number; extras?: ExtraRole[] };
+  settings: { silenceMode: SilenceMode; wolves?: number; extras?: ExtraRole[]; universe?: UniverseId };
   players: Player[];
   /** Prima notte con le carte coperte: i ruoli si scoprono man mano che si svegliano. */
   discovering?: boolean;
@@ -184,4 +186,5 @@ export interface GameRecord {
   log: LogEntry[];
   powers: PowerCounts;
   silenceMode: SilenceMode;
+  universe?: UniverseId;
 }

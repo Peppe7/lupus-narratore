@@ -1,5 +1,6 @@
 import { hashString, villageName } from './flavor';
 import type { GameRecord, LogEntry, Role, StoryEvent } from './types';
+import { universeOf } from './universes';
 
 /**
  * Racconto della partita: trasforma il registro in una piccola cronaca da leggere o condividere.
@@ -94,11 +95,18 @@ const ROLE_REVEAL: Record<Role, string> = {
 };
 
 export function buildStory(r: GameRecord): Story {
-  const borgo = villageName(r.id);
+  const u = universeOf(r.universe);
+  const borgo = villageName(r.id, r.universe);
+  const reveal = (role: Role): string => {
+    if (!u.story) return ROLE_REVEAL[role];
+    if (role === 'lupo') return u.story.revealWolf;
+    const { the } = u.cast[role];
+    return role === 'veggente' || role === 'tenente' ? `Peccato: era ${the}.` : `Era ${the}${role === 'criceto' ? '!' : '.'}`;
+  };
   // Le varianti dello stesso tipo si alternano, così la stessa frase non si ripete di seguito.
   const used: Record<string, number> = {};
   const say = (key: string, v: Vars = {}) => {
-    const list = LINES[key];
+    const list = u.story?.lines[key] ?? LINES[key];
     const k = used[key] ?? 0;
     used[key] = k + 1;
     return fill(list[(hashString(`${r.id}|${key}`) + k) % list.length], { borgo, ...v });
@@ -132,8 +140,8 @@ export function buildStory(r: GameRecord): Story {
         return [say(ev.power, { x: ev.who ?? '' })];
       case 'eliminato': {
         const p = player(ev.who);
-        const reveal = p ? (p.role === 'lupetto' && p.team === 'lupi' ? 'Era il lupetto, ormai diventato lupo.' : ROLE_REVEAL[p.role]) : '';
-        return [`${say('eliminato', { x: ev.who })} ${reveal}`.trim()];
+        const text = p ? (p.role === 'lupetto' && p.team === 'lupi' ? (u.story ? `Era ${u.cast.lupetto.the}, ormai passato con ${u.cast.lupo.the}.` : 'Era il lupetto, ormai diventato lupo.') : reveal(p.role)) : '';
+        return [`${say('eliminato', { x: ev.who })} ${text}`.trim()];
       }
       case 'salvi':
         return [say(ev.tie ? 'salviParita' : 'salvi')];
@@ -173,9 +181,11 @@ export function buildStory(r: GameRecord): Story {
   const shown = chapters.filter((c) => c.lines.length);
 
   const wolves = r.players.filter((p) => p.role === 'lupo').length;
-  const intro = `C’erano una volta ${r.players.length} abitanti a ${borgo}. Tranquilli, si fa per dire: tra loro si nascondevano ${wolves} lupi.`;
-  const ending =
-    r.winner === 'lupi'
+  const vars = { borgo, n: String(r.players.length), lupi: String(wolves) };
+  const intro = u.story ? fill(u.story.intro, vars) : `C’erano una volta ${r.players.length} abitanti a ${borgo}. Tranquilli, si fa per dire: tra loro si nascondevano ${wolves} lupi.`;
+  const ending = u.story
+    ? fill(u.story.endings[r.winner], vars)
+    : r.winner === 'lupi'
       ? `Alla fine i lupi erano tanti quanti gli abitanti: ${borgo} diventò la loro tana. Vincono i lupi.`
       : r.winner === 'criceto'
         ? `Lupi e villaggio si diedero battaglia fino all’ultimo, ma a ${borgo} l’ultima risata fu del criceto mannaro. Vince il criceto.`
@@ -186,15 +196,21 @@ export function buildStory(r: GameRecord): Story {
       .filter(pred)
       .map((p) => (p.alive ? p.name : `${p.name} †`))
       .join(', ');
-  const cast = [
-    `Lupi: ${names((p) => p.role === 'lupo')}`,
-    `Lupetto: ${names((p) => p.role === 'lupetto')}`,
-    `Veggente: ${names((p) => p.role === 'veggente')}`,
-    `Tenente: ${names((p) => p.role === 'tenente')}`,
-    `Gufo: ${names((p) => p.role === 'gufo')}`,
-    `Criceto mannaro: ${names((p) => p.role === 'criceto')}`,
-    `Cittadini: ${names((p) => p.role === 'cittadino')}`,
-  ].filter((l) => !l.endsWith(': '));
+  // Negli altri universi accanto al personaggio resta il ruolo di gioco.
+  const label = (role: Role, base: string) => (u.id === 'classico' ? base : `${u.cast[role].name} (${base.toLowerCase()})`);
+  const cast = (
+    [
+      ['lupo', 'Lupi'],
+      ['lupetto', 'Lupetto'],
+      ['veggente', 'Veggente'],
+      ['tenente', 'Tenente'],
+      ['gufo', 'Gufo'],
+      ['criceto', 'Criceto mannaro'],
+      ['cittadino', 'Cittadini'],
+    ] as [Role, string][]
+  )
+    .map(([role, base]) => `${label(role, base)}: ${names((p) => p.role === role)}`)
+    .filter((l) => !l.endsWith(': '));
 
   return { title: `La cronaca di ${borgo}`, intro, chapters: shown, ending, cast };
 }

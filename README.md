@@ -114,6 +114,12 @@ Tutti i file sono CC0 (dominio pubblico) tranne `campana.m4a`, distribuito con l
 I versi provengono dalla raccolta CC0 del pacchetto [AntumMT/mod-sounds](https://github.com/AntumMT/mod-sounds).
 Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità con iPhone.
 
+## Universi
+
+Villaggio, Mitologia greca, Fiaba, Pirati e Giganti cambiano nomi, luoghi, frasi, racconto e colori (`src/logic/universes.ts`);
+regole e frasi delle monete restano uguali. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`;
+i prompt per generarle sono in `docs/prompt-carte.md`.
+
 ## Gioco online (con gli amici su Discord)
 
 Oltre all’app del narratore c’è una versione **online**: ognuno gioca dal proprio telefono, la voce resta su

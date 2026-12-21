@@ -34,9 +34,12 @@ import {
   seerTargetError,
   silenceAvailability,
   silenceTargetError,
+  universeOf,
   validateAction,
   victimError,
   victoryLine,
+  wakeCall,
+  wakeTitle,
 } from '../logic';
 import type { GameAction, GameState, Player, Role } from '../logic';
 import type {
@@ -103,7 +106,7 @@ export function newRoom(code: string): Room {
     hostId: null,
     narratorId: null,
     members: [],
-    config: { mode: 'umano', wolves: null, extras: [], minutes: 3 },
+    config: { mode: 'umano', wolves: null, extras: [], universe: 'classico', minutes: 3 },
     stage: 'lobby',
     game: null,
     seat: {},
@@ -188,6 +191,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può cambiare le impostazioni.');
       const c = { ...room.config, ...msg.config };
       c.extras = normalizeExtras(c.extras);
+      c.universe = universeOf(c.universe).id;
       c.minutes = Math.min(20, Math.max(1, Math.round(c.minutes)));
       if (c.wolves !== null) c.wolves = Math.max(1, Math.round(c.wolves));
       if (c.mode !== 'umano' && c.mode !== 'auto') c.mode = 'umano';
@@ -273,6 +277,7 @@ function start(room: Room, now: number, rand: Rand): Outcome {
     players: seated.map((m, i) => ({ name: m.name, role: roles[i] })),
     wolves: room.config.wolves,
     extras: room.config.extras,
+    universe: room.config.universe,
     seed: Math.floor(rand() * 2 ** 31) + 1,
     id: `o-${room.code}-${now.toString(36)}`,
     now: new Date(now).toISOString(),
@@ -634,32 +639,37 @@ export function tick(room0: Room, now: number, rand: Rand): Room {
 const AWAKE: Partial<Record<GameState['nightStep'], string>> = {
   intro: 'Scende la notte',
   sospetti: 'Ognuno indica un sospettato',
-  lupi: 'Si svegliano i lupi',
-  tenente: 'Si sveglia il tenente',
-  lupetto: 'Si sveglia il lupetto',
-  veggente: 'Si sveglia il veggente',
-  gufo: 'Si sveglia il gufo',
-  criceto: 'Si sveglia il criceto mannaro',
   giro: 'Il narratore passeggia nel villaggio',
 };
 
 const SAY: Partial<Record<GameState['nightStep'], string>> = {
   sospetti: 'Aprite gli occhi uno alla volta, solo sul vostro telefono: indicate un sospettato.',
-  lupi: 'Buongiorno lupi, chi volete uccidere?',
-  tenente: 'Buongiorno tenente, chi vuoi proteggere?',
-  lupetto: 'Buongiorno lupetto.',
-  veggente: 'Buongiorno veggente, di chi vuoi sapere?',
-  gufo: 'Buongiorno gufo, chi vuoi mandare al ballottaggio?',
   giro: 'Il narratore passa dietro a tutti, in silenzio.',
 };
+
+/** Ruolo chiamato in un passo della notte (null per i passi di tutti). */
+function calledRole(step: GameState['nightStep']): Role | null {
+  if (step === 'intro' || step === 'sospetti' || step === 'giro') return null;
+  return step === 'lupi' ? 'lupo' : step;
+}
+
+function awakeLine(g: GameState): string {
+  const role = calledRole(g.nightStep);
+  return role ? wakeTitle(role, universeOf(g.settings.universe)) : AWAKE[g.nightStep] ?? '';
+}
 
 function sayLines(room: Room, g: GameState): string[] {
   const flavor = true;
   if (g.phase === 'fine') return [victoryLine(g, flavor)];
-  if (g.phase === 'notte') return [g.nightStep === 'intro' ? nightIntroLine(g, flavor) : SAY[g.nightStep] ?? ''];
+  const u = universeOf(g.settings.universe);
+  if (g.phase === 'notte') {
+    if (g.nightStep === 'intro') return [nightIntroLine(g, flavor)];
+    const role = calledRole(g.nightStep);
+    return [role ? wakeCall(role, u) : SAY[g.nightStep] ?? ''];
+  }
   if (g.phase === 'mattina') return morningLinesFlavored(g, flavor);
   const day = g.day!;
-  if (day.step === 'discussione') return ['Il villaggio discute: chi sono i lupi? Poi si vota.'];
+  if (day.step === 'discussione') return [`Il villaggio discute: chi sono ${u.cast.lupo.the}? Poi si vota.`];
   if (day.step === 'voto')
     return [
       day.round === 2
@@ -702,7 +712,7 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
           trail: {
             ...ft,
             // Il veggente non si esclude: online lo rivelerebbe ai lupi.
-            choices: choicesOf(g, alive, (id) => (isWolf(g, playerById(g, id)) ? 'È un lupo.' : null)),
+            choices: choicesOf(g, alive, (id) => (isWolf(g, playerById(g, id)) ? 'È dei vostri.' : null)),
           },
           error: pend.wolfError,
         };
@@ -847,7 +857,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       players,
       coins: g.coins,
       say: sayLines(room, g),
-      awake: g.phase === 'notte' ? AWAKE[g.nightStep] ?? '' : '',
+      awake: g.phase === 'notte' ? awakeLine(g) : '',
       silencedToday: g.silencedToday,
       doubleVote: g.doubleVote,
       owlToday: g.owlToday ?? null,

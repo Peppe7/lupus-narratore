@@ -1,7 +1,9 @@
 import { useId, type ReactNode } from 'react';
-import type { Role } from '../../logic';
-import { ROLES } from '../../logic';
+import type { Role, Universe, UniverseId } from '../../logic';
+import { ROLES, UNIVERSES, universeOf } from '../../logic';
 import { RoleIcon } from './icons';
+import { cardPhoto } from './photos';
+import { useUniverse } from './universe';
 
 interface Look {
   band: string;
@@ -254,11 +256,101 @@ const ART: Record<Role, (p: { uid: string }) => ReactNode> = {
   cittadino: Cittadino,
 };
 
+/** Colori delle carte-stemma degli altri universi: sfondo e tinta. */
+const TINT: Record<Exclude<UniverseId, 'classico'>, { bg: [string, string]; ink: string }> = {
+  grecia: { bg: ['#c2562b', '#3a1409'], ink: '#ffe3b8' },
+  fiaba: { bg: ['#2f6b4a', '#0b2219'], ink: '#ffd9e0' },
+  pirati: { bg: ['#1f6f80', '#06212c'], ink: '#ffe2a3' },
+  giganti: { bg: ['#7d8fa3', '#1d2733'], ink: '#f2f8ff' },
+};
+
+/** Stemma del ruolo su fondo colorato, finché manca l'illustrazione della carta. */
+function Emblem({ role, uid, w, h, universe }: { role: Role; uid: string; w: number; h: number; universe: Exclude<UniverseId, 'classico'> }) {
+  const t = TINT[universe];
+  const size = w * 0.52;
+  const cy = h * 0.44;
+  return (
+    <g>
+      <defs>
+        <radialGradient id={`emb${uid}`} cx=".5" cy=".4" r=".8">
+          <stop offset="0" stopColor={t.bg[0]} />
+          <stop offset="1" stopColor={t.bg[1]} />
+        </radialGradient>
+      </defs>
+      <rect width={w} height={h} fill={`url(#emb${uid})`} />
+      <circle cx={w / 2} cy={cy} r={w * 0.38} fill="none" stroke={t.ink} strokeOpacity=".45" strokeWidth="1" />
+      <circle cx={w / 2} cy={cy} r={w * 0.35} fill="#000" fillOpacity=".18" stroke={t.ink} strokeOpacity=".25" strokeWidth=".6" />
+      <g style={{ color: t.ink, ['--icon-cut' as string]: t.bg[1] }}>
+        <RoleIcon role={role} size={size} x={(w - size) / 2} y={cy - size / 2} />
+      </g>
+    </g>
+  );
+}
+
+function teamLabel(role: Role, u: Universe): string {
+  if (u.id !== 'classico') return role === 'lupo' ? 'lupo' : ROLES[role].name.toLowerCase();
+  if (role === 'lupetto') return 'villaggio, poi forse lupo';
+  const team = ROLES[role].team;
+  return team === 'lupi' ? 'squadra dei lupi' : team === 'criceto' ? 'gioca da solo' : 'squadra del villaggio';
+}
+
+/** Carta a tutta illustrazione: immagine (o stemma), nome in basso e ruolo di gioco. */
+function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Universe; photo?: string }) {
+  const uid = useId().replace(/:/g, '');
+  const name = u.cast[role].name;
+  const fontSize = Math.min(13, 150 / name.length);
+  return (
+    <svg
+      width={width}
+      height={(width * 190) / 120}
+      viewBox="0 0 120 190"
+      role="img"
+      aria-label={`Carta: ${name}, ${teamLabel(role, u)}`}
+      className="rolecard"
+    >
+      <defs>
+        <clipPath id={`full${uid}`}>
+          <rect width="120" height="190" rx="9" />
+        </clipPath>
+        <linearGradient id={`shade${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#000" stopOpacity="0" />
+          <stop offset=".55" stopColor="#000" stopOpacity=".72" />
+          <stop offset="1" stopColor="#000" stopOpacity=".92" />
+        </linearGradient>
+      </defs>
+      <g clipPath={`url(#full${uid})`}>
+        {photo ? (
+          <image href={photo} width="120" height="190" preserveAspectRatio="xMidYMid slice" />
+        ) : (
+          u.id !== 'classico' && <Emblem role={role} uid={uid} w={120} h={190} universe={u.id} />
+        )}
+        <rect y="118" width="120" height="72" fill={`url(#shade${uid})`} />
+      </g>
+      <rect x="1" y="1" width="118" height="188" rx="8.5" fill="none" stroke="#120c07" strokeWidth="2" />
+      <rect x="4.5" y="4.5" width="111" height="181" rx="6" fill="none" stroke="#e3c481" strokeOpacity=".75" strokeWidth=".9" />
+      <text x="60" y="166" textAnchor="middle" fontFamily="Cinzel, serif" fontWeight="700" fontSize={fontSize} letterSpacing=".4" fill="#fff3d6">
+        {name}
+      </text>
+      <text x="60" y="178" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8" fill="#e3c481">
+        {teamLabel(role, u)}
+      </text>
+    </svg>
+  );
+}
+
 /**
  * Carta del ruolo: nome in alto, il personaggio disegnato al centro
  * e in basso il simbolo del ruolo con la squadra.
  */
-export function RoleCard({ role, width = 120 }: { role: Role; width?: number }) {
+export function RoleCard({ role, width = 120, universe }: { role: Role; width?: number; universe?: UniverseId }) {
+  const active = useUniverse();
+  const u = universe ? universeOf(universe) : active;
+  const photo = cardPhoto(u.id, role);
+  if (photo || u.id !== 'classico') return <FullCard role={role} width={width} u={u} photo={photo} />;
+  return <DrawnCard role={role} width={width} />;
+}
+
+function DrawnCard({ role, width }: { role: Role; width: number }) {
   const uid = useId().replace(/:/g, '');
   const info = ROLES[role];
   const look = LOOK[role];
@@ -321,21 +413,28 @@ export function RoleCard({ role, width = 120 }: { role: Role; width?: number }) 
         <RoleIcon role={role} size={22} x={49} y={146} />
       </g>
       <text x="60" y="176" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8.5" fill={look.band}>
-        {role === 'lupetto'
-          ? 'villaggio, poi forse lupo'
-          : info.team === 'lupi'
-            ? 'squadra dei lupi'
-            : info.team === 'criceto'
-              ? 'gioca da solo'
-              : 'squadra del villaggio'}
+        {teamLabel(role, UNIVERSES.classico)}
       </text>
     </svg>
   );
 }
 
 /** Solo l'illustrazione del ruolo (senza cornice di carta), per le schermate della notte. */
-export function RoleScene({ role, width = 100, dim = false }: { role: Role; width?: number; dim?: boolean }) {
+export function RoleScene({
+  role,
+  width = 100,
+  dim = false,
+  universe,
+}: {
+  role: Role;
+  width?: number;
+  dim?: boolean;
+  universe?: UniverseId;
+}) {
   const uid = useId().replace(/:/g, '');
+  const active = useUniverse();
+  const u = universe ? universeOf(universe) : active;
+  const photo = cardPhoto(u.id, role);
   const look = LOOK[role];
   const Art = ART[role];
   return (
@@ -361,8 +460,16 @@ export function RoleScene({ role, width = 100, dim = false }: { role: Role; widt
         </clipPath>
       </defs>
       <g clipPath={`url(#sclip${uid})`}>
-        <rect width="100" height="112" fill={`url(#ssky${uid})`} />
-        <Art uid={uid} />
+        {photo ? (
+          <image href={photo} width="100" height="112" preserveAspectRatio="xMidYMin slice" />
+        ) : u.id !== 'classico' ? (
+          <Emblem role={role} uid={uid} w={100} h={112} universe={u.id} />
+        ) : (
+          <>
+            <rect width="100" height="112" fill={`url(#ssky${uid})`} />
+            <Art uid={uid} />
+          </>
+        )}
       </g>
     </svg>
   );

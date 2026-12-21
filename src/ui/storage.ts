@@ -1,4 +1,4 @@
-import type { ExtraRole, GameHistory, GameRecord, SetupPlayer, SilenceMode } from '../logic';
+import type { ExtraRole, GameHistory, GameRecord, SetupPlayer, SilenceMode, UniverseId } from '../logic';
 import type { MusicTrack } from './sounds';
 
 const KEY_GAME = 'lupus.partita.v1';
@@ -23,6 +23,8 @@ export interface Settings {
   wolves: number | null;
   /** Ruoli facoltativi scelti nell'ultima preparazione. */
   extras: ExtraRole[];
+  /** Universo scelto per la prossima partita. */
+  universe: UniverseId;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timerMinutes: 3,
   wolves: null,
   extras: [],
+  universe: 'classico',
 };
 
 function readJSON<T>(key: string): T | null {

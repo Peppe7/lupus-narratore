@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CoinDecision, GameHistory, GameState, Player } from '../../logic';
 import {
-  ROLES,
   alivePlayers,
   canUndo,
   dayCandidates,
   dayOutcomeLine,
   morningLinesFlavored,
   toRecord,
+  universeOf,
   victoryLine,
   nameOf,
   needsCoinDecision,
@@ -216,7 +216,7 @@ function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       <>
         <Phrase
           step={`Giorno ${g.night} · Discussione`}
-          say="Il villaggio discute: chi sono i lupi? Poi si vota."
+          say={`Il villaggio discute: chi sono ${universeOf(g.settings.universe).cast.lupo.the}? Poi si vota.`}
         />
         <DiscussionTimer timerKey={`${g.id}-${g.night}`} />
         <Remind items={rem} />
@@ -417,7 +417,7 @@ function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; o
         ) : (
           <Village className="v-art" />
         )}
-        <h1>{wolves ? 'Vincono i lupi' : hamster ? 'Vince il criceto mannaro' : 'Vince il villaggio'}</h1>
+        <h1>{universeOf(g.settings.universe).win[g.winner!]}</h1>
         <p>{victoryLine(g, flavor)}</p>
         <p className="muted">Notti giocate: {g.night}. La partita è stata salvata nello storico.</p>
         <button className="btn wide story-btn" onClick={() => setStory(true)}>
@@ -439,6 +439,7 @@ function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; o
 }
 
 export function RoleList({ g }: { g: GameState }) {
+  const u = universeOf(g.settings.universe);
   const sorted = [...g.players].sort((a, b) => roleRank(a) - roleRank(b));
   return (
     <ul className="rolelist">
@@ -446,7 +447,7 @@ export function RoleList({ g }: { g: GameState }) {
         <li key={p.id} className={p.alive ? '' : 'dead'}>
           <span className="rl-name">{p.name}</span>
           <span className="rl-role">
-            {p.hidden ? 'da scoprire' : ROLES[p.role].name}
+            {p.hidden ? 'da scoprire' : u.cast[p.role].name}
             {p.role === 'lupetto' && g.lupettoTransformedNight !== null ? ` (lupo dalla notte ${g.lupettoTransformedNight})` : ''}
           </span>
           <span className="rl-state">

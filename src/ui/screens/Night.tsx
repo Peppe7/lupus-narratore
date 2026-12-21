@@ -5,6 +5,7 @@ import {
   alivePlayers,
   awakeWolves,
   bracciaAvailability,
+  capital,
   currentSuspectCaller,
   doubleVisionAvailability,
   falseTrailAvailability,
@@ -25,6 +26,8 @@ import {
   silenceAvailability,
   silenceTargetError,
   victimError,
+  wakeCall,
+  wakeTitle,
 } from '../../logic';
 import {
   BracciaIcon,
@@ -42,6 +45,7 @@ import {
   WolfIcon,
 } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
+import { RoleHint, useUniverse } from '../art/universe';
 import { SleepingVillage } from '../art/Scene';
 import { Blocked, PlayerGrid, Remind, useBlocked } from '../components';
 import { ActionBar, NextButton, Say, Todo, usePrefs, type Dispatch } from './shared';
@@ -182,16 +186,8 @@ function Intro({ g, dispatch }: StepProps) {
 
 /* ---------------- Carte coperte: chi ha aperto gli occhi? ---------------- */
 
-const WAKE: Record<SpecialRole, { who: string; say: string }> = {
-  lupo: { who: 'Si svegliano i lupi', say: 'Buongiorno lupi, aprite gli occhi.' },
-  tenente: { who: 'Si sveglia il tenente', say: 'Buongiorno tenente, apri gli occhi.' },
-  lupetto: { who: 'Si sveglia il lupetto', say: 'Buongiorno lupetto, apri gli occhi.' },
-  veggente: { who: 'Si sveglia il veggente', say: 'Buongiorno veggente, apri gli occhi.' },
-  gufo: { who: 'Si sveglia il gufo', say: 'Buongiorno gufo, apri gli occhi.' },
-  criceto: { who: 'Si sveglia il criceto mannaro', say: 'Buongiorno criceto mannaro, apri gli occhi.' },
-};
-
 function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
+  const u = useUniverse();
   const want = roleCount(g, role);
   const [sel, setSel] = useState<string[]>([]);
   const [blocked, setBlocked] = useBlocked();
@@ -211,16 +207,19 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
       art={<RoleScene role={role} width={92} />}
       who={
         <>
-          {WAKE[role].who}
+          {wakeTitle(role, u)}
+          <RoleHint role={role} />
           <span className="who-names">Prima notte: scopri chi {want > 1 ? 'sono' : 'è'}</span>
         </>
       }
     >
-      <Say>{WAKE[role].say}</Say>
+      <Say>
+        Buongiorno {u.cast[role].call}, {role === 'lupo' ? 'aprite' : 'apri'} gli occhi.
+      </Say>
       <Todo>
         Guarda chi apre gli occhi e tocca {want > 1 ? `i ${want} nomi` : 'il suo nome'}.
         {rolesToIdentify(g).length === 1 && ' Tutti quelli che restano saranno cittadini.'}
-        {role === 'criceto' && ' Poi di’ «Buonanotte criceto mannaro.»'}
+        {role === 'criceto' && ` Poi di’ «Buonanotte ${u.cast.criceto.call}.»`}
         <span className="count-chip yes">
           {sel.length}/{want} {want > 1 ? 'indicati' : 'indicato'}
         </span>
@@ -306,6 +305,7 @@ function Suspects({ g, dispatch }: StepProps) {
 type WolfSub = 'vittima' | 'silenzio' | 'traccia' | 'conferma';
 
 function Wolves({ g, dispatch }: StepProps) {
+  const u = useUniverse();
   const bra = bracciaAvailability(g);
   const sil = silenceAvailability(g);
   const ft = falseTrailAvailability(g);
@@ -322,7 +322,8 @@ function Wolves({ g, dispatch }: StepProps) {
 
   const who = (
     <>
-      Si svegliano i lupi
+      {wakeTitle('lupo', u)}
+      <RoleHint role="lupo" />
       <span className="who-names">{wolves.map((w) => w.name).join(' · ')}</span>
     </>
   );
@@ -337,7 +338,7 @@ function Wolves({ g, dispatch }: StepProps) {
   if (sub === 'vittima') {
     return (
       <Stage g={g} accent="lupo" art={art} who={who} sub="vittima">
-        <Say>Buongiorno lupi, chi volete uccidere?</Say>
+        <Say>{wakeCall('lupo', u)}</Say>
         <Todo>Quando i lupi si mettono d’accordo, tocca il nome della vittima. I lupi non compaiono: non possono sbranarsi tra loro.</Todo>
         <PlayerGrid
           g={g}
@@ -446,7 +447,7 @@ function Wolves({ g, dispatch }: StepProps) {
           </li>
         ))}
       </ul>
-      <Say>Buonanotte lupi.</Say>
+      <Say>Buonanotte {u.cast.lupo.call}.</Say>
       <Todo>Controlla il riepilogo e conferma quando i lupi hanno chiuso gli occhi.</Todo>
       <ActionBar>
         {backBtn}
@@ -465,12 +466,13 @@ function Wolves({ g, dispatch }: StepProps) {
 /* ---------------- 4. Tenente ---------------- */
 
 function Tenente({ g, dispatch }: StepProps) {
+  const u = useUniverse();
   const [blocked, setBlocked] = useBlocked();
   const [target, setTarget] = useState<string | null>(null);
   const alive = roleAlive(g, 'tenente');
   return (
-    <Stage g={g} accent="tenente" art={<RoleScene role="tenente" width={92} dim={!alive} />} who="Si sveglia il tenente">
-      <Say>Buongiorno tenente, chi vuoi proteggere?</Say>
+    <Stage g={g} accent="tenente" art={<RoleScene role="tenente" width={92} dim={!alive} />} who={<>{wakeTitle('tenente', u)}<RoleHint role="tenente" /></>}>
+      <Say>{wakeCall('tenente', u)}</Say>
       {alive ? (
         <>
           <Todo>Il tenente indica chi vuole salvare stanotte: tocca il nome e conferma. Può scegliere anche se stesso.</Todo>
@@ -485,13 +487,13 @@ function Tenente({ g, dispatch }: StepProps) {
           <Blocked msg={blocked} />
         </>
       ) : (
-        <DeadCall role="tenente" closing="Buonanotte tenente." />
+        <DeadCall role="tenente" closing={`Buonanotte ${u.cast.tenente.call}.`} />
       )}
       <Remind items={reminders(g)} />
       <ActionBar>
         {alive ? (
           <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'PROTECT', target })}>
-            {target ? `Protegge ${nameOf(g, target)} · Buonanotte tenente` : 'Scegli chi protegge'}
+            {target ? `Protegge ${nameOf(g, target)} · Buonanotte ${u.cast.tenente.call}` : 'Scegli chi protegge'}
           </button>
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Avanti" />
@@ -504,17 +506,18 @@ function Tenente({ g, dispatch }: StepProps) {
 /* ---------------- 5. Lupetto ---------------- */
 
 function Lupetto({ g, dispatch }: StepProps) {
+  const u = useUniverse();
   const sig = lupettoSignal(g);
   return (
-    <Stage g={g} accent="lupetto" art={<RoleScene role="lupetto" width={92} dim={sig === 'morto'} />} who="Si sveglia il lupetto">
-      <Say>Buongiorno lupetto.</Say>
+    <Stage g={g} accent="lupetto" art={<RoleScene role="lupetto" width={92} dim={sig === 'morto'} />} who={<>{wakeTitle('lupetto', u)}<RoleHint role="lupetto" /></>}>
+      <Say>{wakeCall('lupetto', u)}</Say>
       {sig === 'morto' ? (
-        <DeadCall role="lupetto" closing="Buonanotte lupetto." />
+        <DeadCall role="lupetto" closing={`Buonanotte ${u.cast.lupetto.call}.`} />
       ) : sig === 'gia-lupo' ? (
         <div className="deadcall">
           <p>
             È già un lupo e stanotte si è svegliato con il branco. Questo passo serve solo a non far capire niente agli altri: chiamalo, aspetta un
-            attimo e di’ <strong>«Buonanotte lupetto.»</strong>
+            attimo e di’ <strong>«Buonanotte {u.cast.lupetto.call}.»</strong>
           </p>
         </div>
       ) : (
@@ -527,7 +530,7 @@ function Lupetto({ g, dispatch }: StepProps) {
             {sig === 'si'
               ? 'Fagli il pollice in SU: i lupi lo hanno scelto e nessuno l’ha salvato, quindi da domani notte è un lupo.'
               : 'Fagli il pollice in GIÙ: per ora resta con il villaggio.'}{' '}
-            Poi di’ «Buonanotte lupetto.»
+            Poi di’ «Buonanotte {u.cast.lupetto.call}.»
           </Todo>
         </>
       )}
@@ -542,6 +545,7 @@ function Lupetto({ g, dispatch }: StepProps) {
 /* ---------------- 6. Veggente ---------------- */
 
 function Seer({ g, dispatch }: StepProps) {
+  const u = useUniverse();
   const [blocked, setBlocked] = useBlocked();
   const [double, setDouble] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
@@ -561,12 +565,12 @@ function Seer({ g, dispatch }: StepProps) {
       accent="veggente"
       sub={res ? 'risposta' : 'scelta'}
       art={<RoleScene role="veggente" width={92} dim={!alive} />}
-      who="Si sveglia il veggente"
+      who={<>{wakeTitle('veggente', u)}<RoleHint role="veggente" /></>}
     >
       {!alive ? (
         <>
-          <Say>Buongiorno veggente, di chi vuoi sapere?</Say>
-          <DeadCall role="veggente" closing="Buonanotte veggente." />
+          <Say>{wakeCall('veggente', u)}</Say>
+          <DeadCall role="veggente" closing={`Buonanotte ${u.cast.veggente.call}.`} />
         </>
       ) : res ? (
         <>
@@ -579,14 +583,14 @@ function Seer({ g, dispatch }: StepProps) {
               </div>
             ))}
           </div>
-          <Todo>Fai il segno al veggente: pollice in SU se è un lupo, in GIÙ se non lo è. Poi di’ «Buonanotte veggente.»</Todo>
+          <Todo>Fai il segno al veggente: pollice in SU se è un lupo, in GIÙ se non lo è. Poi di’ «Buonanotte {u.cast.veggente.call}.»</Todo>
           {res.targets.some((id) => g.players.find((p) => p.id === id)?.role === 'criceto') && (
             <p className="hint secret-note">Solo per te: era il criceto mannaro. Per il veggente è NO, ma a fine notte muore.</p>
           )}
         </>
       ) : (
         <>
-          <Say>Buongiorno veggente, di chi vuoi sapere?</Say>
+          <Say>{wakeCall('veggente', u)}</Say>
           <Todo>
             Il veggente indica una persona: tocca il nome, poi «Mostra la risposta».
             {double && ' Con la doppia visione indica due persone.'}
@@ -631,12 +635,13 @@ function Seer({ g, dispatch }: StepProps) {
 /* ---------------- Gufo ---------------- */
 
 function Owl({ g, dispatch }: StepProps) {
+  const u = useUniverse();
   const [blocked, setBlocked] = useBlocked();
   const [target, setTarget] = useState<string | null>(null);
   const alive = roleAlive(g, 'gufo');
   return (
-    <Stage g={g} accent="gufo" art={<RoleScene role="gufo" width={92} dim={!alive} />} who="Si sveglia il gufo">
-      <Say>Buongiorno gufo, chi vuoi mandare al ballottaggio?</Say>
+    <Stage g={g} accent="gufo" art={<RoleScene role="gufo" width={92} dim={!alive} />} who={<>{wakeTitle('gufo', u)}<RoleHint role="gufo" /></>}>
+      <Say>{wakeCall('gufo', u)}</Say>
       {alive ? (
         <>
           <Todo>
@@ -653,7 +658,7 @@ function Owl({ g, dispatch }: StepProps) {
           <Blocked msg={blocked} />
         </>
       ) : (
-        <DeadCall role="gufo" closing="Buonanotte gufo." />
+        <DeadCall role="gufo" closing={`Buonanotte ${u.cast.gufo.call}.`} />
       )}
       <Remind items={reminders(g)} />
       <ActionBar>
@@ -663,7 +668,7 @@ function Owl({ g, dispatch }: StepProps) {
               Nessuno
             </button>
             <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'OWL', target })}>
-              {target ? `${nameOf(g, target)} · Buonanotte gufo` : 'Scegli un nome'}
+              {target ? `${nameOf(g, target)} · Buonanotte ${u.cast.gufo.call}` : 'Scegli un nome'}
             </button>
           </>
         ) : (
@@ -676,9 +681,10 @@ function Owl({ g, dispatch }: StepProps) {
 
 /** Criceto mannaro già riconosciuto: niente da fare, si passa oltre. */
 function Hamster({ g, dispatch }: StepProps) {
+  const u = useUniverse();
   return (
-    <Stage g={g} accent="criceto" art={<RoleScene role="criceto" width={92} />} who="Il criceto mannaro">
-      <Todo>Il criceto mannaro non ha poteri di notte. Di’ «Buonanotte criceto mannaro.»</Todo>
+    <Stage g={g} accent="criceto" art={<RoleScene role="criceto" width={92} />} who={<>{capital(u.cast.criceto.the)}<RoleHint role="criceto" /></>}>
+      <Todo>Il criceto mannaro non ha poteri di notte. Di’ «Buonanotte {u.cast.criceto.call}.»</Todo>
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label="Avanti" />
       </ActionBar>

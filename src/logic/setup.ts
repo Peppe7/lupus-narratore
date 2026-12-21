@@ -1,3 +1,4 @@
+import { universeOf, type UniverseId } from './universes';
 import { shuffle } from './rng';
 import type { ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer, SilenceMode } from './types';
 
@@ -130,6 +131,8 @@ export interface CreateGameOptions {
   wolves?: number | null;
   /** Ruoli facoltativi in partita. */
   extras?: readonly ExtraRole[];
+  /** Universo: nomi, luoghi e frasi (predefinito: classico). */
+  universe?: UniverseId;
 }
 
 export function createGame(opts: CreateGameOptions): GameState {
@@ -153,6 +156,7 @@ export function createGame(opts: CreateGameOptions): GameState {
       silenceMode: opts.silenceMode ?? 'dispari',
       ...(opts.wolves != null ? { wolves: opts.wolves } : {}),
       ...(extras.length ? { extras } : {}),
+      ...(opts.universe && opts.universe !== 'classico' ? { universe: universeOf(opts.universe).id } : {}),
     },
     players,
     ...(discover ? { discovering: true } : {}),

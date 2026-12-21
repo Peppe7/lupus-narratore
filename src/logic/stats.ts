@@ -1,3 +1,4 @@
+import { universeOf } from './universes';
 import { teamOf } from './rules';
 import type { GameRecord, GameState, PowerCounts, SilenceMode, Team } from './types';
 
@@ -18,6 +19,7 @@ export function toRecord(state: GameState, endedAt: string): GameRecord {
     log: state.log,
     powers: state.powers,
     silenceMode: state.settings.silenceMode,
+    ...(state.settings.universe ? { universe: state.settings.universe } : {}),
   };
 }
 
@@ -164,6 +166,7 @@ export function parseBackup(json: unknown): GameRecord[] {
       log: Array.isArray(r.log) ? r.log : [],
       powers: { ...emptyPowers(), ...(r.powers ?? {}) },
       silenceMode: r.silenceMode ?? 'dispari',
+      ...(r.universe && r.universe !== 'classico' ? { universe: universeOf(r.universe).id } : {}),
     } as GameRecord;
   });
 }

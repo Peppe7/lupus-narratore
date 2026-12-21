@@ -1,6 +1,7 @@
 export * from './types';
 export * from './rng';
 export * from './roles';
+export * from './universes';
 export * from './setup';
 export * from './rules';
 export * from './reducer';

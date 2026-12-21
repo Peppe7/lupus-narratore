@@ -1,6 +1,7 @@
 import { morningDeaths, morningLines } from './reminders';
 import { nameOf } from './rules';
 import type { GameState } from './types';
+import { universeOf, type UniverseId, type UniverseLines } from './universes';
 
 /**
  * Frasi a sorpresa: varianti delle frasi da leggere ad alta voce.
@@ -24,22 +25,9 @@ export function pick<T>(seed: string, list: readonly T[]): T {
   return list[hashString(seed) % list.length];
 }
 
-const VILLAGES = [
-  'Borgo Malaluna',
-  'San Lupino',
-  'Castelbuio',
-  'Montezanna',
-  'Borgo Ululone',
-  'Poggio Nero',
-  'Fosso dei Corvi',
-  'Borgo Lanterna',
-  'Castel Mezzanotte',
-  'San Fiutino',
-] as const;
-
 /** Il nome del villaggio di questa partita. */
-export function villageName(gameId: string): string {
-  return pick(`borgo|${gameId}`, VILLAGES);
+export function villageName(gameId: string, universe?: UniverseId): string {
+  return pick(`borgo|${gameId}`, universeOf(universe).places);
 }
 
 function fill(template: string, vars: Record<string, string>): string {
@@ -120,23 +108,39 @@ const WIN_VILLAGE = [
   'Festa in piazza! A {borgo} i lupi sono solo un brutto ricordo.',
 ];
 
+/** Frasi dell'universo classico. */
+const CLASSIC: UniverseLines = {
+  night: NIGHT_INTRO,
+  death: MORNING_DEATH,
+  two: MORNING_TWO,
+  none: MORNING_NONE,
+  eliminated: ELIMINATED,
+  nobody: NOBODY,
+  tie: NOBODY_TIE,
+  winWolves: WIN_WOLVES,
+  winVillage: WIN_VILLAGE,
+  winSolo: WIN_HAMSTER,
+};
+
+const linesOf = (state: GameState): UniverseLines => universeOf(state.settings.universe).lines ?? CLASSIC;
+
 function choose(state: GameState, key: string, list: readonly string[], on: boolean, vars: Record<string, string> = {}): string {
   const template = on ? pick(`${key}|${state.id}|${state.night}`, list) : list[0];
-  return fill(template, { borgo: villageName(state.id), ...vars });
+  return fill(template, { borgo: villageName(state.id, state.settings.universe), ...vars });
 }
 
 export function nightIntroLine(state: GameState, on: boolean): string {
-  return choose(state, 'notte', NIGHT_INTRO, on);
+  return choose(state, 'notte', linesOf(state).night, on);
 }
 
 /** Prima frase del mattino (chi è morto); le frasi delle monete restano quelle di morningLines. */
 export function morningOpening(state: GameState, on: boolean): string {
   const deaths = morningDeaths(state);
-  if (deaths.length > 1) return choose(state, 'morti', MORNING_TWO, on, { x: deaths.map((id) => nameOf(state, id)).join(' e ') });
+  if (deaths.length > 1) return choose(state, 'morti', linesOf(state).two, on, { x: deaths.map((id) => nameOf(state, id)).join(' e ') });
   const dead = deaths[0];
   return dead
-    ? choose(state, 'morto', MORNING_DEATH, on, { x: nameOf(state, dead) })
-    : choose(state, 'nessuno', MORNING_NONE, on);
+    ? choose(state, 'morto', linesOf(state).death, on, { x: nameOf(state, dead) })
+    : choose(state, 'nessuno', linesOf(state).none, on);
 }
 
 /** Testo del mattino con la prima frase a sorpresa e le frasi delle monete invariate. */
@@ -147,11 +151,12 @@ export function morningLinesFlavored(state: GameState, on: boolean): string[] {
 
 export function dayOutcomeLine(state: GameState, on: boolean): string {
   const day = state.day;
-  if (day?.eliminated) return choose(state, 'eliminato', ELIMINATED, on, { x: nameOf(state, day.eliminated) });
-  return day?.finalTie ? choose(state, 'parita', NOBODY_TIE, on) : choose(state, 'salvi', NOBODY, on);
+  if (day?.eliminated) return choose(state, 'eliminato', linesOf(state).eliminated, on, { x: nameOf(state, day.eliminated) });
+  return day?.finalTie ? choose(state, 'parita', linesOf(state).tie, on) : choose(state, 'salvi', linesOf(state).nobody, on);
 }
 
 export function victoryLine(state: GameState, on: boolean): string {
-  const list = state.winner === 'lupi' ? WIN_WOLVES : state.winner === 'criceto' ? WIN_HAMSTER : WIN_VILLAGE;
+  const l = linesOf(state);
+  const list = state.winner === 'lupi' ? l.winWolves : state.winner === 'criceto' ? l.winSolo : l.winVillage;
   return choose(state, 'vittoria', list, on);
 }

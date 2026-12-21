@@ -1,4 +1,4 @@
-import type { ExtraRole, GameState, NightStep, Role, Team } from '../logic';
+import type { ExtraRole, GameState, NightStep, Role, Team, UniverseId } from '../logic';
 
 /** Come si conduce la partita online. */
 export type NarratorMode = 'umano' | 'auto';
@@ -8,6 +8,7 @@ export interface RoomConfig {
   /** null = lupi suggeriti per il numero di giocatori. */
   wolves: number | null;
   extras: ExtraRole[];
+  universe: UniverseId;
   /** Minuti di discussione (con il narratore automatico il voto parte alla fine). */
   minutes: number;
 }
