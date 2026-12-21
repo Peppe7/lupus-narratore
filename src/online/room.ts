@@ -1,0 +1,897 @@
+/**
+ * Stanza di gioco online: logica pura (senza rete), eseguita dal server.
+ * Tiene la partita con il reducer di sempre, raccoglie le scelte dei telefoni
+ * e costruisce per ognuno una vista con solo quello che può sapere.
+ */
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  ROLE_ORDER,
+  alivePlayers,
+  awakeWolves,
+  bracciaAvailability,
+  compositionFor,
+  createGame,
+  dayCandidates,
+  dayOutcomeLine,
+  doubleVisionAvailability,
+  falseTrailAvailability,
+  gameReducer,
+  isWolf,
+  lupettoSignal,
+  maxWolves,
+  morningLinesFlavored,
+  nameOf,
+  needsCoinDecision,
+  nightIntroLine,
+  nightSteps,
+  normalizeExtras,
+  owlTargetError,
+  playerById,
+  protectTargetError,
+  reminders,
+  roleAlive,
+  seerTargetError,
+  silenceAvailability,
+  silenceTargetError,
+  validateAction,
+  victimError,
+  victoryLine,
+} from '../logic';
+import type { GameAction, GameState, Player, Role } from '../logic';
+import type {
+  Choice,
+  ClientMsg,
+  MemberView,
+  PlayerPublic,
+  PublicGame,
+  RoomConfig,
+  RoomView,
+  Task,
+  TimerState,
+  WolfDraft,
+} from './protocol';
+
+export interface Member {
+  id: string;
+  name: string;
+  token: string;
+  online: boolean;
+}
+
+type CoinPower = 'doppioVoto' | 'scudo' | 'rimanda';
+
+export interface Pending {
+  key: string;
+  suspects: Record<string, string | null>;
+  wolf: WolfDraft;
+  wolfReady: Record<string, boolean>;
+  wolfError: string | null;
+  acks: Record<string, boolean>;
+  coinPower: Record<string, CoinPower>;
+  coinWinner: 'doppioVoto' | 'scudo' | null;
+  coinTarget: Record<string, string>;
+  votes: Record<string, string | null>;
+  readyToVote: Record<string, boolean>;
+}
+
+export interface Room {
+  code: string;
+  hostId: string | null;
+  narratorId: string | null;
+  members: Member[];
+  config: RoomConfig;
+  stage: 'lobby' | 'gioco';
+  game: GameState | null;
+  /** Posto a tavola: id del membro → id del giocatore nella partita. */
+  seat: Record<string, string>;
+  pending: Pending;
+  /** Promemoria privati per giocatore. */
+  notes: Record<string, string[]>;
+  timer: TimerState | null;
+  /** Prossimo passo automatico (narratore automatico). */
+  scheduled: { at: number; key: string } | null;
+}
+
+export type Rand = () => number;
+
+export const MAX_MEMBERS = MAX_PLAYERS + 1;
+
+export function newRoom(code: string): Room {
+  return {
+    code,
+    hostId: null,
+    narratorId: null,
+    members: [],
+    config: { mode: 'umano', wolves: null, extras: [], minutes: 3 },
+    stage: 'lobby',
+    game: null,
+    seat: {},
+    pending: emptyPending(''),
+    notes: {},
+    timer: null,
+    scheduled: null,
+  };
+}
+
+function emptyPending(key: string): Pending {
+  return {
+    key,
+    suspects: {},
+    wolf: { pick: null, silence: null, trail: null },
+    wolfReady: {},
+    wolfError: null,
+    acks: {},
+    coinPower: {},
+    coinWinner: null,
+    coinTarget: {},
+    votes: {},
+    readyToVote: {},
+  };
+}
+
+/** Identifica il momento della partita: quando cambia, le scelte raccolte si azzerano. */
+export function stepKey(g: GameState): string {
+  return [g.night, g.phase, g.nightStep, g.day?.step ?? '', g.day?.round ?? '', g.morning?.coinDecision ? 1 : 0].join('|');
+}
+
+/* ---------------- Chi è chi ---------------- */
+
+export function isNarrator(room: Room, memberId: string): boolean {
+  return room.config.mode === 'umano' && room.narratorId === memberId;
+}
+
+/** Membri che giocano (il narratore umano no). */
+export function playingMembers(room: Room): Member[] {
+  return room.members.filter((m) => !isNarrator(room, m.id));
+}
+
+function playerOf(room: Room, memberId: string): Player | undefined {
+  const pid = room.seat[memberId];
+  return pid && room.game ? playerById(room.game, pid) : undefined;
+}
+
+export function startBlock(room: Room): string | null {
+  const n = playingMembers(room).length;
+  if (room.config.mode === 'umano' && !room.narratorId) return 'Scegli chi fa il narratore.';
+  if (n < MIN_PLAYERS) return `Servono almeno ${MIN_PLAYERS} giocatori (ora ${n}).`;
+  if (n > MAX_PLAYERS) return `Massimo ${MAX_PLAYERS} giocatori (ora ${n}).`;
+  const max = maxWolves(n, room.config.extras);
+  if (room.config.wolves !== null && room.config.wolves > max) return `Con ${n} giocatori i lupi possono essere al massimo ${max}.`;
+  return null;
+}
+
+/* ---------------- Messaggi ---------------- */
+
+export interface Outcome {
+  room: Room;
+  /** Errore da mostrare solo a chi ha mandato il messaggio. */
+  error?: string;
+  /** Nuovo membro (per legare la connessione). */
+  memberId?: string;
+}
+
+const clone = <T>(x: T): T => structuredClone(x);
+
+export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now: number, rand: Rand): Outcome {
+  const room = clone(room0);
+  if (msg.t === 'ping') return { room: room0 };
+  if (msg.t === 'join') return join(room, msg.name, msg.token);
+  if (!memberId) return { room: room0, error: 'Prima entra nella stanza.' };
+  const me = room.members.find((m) => m.id === memberId);
+  if (!me) return { room: room0, error: 'Non sei in questa stanza.' };
+  const host = room.hostId === memberId;
+  const fail = (error: string): Outcome => ({ room: room0, error });
+
+  switch (msg.t) {
+    case 'config': {
+      if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può cambiare le impostazioni.');
+      const c = { ...room.config, ...msg.config };
+      c.extras = normalizeExtras(c.extras);
+      c.minutes = Math.min(20, Math.max(1, Math.round(c.minutes)));
+      if (c.wolves !== null) c.wolves = Math.max(1, Math.round(c.wolves));
+      if (c.mode !== 'umano' && c.mode !== 'auto') c.mode = 'umano';
+      room.config = c;
+      return { room };
+    }
+    case 'narrator': {
+      if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza sceglie il narratore.');
+      if (msg.id !== null && !room.members.some((m) => m.id === msg.id)) return fail('Persona sconosciuta.');
+      room.narratorId = msg.id;
+      return { room };
+    }
+    case 'kick': {
+      if (!host || room.stage !== 'lobby') return fail('Non puoi farlo adesso.');
+      if (msg.id === memberId) return fail('Non puoi toglierti da solo.');
+      room.members = room.members.filter((m) => m.id !== msg.id);
+      if (room.narratorId === msg.id) room.narratorId = null;
+      return { room };
+    }
+    case 'start':
+      if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può iniziare.');
+      return start(room, now, rand);
+    case 'lobby':
+      if (!host) return fail('Solo chi ha creato la stanza può farlo.');
+      room.stage = 'lobby';
+      room.game = null;
+      room.seat = {};
+      room.notes = {};
+      room.timer = null;
+      room.scheduled = null;
+      room.pending = emptyPending('');
+      return { room };
+    default:
+      return play(room, room0, memberId, msg, now, rand);
+  }
+}
+
+function join(room: Room, rawName: string, token: string): Outcome {
+  const name = rawName.trim().replace(/\s+/g, ' ').slice(0, 24);
+  if (!token || token.length < 8) return { room, error: 'Codice di accesso non valido.' };
+  const known = room.members.find((m) => m.token === token);
+  if (known) {
+    known.online = true;
+    if (name && room.stage === 'lobby' && !room.members.some((m) => m !== known && sameName(m.name, name))) known.name = name;
+    return { room, memberId: known.id };
+  }
+  if (!name) return { room, error: 'Scrivi il tuo nome.' };
+  if (room.stage !== 'lobby') return { room, error: 'La partita è già cominciata: aspetta la prossima.' };
+  if (room.members.length >= MAX_MEMBERS) return { room, error: 'La stanza è piena.' };
+  if (room.members.some((m) => sameName(m.name, name))) return { room, error: `C’è già qualcuno che si chiama ${name}.` };
+  let n = room.members.length + 1;
+  while (room.members.some((m) => m.id === `m${n}`)) n++;
+  const member: Member = { id: `m${n}`, name, token, online: true };
+  room.members.push(member);
+  if (!room.hostId) room.hostId = member.id;
+  return { room, memberId: member.id };
+}
+
+const sameName = (a: string, b: string) => a.toLocaleLowerCase('it') === b.toLocaleLowerCase('it');
+
+function shuffled<T>(items: T[], rand: Rand): T[] {
+  const a = items.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function start(room: Room, now: number, rand: Rand): Outcome {
+  const block = startBlock(room);
+  if (block) return { room, error: block };
+  const members = playingMembers(room);
+  const n = members.length;
+  const comp = compositionFor(n, room.config.wolves, room.config.extras);
+  const roles = shuffled(
+    ROLE_ORDER.flatMap((r) => Array.from({ length: comp[r] }, () => r as Role)),
+    rand,
+  );
+  // Anche l'ordine dei posti è casuale: così gli id non dicono niente.
+  const seated = shuffled(members, rand);
+  const game = createGame({
+    players: seated.map((m, i) => ({ name: m.name, role: roles[i] })),
+    wolves: room.config.wolves,
+    extras: room.config.extras,
+    seed: Math.floor(rand() * 2 ** 31) + 1,
+    id: `o-${room.code}-${now.toString(36)}`,
+    now: new Date(now).toISOString(),
+  });
+  room.game = game;
+  room.seat = Object.fromEntries(seated.map((m, i) => [m.id, game.players[i].id]));
+  room.notes = {};
+  room.timer = null;
+  room.scheduled = null;
+  room.pending = emptyPending('');
+  room.stage = 'gioco';
+  return { room: sync(room, now, rand) };
+}
+
+/* ---------------- Azioni di gioco ---------------- */
+
+function apply(room: Room, action: GameAction): string | null {
+  const g = room.game!;
+  const err = validateAction(g, action);
+  if (err) return err;
+  room.game = gameReducer(g, action);
+  return null;
+}
+
+function note(room: Room, pid: string, text: string) {
+  room.notes[pid] = [...(room.notes[pid] ?? []), text];
+}
+
+function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: number, rand: Rand): Outcome {
+  const fail = (error: string): Outcome => ({ room: room0, error });
+  const g = room.game;
+  if (room.stage !== 'gioco' || !g) return fail('La partita non è cominciata.');
+  const narrator = isNarrator(room, memberId);
+
+  if (msg.t === 'next') {
+    if (!narrator) return fail('Solo il narratore va avanti.');
+    if (g.phase === 'giorno' && g.day?.step === 'discussione') room.timer = null;
+    const err = apply(room, { type: 'NEXT' });
+    if (err) return fail(err);
+    return { room: sync(room, now, rand) };
+  }
+  if (msg.t === 'timer') {
+    if (!narrator) return fail('Solo il narratore gestisce il timer.');
+    room.timer = timerAction(room.timer, msg.action, room.config.minutes, now);
+    return { room };
+  }
+
+  const p = playerOf(room, memberId);
+  if (!p) return fail(narrator ? 'Il narratore non gioca.' : 'Non sei in questa partita.');
+  if (!p.alive) return fail('Sei un fantasma: puoi solo guardare.');
+  room.pending = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
+  const pend = room.pending;
+  const step = g.phase === 'notte' ? g.nightStep : null;
+
+  switch (msg.t) {
+    case 'suspect': {
+      if (step !== 'sospetti') return fail('Non è il momento dei sospetti.');
+      if (!g.draft.suspectOrder.includes(p.id)) return fail('Stanotte non devi indicare.');
+      if (msg.target !== null) {
+        const t = playerById(g, msg.target);
+        if (!t || !t.alive || t.id === p.id) return fail('Scelta non valida.');
+      }
+      pend.suspects[p.id] = msg.target;
+      break;
+    }
+    case 'wolfDraft': {
+      if (step !== 'lupi' || !isWolf(g, p)) return fail('Non è il turno dei lupi.');
+      pend.wolf = msg.draft;
+      pend.wolfReady = {};
+      pend.wolfError = null;
+      break;
+    }
+    case 'wolfReady': {
+      if (step !== 'lupi' || !isWolf(g, p)) return fail('Non è il turno dei lupi.');
+      if (msg.ready && !pend.wolf.pick) return fail('Prima scegliete la vittima.');
+      pend.wolfReady[p.id] = msg.ready;
+      break;
+    }
+    case 'protect': {
+      if (step !== 'tenente' || p.role !== 'tenente') return fail('Non è il tuo turno.');
+      const err = apply(room, { type: 'PROTECT', target: msg.target });
+      if (err) return fail(err);
+      note(room, p.id, `Notte ${g.night}: hai protetto ${nameOf(g, msg.target)}.`);
+      break;
+    }
+    case 'see': {
+      if (step !== 'veggente' || p.role !== 'veggente') return fail('Non è il tuo turno.');
+      const err = apply(room, { type: 'SEE', targets: msg.targets });
+      if (err) return fail(err);
+      const res = room.game!.draft.seer!;
+      for (const id of res.targets)
+        note(room, p.id, `Notte ${g.night}: ${nameOf(g, id)} → ${res.results[id] ? 'SÌ, è un lupo' : 'NO, non è un lupo'}.`);
+      break;
+    }
+    case 'owl': {
+      if (step !== 'gufo' || p.role !== 'gufo') return fail('Non è il tuo turno.');
+      const err = apply(room, { type: 'OWL', target: msg.target });
+      if (err) return fail(err);
+      note(room, p.id, msg.target ? `Notte ${g.night}: hai indicato ${nameOf(g, msg.target)}.` : `Notte ${g.night}: non hai indicato nessuno.`);
+      break;
+    }
+    case 'ack': {
+      if (step === 'lupetto' && p.role === 'lupetto') {
+        const sig = lupettoSignal(g);
+        if (sig !== 'si' && sig !== 'no') return fail('Non c’è niente da confermare.');
+        if (!pend.acks[p.id]) note(room, p.id, `Notte ${g.night}: ${sig === 'si' ? 'SÌ, ora sei un lupo.' : 'NO, resti con il villaggio.'}`);
+      } else if (step === 'veggente' && p.role === 'veggente') {
+        if (!g.draft.seer) return fail('Prima scegli chi guardare.');
+      } else return fail('Non c’è niente da confermare.');
+      pend.acks[p.id] = true;
+      break;
+    }
+    case 'coinPower': {
+      if (!needsCoinDecision(g) || pend.coinWinner) return fail('Non è il momento delle monete.');
+      pend.coinPower[p.id] = msg.power;
+      break;
+    }
+    case 'coinTarget': {
+      if (!needsCoinDecision(g) || !pend.coinWinner) return fail('Non è il momento di scegliere.');
+      const t = playerById(g, msg.target);
+      if (!t || !t.alive) return fail('Scelta non valida.');
+      pend.coinTarget[p.id] = msg.target;
+      break;
+    }
+    case 'vote': {
+      if (g.phase !== 'giorno' || g.day?.step !== 'voto') return fail('Non si vota adesso.');
+      if (msg.target !== null) {
+        if (msg.target === p.id) return fail('Non puoi votare te stesso.');
+        if (!dayCandidates(g).some((c) => c.id === msg.target)) return fail('Non è votabile in questo turno.');
+      }
+      pend.votes[p.id] = msg.target;
+      break;
+    }
+    case 'readyToVote': {
+      if (g.phase !== 'giorno' || g.day?.step !== 'discussione') return fail('Non è il momento.');
+      pend.readyToVote[p.id] = !pend.readyToVote[p.id];
+      break;
+    }
+    default:
+      return fail('Messaggio sconosciuto.');
+  }
+  return { room: sync(room, now, rand) };
+}
+
+function timerAction(t: TimerState | null, action: 'start' | 'pause' | 'reset' | 'add', minutes: number, now: number): TimerState {
+  const total = minutes * 60_000;
+  const cur = t ?? { endsAt: null, left: total, total };
+  const left = cur.endsAt ? Math.max(0, cur.endsAt - now) : cur.left;
+  switch (action) {
+    case 'start':
+      return { ...cur, endsAt: now + (left > 0 ? left : total), left: left > 0 ? left : total };
+    case 'pause':
+      return { ...cur, endsAt: null, left };
+    case 'reset':
+      return { endsAt: null, left: total, total };
+    case 'add':
+      return cur.endsAt
+        ? { ...cur, endsAt: cur.endsAt + 60_000, total: cur.total + 60_000 }
+        : { ...cur, left: left + 60_000, total: cur.total + 60_000 };
+  }
+}
+
+/* ---------------- Avanzamento automatico ---------------- */
+
+function majority<T extends string>(votes: T[]): T | null {
+  const count = new Map<T, number>();
+  for (const v of votes) count.set(v, (count.get(v) ?? 0) + 1);
+  let best: T | null = null;
+  let max = 0;
+  let tie = false;
+  for (const [k, c] of count) {
+    if (c > max) {
+      best = k;
+      max = c;
+      tie = false;
+    } else if (c === max) tie = true;
+  }
+  return tie ? null : best;
+}
+
+/** Risolve quello che è già deciso (sospetti, lupi, monete, voti) e programma il narratore automatico. */
+export function sync(room: Room, now: number, rand: Rand): Room {
+  for (let guard = 0; guard < 60; guard++) {
+    const g = room.game;
+    if (!g || g.phase === 'fine') {
+      room.scheduled = null;
+      return room;
+    }
+    const key = stepKey(g);
+    if (room.pending.key !== key) {
+      room.pending = emptyPending(key);
+      if (g.phase === 'giorno' && g.day?.step === 'discussione') {
+        room.timer = timerAction(null, room.config.mode === 'auto' ? 'start' : 'reset', room.config.minutes, now);
+      } else if (!(g.phase === 'giorno' && g.day?.step === 'voto')) room.timer = null;
+    }
+    const pend = room.pending;
+    const alive = alivePlayers(g);
+
+    // Sospetti: quando tutti hanno indicato, si inseriscono nell'ordine della notte.
+    if (g.phase === 'notte' && g.nightStep === 'sospetti') {
+      const order = g.draft.suspectOrder.slice(g.draft.suspectIndex);
+      if (order.length && order.every((id) => id in pend.suspects)) {
+        for (const id of order) apply(room, { type: 'SUSPECT', target: pend.suspects[id] ?? null });
+        continue;
+      }
+    }
+
+    // Lupi: si decide quando tutto il branco è pronto sulla stessa scelta.
+    if (g.phase === 'notte' && g.nightStep === 'lupi') {
+      const pack = awakeWolves(g);
+      if (pack.length && pend.wolf.pick && pack.every((w) => pend.wolfReady[w.id])) {
+        const err = commitWolves(room);
+        if (!err) continue;
+        room.pending = { ...pend, wolfReady: {}, wolfError: err };
+      }
+    }
+
+    // Monete: il tavolo vota prima il potere, poi il destinatario. Parità = si rimanda.
+    if (needsCoinDecision(g)) {
+      if (!pend.coinWinner && alive.every((p) => p.id in pend.coinPower)) {
+        const w = majority(alive.map((p) => pend.coinPower[p.id]));
+        if (!w || w === 'rimanda') apply(room, { type: 'COINS', decision: { kind: 'rimanda' } });
+        else pend.coinWinner = w;
+        continue;
+      }
+      if (pend.coinWinner && alive.every((p) => p.id in pend.coinTarget)) {
+        const target = majority(alive.map((p) => pend.coinTarget[p.id]));
+        apply(room, {
+          type: 'COINS',
+          decision: target ? { kind: pend.coinWinner, target } : { kind: 'rimanda' },
+        });
+        continue;
+      }
+    }
+
+    // Votazione del giorno: quando hanno votato tutti i vivi.
+    if (g.phase === 'giorno' && g.day?.step === 'voto' && alive.every((p) => p.id in pend.votes)) {
+      if (!apply(room, { type: 'DAY_VOTES', votes: pend.votes })) continue;
+    }
+
+    // Discussione: con il narratore automatico si vota quando la maggioranza è pronta.
+    if (
+      room.config.mode === 'auto' &&
+      g.phase === 'giorno' &&
+      g.day?.step === 'discussione' &&
+      alive.filter((p) => pend.readyToVote[p.id]).length > alive.length / 2
+    ) {
+      room.timer = null;
+      apply(room, { type: 'NEXT' });
+      continue;
+    }
+
+    schedule(room, g, now, rand);
+    return room;
+  }
+  return room;
+}
+
+function commitWolves(room: Room): string | null {
+  const g = room.game!;
+  const d = room.pending.wolf;
+  if (!d.pick) return 'Scegliete la vittima.';
+  // Online la falsa traccia sul veggente non si blocca (lo rivelerebbe): si spreca e basta.
+  const wasted = !!d.trail && playerById(g, d.trail)?.role === 'veggente' && !g.used.falsaTraccia;
+  const err = apply(room, {
+    type: 'WOLVES',
+    choice: d.pick,
+    silence: d.silence,
+    falseTrail: wasted ? null : d.trail,
+  });
+  if (err) return err;
+  if (wasted) {
+    const s = room.game!;
+    room.game = {
+      ...s,
+      used: { ...s.used, falsaTraccia: true },
+      log: [...s.log, { n: s.night, phase: 'notte', text: `Falsa traccia sul veggente (${nameOf(s, d.trail)}): sprecata.` }],
+    };
+  }
+  return null;
+}
+
+const between = (rand: Rand, a: number, b: number) => Math.round(a + rand() * (b - a));
+
+/** Quanto aspettare prima di andare avanti da soli (null = si aspetta qualcuno). */
+function autoDelay(room: Room, g: GameState, rand: Rand): { ms: number; variant: string } | null {
+  const pend = room.pending;
+  const cover = () => ({ ms: between(rand, 5000, 9000), variant: 'copertura' });
+  if (g.phase === 'notte') {
+    switch (g.nightStep) {
+      case 'intro':
+        return { ms: 9000, variant: '' };
+      case 'tenente':
+        return roleAlive(g, 'tenente') ? null : cover();
+      case 'lupetto': {
+        const sig = lupettoSignal(g);
+        if (sig === 'morto' || sig === 'gia-lupo') return cover();
+        const lup = g.players.find((p) => p.role === 'lupetto')!;
+        return pend.acks[lup.id] ? { ms: 1500, variant: 'ok' } : { ms: 20000, variant: 'attesa' };
+      }
+      case 'veggente': {
+        if (!roleAlive(g, 'veggente')) return cover();
+        if (!g.draft.seer) return null;
+        const seer = g.players.find((p) => p.role === 'veggente')!;
+        return pend.acks[seer.id] ? { ms: 1500, variant: 'ok' } : { ms: 20000, variant: 'attesa' };
+      }
+      case 'gufo':
+        return roleAlive(g, 'gufo') ? null : cover();
+      case 'criceto':
+        return { ms: 500, variant: '' };
+      case 'giro':
+        return { ms: 5000, variant: '' };
+      default:
+        return null;
+    }
+  }
+  if (g.phase === 'mattina') return needsCoinDecision(g) ? null : { ms: 14000, variant: g.morning?.coinDecision ? 'monete' : '' };
+  if (g.phase === 'giorno') {
+    if (g.day?.step === 'discussione') {
+      const t = room.timer;
+      return t?.endsAt ? { ms: Math.max(0, t.endsAt - Date.now()), variant: `t${t.endsAt}` } : null;
+    }
+    if (g.day?.step === 'esito') return { ms: 10000, variant: '' };
+  }
+  return null;
+}
+
+function schedule(room: Room, g: GameState, now: number, rand: Rand) {
+  if (room.config.mode !== 'auto') {
+    room.scheduled = null;
+    return;
+  }
+  const d = autoDelay(room, g, rand);
+  if (!d) {
+    room.scheduled = null;
+    return;
+  }
+  const key = `${stepKey(g)}#${d.variant}`;
+  if (room.scheduled?.key === key) return;
+  // Il timer della discussione usa l'ora esatta di fine, non un ritardo da adesso.
+  const at = g.phase === 'giorno' && g.day?.step === 'discussione' && room.timer?.endsAt ? room.timer.endsAt : now + d.ms;
+  room.scheduled = { at, key };
+}
+
+/** Sveglia del server: esegue il passo programmato, se è ancora quello giusto. */
+export function tick(room0: Room, now: number, rand: Rand): Room {
+  const s = room0.scheduled;
+  const g = room0.game;
+  if (!s || !g || s.at > now || !s.key.startsWith(`${stepKey(g)}#`)) return room0;
+  const room = clone(room0);
+  room.scheduled = null;
+  if (g.phase === 'giorno' && g.day?.step === 'discussione') room.timer = null;
+  apply(room, { type: 'NEXT' });
+  return sync(room, now, rand);
+}
+
+/* ---------------- Viste ---------------- */
+
+const AWAKE: Partial<Record<GameState['nightStep'], string>> = {
+  intro: 'Scende la notte',
+  sospetti: 'Ognuno indica un sospettato',
+  lupi: 'Si svegliano i lupi',
+  tenente: 'Si sveglia il tenente',
+  lupetto: 'Si sveglia il lupetto',
+  veggente: 'Si sveglia il veggente',
+  gufo: 'Si sveglia il gufo',
+  criceto: 'Si sveglia il criceto mannaro',
+  giro: 'Il narratore passeggia nel villaggio',
+};
+
+const SAY: Partial<Record<GameState['nightStep'], string>> = {
+  sospetti: 'Aprite gli occhi uno alla volta, solo sul vostro telefono: indicate un sospettato.',
+  lupi: 'Buongiorno lupi, chi volete uccidere?',
+  tenente: 'Buongiorno tenente, chi vuoi proteggere?',
+  lupetto: 'Buongiorno lupetto.',
+  veggente: 'Buongiorno veggente, di chi vuoi sapere?',
+  gufo: 'Buongiorno gufo, chi vuoi mandare al ballottaggio?',
+  giro: 'Il narratore passa dietro a tutti, in silenzio.',
+};
+
+function sayLines(room: Room, g: GameState): string[] {
+  const flavor = true;
+  if (g.phase === 'fine') return [victoryLine(g, flavor)];
+  if (g.phase === 'notte') return [g.nightStep === 'intro' ? nightIntroLine(g, flavor) : SAY[g.nightStep] ?? ''];
+  if (g.phase === 'mattina') return morningLinesFlavored(g, flavor);
+  const day = g.day!;
+  if (day.step === 'discussione') return ['Il villaggio discute: chi sono i lupi? Poi si vota.'];
+  if (day.step === 'voto')
+    return [
+      day.round === 2
+        ? `Ballottaggio tra ${dayCandidates(g)
+            .map((p) => p.name)
+            .join(' e ')}.`
+        : 'È il momento di votare: ognuno sceglie sul telefono chi eliminare.',
+    ];
+  void room;
+  return [dayOutcomeLine(g, flavor)];
+}
+
+function choicesOf(_g: GameState, players: Player[], reason: (id: string) => string | null): Choice[] {
+  return players.map((p) => ({ id: p.id, reason: reason(p.id) }));
+}
+
+function taskFor(room: Room, g: GameState, p: Player): Task | null {
+  if (!p.alive) return null;
+  const pend = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
+  const alive = alivePlayers(g);
+  const others = alive.filter((x) => x.id !== p.id);
+  if (g.phase === 'notte') {
+    switch (g.nightStep) {
+      case 'sospetti':
+        if (!g.draft.suspectOrder.includes(p.id)) return null;
+        return { k: 'suspect', choices: choicesOf(g, others, () => null), done: p.id in pend.suspects };
+      case 'lupi': {
+        if (!isWolf(g, p)) return null;
+        const pack = awakeWolves(g);
+        const sil = silenceAvailability(g);
+        const ft = falseTrailAvailability(g);
+        return {
+          k: 'wolves',
+          draft: pend.wolf,
+          ready: pend.wolfReady,
+          pack: pack.map((w) => ({ id: w.id, name: w.name })),
+          victims: choicesOf(g, alive, (id) => victimError(g, id)),
+          braccia: bracciaAvailability(g),
+          silence: { ...sil, choices: choicesOf(g, alive, (id) => silenceTargetError(g, id)) },
+          trail: {
+            ...ft,
+            // Il veggente non si esclude: online lo rivelerebbe ai lupi.
+            choices: choicesOf(g, alive, (id) => (isWolf(g, playerById(g, id)) ? 'È un lupo.' : null)),
+          },
+          error: pend.wolfError,
+        };
+      }
+      case 'tenente':
+        if (p.role !== 'tenente') return null;
+        return { k: 'protect', choices: choicesOf(g, alive, (id) => protectTargetError(g, id)) };
+      case 'lupetto': {
+        if (p.role !== 'lupetto') return null;
+        const sig = lupettoSignal(g);
+        if (sig !== 'si' && sig !== 'no') return null;
+        return { k: 'lupetto', signal: sig, acked: !!pend.acks[p.id] };
+      }
+      case 'veggente': {
+        if (p.role !== 'veggente') return null;
+        const res = g.draft.seer;
+        return {
+          k: 'see',
+          choices: choicesOf(g, alive, (id) => seerTargetError(g, id)),
+          double: doubleVisionAvailability(g),
+          result: res ? res.targets.map((id) => ({ id, yes: res.results[id] })) : null,
+          acked: !!pend.acks[p.id],
+        };
+      }
+      case 'gufo':
+        if (p.role !== 'gufo') return null;
+        return { k: 'owl', choices: choicesOf(g, alive, (id) => owlTargetError(g, id)) };
+      default:
+        return null;
+    }
+  }
+  if (g.phase === 'mattina' && needsCoinDecision(g)) {
+    if (!pend.coinWinner)
+      return { k: 'coinPower', mine: pend.coinPower[p.id] ?? null, votes: Object.keys(pend.coinPower).length, voters: alive.length };
+    return {
+      k: 'coinTarget',
+      power: pend.coinWinner,
+      choices: choicesOf(g, alive, () => null),
+      mine: pend.coinTarget[p.id] ?? null,
+      votes: Object.keys(pend.coinTarget).length,
+      voters: alive.length,
+    };
+  }
+  if (g.phase === 'giorno' && g.day?.step === 'discussione') {
+    return {
+      k: 'discuss',
+      ready: !!pend.readyToVote[p.id],
+      readyCount: alive.filter((x) => pend.readyToVote[x.id]).length,
+      needed: Math.floor(alive.length / 2) + 1,
+    };
+  }
+  if (g.phase === 'giorno' && g.day?.step === 'voto') {
+    return {
+      k: 'vote',
+      choices: choicesOf(g, dayCandidates(g), (id) => (id === p.id ? 'Non puoi votare te stesso.' : null)),
+      mine: p.id in pend.votes ? pend.votes[p.id] : undefined,
+      round: g.day.round,
+      votes: Object.keys(pend.votes).length,
+      voters: alive.length,
+      double: g.doubleVote === p.id,
+    };
+  }
+  return null;
+}
+
+/** Avanzamento visibile a tutti (solo dove non rivela ruoli). */
+function waitingText(room: Room, g: GameState, seesAll: boolean): string | null {
+  const pend = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
+  const alive = alivePlayers(g);
+  if (g.phase === 'notte' && g.nightStep === 'sospetti') {
+    const done = g.draft.suspectOrder.filter((id) => id in pend.suspects).length;
+    return `Sospetti: ${done} di ${g.draft.suspectOrder.length}`;
+  }
+  if (seesAll && g.phase === 'notte' && g.nightStep === 'lupi') {
+    const pack = awakeWolves(g);
+    const pick = pend.wolf.pick;
+    const what = !pick ? 'nessuna vittima scelta' : pick.kind === 'braccia' ? 'braccia incrociate' : `vittima: ${nameOf(g, pick.target)}`;
+    return `Lupi pronti: ${pack.filter((w) => pend.wolfReady[w.id]).length} di ${pack.length} · ${what}`;
+  }
+  if (seesAll && g.phase === 'notte' && (g.nightStep === 'lupetto' || g.nightStep === 'veggente')) {
+    const who = g.players.find((p) => p.role === g.nightStep);
+    if (who?.alive) {
+      if (g.nightStep === 'lupetto') {
+        const sig = lupettoSignal(g);
+        if (sig === 'si' || sig === 'no') return pend.acks[who.id] ? `Il lupetto ha visto il suo ${sig === 'si' ? 'SÌ' : 'NO'}.` : 'Il lupetto sta guardando il telefono…';
+      } else if (!g.draft.seer) return 'Il veggente sta scegliendo…';
+      else return pend.acks[who.id] ? 'Il veggente ha visto la risposta.' : 'Il veggente sta guardando la risposta…';
+    }
+  }
+  if (seesAll && g.phase === 'notte' && ['tenente', 'gufo'].includes(g.nightStep)) {
+    const who = g.players.find((p) => p.role === g.nightStep);
+    if (who?.alive) return `${g.nightStep === 'tenente' ? 'Il tenente' : 'Il gufo'} sta scegliendo…`;
+  }
+  if (g.phase === 'mattina' && needsCoinDecision(g)) {
+    const n = pend.coinWinner ? Object.keys(pend.coinTarget).length : Object.keys(pend.coinPower).length;
+    return `Monete: hanno votato ${n} di ${alive.length}`;
+  }
+  if (g.phase === 'giorno' && g.day?.step === 'voto') return `Hanno votato ${Object.keys(pend.votes).length} di ${alive.length}`;
+  if (g.phase === 'giorno' && g.day?.step === 'discussione') {
+    const r = alive.filter((p) => pend.readyToVote[p.id]).length;
+    return r ? `Pronti a votare: ${r} di ${alive.length}` : null;
+  }
+  return null;
+}
+
+export function viewFor(room: Room, memberId: string, now: number, error: string | null = null): RoomView {
+  const m = room.members.find((x) => x.id === memberId)!;
+  const narrator = isNarrator(room, memberId);
+  const g = room.game;
+  const p = playerOf(room, memberId);
+  const ended = g?.phase === 'fine';
+  const seesAll = narrator || (!!p && !p.alive) || !!ended;
+  const meWolf = !!g && !!p && isWolf(g, p);
+
+  const members: MemberView[] = room.members.map((x) => ({
+    id: x.id,
+    name: x.name,
+    online: x.online,
+    narrator: isNarrator(room, x.id),
+    host: room.hostId === x.id,
+  }));
+
+  let game: PublicGame | null = null;
+  if (g && room.stage === 'gioco') {
+    const players: PlayerPublic[] = g.players.map((x) => {
+      const pub: PlayerPublic = { id: x.id, name: x.name, alive: x.alive };
+      if (seesAll || x.id === p?.id) {
+        pub.role = x.role;
+        pub.wolf = isWolf(g, x);
+      } else if (meWolf && isWolf(g, x)) {
+        pub.role = x.role;
+        pub.wolf = true;
+      }
+      return pub;
+    });
+    const nextErr = validateAction(g, { type: 'NEXT' });
+    game = {
+      night: g.night,
+      phase: g.phase,
+      nightStep: g.nightStep,
+      steps: nightSteps(g),
+      players,
+      coins: g.coins,
+      say: sayLines(room, g),
+      awake: g.phase === 'notte' ? AWAKE[g.nightStep] ?? '' : '',
+      silencedToday: g.silencedToday,
+      doubleVote: g.doubleVote,
+      owlToday: g.owlToday ?? null,
+      day: g.day,
+      winner: g.winner,
+      timer: room.timer,
+      canNext: narrator && !nextErr,
+      nextBlock: narrator ? nextErr : null,
+      waiting: waitingText(room, g, seesAll),
+    };
+  }
+
+  return {
+    code: room.code,
+    serverNow: now,
+    config: room.config,
+    members,
+    me: {
+      id: m.id,
+      pid: p?.id,
+      name: m.name,
+      host: room.hostId === m.id,
+      narrator,
+      role: p?.role,
+      wolf: meWolf,
+      alive: p?.alive,
+      seesAll,
+      notes: p ? room.notes[p.id] ?? [] : [],
+      silenced: !!g && !!p && g.silencedToday === p.id && (g.phase === 'mattina' || g.phase === 'giorno'),
+    },
+    stage: room.stage,
+    startBlock: room.stage === 'lobby' ? startBlock(room) : null,
+    game,
+    task: g && p && room.stage === 'gioco' ? taskFor(room, g, p) : null,
+    full: seesAll && g ? g : null,
+    reminders: narrator && g && !ended ? reminders(g) : [],
+    log: seesAll && g ? g.log.map((e) => `${e.phase === 'notte' ? 'Notte' : e.phase === 'mattina' ? 'Mattina' : 'Giorno'} ${e.n} · ${e.text}`) : [],
+    error,
+  };
+}
+
+export function setOnline(room0: Room, memberId: string, online: boolean): Room {
+  const room = clone(room0);
+  const m = room.members.find((x) => x.id === memberId);
+  if (m) m.online = online;
+  return room;
+}

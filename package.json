@@ -8,7 +8,10 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "build:online": "tsc --noEmit -p worker && vite build -c vite.online.config.ts",
+    "dev:online": "vite build -c vite.online.config.ts && wrangler dev",
+    "deploy:online": "npm run build:online && wrangler deploy"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.3.1",
@@ -17,6 +20,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -27,6 +31,7 @@
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
-    "workbox-window": "^7.4.1"
+    "workbox-window": "^7.4.1",
+    "wrangler": "^4.176.2"
   }
 }

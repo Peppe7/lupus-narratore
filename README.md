@@ -113,3 +113,41 @@ Tutti i file sono CC0 (dominio pubblico) tranne `campana.m4a`, distribuito con l
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (© 2008-2010 Ulrich Metzner).
 I versi provengono dalla raccolta CC0 del pacchetto [AntumMT/mod-sounds](https://github.com/AntumMT/mod-sounds).
 Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità con iPhone.
+
+## Gioco online (con gli amici su Discord)
+
+Oltre all’app del narratore c’è una versione **online**: ognuno gioca dal proprio telefono, la voce resta su
+Discord. Gira su **Cloudflare** (piano gratuito): un piccolo server tiene la partita e manda a ogni telefono solo
+quello che quella persona può sapere.
+
+- **Sala d’attesa**: chi crea la stanza riceve un codice e un link da incollare su Discord.
+- **Due modi di gioco**, a scelta di chi crea la stanza:
+  - *Narratore in carne e ossa*: una persona conduce, vede tutto, legge le frasi e decide quando andare avanti;
+  - *Narratore automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti.
+- Di notte lo schermo di chi dorme è nero e uguale per tutti; si “sveglia” solo il telefono del ruolo chiamato.
+  I lupi scelgono insieme (si va avanti quando sono tutti d’accordo), sospetti, monete e voti si danno sul telefono.
+- I morti diventano fantasmi e vedono tutto. A fine partita: ruoli di tutti e racconto.
+- Stesse regole dell’app del narratore (stesso codice e stessi test), con un’eccezione: la falsa traccia posata sul
+  veggente non viene rifiutata (lo rivelerebbe ai lupi), semplicemente va sprecata.
+
+### Attivarlo (una volta sola, da telefono)
+
+1. Crea un account gratuito su **dash.cloudflare.com**. Apri **Workers e Pages** una volta: ti chiede di scegliere
+   un sottodominio `*.workers.dev` (es. `peppe`).
+2. Copia l’**Account ID**: è nella pagina **Workers e Pages**, colonna a destra (oppure nell’indirizzo del pannello).
+3. Crea un token: **Profilo (icona in alto a destra) → API Tokens → Create Token → modello «Edit Cloudflare
+   Workers» → Use template**; in *Account Resources* scegli il tuo account, poi **Continue → Create Token** e copialo.
+4. Su GitHub apri il repository → **Settings → Secrets and variables → Actions → New repository secret** e crea:
+   - `CLOUDFLARE_API_TOKEN` con il token;
+   - `CLOUDFLARE_ACCOUNT_ID` con l’Account ID.
+5. Rilancia il workflow (**Actions → Test, build e pubblicazione → Run workflow**). Il gioco sarà su
+   `https://lupus-online.<tuo-sottodominio>.workers.dev`.
+
+Senza i due segreti il workflow salta questa parte e pubblica solo l’app del narratore.
+
+### Sviluppo
+
+```bash
+npm run dev:online      # build delle pagine e server locale su http://localhost:8787
+npm run deploy:online   # pubblicazione manuale (serve aver fatto `npx wrangler login`)
+```

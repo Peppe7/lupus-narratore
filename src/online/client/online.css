@@ -1,0 +1,383 @@
+/* ---------------- Gioco online ---------------- */
+
+.online .topbar {
+  position: relative;
+}
+.online .spacer {
+  flex: 1;
+}
+.coins-mini {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 8px;
+}
+.net {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: #e0a030;
+}
+.net-online {
+  background: var(--ok, #4ccf8a);
+}
+.net-offline {
+  background: #e05050;
+}
+.audio-menu {
+  position: absolute;
+  right: 10px;
+  top: 100%;
+  z-index: 20;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  min-width: 240px;
+}
+.audio-menu label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.center {
+  text-align: center;
+}
+.screen.center {
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  min-height: 50vh;
+}
+.online-hero {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+.online-hero svg {
+  border-radius: 28px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.field input,
+.online .add-row input {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 1.05rem;
+}
+.or {
+  text-align: center;
+  margin: 14px 0;
+  opacity: 0.7;
+}
+.room-invite {
+  text-align: center;
+  font-size: 1.1rem;
+}
+.toast {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.room-code {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+}
+.room-code .code {
+  font-family: var(--font-title);
+  font-size: 2.4rem;
+  letter-spacing: 0.18em;
+}
+.members {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  display: grid;
+  gap: 6px;
+}
+.members li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.members li.away {
+  opacity: 0.55;
+}
+.members .m-name {
+  flex: 1;
+}
+.members .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #666;
+}
+.members .dot.on {
+  background: #4ccf8a;
+}
+.badge.narr {
+  background: #b9a4ff;
+  color: #1a1238;
+}
+.settings-online {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Carta personale */
+.mycard {
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+.mycard-toggle {
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mycard-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+  padding-bottom: 8px;
+  animation: stage-in 0.35s ease both;
+}
+.mycard-role {
+  font-family: var(--font-title);
+  font-size: 1.15rem;
+  margin: 0 0 6px;
+}
+.notes {
+  padding-left: 18px;
+  margin: 6px 0 0;
+}
+
+/* Notte */
+.sleep {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 30px 10px;
+}
+.sleep-moon {
+  animation: breathe 4s ease-in-out infinite;
+  opacity: 0.85;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+.sleep-title {
+  font-family: var(--font-title);
+  font-size: 1.4rem;
+  margin: 0;
+}
+.trail {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 4px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.7rem;
+}
+.trail li {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  opacity: 0.5;
+}
+.trail li.done {
+  opacity: 0.8;
+}
+.trail li.now {
+  opacity: 1;
+  background: var(--primary);
+  color: #1a1208;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.wake {
+  --role: #cfd8f4;
+  border: 1.5px solid var(--role);
+  border-radius: 20px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--role) 8%, var(--panel));
+  animation: stage-in 0.45s ease both;
+}
+.wake.accent-lupo {
+  --role: #ff8c7a;
+}
+.wake.accent-veggente {
+  --role: #b9a4ff;
+}
+.wake.accent-tenente {
+  --role: #8fd3ff;
+}
+.wake.accent-lupetto {
+  --role: #ffb36b;
+}
+.wake.accent-cittadino {
+  --role: #e9c46a;
+}
+.wake.accent-gufo {
+  --role: #b5d98a;
+}
+.wake-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.wake-head svg {
+  border-radius: 16px;
+}
+.wake-head strong {
+  font-family: var(--font-title);
+  font-size: 1.3rem;
+  color: var(--role);
+}
+.wake h3 {
+  margin: 14px 0 4px;
+  font-size: 0.95rem;
+}
+.pack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.pack-wolf {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--role);
+}
+.pack-wolf.ready {
+  background: var(--role);
+  color: #2a0a06;
+}
+.thumb-big {
+  font-family: var(--font-title);
+  font-size: 4rem;
+  text-align: center;
+  margin: 10px 0;
+}
+.thumb-big.yes {
+  color: #ff8c7a;
+}
+.thumb-big.no {
+  color: #8fd3ff;
+}
+
+.ghost-banner,
+.silenced-banner,
+.narr-banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+}
+.ghost-banner {
+  background: rgba(200, 210, 255, 0.12);
+  border: 1px dashed rgba(200, 210, 255, 0.4);
+}
+.silenced-banner {
+  background: rgba(255, 140, 122, 0.15);
+  border: 1px solid rgba(255, 140, 122, 0.5);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.narr-banner {
+  background: rgba(185, 164, 255, 0.14);
+  border: 1px solid rgba(185, 164, 255, 0.45);
+}
+.waiting {
+  text-align: center;
+  font-weight: 700;
+}
+.seeall {
+  margin-top: 16px;
+}
+.log {
+  padding-left: 18px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.alive-list {
+  margin-top: 16px;
+}
+.alive-list ul {
+  padding-left: 18px;
+}
+.alive-list li.dead {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.timer-online {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+.timer-online strong {
+  font-family: var(--font-title);
+  font-size: 2.6rem;
+  font-variant-numeric: tabular-nums;
+}
+.timer-online.over strong {
+  color: #ff8c7a;
+}
+.timer-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--panel-2, rgba(255, 255, 255, 0.1));
+  overflow: hidden;
+}
+.timer-bar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.5s linear;
+}

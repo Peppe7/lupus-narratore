@@ -1,0 +1,18 @@
+{
+  // Gioco online: server delle stanze + pagine del gioco (cartella dist-online).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lupus-online",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "dist-online",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "RoomDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,145 @@
+/**
+ * Server del gioco online (Cloudflare Workers + Durable Objects).
+ * Ogni stanza è un Durable Object: tiene la partita, riceve le scelte dai telefoni
+ * via WebSocket e manda a ognuno la sua vista. La logica sta in src/online/room.ts.
+ */
+import { DurableObject } from 'cloudflare:workers';
+import type { ClientMsg, ServerMsg } from '../src/online/protocol';
+import { handle, newRoom, setOnline, sync, tick, viewFor, type Room } from '../src/online/room';
+
+interface Env {
+  ROOMS: DurableObjectNamespace<RoomDO>;
+  ASSETS: Fetcher;
+}
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_RE = /^[A-Z2-9]{4,8}$/;
+
+function newCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(5));
+  return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+}
+
+const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+
+interface Attachment {
+  memberId: string | null;
+}
+
+export class RoomDO extends DurableObject<Env> {
+  private room: Room | null = null;
+
+  private async load(code: string): Promise<Room> {
+    if (!this.room) this.room = (await this.ctx.storage.get<Room>('room')) ?? newRoom(code);
+    return this.room;
+  }
+
+  private async save(room: Room) {
+    this.room = room;
+    await this.ctx.storage.put('room', room);
+    if (room.scheduled) await this.ctx.storage.setAlarm(room.scheduled.at);
+    else await this.ctx.storage.deleteAlarm();
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const code = url.searchParams.get('code') ?? '';
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Serve un WebSocket.', { status: 426 });
+    await this.load(code);
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ memberId: null } satisfies Attachment);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
+    if (typeof data !== 'string' || data.length > 4000) return;
+    let msg: ClientMsg;
+    try {
+      msg = JSON.parse(data) as ClientMsg;
+    } catch {
+      return;
+    }
+    if (msg.t === 'ping') {
+      ws.send(JSON.stringify({ t: 'pong' } satisfies ServerMsg));
+      return;
+    }
+    const room = await this.load('');
+    const att = (ws.deserializeAttachment() as Attachment | null) ?? { memberId: null };
+    const out = handle(room, att.memberId, msg, Date.now(), rand);
+    if (out.memberId && out.memberId !== att.memberId) {
+      ws.serializeAttachment({ memberId: out.memberId } satisfies Attachment);
+      att.memberId = out.memberId;
+    }
+    if (out.room !== room) await this.save(out.room);
+    if (out.error && !att.memberId) {
+      ws.send(JSON.stringify({ t: 'error', message: out.error } satisfies ServerMsg));
+      return;
+    }
+    this.broadcast(att.memberId ? { [att.memberId]: out.error ?? null } : {});
+  }
+
+  async webSocketClose(ws: WebSocket) {
+    await this.disconnect(ws);
+  }
+
+  async webSocketError(ws: WebSocket) {
+    await this.disconnect(ws);
+  }
+
+  private async disconnect(ws: WebSocket) {
+    const att = ws.deserializeAttachment() as Attachment | null;
+    if (!att?.memberId) return;
+    const others = this.ctx.getWebSockets().filter((s) => s !== ws && (s.deserializeAttachment() as Attachment | null)?.memberId === att.memberId);
+    if (others.length) return;
+    const room = await this.load('');
+    await this.save(setOnline(room, att.memberId, false));
+    this.broadcast({});
+  }
+
+  async alarm() {
+    const room = await this.load('');
+    const now = Date.now();
+    let next = tick(room, now, rand);
+    if (next === room) next = sync(structuredClone(room), now, rand);
+    await this.save(next);
+    this.broadcast({});
+  }
+
+  /** Manda a ogni telefono la sua vista (e l'eventuale errore a chi ha sbagliato). */
+  private broadcast(errors: Record<string, string | null>) {
+    const room = this.room;
+    if (!room) return;
+    const now = Date.now();
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as Attachment | null;
+      if (!att?.memberId || !room.members.some((m) => m.id === att.memberId)) continue;
+      try {
+        ws.send(JSON.stringify({ t: 'view', view: viewFor(room, att.memberId, now, errors[att.memberId] ?? null) } satisfies ServerMsg));
+      } catch {
+        /* connessione chiusa */
+      }
+    }
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/nuova' && request.method === 'POST') {
+      return Response.json({ code: newCode() });
+    }
+    const m = url.pathname.match(/^\/api\/stanza\/([A-Za-z0-9]+)$/);
+    if (m) {
+      const code = m[1].toUpperCase();
+      if (!CODE_RE.test(code)) return new Response('Codice non valido.', { status: 400 });
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+      const inner = new URL(request.url);
+      inner.searchParams.set('code', code);
+      return stub.fetch(new Request(inner.toString(), request));
+    }
+    if (url.pathname.startsWith('/api/')) return new Response('Non trovato.', { status: 404 });
+    return env.ASSETS.fetch(request);
+  },
+} satisfies ExportedHandler<Env>;

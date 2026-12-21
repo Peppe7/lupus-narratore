@@ -1,0 +1,168 @@
+import type { ExtraRole, GameState, NightStep, Role, Team } from '../logic';
+
+/** Come si conduce la partita online. */
+export type NarratorMode = 'umano' | 'auto';
+
+export interface RoomConfig {
+  mode: NarratorMode;
+  /** null = lupi suggeriti per il numero di giocatori. */
+  wolves: number | null;
+  extras: ExtraRole[];
+  /** Minuti di discussione (con il narratore automatico il voto parte alla fine). */
+  minutes: number;
+}
+
+export type WolfPick = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
+
+export interface WolfDraft {
+  pick: WolfPick | null;
+  silence: string | null;
+  trail: string | null;
+}
+
+/** Messaggi dal telefono al server. */
+export type ClientMsg =
+  | { t: 'join'; name: string; token: string }
+  | { t: 'config'; config: Partial<RoomConfig> }
+  | { t: 'narrator'; id: string | null }
+  | { t: 'kick'; id: string }
+  | { t: 'start' }
+  | { t: 'suspect'; target: string | null }
+  | { t: 'wolfDraft'; draft: WolfDraft }
+  | { t: 'wolfReady'; ready: boolean }
+  | { t: 'protect'; target: string }
+  | { t: 'see'; targets: string[] }
+  | { t: 'owl'; target: string | null }
+  | { t: 'ack' }
+  | { t: 'coinPower'; power: 'doppioVoto' | 'scudo' | 'rimanda' }
+  | { t: 'coinTarget'; target: string }
+  | { t: 'vote'; target: string | null }
+  | { t: 'readyToVote' }
+  | { t: 'next' }
+  | { t: 'timer'; action: 'start' | 'pause' | 'reset' | 'add' }
+  | { t: 'lobby' }
+  | { t: 'ping' };
+
+export interface MemberView {
+  id: string;
+  name: string;
+  online: boolean;
+  narrator: boolean;
+  host: boolean;
+}
+
+export interface PlayerPublic {
+  id: string;
+  name: string;
+  alive: boolean;
+  /** Ruolo: visibile solo a fine partita, al narratore, ai morti e (per i compagni) ai lupi. */
+  role?: Role;
+  /** Il lupetto trasformato appare come lupo ai compagni. */
+  wolf?: boolean;
+}
+
+export interface Choice {
+  id: string;
+  /** Motivo per cui non si può scegliere (null = si può). */
+  reason: string | null;
+}
+
+export interface Availability {
+  ok: boolean;
+  reason?: string;
+}
+
+/** Quello che deve fare questo giocatore adesso. */
+export type Task =
+  | { k: 'suspect'; choices: Choice[]; done: boolean }
+  | {
+      k: 'wolves';
+      draft: WolfDraft;
+      ready: Record<string, boolean>;
+      pack: { id: string; name: string }[];
+      victims: Choice[];
+      braccia: Availability;
+      silence: Availability & { choices: Choice[] };
+      trail: Availability & { choices: Choice[] };
+      error: string | null;
+    }
+  | { k: 'protect'; choices: Choice[] }
+  | { k: 'lupetto'; signal: 'si' | 'no'; acked: boolean }
+  | { k: 'see'; choices: Choice[]; double: Availability; result: { id: string; yes: boolean }[] | null; acked: boolean }
+  | { k: 'owl'; choices: Choice[] }
+  | { k: 'coinPower'; mine: string | null; votes: number; voters: number }
+  | { k: 'coinTarget'; power: 'doppioVoto' | 'scudo'; choices: Choice[]; mine: string | null; votes: number; voters: number }
+  | { k: 'vote'; choices: Choice[]; mine: string | null | undefined; round: 1 | 2; votes: number; voters: number; double: boolean }
+  | { k: 'discuss'; ready: boolean; readyCount: number; needed: number };
+
+export interface TimerState {
+  /** Fine del conto alla rovescia (ms, orologio del server) quando è in corso. */
+  endsAt: number | null;
+  /** Millisecondi rimasti quando è in pausa o fermo. */
+  left: number;
+  total: number;
+}
+
+export interface PublicGame {
+  night: number;
+  phase: GameState['phase'];
+  nightStep: NightStep;
+  /** Passi di questa notte (per il percorso). */
+  steps: NightStep[];
+  players: PlayerPublic[];
+  coins: number;
+  /** Frase del narratore per questo momento. */
+  say: string[];
+  /** Chi è sveglio adesso (titolo uguale per tutti). */
+  awake: string;
+  silencedToday: string | null;
+  doubleVote: string | null;
+  owlToday: string | null;
+  day: GameState['day'];
+  winner: Team | null;
+  timer: TimerState | null;
+  /** Il narratore (o il server) può andare avanti adesso? */
+  canNext: boolean;
+  nextBlock: string | null;
+  /** Pronti al voto: quanti lo hanno chiesto. */
+  waiting: string | null;
+}
+
+export interface Me {
+  id: string;
+  /** Id del proprio posto nella partita. */
+  pid?: string;
+  name: string;
+  host: boolean;
+  narrator: boolean;
+  /** Ruolo (assente per il narratore e prima dell'inizio). */
+  role?: Role;
+  wolf?: boolean;
+  alive?: boolean;
+  /** Morto o narratore: vede tutto. */
+  seesAll: boolean;
+  /** Promemoria privati (visioni del veggente, scelte fatte…). */
+  notes: string[];
+  silenced: boolean;
+}
+
+export interface RoomView {
+  code: string;
+  serverNow: number;
+  config: RoomConfig;
+  members: MemberView[];
+  me: Me;
+  stage: 'lobby' | 'gioco';
+  /** Problemi che impediscono l'inizio (in sala d'attesa). */
+  startBlock: string | null;
+  game: PublicGame | null;
+  task: Task | null;
+  /** Stato completo: solo per narratore e morti. */
+  full: GameState | null;
+  reminders: string[];
+  /** Registro segreto (narratore e morti). */
+  log: string[];
+  error: string | null;
+}
+
+export type ServerMsg = { t: 'view'; view: RoomView } | { t: 'error'; message: string } | { t: 'pong' };
