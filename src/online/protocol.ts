@@ -28,6 +28,8 @@ export type ClientMsg =
   | { t: 'narrator'; id: string | null }
   | { t: 'kick'; id: string }
   | { t: 'start' }
+  /** Giocatori di prova: true = riempi fino al minimo, false = toglili tutti. */
+  | { t: 'bots'; fill: boolean }
   | { t: 'suspect'; target: string | null }
   | { t: 'wolfDraft'; draft: WolfDraft }
   | { t: 'wolfReady'; ready: boolean }
@@ -50,6 +52,8 @@ export interface MemberView {
   online: boolean;
   narrator: boolean;
   host: boolean;
+  /** Giocatore di prova, mosso dal server. */
+  bot: boolean;
 }
 
 export interface PlayerPublic {

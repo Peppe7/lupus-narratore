@@ -60,6 +60,8 @@ export interface Member {
   name: string;
   token: string;
   online: boolean;
+  /** Giocatore di prova: sceglie da solo, a caso. */
+  bot?: boolean;
 }
 
 type CoinPower = 'doppioVoto' | 'scudo' | 'rimanda';
@@ -94,6 +96,8 @@ export interface Room {
   timer: TimerState | null;
   /** Prossimo passo automatico (narratore automatico). */
   scheduled: { at: number; key: string } | null;
+  /** Prossima mossa dei giocatori di prova. */
+  botMove?: { at: number; key: string } | null;
 }
 
 export type Rand = () => number;
@@ -196,12 +200,15 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       if (c.wolves !== null) c.wolves = Math.max(1, Math.round(c.wolves));
       if (c.mode !== 'umano' && c.mode !== 'auto') c.mode = 'umano';
       room.config = c;
+      balanceBots(room);
       return { room };
     }
     case 'narrator': {
       if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza sceglie il narratore.');
       if (msg.id !== null && !room.members.some((m) => m.id === msg.id)) return fail('Persona sconosciuta.');
+      if (room.members.some((m) => m.id === msg.id && m.bot)) return fail('Un giocatore di prova non può fare il narratore.');
       room.narratorId = msg.id;
+      balanceBots(room);
       return { room };
     }
     case 'kick': {
@@ -211,6 +218,11 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       if (room.narratorId === msg.id) room.narratorId = null;
       return { room };
     }
+    case 'bots':
+      if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può farlo.');
+      if (msg.fill) fillBots(room);
+      else room.members = room.members.filter((m) => !m.bot);
+      return { room };
     case 'start':
       if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può iniziare.');
       return start(room, now, rand);
@@ -222,6 +234,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       room.notes = {};
       room.timer = null;
       room.scheduled = null;
+      room.botMove = null;
       room.pending = emptyPending('');
       return { room };
     default:
@@ -242,12 +255,40 @@ function join(room: Room, rawName: string, token: string): Outcome {
   if (room.stage !== 'lobby') return { room, error: 'La partita è già cominciata: aspetta la prossima.' };
   if (room.members.length >= MAX_MEMBERS) return { room, error: 'La stanza è piena.' };
   if (room.members.some((m) => sameName(m.name, name))) return { room, error: `C’è già qualcuno che si chiama ${name}.` };
-  let n = room.members.length + 1;
-  while (room.members.some((m) => m.id === `m${n}`)) n++;
-  const member: Member = { id: `m${n}`, name, token, online: true };
+  const member: Member = { id: freeId(room), name, token, online: true };
   room.members.push(member);
   if (!room.hostId) room.hostId = member.id;
+  balanceBots(room);
   return { room, memberId: member.id };
+}
+
+function freeId(room: Room): string {
+  let n = room.members.length + 1;
+  while (room.members.some((m) => m.id === `m${n}`)) n++;
+  return `m${n}`;
+}
+
+const BOT_NAMES = ['Ada', 'Bruno', 'Clara', 'Diego', 'Emma', 'Furio', 'Greta', 'Igor', 'Livia', 'Marco'];
+
+/** Aggiunge giocatori di prova fino al minimo per cominciare. */
+function fillBots(room: Room) {
+  for (const base of BOT_NAMES) {
+    if (playingMembers(room).length >= MIN_PLAYERS || room.members.length >= MAX_MEMBERS) return;
+    const name = `${base} (bot)`;
+    // Il token vuoto non supera il controllo d'ingresso: nessuno può entrare al suo posto.
+    if (!room.members.some((m) => sameName(m.name, name))) room.members.push({ id: freeId(room), name, token: '', online: true, bot: true });
+  }
+}
+
+/** Se ci sono giocatori di prova, lascia il posto alle persone vere e tiene il tavolo al minimo. */
+function balanceBots(room: Room) {
+  if (!room.members.some((m) => m.bot)) return;
+  while (playingMembers(room).length > MIN_PLAYERS) {
+    const i = room.members.findLastIndex((m) => m.bot);
+    if (i < 0) return;
+    room.members.splice(i, 1);
+  }
+  fillBots(room);
 }
 
 const sameName = (a: string, b: string) => a.toLocaleLowerCase('it') === b.toLocaleLowerCase('it');
@@ -464,6 +505,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     const g = room.game;
     if (!g || g.phase === 'fine') {
       room.scheduled = null;
+      room.botMove = null;
       return room;
     }
     const key = stepKey(g);
@@ -531,6 +573,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     }
 
     schedule(room, g, now, rand);
+    scheduleBots(room, g, now, rand);
     return room;
   }
   return room;
@@ -622,10 +665,90 @@ function schedule(room: Room, g: GameState, now: number, rand: Rand) {
   room.scheduled = { at, key };
 }
 
+/* ---------------- Giocatori di prova ---------------- */
+
+/** Cosa farebbe adesso un giocatore di prova (null = niente, o aspetta le persone vere). */
+function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
+  const g = room.game;
+  const p = playerOf(room, memberId);
+  const task = g && p ? taskFor(room, g, p) : null;
+  if (!g || !p || !task) return null;
+  const pend = room.pending;
+  const any = (choices: Choice[]): string | null => {
+    const ok = choices.filter((c) => !c.reason);
+    return ok.length ? ok[Math.floor(rand() * ok.length)].id : null;
+  };
+  const humans = (players: { id: string }[]) =>
+    players.filter((x) => room.members.some((m) => !m.bot && room.seat[m.id] === x.id));
+  switch (task.k) {
+    case 'suspect':
+      return task.done ? null : { t: 'suspect', target: any(task.choices) };
+    case 'wolves': {
+      if (task.ready[p.id]) return null;
+      if (task.draft.pick) return { t: 'wolfReady', ready: true };
+      // Nel branco decidono le persone vere.
+      const target = humans(task.pack).length ? null : any(task.victims);
+      return target ? { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target }, silence: null, trail: null } } : null;
+    }
+    case 'protect': {
+      const target = any(task.choices);
+      return target ? { t: 'protect', target } : null;
+    }
+    case 'lupetto':
+      return task.acked ? null : { t: 'ack' };
+    case 'see': {
+      if (task.result) return task.acked ? null : { t: 'ack' };
+      const target = any(task.choices);
+      return target ? { t: 'see', targets: [target] } : null;
+    }
+    case 'owl':
+      return { t: 'owl', target: any(task.choices) };
+    case 'coinPower':
+      return task.mine ? null : { t: 'coinPower', power: rand() < 0.5 ? 'scudo' : 'doppioVoto' };
+    case 'coinTarget': {
+      const target = task.mine ? null : any(task.choices);
+      return target ? { t: 'coinTarget', target } : null;
+    }
+    case 'vote':
+      return task.mine === undefined ? { t: 'vote', target: any(task.choices) } : null;
+    case 'discuss':
+      // Pronti solo quando lo sono tutte le persone vere ancora vive.
+      return room.config.mode === 'auto' && !task.ready && humans(alivePlayers(g)).every((x) => pend.readyToVote[x.id])
+        ? { t: 'readyToVote' }
+        : null;
+  }
+}
+
+function scheduleBots(room: Room, g: GameState, now: number, rand: Rand) {
+  const key = stepKey(g);
+  if (!room.members.some((m) => m.bot && botMsg(room, m.id, () => 0))) room.botMove = null;
+  else if (room.botMove?.key !== key) room.botMove = { at: now + between(rand, 2500, 5000), key };
+}
+
+function moveBots(room0: Room, now: number, rand: Rand): Room {
+  let room = clone(room0);
+  const key = stepKey(room.game!);
+  room.botMove = null;
+  for (const m of room.members.filter((x) => x.bot)) {
+    if (!room.game || stepKey(room.game) !== key) break;
+    const msg = botMsg(room, m.id, rand);
+    if (msg) room = play(clone(room), room, m.id, msg, now, rand).room;
+  }
+  return sync(room, now, rand);
+}
+
+/** Quando deve svegliarsi il server (null = mai). */
+export function nextWake(room: Room): number | null {
+  const at = [room.scheduled?.at, room.botMove?.at].filter((x): x is number => x != null);
+  return at.length ? Math.min(...at) : null;
+}
+
 /** Sveglia del server: esegue il passo programmato, se è ancora quello giusto. */
 export function tick(room0: Room, now: number, rand: Rand): Room {
   const s = room0.scheduled;
   const g = room0.game;
+  const b = room0.botMove;
+  if (g && b && b.at <= now && b.key === stepKey(g)) return moveBots(room0, now, rand);
   if (!s || !g || s.at > now || !s.key.startsWith(`${stepKey(g)}#`)) return room0;
   const room = clone(room0);
   room.scheduled = null;
@@ -833,6 +956,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     online: x.online,
     narrator: isNarrator(room, x.id),
     host: room.hostId === x.id,
+    bot: !!x.bot,
   }));
 
   let game: PublicGame | null = null;

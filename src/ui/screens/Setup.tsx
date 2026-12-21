@@ -40,6 +40,8 @@ function shortName(u: Universe, r: Role, plural = false): string {
   return plural ? ROLES[r].plural : ROLES[r].name;
 }
 
+const TEST_NAMES = Array.from({ length: MIN_PLAYERS }, (_, i) => `Prova ${i + 1}`);
+
 const EXTRA_TEXT: Record<ExtraRole, string> = {
   gufo: 'Manda qualcuno al ballottaggio',
   criceto: 'Gioca da solo, i lupi non lo uccidono',
@@ -87,6 +89,14 @@ export function Setup({
     setNewName('');
   };
 
+  // Nomi finti per provare l'app: non finiscono nella rubrica.
+  const rosterKeys = new Set(roster.map((r) => r.toLocaleLowerCase('it')));
+  const guests = draft.map((p) => p.name).filter((x) => !rosterKeys.has(x.toLocaleLowerCase('it')));
+  const fillTest = () => {
+    const free = TEST_NAMES.filter((x) => !selectedKeys.has(x.toLocaleLowerCase('it')));
+    onDraftChange([...draft, ...free.slice(0, MIN_PLAYERS - n).map((name) => ({ name, role: null }))]);
+  };
+
   if (stage === 'nomi') {
     return (
       <div className="screen">
@@ -121,7 +131,7 @@ export function Setup({
           </p>
         )}
         <div className="chips">
-          {roster.map((name) => (
+          {[...roster, ...guests].map((name) => (
             <button
               key={name}
               className={`chip${selectedKeys.has(name.toLocaleLowerCase('it')) ? ' sel' : ''}`}
@@ -131,8 +141,13 @@ export function Setup({
               {name}
             </button>
           ))}
-          {!roster.length && <p className="muted">La rubrica è vuota: i nomi che aggiungi verranno salvati qui.</p>}
+          {!roster.length && !guests.length && <p className="muted">La rubrica è vuota: i nomi che aggiungi verranno salvati qui.</p>}
         </div>
+        {n < MIN_PLAYERS && (
+          <button className="btn ghost wide" onClick={fillTest}>
+            Solo una prova? Riempi con nomi finti
+          </button>
+        )}
         <div className="actionbar">
           <button className="btn ghost" onClick={onCancel}>
             Annulla

@@ -5,7 +5,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMsg, ServerMsg } from '../src/online/protocol';
-import { handle, newRoom, setOnline, sync, tick, viewFor, type Room } from '../src/online/room';
+import { handle, newRoom, nextWake, setOnline, sync, tick, viewFor, type Room } from '../src/online/room';
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
@@ -37,7 +37,8 @@ export class RoomDO extends DurableObject<Env> {
   private async save(room: Room) {
     this.room = room;
     await this.ctx.storage.put('room', room);
-    if (room.scheduled) await this.ctx.storage.setAlarm(room.scheduled.at);
+    const wake = nextWake(room);
+    if (wake !== null) await this.ctx.storage.setAlarm(wake);
     else await this.ctx.storage.deleteAlarm();
   }
 

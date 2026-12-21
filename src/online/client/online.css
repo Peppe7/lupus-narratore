@@ -381,3 +381,10 @@
   background: var(--primary);
   transition: width 0.5s linear;
 }
+
+.bots {
+  margin-bottom: 16px;
+}
+.bots p {
+  margin: 0 0 10px;
+}

@@ -323,6 +323,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
   const u = useUniverse();
   const host = me.host;
   const playing = view.members.filter((m) => !m.narrator).length;
+  const bots = view.members.filter((m) => m.bot).length;
   const n = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, playing));
   const maxW = maxWolves(n, config.extras);
   const suggested = Math.min(suggestedComposition(n).lupo, maxW);
@@ -366,7 +367,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
             </span>
             {m.host && <span className="badge">crea</span>}
             {m.narrator && <span className="badge narr">narratore</span>}
-            {host && config.mode === 'umano' && !m.narrator && (
+            {host && config.mode === 'umano' && !m.narrator && !m.bot && (
               <button className="btn ghost small" onClick={() => send({ t: 'narrator', id: m.id })}>
                 Narratore
               </button>
@@ -379,6 +380,28 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           </li>
         ))}
       </ul>
+
+      {host && (playing < MIN_PLAYERS || bots > 0) && (
+        <section className="bots card-panel">
+          <p>
+            {bots > 0
+              ? `Partita di prova: ${bots} giocatori finti scelgono a caso. Se entra qualcuno, prende il posto di uno di loro.`
+              : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
+          </p>
+          <div className="row">
+            {playing < MIN_PLAYERS && (
+              <button className="btn" onClick={() => send({ t: 'bots', fill: true })}>
+                Aggiungi giocatori di prova
+              </button>
+            )}
+            {bots > 0 && (
+              <button className="btn ghost" onClick={() => send({ t: 'bots', fill: false })}>
+                Togli i giocatori di prova
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="card-panel settings-online">
         <h2>Universo</h2>
