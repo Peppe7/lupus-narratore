@@ -122,6 +122,11 @@ i prompt per generarle sono in `docs/prompt-carte.md`.
 
 ## Gioco online (con gli amici su Discord)
 
+Per provarlo in pochi, chi crea la stanza può aggiungere giocatori di prova: scelgono a caso e lasciano il
+posto a chi entra. Da computer può anche aprire altri giocatori, ognuno in una scheda (`?g=…` dà a ogni scheda
+un'identità sua). Gli sfondi in `src/online/client/sfondi` si rigenerano con
+`python3 scripts/generate-sfondi.py` (numpy e Pillow).
+
 Oltre all’app del narratore c’è una versione **online**: ognuno gioca dal proprio telefono, la voce resta su
 Discord. Gira su **Cloudflare** (piano gratuito): un piccolo server tiene la partita e manda a ogni telefono solo
 quello che quella persona può sapere.
