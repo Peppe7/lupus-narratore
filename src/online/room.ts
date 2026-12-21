@@ -778,21 +778,20 @@ function calledRole(step: GameState['nightStep']): Role | null {
 
 function awakeLine(g: GameState): string {
   const role = calledRole(g.nightStep);
-  return role ? wakeTitle(role, universeOf(g.settings.universe)) : AWAKE[g.nightStep] ?? '';
+  return role ? wakeTitle(role) : AWAKE[g.nightStep] ?? '';
 }
 
 function sayLines(room: Room, g: GameState): string[] {
   const flavor = true;
   if (g.phase === 'fine') return [victoryLine(g, flavor)];
-  const u = universeOf(g.settings.universe);
   if (g.phase === 'notte') {
     if (g.nightStep === 'intro') return [nightIntroLine(g, flavor)];
     const role = calledRole(g.nightStep);
-    return [role ? wakeCall(role, u) : SAY[g.nightStep] ?? ''];
+    return [role ? wakeCall(role) : SAY[g.nightStep] ?? ''];
   }
   if (g.phase === 'mattina') return morningLinesFlavored(g, flavor);
   const day = g.day!;
-  if (day.step === 'discussione') return [`Il villaggio discute: chi sono ${u.cast.lupo.the}? Poi si vota.`];
+  if (day.step === 'discussione') return ['Il villaggio discute: chi sono i lupi? Poi si vota.'];
   if (day.step === 'voto')
     return [
       day.round === 2

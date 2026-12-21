@@ -11,8 +11,6 @@ export interface CastMember {
   name: string;
   /** Con l'articolo, dentro una frase: "Si sveglia …". Per i lupi è plurale. */
   the: string;
-  /** Come lo chiama il narratore: "Buongiorno …". Per i lupi è plurale. */
-  call: string;
   /** Chi è, in una riga. */
   who: string;
 }
@@ -71,13 +69,13 @@ const classico: Universe = {
   ],
   foe: 'un lupo',
   cast: {
-    lupo: { name: 'Lupo', the: 'i lupi', call: 'lupi', who: 'Di giorno cittadino, di notte belva.' },
-    veggente: { name: 'Veggente', the: 'il veggente', call: 'veggente', who: 'Nella sfera vede chi nasconde le zanne.' },
-    lupetto: { name: 'Lupetto', the: 'il lupetto', call: 'lupetto', who: 'Sta con il villaggio, finché non lo mordono.' },
-    tenente: { name: 'Tenente', the: 'il tenente', call: 'tenente', who: 'Monta la guardia davanti a una porta diversa ogni notte.' },
-    gufo: { name: 'Gufo', the: 'il gufo', call: 'gufo', who: 'Quando fissa qualcuno, il villaggio se ne accorge.' },
-    criceto: { name: 'Criceto mannaro', the: 'il criceto mannaro', call: 'criceto mannaro', who: 'Piccolo, morbido e più duro delle zanne.' },
-    cittadino: { name: 'Cittadino', the: 'un cittadino', call: 'cittadini', who: 'Nessun potere, ma un ottimo fiuto.' },
+    lupo: { name: 'Lupo', the: 'i lupi', who: 'Di giorno cittadino, di notte belva.' },
+    veggente: { name: 'Veggente', the: 'il veggente', who: 'Nella sfera vede chi nasconde le zanne.' },
+    lupetto: { name: 'Lupetto', the: 'il lupetto', who: 'Sta con il villaggio, finché non lo mordono.' },
+    tenente: { name: 'Tenente', the: 'il tenente', who: 'Monta la guardia davanti a una porta diversa ogni notte.' },
+    gufo: { name: 'Gufo', the: 'il gufo', who: 'Quando fissa qualcuno, il villaggio se ne accorge.' },
+    criceto: { name: 'Criceto mannaro', the: 'il criceto mannaro', who: 'Piccolo, morbido e più duro delle zanne.' },
+    cittadino: { name: 'Cittadino', the: 'un cittadino', who: 'Nessun potere, ma un ottimo fiuto.' },
   },
   win: { lupi: 'Vincono i lupi', villaggio: 'Vince il villaggio', criceto: 'Vince il criceto mannaro' },
 };
@@ -89,13 +87,13 @@ const grecia: Universe = {
   places: ['Licosura', 'Argo', 'Micene', 'Tebe', 'Corinto', 'Tirinto', 'Tegea', 'Mantinea'],
   foe: 'un Licaone',
   cast: {
-    lupo: { name: 'Licaone', the: 'i Licaoni', call: 'Licaoni', who: 'Il re che ingannò Zeus, condannato a vivere da lupo.' },
-    veggente: { name: 'Cassandra', the: 'Cassandra', call: 'Cassandra', who: 'Vede la verità per dono di Apollo. Farsi credere è un’altra storia.' },
-    lupetto: { name: 'Arcade', the: 'Arcade', call: 'Arcade', who: 'Nipote di Licaone: il sangue del lupo dorme nelle sue vene.' },
-    tenente: { name: 'Ettore', the: 'Ettore', call: 'Ettore', who: 'Il difensore di Troia: dietro il suo scudo non passa nessuno.' },
-    gufo: { name: 'Civetta di Atena', the: 'la civetta di Atena', call: 'civetta di Atena', who: 'Vede nel buio e porta i nomi al giudizio dell’assemblea.' },
-    criceto: { name: 'Medusa', the: 'Medusa', call: 'Medusa', who: 'I Licaoni non la scalfiscono, ma uno sguardo che svela la perde.' },
-    cittadino: { name: 'Pastore', the: 'un pastore', call: 'pastori', who: 'Gente d’Arcadia: conosce le greggi, e riconosce un lupo.' },
+    lupo: { name: 'Licaone', the: 'i Licaoni', who: 'Il re che ingannò Zeus, condannato a vivere da lupo.' },
+    veggente: { name: 'Cassandra', the: 'Cassandra', who: 'Vede la verità per dono di Apollo. Farsi credere è un’altra storia.' },
+    lupetto: { name: 'Arcade', the: 'Arcade', who: 'Nipote di Licaone: il sangue del lupo dorme nelle sue vene.' },
+    tenente: { name: 'Ettore', the: 'Ettore', who: 'Il difensore di Troia: dietro il suo scudo non passa nessuno.' },
+    gufo: { name: 'Civetta di Atena', the: 'la civetta di Atena', who: 'Vede nel buio e porta i nomi al giudizio dell’assemblea.' },
+    criceto: { name: 'Medusa', the: 'Medusa', who: 'I Licaoni non la scalfiscono, ma uno sguardo che svela la perde.' },
+    cittadino: { name: 'Pastore', the: 'un pastore', who: 'Gente d’Arcadia: conosce le greggi, e riconosce un lupo.' },
   },
   win: { lupi: 'Vincono i Licaoni', villaggio: 'Vince la città', criceto: 'Vince Medusa' },
   lines: {
@@ -181,13 +179,13 @@ const fiaba: Universe = {
   places: ['Boscoscuro', 'Rovospino', 'Pandizenzero', 'Selvadoro', 'Mezzaluna', 'Trecciadoro', 'Vallefatata'],
   foe: 'un Lupo Cattivo',
   cast: {
-    lupo: { name: 'Lupo Cattivo', the: 'i Lupi Cattivi', call: 'Lupi Cattivi', who: 'Che bocca grande che hai… e sotto la cuffia della nonna non si vede.' },
-    veggente: { name: 'Specchio magico', the: 'lo Specchio magico', call: 'Specchio magico', who: 'Non sa mentire: basta fargli la domanda giusta.' },
-    lupetto: { name: 'Principe stregato', the: 'il Principe stregato', call: 'Principe stregato', who: 'Un morso, e la maledizione che porta addosso si compie.' },
-    tenente: { name: 'Cacciatore', the: 'il Cacciatore', call: 'Cacciatore', who: 'Ogni notte sorveglia una casetta diversa ai margini del bosco.' },
-    gufo: { name: 'Grillo parlante', the: 'il Grillo parlante', call: 'Grillo parlante', who: 'Dice sempre quello che pensa, e fa un nome.' },
-    criceto: { name: 'Tremotino', the: 'Tremotino', call: 'Tremotino', who: 'Nessuna zanna lo tocca, ma chi scopre chi è lo distrugge.' },
-    cittadino: { name: 'Cappuccetto', the: 'un Cappuccetto', call: 'Cappuccetti', who: 'Mantello rosso, cestino in mano e gli occhi ben aperti.' },
+    lupo: { name: 'Lupo Cattivo', the: 'i Lupi Cattivi', who: 'Che bocca grande che hai… e sotto la cuffia della nonna non si vede.' },
+    veggente: { name: 'Specchio magico', the: 'lo Specchio magico', who: 'Non sa mentire: basta fargli la domanda giusta.' },
+    lupetto: { name: 'Principe stregato', the: 'il Principe stregato', who: 'Un morso, e la maledizione che porta addosso si compie.' },
+    tenente: { name: 'Cacciatore', the: 'il Cacciatore', who: 'Ogni notte sorveglia una casetta diversa ai margini del bosco.' },
+    gufo: { name: 'Grillo parlante', the: 'il Grillo parlante', who: 'Dice sempre quello che pensa, e fa un nome.' },
+    criceto: { name: 'Tremotino', the: 'Tremotino', who: 'Nessuna zanna lo tocca, ma chi scopre chi è lo distrugge.' },
+    cittadino: { name: 'Cappuccetto', the: 'un Cappuccetto', who: 'Mantello rosso, cestino in mano e gli occhi ben aperti.' },
   },
   win: { lupi: 'Vincono i Lupi Cattivi', villaggio: 'Vince il bosco incantato', criceto: 'Vince Tremotino' },
   lines: {
@@ -273,13 +271,13 @@ const pirati: Universe = {
   places: ['Vedova Nera', 'Santa Tempesta', 'Lama di Luna', 'Sirena Storta', 'Fortuna Maledetta', 'Stella del Kraken'],
   foe: 'un ammutinato',
   cast: {
-    lupo: { name: 'Ammutinato', the: 'gli ammutinati', call: 'ammutinati', who: 'Di giorno tira le cime con gli altri. Di notte affila il coltello.' },
-    veggente: { name: 'Cartomante', the: 'la Cartomante', call: 'Cartomante', who: 'Le sue carte unte di sale smascherano i traditori.' },
-    lupetto: { name: 'Mozzo', the: 'il Mozzo', call: 'Mozzo', who: 'Fedele al capitano, finché gli ammutinati non lo arruolano.' },
-    tenente: { name: 'Nostromo', the: 'il Nostromo', call: 'Nostromo', who: 'Ogni notte sta di guardia a un’amaca diversa.' },
-    gufo: { name: 'Pappagallo', the: 'il Pappagallo', call: 'Pappagallo', who: 'Ripete un nome, e lo ripete a tutta la ciurma.' },
-    criceto: { name: 'Capitan Fantasma', the: 'Capitan Fantasma', call: 'Capitan Fantasma', who: 'Le lame lo attraversano; le carte, invece, lo rimandano negli abissi.' },
-    cittadino: { name: 'Marinaio', the: 'un marinaio', call: 'marinai', who: 'Gomene, rum e un gran naso per i traditori.' },
+    lupo: { name: 'Ammutinato', the: 'gli ammutinati', who: 'Di giorno tira le cime con gli altri. Di notte affila il coltello.' },
+    veggente: { name: 'Cartomante', the: 'la Cartomante', who: 'Le sue carte unte di sale smascherano i traditori.' },
+    lupetto: { name: 'Mozzo', the: 'il Mozzo', who: 'Fedele al capitano, finché gli ammutinati non lo arruolano.' },
+    tenente: { name: 'Nostromo', the: 'il Nostromo', who: 'Ogni notte sta di guardia a un’amaca diversa.' },
+    gufo: { name: 'Pappagallo', the: 'il Pappagallo', who: 'Ripete un nome, e lo ripete a tutta la ciurma.' },
+    criceto: { name: 'Capitan Fantasma', the: 'Capitan Fantasma', who: 'Le lame lo attraversano; le carte, invece, lo rimandano negli abissi.' },
+    cittadino: { name: 'Marinaio', the: 'un marinaio', who: 'Gomene, rum e un gran naso per i traditori.' },
   },
   win: { lupi: 'Vincono gli ammutinati', villaggio: 'Vince la ciurma', criceto: 'Vince Capitan Fantasma' },
   lines: {
@@ -365,13 +363,13 @@ const giganti: Universe = {
   places: ['Roccagelida', 'Pietraguardia', 'Forte Ventoso', 'Cimanera', 'Altogelo', 'Ponte del Tuono'],
   foe: 'un gigante',
   cast: {
-    lupo: { name: 'Gigante', the: 'i giganti', call: 'giganti', who: 'Granito e muschio: di giorno si rimpicciolisce fino a sembrare uno di voi.' },
-    veggente: { name: 'Runista', the: 'la Runista', call: 'Runista', who: 'Lancia le rune e sente la pietra sotto la pelle.' },
-    lupetto: { name: 'Mezzosangue', the: 'il Mezzosangue', call: 'Mezzosangue', who: 'Metà montanaro e metà montagna: basta poco per scegliere.' },
-    tenente: { name: 'Portascudo', the: 'il Portascudo', call: 'Portascudo', who: 'Uno scudo di quercia e ferro, una porta diversa ogni notte.' },
-    gufo: { name: 'Corvo', the: 'il Corvo', call: 'Corvo', who: 'Gira tre volte su un tetto, e tutti sanno di chi è.' },
-    criceto: { name: 'Troll', the: 'il Troll', call: 'Troll', who: 'Troppo duro anche per i giganti, ma se lo si svela diventa pietra.' },
-    cittadino: { name: 'Montanaro', the: 'un montanaro', call: 'montanari', who: 'Sa leggere la neve, e le impronte troppo grandi.' },
+    lupo: { name: 'Gigante', the: 'i giganti', who: 'Granito e muschio: di giorno si rimpicciolisce fino a sembrare uno di voi.' },
+    veggente: { name: 'Runista', the: 'la Runista', who: 'Lancia le rune e sente la pietra sotto la pelle.' },
+    lupetto: { name: 'Mezzosangue', the: 'il Mezzosangue', who: 'Metà montanaro e metà montagna: basta poco per scegliere.' },
+    tenente: { name: 'Portascudo', the: 'il Portascudo', who: 'Uno scudo di quercia e ferro, una porta diversa ogni notte.' },
+    gufo: { name: 'Corvo', the: 'il Corvo', who: 'Gira tre volte su un tetto, e tutti sanno di chi è.' },
+    criceto: { name: 'Troll', the: 'il Troll', who: 'Troppo duro anche per i giganti, ma se lo si svela diventa pietra.' },
+    cittadino: { name: 'Montanaro', the: 'un montanaro', who: 'Sa leggere la neve, e le impronte troppo grandi.' },
   },
   win: { lupi: 'Vincono i giganti', villaggio: 'Vince la rocca', criceto: 'Vince il Troll' },
   lines: {
@@ -460,9 +458,25 @@ export function universeOf(id: unknown): Universe {
 
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "Si sveglia Cassandra", "Si svegliano i lupi". */
-export function wakeTitle(role: Role, u: Universe): string {
-  return `${role === 'lupo' ? 'Si svegliano' : 'Si sveglia'} ${u.cast[role].the}`;
+/**
+ * Come il narratore chiama ogni ruolo: sempre con il ruolo di gioco, in tutti gli universi,
+ * così al buio nessuno deve ricordarsi chi è il suo personaggio.
+ */
+const CALLED: Record<Role, { the: string; call: string }> = {
+  lupo: { the: 'i lupi', call: 'lupi' },
+  veggente: { the: 'il veggente', call: 'veggente' },
+  lupetto: { the: 'il lupetto', call: 'lupetto' },
+  tenente: { the: 'il tenente', call: 'tenente' },
+  gufo: { the: 'il gufo', call: 'gufo' },
+  criceto: { the: 'il criceto mannaro', call: 'criceto mannaro' },
+  cittadino: { the: 'i cittadini', call: 'cittadini' },
+};
+
+export const roleCall = (role: Role): string => CALLED[role].call;
+
+/** "Si sveglia il veggente", "Si svegliano i lupi". */
+export function wakeTitle(role: Role): string {
+  return `${role === 'lupo' ? 'Si svegliano' : 'Si sveglia'} ${CALLED[role].the}`;
 }
 
 const QUESTION: Partial<Record<Role, string>> = {
@@ -474,6 +488,6 @@ const QUESTION: Partial<Record<Role, string>> = {
 };
 
 /** La chiamata notturna del narratore per un ruolo. */
-export function wakeCall(role: Role, u: Universe): string {
-  return `Buongiorno ${u.cast[role].call}${QUESTION[role] ?? '.'}`;
+export function wakeCall(role: Role): string {
+  return `Buongiorno ${roleCall(role)}${QUESTION[role] ?? '.'}`;
 }

@@ -74,11 +74,11 @@ describe('universi', () => {
     }
   });
 
-  it('chiamate e titoli usano il personaggio; il classico resta come prima', () => {
-    expect(wakeCall('lupo', UNIVERSES.classico)).toBe('Buongiorno lupi, chi volete uccidere?');
-    expect(wakeTitle('criceto', UNIVERSES.classico)).toBe('Si sveglia il criceto mannaro');
-    expect(wakeCall('veggente', UNIVERSES.grecia)).toBe('Buongiorno Cassandra, di chi vuoi sapere?');
-    expect(wakeTitle('lupo', UNIVERSES.pirati)).toBe('Si svegliano gli ammutinati');
+  it('il narratore chiama sempre con il ruolo di gioco', () => {
+    expect(wakeCall('lupo')).toBe('Buongiorno lupi, chi volete uccidere?');
+    expect(wakeCall('veggente')).toBe('Buongiorno veggente, di chi vuoi sapere?');
+    expect(wakeTitle('lupo')).toBe('Si svegliano i lupi');
+    expect(wakeTitle('criceto')).toBe('Si sveglia il criceto mannaro');
   });
 
   it('nessun segnaposto resta nei testi, per tutti i racconti e i finali', () => {

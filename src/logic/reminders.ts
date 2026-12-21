@@ -13,7 +13,6 @@ import {
   silenceAvailability,
 } from './rules';
 import type { GameState, Role } from './types';
-import { capital, universeOf } from './universes';
 
 /** Il criceto mannaro è in gioco e vivo (o ancora coperto)? */
 function hamsterAround(state: GameState): boolean {
@@ -178,6 +177,6 @@ export function morningLines(state: GameState): string[] {
   if (m.outcome === 'fiutato') lines.push('Il villaggio ha fiutato qualcosa.');
   else if (m.outcome === 'diviso') lines.push('Il villaggio è diviso.');
   else if (m.outcome === 'sparite') lines.push('Le monete sono sparite.');
-  if (m.owl && state.phase !== 'fine') lines.push(`${capital(universeOf(state.settings.universe).cast.gufo.the)} ha indicato ${nameOf(state, m.owl)}: oggi andrà comunque al ballottaggio.`);
+  if (m.owl && state.phase !== 'fine') lines.push(`Il gufo ha indicato ${nameOf(state, m.owl)}: oggi andrà comunque al ballottaggio.`);
   return lines;
 }

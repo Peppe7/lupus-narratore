@@ -9,6 +9,7 @@ import {
   suggestedComposition,
   toRecord,
   universeOf,
+  roleCall,
   wakeTitle,
 } from '../../logic';
 import type { NightStep, Role, UniverseId } from '../../logic';
@@ -776,7 +777,7 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
         <PickOne
           view={view}
           role="tenente"
-          title={`Tocca a te, ${u.cast.tenente.call}`}
+          title={`Tocca a te, ${roleCall('tenente')}`}
           text="Chi vuoi proteggere stanotte?"
           choices={task.choices}
           onConfirm={(id) => send({ t: 'protect', target: id })}
@@ -787,7 +788,7 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
         <PickOne
           view={view}
           role="gufo"
-          title={`Tocca a te, ${u.cast.gufo.call}`}
+          title={`Tocca a te, ${roleCall('gufo')}`}
           text="Chi vuoi mandare al ballottaggio domani?"
           choices={task.choices}
           onConfirm={(id) => send({ t: 'owl', target: id })}
@@ -796,7 +797,7 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
       );
     case 'lupetto':
       return (
-        <Wake role="lupetto" title={`Tocca a te, ${u.cast.lupetto.call}`}>
+        <Wake role="lupetto" title={`Tocca a te, ${roleCall('lupetto')}`}>
           <div className={`thumb-big ${task.signal === 'si' ? 'yes' : 'no'}`}>{task.signal === 'si' ? 'SÌ' : 'NO'}</div>
           <p>
             {task.signal === 'si'
@@ -840,7 +841,7 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
   const set = (patch: Partial<typeof d>) => send({ t: 'wolfDraft', draft: { ...d, ...patch } });
   const victimId = d.pick?.kind === 'uccidi' ? d.pick.target : null;
   return (
-    <Wake role="lupo" title={wakeTitle('lupo', u)}>
+    <Wake role="lupo" title={wakeTitle('lupo')}>
       <p className="pack">
         Branco:{' '}
         {task.pack.map((w) => (
@@ -956,7 +957,7 @@ function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k
     );
   }
   return (
-    <Wake role="veggente" title={`Tocca a te, ${u.cast.veggente.call}`}>
+    <Wake role="veggente" title={`Tocca a te, ${roleCall('veggente')}`}>
       <p>Di chi vuoi sapere se è {u.foe}?</p>
       {task.double.ok && (
         <button
@@ -1003,7 +1004,6 @@ function SayBox({ lines, step }: { lines: string[]; step?: string }) {
 }
 
 function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: number }) {
-  const u = useUniverse();
   const g = view.game!;
   const task = view.task;
   const day = g.day;
@@ -1020,7 +1020,7 @@ function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: n
       <SayBox lines={g.say} step={step} />
       {g.owlToday && day?.step !== 'esito' && g.phase !== 'mattina' && (
         <p className="muted small">
-          {capital(u.cast.gufo.the)} ha indicato {nameIn(view, g.owlToday)}: va al ballottaggio con il più votato.
+          Il gufo ha indicato {nameIn(view, g.owlToday)}: va al ballottaggio con il più votato.
         </p>
       )}
       {g.doubleVote && <p className="muted small">{nameIn(view, g.doubleVote)} oggi ha il doppio voto.</p>}
