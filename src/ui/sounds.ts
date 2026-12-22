@@ -28,7 +28,7 @@ export const AUDIO_CREDITS: { what: string; author: string; source: string }[] =
 let ctx: AudioContext | null = null;
 const buffers = new Map<string, Promise<AudioBuffer>>();
 
-function audio(): AudioContext | null {
+export function audioContext(): AudioContext | null {
   if (ctx) return ctx;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
@@ -50,7 +50,7 @@ function audio(): AudioContext | null {
 
 /** iOS sblocca l'audio solo dentro un gesto dell'utente: va chiamata al primo tocco. */
 export function unlockAudio() {
-  const a = audio();
+  const a = audioContext();
   if (!a) return;
   if (a.state !== 'running') void a.resume();
   const b = a.createBuffer(1, 1, 22050);
@@ -60,19 +60,20 @@ export function unlockAudio() {
   s.start(0);
 }
 
-function load(file: string): Promise<AudioBuffer> {
-  const a = audio();
+/** Scarica e decodifica un file audio (una volta sola). */
+export function loadAudio(url: string): Promise<AudioBuffer> {
+  const a = audioContext();
   if (!a) return Promise.reject(new Error('Web Audio non disponibile'));
-  let p = buffers.get(file);
+  let p = buffers.get(url);
   if (!p) {
-    p = fetch(BASE + file)
+    p = fetch(url)
       .then((r) => {
-        if (!r.ok) throw new Error(`audio ${file}: ${r.status}`);
+        if (!r.ok) throw new Error(`audio ${url}: ${r.status}`);
         return r.arrayBuffer();
       })
       .then((data) => a.decodeAudioData(data));
-    p.catch(() => buffers.delete(file));
-    buffers.set(file, p);
+    p.catch(() => buffers.delete(url));
+    buffers.set(url, p);
   }
   return p;
 }
@@ -89,10 +90,10 @@ function loopBounds(b: AudioBuffer): [number, number] {
 }
 
 export async function playSound(name: SoundName, volume = 1) {
-  const a = audio();
+  const a = audioContext();
   if (!a) return;
   try {
-    const buf = await load(`${name}.m4a`);
+    const buf = await loadAudio(BASE + `${name}.m4a`);
     const src = a.createBufferSource();
     const g = a.createGain();
     g.gain.value = volume;
@@ -131,7 +132,7 @@ function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: 
 
 /** Avvia la musica della notte (con i grilli sotto), in dissolvenza. Idempotente. */
 export async function startMusic(track: MusicTrack, volume = 0.7) {
-  const a = audio();
+  const a = audioContext();
   if (!a) return;
   if (music?.track === track) {
     music.gain.gain.cancelScheduledValues(a.currentTime);
@@ -141,7 +142,7 @@ export async function startMusic(track: MusicTrack, volume = 0.7) {
   stopMusic(1);
   const gen = ++generation;
   try {
-    const [buf, crickets] = await Promise.all([load(MUSIC_TRACKS[track].file), load('grilli.m4a')]);
+    const [buf, crickets] = await Promise.all([loadAudio(BASE + MUSIC_TRACKS[track].file), loadAudio(BASE + 'grilli.m4a')]);
     if (gen !== generation) return; // nel frattempo è stata fermata o cambiata
     if (a.state !== 'running') void a.resume();
     const gain = a.createGain();

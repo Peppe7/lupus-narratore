@@ -1,3 +1,4 @@
+import { ONLINE_URL } from './links';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
 import { createGame, historyReducer, initHistory, normalizeExtras, toRecord, universeOf } from './logic';
@@ -342,6 +343,10 @@ function Home({
         <button className="btn ghost" onClick={onRules}>
           Leggi le regole
         </button>
+        <a className="version" href={ONLINE_URL}>
+          <strong>Siete lontani? Gioca online</strong>
+          <span className="small">Ognuno dal suo schermo, anche senza narratore</span>
+        </a>
       </div>
     </div>
   );

@@ -58,7 +58,7 @@ function setup(mode: 'umano' | 'auto', players = 10): Table {
 /** Una notte in cui i lupi uccidono `victim` e tutti gli altri fanno scelte innocue. */
 function playNight(t: Table, victim: string, auto: boolean) {
   const narr = t.room.narratorId!;
-  if (auto) t.wait(9000);
+  if (auto) t.wait(12000);
   else t.ok(narr, { t: 'next' });
   expect(t.g.nightStep).toBe('sospetti');
   for (const pid of t.g.draft.suspectOrder) t.ok(t.member(pid), { t: 'suspect', target: null });
@@ -132,7 +132,7 @@ describe('stanza online', () => {
       playNight(t, victim.id, true);
       if (ended(t)) break;
       expect(t.g.phase).toBe('mattina');
-      t.wait(14000);
+      t.wait(20000);
       expect(t.g.day?.step).toBe('discussione');
       // Tutti pronti a votare: si passa al voto senza aspettare il timer.
       for (const p of t.g.players.filter((x) => x.alive)) {
@@ -145,7 +145,7 @@ describe('stanza online', () => {
         t.ok(t.member(p.id), { t: 'vote', target: p.id === target.id ? null : target.id });
       if (ended(t)) break;
       expect(t.g.day?.eliminated).toBe(target.id);
-      t.wait(10000);
+      t.wait(13000);
     }
     expect(t.g.phase).toBe('fine');
     expect(t.g.winner).toBe('villaggio');
@@ -171,7 +171,7 @@ describe('stanza online', () => {
 
   it('lupi: si decide solo quando tutto il branco è pronto; cambiare scelta azzera i pronti', () => {
     const t = setup('auto');
-    t.wait(9000);
+    t.wait(12000);
     for (const pid of t.g.draft.suspectOrder) t.ok(t.member(pid), { t: 'suspect', target: null });
     const [a, b] = awakeWolves(t.g).map((w) => t.member(w.id));
     const v1 = t.withRole('cittadino')[0].id;
@@ -191,7 +191,7 @@ describe('stanza online', () => {
 
   it('la falsa traccia sul veggente non viene rifiutata (lo rivelerebbe) ma va sprecata', () => {
     const t = setup('auto');
-    t.wait(9000);
+    t.wait(12000);
     for (const pid of t.g.draft.suspectOrder) t.ok(t.member(pid), { t: 'suspect', target: null });
     const pack = awakeWolves(t.g).map((w) => t.member(w.id));
     const seer = t.withRole('veggente')[0].id;

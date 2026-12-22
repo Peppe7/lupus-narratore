@@ -109,7 +109,7 @@ const WIN_VILLAGE = [
 ];
 
 /** Frasi dell'universo classico. */
-const CLASSIC: UniverseLines = {
+export const CLASSIC: UniverseLines = {
   night: NIGHT_INTRO,
   death: MORNING_DEATH,
   two: MORNING_TWO,

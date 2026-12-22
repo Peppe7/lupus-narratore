@@ -612,7 +612,7 @@ function autoDelay(room: Room, g: GameState, rand: Rand): { ms: number; variant:
   if (g.phase === 'notte') {
     switch (g.nightStep) {
       case 'intro':
-        return { ms: 9000, variant: '' };
+        return { ms: 12000, variant: '' };
       case 'tenente':
         return roleAlive(g, 'tenente') ? null : cover();
       case 'lupetto': {
@@ -630,20 +630,20 @@ function autoDelay(room: Room, g: GameState, rand: Rand): { ms: number; variant:
       case 'gufo':
         return roleAlive(g, 'gufo') ? null : cover();
       case 'criceto':
-        return { ms: 500, variant: '' };
+        return { ms: 3000, variant: '' };
       case 'giro':
         return { ms: 5000, variant: '' };
       default:
         return null;
     }
   }
-  if (g.phase === 'mattina') return needsCoinDecision(g) ? null : { ms: 14000, variant: g.morning?.coinDecision ? 'monete' : '' };
+  if (g.phase === 'mattina') return needsCoinDecision(g) ? null : { ms: 20000, variant: g.morning?.coinDecision ? 'monete' : '' };
   if (g.phase === 'giorno') {
     if (g.day?.step === 'discussione') {
       const t = room.timer;
       return t?.endsAt ? { ms: Math.max(0, t.endsAt - Date.now()), variant: `t${t.endsAt}` } : null;
     }
-    if (g.day?.step === 'esito') return { ms: 10000, variant: '' };
+    if (g.day?.step === 'esito') return { ms: 13000, variant: '' };
   }
   return null;
 }
@@ -766,9 +766,15 @@ const AWAKE: Partial<Record<GameState['nightStep'], string>> = {
 };
 
 const SAY: Partial<Record<GameState['nightStep'], string>> = {
-  sospetti: 'Aprite gli occhi uno alla volta, solo sul vostro telefono: indicate un sospettato.',
+  sospetti: 'Aprite gli occhi, in silenzio: ognuno indichi un sospettato.',
   giro: 'Il narratore passa dietro a tutti, in silenzio.',
 };
+
+const DISCUSS = 'Il villaggio discute: chi sono i lupi? Poi si vota.';
+const VOTE = 'È il momento di votare: ognuno sceglie chi eliminare.';
+
+/** Frasi fisse dette dal narratore ({x} = un nome): servono a registrare la voce. */
+export const FIXED_LINES: readonly string[] = [...Object.values(SAY), DISCUSS, VOTE, 'Ballottaggio tra {x} e {x}.'];
 
 /** Ruolo chiamato in un passo della notte (null per i passi di tutti). */
 function calledRole(step: GameState['nightStep']): Role | null {
@@ -791,14 +797,14 @@ function sayLines(room: Room, g: GameState): string[] {
   }
   if (g.phase === 'mattina') return morningLinesFlavored(g, flavor);
   const day = g.day!;
-  if (day.step === 'discussione') return ['Il villaggio discute: chi sono i lupi? Poi si vota.'];
+  if (day.step === 'discussione') return [DISCUSS];
   if (day.step === 'voto')
     return [
       day.round === 2
         ? `Ballottaggio tra ${dayCandidates(g)
             .map((p) => p.name)
             .join(' e ')}.`
-        : 'È il momento di votare: ognuno sceglie sul telefono chi eliminare.',
+        : VOTE,
     ];
   void room;
   return [dayOutcomeLine(g, flavor)];

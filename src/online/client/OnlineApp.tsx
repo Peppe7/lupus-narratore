@@ -21,6 +21,8 @@ import { playSound, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
 import { Backdrop } from './Backdrop';
+import { MUSIC_VOLUME, speak, stopVoice } from './voice';
+import { NARRATOR_URL } from '../../links';
 import { createRoomCode, GUEST, guestKey, openGuest, pageUrl, saveName, savedName, useRoom } from './connection';
 
 type Send = (msg: ClientMsg) => void;
@@ -46,22 +48,6 @@ function loadAudio(): AudioPrefs {
   }
 }
 
-/** Voce del narratore automatico (sintesi vocale del telefono, in italiano). */
-function speak(lines: string[]) {
-  const synth = window.speechSynthesis;
-  if (!synth) return;
-  synth.cancel();
-  const voice = synth.getVoices().find((v) => v.lang.startsWith('it'));
-  for (const text of lines) {
-    if (!text) continue;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'it-IT';
-    if (voice) u.voice = voice;
-    u.rate = 0.95;
-    synth.speak(u);
-  }
-}
-
 /* ====================== App ====================== */
 
 function codeFromUrl(): string | null {
@@ -76,7 +62,7 @@ export function OnlineApp() {
 
   const enter = (c: string, n: string) => {
     unlockAudio();
-    // Sblocca la voce su iPhone: va avviata dentro un tocco.
+    // Sblocca anche la voce di riserva su iPhone: va avviata dentro un tocco.
     try {
       window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
     } catch {
@@ -170,6 +156,18 @@ function Home({ code, name, onEnter }: { code: string | null; name: string; onEn
         <p className="muted">Ognuno gioca dal suo telefono o dal computer. Voce e risate restano su Discord.</p>
       </div>
       <div className="home-form">
+        {!code && (
+          <nav className="versions" aria-label="Versione">
+            <span className="version on" aria-current="page">
+              <strong>Online</strong>
+              <span className="small">Ognuno dal suo schermo, a distanza</span>
+            </span>
+            <a className="version" href={NARRATOR_URL}>
+              <strong>Assistente narratore</strong>
+              <span className="small">Siete insieme: un solo telefono, a chi narra</span>
+            </a>
+          </nav>
+        )}
         <label className="field">
           <span>Il tuo nome</span>
           <input value={n} onChange={(e) => setN(e.target.value)} maxLength={24} autoComplete="nickname" placeholder="Come ti chiamano" />
@@ -332,7 +330,7 @@ function useGameAudio(view: RoomView | null, audio: AudioPrefs) {
   const prev = useRef<string>('');
 
   useEffect(() => {
-    if (audio.music && phase === 'notte') void startMusic('inquietante', 0.6);
+    if (audio.music && phase === 'notte') void startMusic('inquietante', MUSIC_VOLUME);
     else stopMusic(2);
   }, [phase, audio.music]);
 
@@ -346,9 +344,16 @@ function useGameAudio(view: RoomView | null, audio: AudioPrefs) {
   }, [phase, step, g?.night]);
 
   useEffect(() => {
-    if (!g || !auto || !audio.voice || prev.current === sayKey) return;
+    if (!g || !auto || !audio.voice) {
+      stopVoice();
+      return;
+    }
+    if (prev.current === sayKey) return;
     prev.current = sayKey;
-    speak(g.say);
+    void speak(
+      g.say,
+      g.players.map((p) => p.name),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sayKey, auto, audio.voice]);
 }
