@@ -119,7 +119,7 @@ export function startScene(a: AudioContext, out: AudioNode, scene: Scene, at: nu
     play(src, filter, t, len, attack, level, side, rand() * air.duration);
   }
 
-  const root = { classico: 49, grecia: 55, fiaba: 65.41, pirati: 43.65, giganti: 36.71 }[scene.universe];
+  const root = { classico: 49, grecia: 55, harrypotter: 65.41, pirati: 43.65, giganti: 36.71 }[scene.universe];
   const side = rand() < .5 ? -.52 : .52;
   const cue = Math.min(duration * .2, .38 + .47 * rand());
   const pitch = root * (1 + (rand() - .5) * .026);
@@ -141,7 +141,7 @@ export function startScene(a: AudioContext, out: AudioNode, scene: Scene, at: nu
   switch (scene.universe) {
     case 'classico': gust(cue, 2.8, 2050, .022, -side, .96); break;
     case 'grecia': bell(cue + .15, pitch * 6, -side, .65); break;
-    case 'fiaba': bell(cue + .4, pitch * 12, -side, .44); break;
+    case 'harrypotter': bell(cue + .4, pitch * 12, -side, .44); break;
     case 'pirati': gust(.05, 3.8, 640, .085, -side, 1.27); break;
     case 'giganti': tone(cue, 3.6, 79, 48, .023, -side, .41); break;
   }

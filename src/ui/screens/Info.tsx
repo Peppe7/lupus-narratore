@@ -1,7 +1,7 @@
 import { Chronicle } from '../Chronicle';
 import { useState } from 'react';
 import type { GameState } from '../../logic';
-import { CAST, ROLES, ROLE_ORDER, nameOf, revivesLeft, roleInGame, suggestedComposition } from '../../logic';
+import { CAST, ROLES, ROLE_ORDER, UNIVERSES, nameOf, revivesLeft, roleInGame, suggestedComposition } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
 import { UniversePicker, useUniverse } from '../art/universe';
 import { RoleList } from './Game';
@@ -12,6 +12,7 @@ export function RolesScreen() {
   const [id, setId] = useState(useUniverse().id);
   const [role, setRole] = useState(ROLE_ORDER[0]);
   const info = ROLES[role];
+  const character = UNIVERSES[id].characters?.[role];
   return (
     <div className="screen">
       <h1 className="title">Ruoli</h1>
@@ -28,7 +29,8 @@ export function RolesScreen() {
           <RoleCard role={role} width={190} universe={id} />
           <div>
             <h2>{CAST[role].name}</h2>
-            <p className="role-who">{CAST[role].who}</p>
+            {character && <p><strong>{character.name}</strong></p>}
+            <p className="role-who">{(character ?? CAST[role]).who}</p>
             <p className="muted">
               Squadra: <strong>{info.team === 'lupi' ? 'lupi' : info.team === 'criceto' ? 'gioca da solo' : 'villaggio'}</strong>
               {info.optional && ' · facoltativo'}
@@ -123,7 +125,7 @@ export function RulesScreen() {
 
       <h2>Universi</h2>
       <p>
-        Prima di cominciare si sceglie l’ambientazione: Villaggio, Mitologia greca, Fiaba, Pirati o Giganti. Cambiano
+        Prima di cominciare si sceglie l’ambientazione: Villaggio, Mitologia greca, Harry Potter, Pirati o Giganti. Cambiano
         illustrazioni, luoghi e frasi del narratore. Nomi dei ruoli, regole, poteri e frasi delle monete restano gli stessi.
       </p>
 

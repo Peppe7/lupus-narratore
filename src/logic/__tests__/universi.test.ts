@@ -49,6 +49,9 @@ describe('universi', () => {
     for (const id of UNIVERSE_IDS) {
       const u = UNIVERSES[id];
       expect(u.id).toBe(id);
+      // Il narratore usa solo i ruoli di gioco: i personaggi delle carte non entrano in frasi e racconto.
+      const spoken = JSON.stringify([u.lines, u.story]);
+      for (const c of Object.values(u.characters ?? {})) for (const word of c.name.match(/[\p{L}]{4,}/gu)!) expect(spoken).not.toContain(word);
       // Nessun soprannome: i ruoli sono quelli di gioco ovunque.
       expect(JSON.stringify(u)).not.toMatch(
         /licaon|cassandra|ettore|medusa|specchio|tremotino|cappuccett|ammutinat|cartomante|nostromo|mozzo|pappagallo|fantasma|runista|portascudo|troll|montanar|traditor/i,
@@ -110,6 +113,8 @@ describe('universi', () => {
     expect(game().settings.universe).toBeUndefined();
     expect(universeOf(undefined).id).toBe('classico');
     expect(universeOf('constructor').id).toBe('classico');
+    // Universo rimosso: partite, storico e impostazioni salvate tornano al villaggio.
+    expect(universeOf('fiaba').id).toBe('classico');
     const rec = { id: 'a', winner: 'lupi', players: [], nights: 1 };
     expect(parseBackup([{ ...rec, universe: 'boh' }])[0].universe).toBe('classico');
     expect(parseBackup([{ ...rec, universe: 'pirati' }])[0].universe).toBe('pirati');

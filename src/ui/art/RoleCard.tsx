@@ -3,7 +3,7 @@ import type { Role, Universe, UniverseId } from '../../logic';
 import { CAST, ROLES, universeOf } from '../../logic';
 import { RoleIcon } from './icons';
 import { IndemoniatoScene, MediumScene, MitomaneScene, PuttanaScene } from './extraScenes';
-import { cardPhoto } from './photos';
+import { cardPhoto, FRAMED } from './photos';
 import { useUniverse } from './universe';
 
 interface Look {
@@ -268,7 +268,7 @@ const ART: Record<Role, (p: { uid: string }) => ReactNode> = {
 /** Colori delle carte-stemma degli altri universi: sfondo e tinta. */
 const TINT: Record<Exclude<UniverseId, 'classico'>, { bg: [string, string]; ink: string }> = {
   grecia: { bg: ['#c2562b', '#3a1409'], ink: '#ffe3b8' },
-  fiaba: { bg: ['#2f6b4a', '#0b2219'], ink: '#ffd9e0' },
+  harrypotter: { bg: ['#6b1f2a', '#1c0a12'], ink: '#f3d58a' },
   pirati: { bg: ['#1f6f80', '#06212c'], ink: '#ffe2a3' },
   giganti: { bg: ['#7d8fa3', '#1d2733'], ink: '#f2f8ff' },
 };
@@ -306,14 +306,18 @@ function teamLabel(role: Role): string {
 function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Universe; photo?: string }) {
   const uid = useId().replace(/:/g, '');
   const name = CAST[role].name;
-  const fontSize = Math.min(13, 150 / name.length);
+  const character = u.characters?.[role].name;
+  // Il nome del ruolo è già disegnato sulla carta: sotto si ripete solo il personaggio, più leggibile in piccolo.
+  const framed = !!photo && !!FRAMED[u.id];
+  const title = framed && character ? character : name;
+  const fontSize = framed ? Math.min(10, 148 / title.length) : Math.min(13, 150 / title.length);
   return (
     <svg
       width={width}
       height={(width * 190) / 120}
       viewBox="0 0 120 190"
       role="img"
-      aria-label={`Carta: ${name}, ${teamLabel(role)}`}
+      aria-label={`Carta: ${name}${character ? ` (${character})` : ''}, ${teamLabel(role)}`}
       className="rolecard"
     >
       <defs>
@@ -327,19 +331,20 @@ function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Uni
         </linearGradient>
       </defs>
       <g clipPath={`url(#full${uid})`}>
+        {framed && <rect width="120" height="190" fill="#120c14" />}
         {photo ? (
-          <image href={photo} width="120" height="190" preserveAspectRatio="xMidYMid slice" />
+          <image href={photo} width="120" height={framed ? 160 : 190} preserveAspectRatio="xMidYMid slice" />
         ) : (
           u.id !== 'classico' && <Emblem role={role} uid={uid} w={120} h={190} universe={u.id} />
         )}
-        <rect y="118" width="120" height="72" fill={`url(#shade${uid})`} />
+        {!framed && <rect y="118" width="120" height="72" fill={`url(#shade${uid})`} />}
       </g>
       <rect x="1" y="1" width="118" height="188" rx="8.5" fill="none" stroke="#120c07" strokeWidth="2" />
-      <rect x="4.5" y="4.5" width="111" height="181" rx="6" fill="none" stroke="#e3c481" strokeOpacity=".75" strokeWidth=".9" />
-      <text x="60" y="166" textAnchor="middle" fontFamily="Cinzel, serif" fontWeight="700" fontSize={fontSize} letterSpacing=".4" fill="#fff3d6">
-        {name}
+      {!framed && <rect x="4.5" y="4.5" width="111" height="181" rx="6" fill="none" stroke="#e3c481" strokeOpacity=".75" strokeWidth=".9" />}
+      <text x="60" y={framed ? 173 : 166} textAnchor="middle" fontFamily="Cinzel, serif" fontWeight="700" fontSize={fontSize} letterSpacing=".4" fill="#fff3d6">
+        {title}
       </text>
-      <text x="60" y="178" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8" fill="#e3c481">
+      <text x="60" y={framed ? 183 : 178} textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8" fill="#e3c481">
         {teamLabel(role)}
       </text>
     </svg>
@@ -443,6 +448,7 @@ export function RoleScene({
   const active = useUniverse();
   const u = universe ? universeOf(universe) : active;
   const photo = cardPhoto(u.id, role);
+  const framed = FRAMED[u.id];
   const look = LOOK[role];
   const Art = ART[role];
   return (
@@ -468,7 +474,11 @@ export function RoleScene({
         </clipPath>
       </defs>
       <g clipPath={`url(#sclip${uid})`}>
-        {photo ? (
+        {photo && framed ? (
+          <svg width="100" height="112" viewBox={framed.crop} preserveAspectRatio="xMidYMin slice">
+            <image href={photo} width={framed.width} height={framed.height} />
+          </svg>
+        ) : photo ? (
           <image href={photo} width="100" height="112" preserveAspectRatio="xMidYMin slice" />
         ) : u.id !== 'classico' ? (
           <Emblem role={role} uid={uid} w={100} h={112} universe={u.id} />

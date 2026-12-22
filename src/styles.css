@@ -2701,16 +2701,16 @@ h3 {
   --panel-2: rgba(66, 34, 70, 0.9);
   --icon-cut: #1d0f27;
 }
-.app[data-universe='fiaba'] .sky-night-layer {
+.app[data-universe='harrypotter'] .sky-night-layer {
   background:
-    radial-gradient(120% 60% at 80% 0%, #1f6a55 0%, transparent 60%),
-    linear-gradient(180deg, #0c3029 0%, #071a18 55%, #030a0a 100%);
+    radial-gradient(120% 60% at 80% 0%, #6a2433 0%, transparent 60%),
+    linear-gradient(180deg, #221429 0%, #120b19 55%, #07050b 100%);
 }
-.app[data-universe='fiaba'].theme-notte {
-  --primary: #ffa9b8;
-  --panel: rgba(9, 38, 33, 0.86);
-  --panel-2: rgba(20, 66, 56, 0.9);
-  --icon-cut: #08211d;
+.app[data-universe='harrypotter'].theme-notte {
+  --primary: #e8bd5a;
+  --panel: rgba(37, 17, 28, 0.88);
+  --panel-2: rgba(72, 30, 44, 0.9);
+  --icon-cut: #1f0f18;
 }
 .app[data-universe='pirati'] .sky-night-layer {
   background:

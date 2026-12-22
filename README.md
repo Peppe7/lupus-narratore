@@ -124,9 +124,11 @@ Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità c
 
 ## Universi
 
-Villaggio, Mitologia greca, Fiaba, Pirati e Giganti cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
+Villaggio, Mitologia greca, Harry Potter, Pirati e Giganti cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
 regole e frasi delle monete restano uguali. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`;
-i prompt per generarle sono in `docs/prompt-carte.md`.
+i prompt per generarle sono in `docs/prompt-carte.md`. Le carte di Harry Potter mostrano anche il personaggio
+associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di Harry Potter appartengono
+ai rispettivi titolari: il progetto è amatoriale e non affiliato.
 
 ## Due versioni
 

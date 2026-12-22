@@ -4,7 +4,7 @@ import type { Role, Team } from './types';
  * Universi: cambiano luoghi, illustrazioni e frasi. Ruoli, regole, poteri e frasi-segnale delle
  * monete restano identici in tutti gli universi.
  */
-export type UniverseId = 'classico' | 'grecia' | 'fiaba' | 'pirati' | 'giganti';
+export type UniverseId = 'classico' | 'grecia' | 'harrypotter' | 'pirati' | 'giganti';
 
 export interface CastMember {
   /** Nome sulla carta. */
@@ -42,6 +42,8 @@ export interface Universe {
   tagline: string;
   /** Nomi possibili del luogo della partita. */
   places: readonly string[];
+  /** Chi interpreta ogni ruolo sulle carte. Il narratore continua a chiamare i ruoli di gioco. */
+  characters?: Record<Role, Pick<CastMember, 'name' | 'who'>>;
   /** Assenti per l'universo classico, che usa quelle di flavor.ts e story.ts. */
   lines?: UniverseLines;
   story?: UniverseStory;
@@ -173,86 +175,100 @@ const grecia: Universe = {
   },
 };
 
-const fiaba: Universe = {
-  id: 'fiaba',
-  name: 'Fiaba',
-  tagline: 'Un bosco incantato e i suoi lupi',
-  places: ['Boscoscuro', 'Rovospino', 'Pandizenzero', 'Selvadoro', 'Mezzaluna', 'Trecciadoro', 'Vallefatata'],
+const harrypotter: Universe = {
+  id: 'harrypotter',
+  name: 'Harry Potter',
+  tagline: 'Maghi, bacchette e lupi nel castello',
+  places: ['Hogwarts', 'Hogsmeade', 'Diagon Alley', 'Godric’s Hollow', 'Little Hangleton', 'Azkaban'],
+  characters: {
+    lupo: { name: 'Lord Voldemort', who: 'Di giorno si confonde tra gli altri, di notte va a caccia.' },
+    veggente: { name: 'Harry Potter', who: 'Nell’acqua del bacile vede chi nasconde le zanne.' },
+    lupetto: { name: 'Remus Lupin', who: 'Sta con il villaggio, finché non lo mordono.' },
+    tenente: { name: 'Albus Silente', who: 'Ogni notte alza uno scudo davanti a una porta diversa.' },
+    medium: { name: 'Severus Piton', who: 'Parla con chi è uscito di scena, e ne conosce il segreto.' },
+    gufo: { name: 'Edvige', who: 'Consegna un nome a notte, e la mattina lo leggono tutti.' },
+    puttana: { name: 'Hermione Granger', who: 'Gira la clessidra, e chi era perduto torna indietro.' },
+    criceto: { name: 'Peter Minus (Codaliscia)', who: 'Piccolo, ben nascosto e più duro delle zanne.' },
+    indemoniato: { name: 'Draco Malfoy', who: 'Siede con gli altri, ma sta dalla parte dei lupi.' },
+    mitomane: { name: 'Ron Weasley', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
+    cittadino: { name: 'Neville Paciock', who: 'Nessun potere, ma il coraggio di alzare la mano.' },
+  },
   lines: {
     night: [
-      'C’era una volta, a {borgo}, una notte molto buia. Chiudete gli occhi.',
-      'Le lucciole si spengono nel bosco. Occhi chiusi.',
-      'Mezzanotte: ogni incantesimo si scioglie. Chiudete gli occhi.',
-      'Rimboccate le coperte e non guardate sotto il letto. Chiudete gli occhi.',
-      'Non lasciate il sentiero e non aprite a nessuno. Chiudete gli occhi.',
+      'Le ultime luci di {borgo} si spengono da sole. Chiudete gli occhi.',
+      'Bacchette sotto il cuscino. Occhi chiusi.',
+      'I ritratti alle pareti fingono di dormire. Voi fate sul serio: chiudete gli occhi.',
+      'Qualcuno sale le scale del castello senza accendere la luce. Chiudete gli occhi.',
+      'È suonato il coprifuoco, e un letto è già vuoto. Chiudete gli occhi.',
     ],
     death: [
-      'Il sole torna sul bosco. Stanotte ci ha lasciato {x}.',
-      'Un cestino abbandonato sul sentiero: stanotte ci ha lasciato {x}.',
-      'Niente «felici e contenti» oggi: stanotte ci ha lasciato {x}.',
-      'Una pagina strappata dal libro: stanotte ci ha lasciato {x}.',
+      'L’alba entra dalle vetrate del castello. Stanotte ci ha lasciato {x}.',
+      'Un cappello a punta dimenticato sulle scale: stanotte ci ha lasciato {x}.',
+      'Una bacchetta spezzata in fondo al corridoio: stanotte ci ha lasciato {x}.',
+      'Il calderone è ancora tiepido, ma non c’è nessuno a mescolare. Stanotte ci ha lasciato {x}.',
+      'Una candela si è spenta senza vento: stanotte ci ha lasciato {x}.',
     ],
     two: [
-      'Il sole torna sul bosco. Stanotte ci hanno lasciato {x}.',
-      'Due pagine strappate dal libro: stanotte ci hanno lasciato {x}.',
+      'L’alba entra dalle vetrate del castello. Stanotte ci hanno lasciato {x}.',
+      'Due bacchette senza padrone: stanotte ci hanno lasciato {x}.',
     ],
     none: [
-      'Il sole torna sul bosco. Stanotte non ci ha lasciato nessuno.',
-      'Le briciole riportano tutti a casa: stanotte non ci ha lasciato nessuno.',
-      'La fiaba continua con tutti i personaggi: stanotte non ci ha lasciato nessuno.',
-      'Che nonna grande avete, e che fortuna. Stanotte non ci ha lasciato nessuno.',
+      'L’alba entra dalle vetrate del castello. Stanotte non ci ha lasciato nessuno.',
+      'Gli incantesimi alle porte hanno retto: stanotte non ci ha lasciato nessuno.',
+      'A colazione i mantelli ci sono tutti: stanotte non ci ha lasciato nessuno.',
+      'Solo una pozione rovesciata e tanto spavento. Stanotte non ci ha lasciato nessuno.',
     ],
     eliminated: [
-      'Il bosco ha eliminato {x}.',
-      'Voltiamo pagina senza {x}: il bosco ha deciso.',
-      'Tutti i cestini puntano nella stessa direzione: fuori {x}.',
-      '{x} esce dalla fiaba. Sarà la scelta giusta?',
-      'Non tutte le fiabe finiscono bene. Il bosco ha eliminato {x}.',
+      'Il castello ha eliminato {x}.',
+      'Le bacchette puntano tutte dalla stessa parte: fuori {x}.',
+      'Baule pronto e cancello aperto: il castello ha eliminato {x}.',
+      'Il consiglio dei maghi ha deciso: fuori {x}.',
+      '{x} riconsegna la bacchetta. Sarà la scelta giusta?',
     ],
-    nobody: ['Oggi restano tutti.', 'Oggi nessuno viene mandato via: restano tutti.'],
+    nobody: ['Oggi restano tutti.', 'Le bacchette tornano nelle maniche: oggi restano tutti.'],
     tie: [
       'Parità anche al ballottaggio: oggi restano tutti.',
-      'Nemmeno le fate saprebbero scegliere: parità, oggi restano tutti.',
+      'Due incantesimi si scontrano e si annullano: parità, oggi restano tutti.',
     ],
-    winWolves: ['E i lupi vissero sazi e contenti.', 'Che pancia grande che avete… Il bosco è dei lupi.'],
-    winVillage: ['E vissero tutti felici e contenti. Tutti tranne i lupi.', 'L’ultimo lupo è caduto nel pozzo: il bosco fa festa.'],
-    winSolo: ['Nessuno se lo aspettava: il criceto mannaro balla attorno al fuoco e si prende il bosco.', 'Il criceto mannaro ha filato l’inganno perfetto: il bosco è suo.'],
+    winWolves: ['Un’ombra copre le torri: il castello è dei lupi.', 'Le candele si spengono tutte insieme. Nel castello adesso si ulula.'],
+    winVillage: ['Scintille dorate sopra le torri: i lupi sono finiti.', 'L’ultimo lupo è caduto, e nel castello si riaccendono le luci.'],
+    winSolo: ['Maghi e lupi si sfidano a duello, e vince chi stava nascosto: il criceto mannaro.', 'Due baffi spuntano da una crepa nel muro: il castello è del criceto mannaro.'],
   },
   story: {
-    intro: 'C’era una volta {borgo}, un bosco incantato con {n} abitanti. Sotto cuffie e mantelli, però, si nascondevano i lupi ({lupi} in tutto).',
+    intro: 'Dal registro segreto di {borgo}: {n} mantelli appesi all’ingresso, e sotto alcuni si nascondevano i lupi ({lupi} in tutto).',
     endings: {
-      lupi: 'E così i lupi furono tanti quanti gli altri, e {borgo} diventò la loro tana. Vincono i lupi.',
-      villaggio: 'L’ultimo lupo sparì e a {borgo} vissero tutti felici e contenti. Vince il villaggio.',
-      criceto: 'Lupi e villaggio litigarono fino all’ultima pagina, ma il finale lo scrisse un altro. Vince il criceto mannaro.',
+      lupi: 'I lupi furono tanti quanti gli altri, e su {borgo} calò un buio che nessuna bacchetta seppe schiarire. Vincono i lupi.',
+      villaggio: 'L’ultimo lupo cadde, e a {borgo} si tornò a dormire con la bacchetta sul comodino. Vince il villaggio.',
+      criceto: 'Lupi e maghi si sfidarono fino all’ultimo incantesimo, ma a {borgo} vinse chi non aveva mai alzato la bacchetta. Vince il criceto mannaro.',
     },
-    revealWolf: 'Sotto la cuffia della nonna: un lupo!',
+    revealWolf: 'L’incantesimo si sciolse, e sotto il cappuccio c’erano zanne: un lupo!',
     lines: {
-      braccia: ['I lupi avevano la pancia piena di sassi: nessuno sbranato, ma le monete del bosco sparirono.'],
+      braccia: ['I lupi non uscirono dai sotterranei: nessuno sbranato, ma le monete del castello sparirono.'],
       ucciso: [
-        'Toc toc. {x} chiese «chi è?», e una voce rispose «la nonna».',
-        '{x} lasciò il sentiero per raccogliere fiori. Il lupo ringraziò.',
-        'Soffiarono e soffiarono, finché la casetta di {x} venne giù.',
+        'Un lampo verde sotto la porta di {x}, poi il silenzio.',
+        '{x} scese a cercare un libro in biblioteca. Il libro tornò al suo posto da solo.',
+        'All’alba, sul letto di {x} restava soltanto il mantello.',
       ],
-      salvatoTenente: ['I lupi bussarono da {x}, ma aprì il tenente.', 'Il tenente sorvegliava la casetta di {x}: i lupi girarono al largo.'],
-      salvatoScudo: ['Soffiarono sulla casa di {x}, ma le monete l’avevano fatta di mattoni.'],
-      trasformato: ['La maledizione si compì: {x}, il lupetto, ululò alla luna con i lupi.'],
-      zittito: ['Un incantesimo rubò la voce a {x} per un giorno intero.', 'Il giorno dopo {x} aveva la bocca cucita come una bambola di pezza.'],
-      traccia: ['I lupi sparsero briciole false fino alla porta di {x}.'],
-      visioneLupo: ['«Sfera, sfera, chi è {x}?» E la sfera del veggente mostrò un lupo.', 'Nella sfera del veggente, il riflesso di {x} aveva la coda.'],
-      visioneTraccia: ['La sfera del veggente mostrò un lupo al posto di {x}… ma il vetro era stato appannato dai lupi.'],
-      visioneNo: ['La sfera del veggente mostrò {x}, né più né meno.', 'Il riflesso di {x} era limpido: nessuna coda.'],
-      fiutato: ['«Che orecchie grandi che hai, {x}!» I cittadini avevano ragione: una moneta per il bosco.'],
-      diviso: ['Ogni cittadino indicava un sentiero diverso: il bosco era diviso.'],
-      doppioVoto: ['Il bosco spese le monete: per {x} un voto che valeva doppio.'],
-      scudo: ['Con le monete il bosco costruì a {x} una casa di mattoni.'],
-      rimanda: ['Le monete tornarono sotto il materasso.'],
-      eliminato: ['Il bosco voltò pagina, e su quella nuova {x} non c’era.', 'Tutti i cestini puntavano verso {x}: porta chiusa, storia finita.', 'A {x} toccò lasciare la fiaba.'],
-      salviParita: ['Parità anche al ballottaggio: nessuno uscì dalla fiaba.'],
-      salvi: ['Quel giorno il bosco non cacciò nessuno.'],
-      gufo: ['Il gufo fece un nome ad alta voce, quello di {x}.'],
-      pelliccia: ['I lupi azzannarono {x} e si ritrovarono in bocca un pugno di paglia: era il criceto mannaro.'],
-      smascherato: ['Il veggente pronunciò il vero nome di {x}: il criceto mannaro batté il piede e sprofondò.'],
-      quieta: ['Tutti dormirono come per un fuso avvelenato.', 'Una notte senza lupi alla porta.'],
+      salvatoTenente: ['I lupi salirono da {x}, ma sulle scale li aspettava lo scudo del tenente.', 'Il tenente vegliava su {x}: gli incantesimi rimbalzarono contro la sua luce.'],
+      salvatoScudo: ['I lupi colpirono {x}, ma l’amuleto comprato con le monete assorbì il colpo.'],
+      trasformato: ['La luna piena entrò dalla finestra: {x}, il lupetto, ululò con il branco.'],
+      zittito: ['Un incantesimo legò la lingua di {x} per un giorno intero.', 'Il giorno dopo dalla bocca di {x} uscivano soltanto bolle di sapone.'],
+      traccia: ['I lupi versarono una pozione ingannevole sulla soglia di {x}.'],
+      visioneLupo: ['Il veggente si chinò sul bacile, e il volto di {x} aveva le zanne.', 'L’acqua del veggente si fece nera al nome di {x}: un lupo!'],
+      visioneTraccia: ['Nel bacile del veggente {x} aveva le zanne… ma i lupi avevano intorbidito l’acqua.'],
+      visioneNo: ['Il veggente cercò {x} nel bacile: acqua limpida.', 'Al nome di {x} l’acqua del veggente non si increspò nemmeno.'],
+      fiutato: ['I cittadini puntarono la bacchetta su {x}, e avevano ragione: una moneta per il castello.'],
+      diviso: ['Ogni cittadino puntava la bacchetta su qualcun altro: il castello era diviso.'],
+      doppioVoto: ['Il castello spese le monete: la bacchetta di {x} valse il doppio.'],
+      scudo: ['Con le monete il castello comprò un amuleto per {x}.'],
+      rimanda: ['Le monete tornarono nella camera blindata.'],
+      eliminato: ['Il cancello si chiuse alle spalle di {x}, baule compreso.', 'Tutte le bacchette della sala si illuminarono davanti a {x}.', 'Il nome di {x} sparì da solo dal registro.'],
+      salviParita: ['Parità anche al ballottaggio: il cancello rimase chiuso.'],
+      salvi: ['Quel giorno nessuno fece il baule.'],
+      gufo: ['Il gufo lasciò cadere una busta: dentro c’era il nome di {x}.'],
+      pelliccia: ['I lupi lanciarono la maledizione su {x}, e quella tornò indietro: era il criceto mannaro.'],
+      smascherato: ['Nel bacile del veggente {x} aveva coda e baffi: il criceto mannaro non vide l’alba.'],
+      quieta: ['Solo una porta che cambiava idea, al terzo piano.', 'Notte tranquilla: perfino le armature russavano.'],
     },
   },
 };
@@ -427,7 +443,7 @@ const giganti: Universe = {
   },
 };
 
-export const UNIVERSES: Record<UniverseId, Universe> = { classico, grecia, fiaba, pirati, giganti };
+export const UNIVERSES: Record<UniverseId, Universe> = { classico, grecia, harrypotter, pirati, giganti };
 export const UNIVERSE_IDS = Object.keys(UNIVERSES) as UniverseId[];
 
 /** Accetta anche valori assenti o sconosciuti (partite e backup vecchi): valgono "classico". */
