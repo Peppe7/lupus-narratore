@@ -1,8 +1,8 @@
-import { cpSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { voiceCache, voiceFiles } from './vite.voice.ts';
 
 /**
  * Build del sito unico (scelta iniziale, assistente, gioco online), servito da Cloudflare insieme al server delle stanze
@@ -21,7 +21,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    { name: 'voce', closeBundle: () => cpSync(dir('online/voce'), dir('dist-online/voce'), { recursive: true }) },
+    voiceFiles('dist-online'),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
@@ -47,16 +47,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a,webp}'],
-        // La voce sono oltre mille file: si conservano man mano che servono, non tutti subito.
-        globIgnores: ['voce/**'],
-        runtimeCaching: [
-          // Se si rifanno le registrazioni va cambiato questo nome (e tolto il vecchio in src/site/main.tsx), o i telefoni tengono le vecchie.
-          {
-            urlPattern: ({ url }) => url.pathname.startsWith('/voce/'),
-            handler: 'CacheFirst',
-            options: { cacheName: 'voce-4', cacheableResponse: { statuses: [200] } },
-          },
-        ],
+        ...voiceCache,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],

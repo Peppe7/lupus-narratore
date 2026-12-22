@@ -1,179 +1,180 @@
-"""Registra la voce del narratore: online/voce/<id>.m4a e l'elenco src/online/client/voce.json.
+"""Rigenera le registrazioni italiane e le durate usate dal server e dal lettore.
 
-1. VOCE=/percorso/testi.json npx vitest run voce      (scrive i testi da registrare)
-2. python3 scripts/generate-voce.py /percorso/testi.json /percorso/kokoro-multi-lang-v1_0
+VOCE=/tmp/testi.json npx vitest run voce
+python scripts/generate-voce.py /tmp/testi.json /percorso/supertonic-3
 
-Modello: Kokoro-82M (Apache 2.0), voce italiana «im_nicola», nella versione ONNX di sherpa-onnx.
-Servono: espeak-ng, ffmpeg; pip: onnx onnxruntime numpy scipy phonemizer-fork espeakng-loader misaki.
-Per aggiungere un nome basta scriverlo in scripts/voce-nomi.txt e rilanciare: i file già fatti restano.
+Servono supertonic==1.3.1, numpy, scipy e FFmpeg (nel PATH o da imageio-ffmpeg).
+Il modello Supertonic 3 e la voce M5 restano sulla macchina di produzione audio.
 """
-import glob
+import argparse
 import json
 import re
+import shutil
 import subprocess
-import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import espeakng_loader
 import numpy as np
-import onnx
-import onnxruntime as ort
-from onnx import TensorProto, helper, numpy_helper
-from scipy.signal import resample_poly
+from scipy import signal
+from scipy.interpolate import PchipInterpolator
+from supertonic import TTS
 
-espeakng_loader.get_library_path = lambda: glob.glob('/usr/lib/*/libespeak-ng.so.1')[0]
-espeakng_loader.get_data_path = lambda: glob.glob('/usr/lib/*/espeak-ng-data')[0]
-from misaki import espeak  # noqa: E402
-
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'online/voce'
 LIST = ROOT / 'src/online/client/voce.json'
+DURATIONS = ROOT / 'src/online/durations.json'
 RATE = 24000
-SPEAKER = 36  # im_nicola
-DEEPER = (100, 89)  # due semitoni sotto, come un nastro rallentato: più grave e più cupa
+NUMBERS = 'zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici'.split()
+PRON = json.loads((ROOT / 'scripts/voce-pronunce.json').read_text(encoding='utf8'))
 
-# Pronunce che il fonetizzatore sbaglia: testo scritto come va letto.
-SAY_AS: dict[str, str] = json.loads((ROOT / 'scripts/voce-pronunce.json').read_text())
+# Le tre interpretazioni del prologo «La porta».
+PROLOGUE = {
+    'Chiudete gli occhi. In questo villaggio c’è una regola che nessuno osa infrangere.': (33, 1.065),
+    'Se qualcuno bussa alla vostra porta dopo il tramonto, non chiedete mai chi è.': (34, 1.055),
+    'Perché a un lupo basta sentirvi parlare una volta sola, per rubarvi la voce.': (38, 1.075),
+}
 
-testi, modello = json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[2])
-nomi = [n.replace('|', ' ') for n in (ROOT / 'scripts/voce-nomi.txt').read_text().split()]
-g2p = espeak.EspeakG2P(language='it')
-vocab = {}
-for line in (modello / 'tokens.txt').read_text(encoding='utf8').splitlines():
-    t, i = line.rsplit(' ', 1)
-    vocab[t or ' '] = int(i)
-styles = np.fromfile(modello / 'voices.bin', dtype=np.float32).reshape(-1, 510, 1, 256)[SPEAKER]
-opts = ort.SessionOptions()
-opts.intra_op_num_threads = 1
-
-
-def expressive_model() -> str:
-    """Copia del modello con due ingressi in più: quanto allargare la melodia (f0_gain) e attorno a che nota (f0_center)."""
-    out = modello / 'model-espressivo.onnx'
-    if out.exists():
-        return str(out)
-    m = onnx.load(modello / 'model.onnx')
-    g, f0 = m.graph, '/If_output_0'  # il tono come arriva al decodificatore: più a monte passa da un sottografo
-    for n in g.node:
-        for i, x in enumerate(n.input):
-            if x == f0:
-                n.input[i] = 'f0_new'
-    at = next(i for i, n in enumerate(g.node) if f0 in n.output)
-    steps = [
-        ('Sub', [f0, 'f0_center'], 'f0_a'), ('Mul', ['f0_a', 'f0_gain'], 'f0_b'), ('Add', ['f0_b', 'f0_center'], 'f0_c'),
-        ('Clip', ['f0_c', 'f0_min', 'f0_max'], 'f0_d'),
-        # Dove non c'è voce (consonanti sorde, pause) il valore resta quello del modello.
-        ('Greater', [f0, 'f0_min'], 'f0_on'), ('Where', ['f0_on', 'f0_d', f0], 'f0_new'),
-    ]
-    for j, (op, ins, res) in enumerate(steps):
-        g.node.insert(at + 1 + j, helper.make_node(op, ins, [res]))
-    for name, v in (('f0_min', 45), ('f0_max', 260)):
-        g.initializer.append(numpy_helper.from_array(np.array(v, np.float32), name))
-    g.input.extend(helper.make_tensor_value_info(n, TensorProto.FLOAT, [1]) for n in ('f0_center', 'f0_gain'))
-    onnx.save(m, str(out))
-    return str(out)
+# Una virgola o un accento nella sola lettura evitano finali mangiati e accenti spostati.
+READINGS = {
+    'Buongiorno lupetto.': (321, 'Buongiorno, lupétto.'),
+    'Buonanotte lupetto.': (322, 'Buonanotte, lupétto.'),
+    'Buongiorno medium.': (323, 'Buongiorno, mèdium.'),
+    'Buonanotte medium.': (324, 'Buonanotte, mèdium.'),
+    'Buongiorno mitomane.': (325, 'Buongiorno, mitòmane.'),
+    'Buonanotte mitomane.': (326, 'Buonanotte, mitòmane.'),
+    'Sono io. Apri.': (327, 'Sono io... Apri.'),
+    'Buonanotte lupi.': (328, 'Buonanotte, lupi.'),
+    'Buonanotte veggente.': (329, 'Buonanotte, veggente.'),
+    'Buonanotte tenente.': (330, 'Buonanotte, tenente.'),
+    'Buonanotte gufo.': (331, 'Buonanotte, gufo.'),
+    'Buonanotte criceto mannaro.': (332, 'Buonanotte, criceto mannaro.'),
+    'Buonanotte indemoniato.': (333, 'Buonanotte, indemoniato.'),
+    'Buongiorno criceto mannaro.': (334, 'Buongiorno, criceto mannaro.'),
+}
 
 
-session = ort.InferenceSession(expressive_model(), opts, providers=['CPUExecutionProvider'])
-
-
-def clip_id(text: str) -> str:
+def clip_id(text):
     h = 0x811C9DC5
     for c in text:
         h = ((h ^ ord(c)) * 0x01000193) & 0xFFFFFFFF
     return f'{h:08x}'
 
 
-CENTER = 100  # nota media di questa voce (Hz)
+def spoken(key):
+    text = key.removeprefix('nome:').replace('…', ' ').strip().rstrip(':').strip()
+    text = re.sub(r'\bgiocatore (\d+)', lambda m: 'Giocatore ' + NUMBERS[int(m[1])], text)
+    for word, fix in PRON.items():
+        text = re.sub(rf'\b{re.escape(word)}\b', fix, text, flags=re.I)
+    if key in PROLOGUE:
+        text = text.replace('’', "'").replace('sola, per', 'sola... per')
+    text = text[0].upper() + text[1:]
+    return text if text[-1] in '?!.' else text + '.'
 
 
-def delivery(key: str) -> tuple[float, float, float]:
-    """Come dirla: velocità, ampiezza della melodia, nota media. Cambia col tipo di frase e un poco da una all'altra."""
-    h = int(clip_id(key), 16)
-    a, b, c = ((h >> s & 255) / 255 * 2 - 1 for s in (0, 8, 16))  # da -1 a 1, sempre uguali per lo stesso testo
-    if key.startswith('nome:'):
-        speed, gain = 0.92, 1.4
+def record(tts, style, key):
+    name = key.startswith('nome:')
+    seed, speed = PROLOGUE.get(key, (int(clip_id(key), 16), 1.035 if name else 1.07))
+    steps = 14 if key in PROLOGUE else 8 if name else 12
+    text = spoken(key)
+    if key in READINGS:
+        seed, text = READINGS[key]
+        steps, speed = 13, 1.025
+    np.random.seed(seed)
+    wav, _ = tts.synthesize(text, voice_style=style, lang='it', total_steps=steps, speed=speed)
+    return wav.flatten()
+
+
+def trim_pauses(x):
+    """Conserva gli attacchi, le consonanti e i respiri. Accorcia solo i silenzi lunghi."""
+    active = np.flatnonzero(abs(x) > .003)
+    if not len(active):
+        raise ValueError('Registrazione muta')
+    frame = RATE // 100
+    x = x[max(0, active[0] - 4 * frame):active[-1] + 6 * frame]
+    blocks = x[:len(x) // frame * frame].reshape(-1, frame)
+    quiet = np.mean(blocks ** 2, axis=1) < .0025 ** 2
+    edges = np.flatnonzero(np.diff(np.r_[False, quiet, False]))
+    fade = np.linspace(0, 1, frame)
+    for start, end in reversed(edges.reshape(-1, 2)):
+        if end - start < 29:
+            continue
+        a, b = (start + 10) * frame, (end - 11) * frame
+        joint = x[a:a+frame] * (1 - fade) + x[b:b+frame] * fade
+        x = np.r_[x[:a], joint, x[b+frame:]]
+    return x
+
+
+def band(x, lo, hi):
+    return signal.sosfilt(signal.butter(2, [lo, hi], fs=RATE, btype='bandpass', output='sos'), x)
+
+
+def master(raw, key):
+    x = trim_pauses(signal.resample_poly(raw, 80, 147))
+    # Curva dolce, senza scatti di intonazione sulle singole sillabe.
+    rates = [.919, .937, .943, .922, .894]
+    if key.startswith('nome:') or key.endswith('…'):
+        rates = [.925, .94, .925]
     elif key.endswith('?'):
-        speed, gain = 0.95, 1.95  # domanda: sale di più
-    elif key.endswith('!'):
-        speed, gain = 1.0, 2.0
-    elif key.endswith('…'):
-        speed, gain = 0.86, 1.7  # sospesa, prima di un nome
-    elif key.endswith(':'):
-        speed, gain = 0.9, 1.7
-    else:
-        speed, gain = 0.92, 1.75
-    return speed + 0.03 * a, gain + 0.15 * b, CENTER * (1 + 0.04 * c)
+        rates = [.913, .934, .948, .933, .922]
+    elif key == 'Sono io. Apri.':
+        rates = [.965, .977, .951, .93]
+    speed = PchipInterpolator(np.linspace(0, 1, len(rates)), rates)(np.linspace(0, 1, len(x)))
+    times = np.cumsum(1 / speed)
+    y = band(np.interp(np.arange(times[-1]), times, x), 49, 10200)
+    y += .28 * band(y, 68, 164) - .10 * band(y, 230, 490) + .105 * band(y, 1500, 4400)
+    y = np.tanh(y * (.126 * 1.35 / np.sqrt(np.mean(y ** 2)))) / 1.35
+    y[:180] *= np.linspace(0, 1, 180)
+    y[-360:] *= np.linspace(1, 0, 360)
+    if not np.all(np.isfinite(y)):
+        raise ValueError(f'Campioni non validi per {key}')
+    return y.astype('<f4')
 
 
-def spoken(key: str) -> str:
-    s = key.removeprefix('nome:')
-    for a, b in SAY_AS.items():
-        s = re.sub(rf'\b{a}\b', b, s, flags=re.I)
-    s = s[0].upper() + s[1:]
-    if key.startswith('nome:'):
-        return s + '.'
-    return s[:-1] + ',' if s.endswith(':') else s
+def encode(ffmpeg, audio, path):
+    subprocess.run([ffmpeg, '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
+                    '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', str(path)],
+                   input=audio.tobytes(), check=True)
 
 
-# Da soli i testi brevi escono impastati: si fanno dire dopo una frase, che poi si taglia.
-LEAD = 'La notte ascolta.'
-SHORT = 34
-FRAME = 600  # campioni per ogni unità di durata del modello
+def catalog(source):
+    names = (ROOT / 'scripts/voce-nomi.txt').read_text(encoding='utf8').split()
+    keys = list(dict.fromkeys(json.loads(source.read_text(encoding='utf8')) +
+                              ['nome:' + n.lower().replace('|', ' ') for n in names]))
+    ids = {clip_id(key): key for key in keys}
+    if len(ids) != len(keys):
+        raise ValueError('Due testi con lo stesso id')
+    return ids
 
 
-def record(job: tuple[str, str]):
-    key, phonemes = job
-    ids = [vocab[c] for c in phonemes if c in vocab]
-    speed, gain, center = delivery(key)
-    audio, frames = session.run(None, {
-        'tokens': np.array([[0, *ids, 0]], np.int64),
-        'style': styles[min(len(ids), 509)],
-        'speed': np.array([speed], np.float32),
-        'f0_gain': np.array([gain], np.float32),
-        'f0_center': np.array([center], np.float32),
-    })[:2]
-    audio, frames = audio.reshape(-1), np.asarray(frames).reshape(-1)
-    if phonemes.startswith(LEAD_PH):
-        n = 1 + sum(c in vocab for c in LEAD_PH)
-        audio = audio[int((frames[:n].sum() + frames[n] / 2) * FRAME):]
-    loud = np.flatnonzero(np.abs(audio) > 0.012)
-    audio = audio[max(0, loud[0] - 480): loud[-1] + 1900]
-    audio = resample_poly(audio, *DEEPER).astype(np.float32)
-    n = 240
-    audio[:n] *= np.linspace(0, 1, n)
-    audio[-1200:] *= np.linspace(1, 0, 1200)
-    audio *= 0.1 / np.sqrt(np.mean(audio[np.abs(audio) > 0.01] ** 2))
-    audio = np.clip(audio, -0.97, 0.97)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
-                    '-af', 'equalizer=f=140:t=q:w=0.9:g=3,highshelf=f=5500:g=-4', '-c:a', 'aac', '-b:a', '40k',
-                    '-movflags', '+faststart', str(OUT / f'{clip_id(key)}.m4a')], input=audio.tobytes(), check=True)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('texts', type=Path)
+    parser.add_argument('model', type=Path)
+    parser.add_argument('--tutti', action='store_true', help='Rigenera anche i file già presenti')
+    args = parser.parse_args()
+    ffmpeg = shutil.which('ffmpeg')
+    if not ffmpeg:
+        from imageio_ffmpeg import get_ffmpeg_exe
+        ffmpeg = get_ffmpeg_exe()
+    ids = catalog(args.texts)
+    OUT.mkdir(parents=True, exist_ok=True)
+    old = json.loads(LIST.read_text()) if LIST.exists() else []
+    durations = json.loads(DURATIONS.read_text()) if DURATIONS.exists() else {}
+    tts = TTS(model_dir=str(args.model), auto_download=False, intra_op_num_threads=4)
+    style = tts.get_voice_style(voice_name='M5')
+    for i, (code, key) in enumerate(ids.items(), 1):
+        path = OUT / f'{code}.m4a'
+        if not args.tutti and code in durations and path.exists():
+            continue
+        audio = master(record(tts, style, key), key)
+        encode(ffmpeg, audio, path)
+        durations[code] = round(1000 * len(audio) / RATE)
+        if i % 20 == 0:
+            print(i, '/', len(ids), flush=True)
+    for code in set(old) - ids.keys():
+        (OUT / f'{code}.m4a').unlink(missing_ok=True)
+    LIST.write_text(json.dumps(sorted(ids)) + '\n')
+    DURATIONS.write_text(json.dumps({code: durations[code] for code in sorted(ids)}, indent=2) + '\n')
 
 
-keys = [*testi, *dict.fromkeys(f'nome:{n.lower()}' for n in nomi)]
-ids = {clip_id(k): k for k in keys}
-assert len(ids) == len(keys), 'due testi con lo stesso id'
-OUT.mkdir(parents=True, exist_ok=True)
-for f in OUT.glob('*.m4a'):
-    if f.stem not in ids:
-        f.unlink()
-todo = [k for i, k in ids.items() if '--tutti' in sys.argv or ('--brevi' in sys.argv and (len(k) < 40 or k.startswith('nome:'))) or not (OUT / f'{i}.m4a').exists()]
-
-
-def phonemes_of(text: str) -> str:
-    p = g2p(text)
-    return p[0] if isinstance(p, tuple) else p
-
-
-LEAD_PH = phonemes_of(LEAD)
-jobs = []
-for k in todo:
-    p = phonemes_of(spoken(k))
-    jobs.append((k, f'{LEAD_PH} {p}' if len(p) < SHORT else p))
-with ThreadPoolExecutor(4) as pool:
-    for n, _ in enumerate(pool.map(record, jobs), 1):
-        if n % 100 == 0:
-            print(n, '/', len(jobs), flush=True)
-LIST.write_text(json.dumps(sorted(ids)) + '\n')
-print(len(ids), 'registrazioni,', sum(f.stat().st_size for f in OUT.glob('*.m4a')) // 1024, 'KB')
+if __name__ == '__main__':
+    main()

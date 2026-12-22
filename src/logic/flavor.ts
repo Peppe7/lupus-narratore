@@ -139,8 +139,13 @@ export const CLASSIC: UniverseLines = {
 const linesOf = (state: GameState): UniverseLines => universeOf(state.settings.universe).lines ?? CLASSIC;
 
 function choose(state: GameState, key: string, list: readonly string[], on: boolean, vars: Record<string, string> = {}): string {
-  const template = on ? pick(`${key}|${state.id}|${state.night}`, list) : list[0];
+  const template = rotatingLine(state, key, list, on);
   return fill(template, { borgo: villageName(state.id, state.settings.universe), ...vars });
+}
+
+/** Si parte da una frase diversa per partita, poi si scorre il repertorio senza ripetizioni consecutive. */
+export function rotatingLine(state: GameState, key: string, list: readonly string[], on: boolean): string {
+  return on ? list[(hashString(`${key}|${state.id}`) + state.night - 1) % list.length] : list[0];
 }
 
 export function nightIntroLine(state: GameState, on: boolean): string {

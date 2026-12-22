@@ -56,6 +56,13 @@ export function setAudioSession(type: typeof sessionType) {
 
 let soundsOn = true;
 let soundsTurn = 0;
+let cancelScene: (() => void) | undefined;
+
+/** Come gli altri effetti, una scena si interrompe anche mentre la voce continua. */
+export function setSoundScene(start?: () => () => void) {
+  cancelScene?.();
+  cancelScene = soundsOn ? start?.() : undefined;
+}
 const playing = new Set<AudioBufferSourceNode>();
 
 /** Versi e campana: spegnendoli tace subito anche quello che sta già suonando. */
@@ -63,6 +70,7 @@ export function enableSounds(on: boolean) {
   soundsOn = on;
   if (on) return;
   soundsTurn++;
+  setSoundScene();
   for (const s of playing) s.stop();
   playing.clear();
 }

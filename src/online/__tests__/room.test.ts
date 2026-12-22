@@ -3,7 +3,7 @@ import { awakeWolves, chronicle, isWolf, type GameState } from '../../logic';
 import { sayLines } from '../narration';
 import type { ClientMsg, Task } from '../protocol';
 import { isOwnerKey } from '../owner';
-import { handle, newRoom, sync, setOwner, tick, setOnline, viewFor } from '../room';
+import { handle, newRoom, speechMs, sync, setOwner, tick, setOnline, viewFor } from '../room';
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -31,8 +31,9 @@ class Table {
     const err = this.send(member, msg);
     if (err) throw new Error(`${msg.t}: ${err}`);
   }
-  wait(ms: number) {
-    this.now += ms;
+  advance() {
+    if (!this.room.scheduled) throw new Error('Il narratore non ha programmato il prossimo passo.');
+    this.now = this.room.scheduled.at;
     this.room = tick(this.room, this.now, this.rand);
   }
   get g() {
@@ -44,7 +45,7 @@ class Table {
   }
   /** Aspetta che il narratore automatico lasci questo passo della notte. */
   untilLeft(step: string) {
-    for (let i = 0; i < 100 && this.g.phase === 'notte' && this.g.nightStep === step; i++) this.wait(500);
+    if (this.g.phase === 'notte' && this.g.nightStep === step) this.advance();
   }
   withRole(role: string) {
     return this.g.players.filter((p) => p.role === role);
@@ -182,7 +183,7 @@ describe('stanza online', () => {
       playNight(t, victim.id, true);
       if (ended(t)) break;
       expect(t.g.phase).toBe('mattina');
-      t.wait(40000);
+      t.advance();
       expect(t.g.day?.step).toBe('discussione');
       // Tutti pronti a votare: si passa al voto senza aspettare il timer.
       for (const p of t.g.players.filter((x) => x.alive)) {
@@ -195,7 +196,7 @@ describe('stanza online', () => {
         t.ok(t.member(p.id), { t: 'vote', target: p.id === target.id ? null : target.id });
       if (ended(t)) break;
       expect(t.g.day?.eliminated).toBe(target.id);
-      t.wait(20000);
+      t.advance();
     }
     expect(t.g.phase).toBe('fine');
     expect(t.g.winner).toBe('villaggio');
@@ -256,6 +257,7 @@ describe('stanza online', () => {
   it('narratore automatico: bot e passi automatici aspettano che la frase sia finita', () => {
     const t = setup('auto');
     const open = viewFor(t.room, t.ids[0], t.now).game!.openAt!;
+    expect(open - t.now).toBe(speechMs(sayLines(t.g), NAMES));
     expect(open - t.now).toBeGreaterThan(3000);
     expect(t.room.scheduled!.at).toBeGreaterThan(open);
     const h = setup('umano');
@@ -366,7 +368,7 @@ describe('appunti e riavvio', () => {
     const wolf = t.withRole('lupo')[0];
     const victim = t.withRole('cittadino')[0];
     playNight(t, victim.id, true);
-    t.wait(40000);
+    t.advance();
     for (const p of t.g.players.filter((x) => x.alive)) if (t.g.day?.step === 'discussione') t.ok(t.member(p.id), { t: 'readyToVote' });
     for (const p of t.g.players.filter((x) => x.alive)) t.ok(t.member(p.id), { t: 'vote', target: p.id === wolf.id ? null : wolf.id });
     const past = (role: string) => viewFor(t.room, t.member(t.withRole(role).at(-1)!.id), t.now).me.notes.map((n) => `${n.k} ${n.n} ${n.label}: ${n.text}`);

@@ -43,7 +43,7 @@ export function AudioMenu({
       {open && (
         <div className="audio-menu card-panel">
           {check('music', 'Musica di sottofondo')}
-          {check('sounds', 'Versi e campana')}
+          {check('sounds', 'Effetti sonori')}
           {voice && check('voice', 'Voce del narratore')}
           {prefs.muted && <p className="muted small">Ora è tutto silenziato: tocca l’altoparlante per riattivare.</p>}
           {note && <p className="muted small">{note}</p>}

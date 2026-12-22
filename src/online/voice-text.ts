@@ -15,6 +15,7 @@ export interface Clip {
   gap: number;
 }
 
+export const DOOR_REPLY = 'Sono io. Apri.';
 const SLOT = '{x}';
 /** Al posto di un nome non registrato, dove il telefono non sa leggere. */
 export const SOMEONE = 'Qualcuno.';
@@ -39,11 +40,11 @@ export const spokenName = (name: string): string =>
 export function nameClips(name: string, has: (text: string) => boolean): Clip[] {
   const say = spokenName(name);
   const key = (s: string) => `nome:${s.toLocaleLowerCase('it')}`;
-  if (!say) return [{ text: SOMEONE, gap: 0.4 }];
-  if (has(key(say))) return [{ text: key(say), gap: 0.4 }];
+  if (!say) return [{ text: SOMEONE, gap: 0.12 }];
+  if (has(key(say))) return [{ text: key(say), gap: 0.12 }];
   const words = say.split(' ').map(key);
-  if (words.every(has)) return words.map((text, i) => ({ text, gap: i < words.length - 1 ? 0.02 : 0.4 }));
-  return [{ text: SOMEONE, say, gap: 0.3 }];
+  if (words.every(has)) return words.map((text, i) => ({ text, gap: i < words.length - 1 ? 0.02 : 0.12 }));
+  return [{ text: SOMEONE, say, gap: 0.12 }];
 }
 
 /**
@@ -57,7 +58,7 @@ export function split(template: string): (Clip | 'nome')[] {
     const before = i < parts.length - 1;
     const text = clean(part);
     // Una «e» da sola non si riesce a dire bene.
-    if (/\p{L}/u.test(text)) out.push(before ? { text: `${text === 'e' ? 'e poi' : text}…`, gap: 0.12 } : { text, gap: 0.55 });
+    if (/\p{L}/u.test(text)) out.push(before ? { text: `${text === 'e' ? 'e poi' : text}…`, gap: 0.06 } : { text, gap: 0 });
     if (before) out.push('nome');
   });
   return out;
@@ -87,4 +88,18 @@ export function clipsFor(line: string, names: string[], has: (text: string) => b
     out.push(...nameClips(found.shift() ?? '', has));
   }
   return out;
+}
+
+/** Un solo montaggio per il lettore, i sottotitoli e il timer della stanza. */
+export function speechPlan(lines: string[], names: string[], has: (text: string) => boolean) {
+  const plan: (Clip & { line: number })[] = [];
+  for (const [index, line] of lines.entries()) {
+    const clips = clipsFor(line, names, has);
+    if (!clips) return null;
+    if (!clips.length) continue;
+    if (plan.length) plan[plan.length - 1].gap = line === DOOR_REPLY ? 2.35 : 0.26;
+    for (const clip of clips) plan.push({ ...clip, line: index });
+  }
+  if (plan.length) plan[plan.length - 1].gap = 0;
+  return plan;
 }

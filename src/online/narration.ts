@@ -1,10 +1,10 @@
 import {
   dayCandidates,
   dayOutcomeLine,
+  rotatingLine,
   morningLinesFlavored,
   nightIntroLine,
   nightSteps,
-  pick,
   roleCall,
   currentSuspectCaller,
   victoryLine,
@@ -13,39 +13,77 @@ import {
   type NightStep,
   type Role,
 } from '../logic';
+import { DOOR_REPLY } from './voice-text';
 
 /** Le frasi del narratore, uguali per il gioco online e per la voce dell'assistente. */
 
 const SUSPECTS = 'Aprite gli occhi, in silenzio: ognuno indichi un sospettato.';
 const SUSPECTS_END = 'Bene così. Richiudete gli occhi.';
 
+export const LA_PORTA = [
+  'Chiudete gli occhi. In questo villaggio c’è una regola che nessuno osa infrangere.',
+  'Se qualcuno bussa alla vostra porta dopo il tramonto, non chiedete mai chi è.',
+  'Perché a un lupo basta sentirvi parlare una volta sola, per rubarvi la voce.',
+  DOOR_REPLY,
+];
+
 /** Una frase d'atmosfera prima di ogni chiamata: dice la stessa cosa che il ruolo sia vivo o no. */
 const MOOD: Partial<Record<NightStep, readonly string[]>> = {
   sospetti: [
-    'Qualcuno tra voi mente, e dorme benissimo.',
-    'Guardatevi bene: chi vi sorride di giorno, di notte potrebbe avere fame.',
-    'Un sospetto non costa niente. Sbagliarlo, invece, costa caro.',
+    'C’era qualcosa di strano in quella voce. A chi somigliava?',
+    'Ripensate all’ultima bugia che avete sentito oggi.',
+    'Qualcuno ha trattenuto il fiato. Proprio accanto a voi.',
   ],
   lupi: [
-    'Un ramo si spezza nel bosco. Qualcuno ha fame.',
-    'La luna è piena, e dal bosco arriva un ringhio.',
-    'Se sentite dei passi, non è il vicino.',
-    'Qualcuno si alza dal letto, e non per un bicchiere d’acqua.',
+    'Tre colpi alla porta. Poi il rumore di un’unghia sul legno.',
+    'I cani hanno smesso di abbaiare. Tutti insieme.',
+    'Dal bosco arrivano impronte di lupo. Sulla soglia diventano piedi nudi.',
+    'La chiave gira piano nella serratura. Da fuori.',
   ],
   tenente: [
-    'Una lanterna attraversa la piazza.',
-    'Qualcuno dorme, qualcuno monta la guardia.',
-    'Passi pesanti sulla strada: qualcuno veglia su di voi.',
+    'La lanterna oscilla. Per un istante sul muro ci sono due ombre.',
+    'Il chiavistello è ancora al suo posto. Il legno intorno è tutto graffiato.',
+    'A ogni passo della ronda, un altro passo risponde.',
   ],
-  lupetto: ['Qualcuno, stanotte, fa sogni molto strani.', 'Qualcuno evita di guardare la luna.', 'Un cucciolo si gira e si rigira nel letto.'],
-  veggente: ['Una candela si accende dietro una tenda.', 'La nebbia si apre, dentro una sfera di vetro.', 'C’è chi vede meglio a occhi chiusi.'],
-  medium: ['Un soffio freddo, e la fiamma trema.', 'I morti parlano poco, ma non dimenticano niente.'],
-  gufo: ['Un battito d’ali sopra i tetti.', 'Due occhi gialli vi guardano dall’alto.'],
-  puttana: ['Qualcuno conosce tutte le porte, anche quella dell’aldilà.', 'Qualcuno sa la strada per tornare indietro.'],
-  criceto: ['Qualcosa di piccolo rosicchia nel buio.'],
-  indemoniato: ['Una risata nel buio, e poi più niente.'],
-  mitomane: ['Davanti allo specchio, qualcuno vede sempre un’altra persona.', 'Stanotte qualcuno vorrebbe una vita diversa.'],
-  giro: ['Il buio comincia a schiarire.', 'Manca poco all’alba. Chissà chi la vedrà.', 'Le ultime ombre rientrano a casa.'],
+  lupetto: [
+    'Dal fondo della gola sale un suono sconosciuto.',
+    'Nel sonno, una mano si chiude sul lenzuolo. La stoffa si strappa.',
+    'Una voce nella testa sussurra piano. Vieni con noi.',
+  ],
+  veggente: [
+    'Una goccia di cera cade sul vetro. Sotto affiora un volto.',
+    'Nella bacinella l’acqua è ferma. Il riflesso si muove.',
+    'Dietro le palpebre chiuse, due occhi si aprono.',
+  ],
+  medium: [
+    'Dal fondo del pozzo risale un bisbiglio.',
+    'La sedia vuota si avvicina al tavolo.',
+  ],
+  gufo: [
+    'Qualcosa sfiora il tetto. Una piuma scivola sotto la porta.',
+    'Due occhi gialli passano da una finestra all’altra.',
+  ],
+  puttana: [
+    'Sotto la terra fredda si sente battere un cuore.',
+    'Al cancello del cimitero qualcuno aspetta una mano.',
+  ],
+  criceto: [
+    'Piccoli denti rosicchiano il bordo di una trappola.',
+    'Sotto il pavimento, minuscole zampe corrono verso il buio.',
+  ],
+  indemoniato: [
+    'Dalla cappella arriva una risata. La porta è murata da anni.',
+    'La campana suona da sola. La corda giace a terra.',
+  ],
+  mitomane: [
+    'Allo specchio il sorriso arriva un istante in ritardo.',
+    'Una voce si esercita a pronunciare il vostro nome.',
+  ],
+  giro: [
+    'Filtra la prima luce. Sulla porta, i graffi sono dalla parte di dentro.',
+    'Il cielo schiarisce. Da dietro la porta arriva un ultimo colpo.',
+    'Si avvicina l’alba. Per strada, le impronte finiscono nel nulla.',
+  ],
 };
 const DISCUSS = [
   'Il villaggio discute: chi sono i lupi? Poi si vota.',
@@ -74,6 +112,7 @@ export function calledRole(step: NightStep): Role | null {
 export const FIXED_LINES: readonly string[] = [
   SUSPECTS,
   SUSPECTS_END,
+  ...LA_PORTA,
   ...Object.values(MOOD).flat(),
   ...DISCUSS,
   ...VOTE,
@@ -82,18 +121,20 @@ export const FIXED_LINES: readonly string[] = [
   '{x}, indica un sospettato.',
 ];
 
-const choose = (g: GameState, key: string, list: readonly string[], flavor: boolean) =>
-  flavor ? pick(`${key}|${g.id}|${g.night}`, list) : list[0];
+export function nightMood(g: GameState, flavor: boolean): string | null {
+  const lines = MOOD[g.nightStep];
+  return flavor && lines ? rotatingLine(g, `umore-${g.nightStep}`, lines, true) : null;
+}
 
 /** Buonanotte a chi ha appena finito, un po' d'atmosfera, poi buongiorno al ruolo seguente. */
 function nightCall(g: GameState, flavor: boolean): string[] {
   const steps = nightSteps(g);
   const before = calledRole(steps[steps.indexOf(g.nightStep) - 1] ?? 'intro');
   const now = calledRole(g.nightStep);
-  const mood = MOOD[g.nightStep];
+  const mood = nightMood(g, flavor);
   return [
     ...(before ? [goodnight(before)] : []),
-    ...(flavor && mood ? [choose(g, `umore-${g.nightStep}`, mood, true)] : []),
+    ...(mood ? [mood] : []),
     ...(now ? [wakeCall(now)] : []),
   ];
 }
@@ -101,13 +142,15 @@ function nightCall(g: GameState, flavor: boolean): string[] {
 export function sayLines(g: GameState, flavor = true): string[] {
   if (g.phase === 'fine') return [victoryLine(g, flavor)];
   if (g.phase === 'notte') {
+    if (g.nightStep === 'intro' && flavor && g.night === 1 && (g.settings.universe ?? 'classico') === 'classico')
+      return [...LA_PORTA];
     if (g.nightStep === 'intro') return [nightIntroLine(g, flavor)];
     if (g.nightStep === 'sospetti') return [...nightCall(g, flavor), SUSPECTS];
     return [...(g.nightStep === 'lupi' ? [SUSPECTS_END] : []), ...nightCall(g, flavor)];
   }
   if (g.phase === 'mattina') return morningLinesFlavored(g, flavor);
   const day = g.day!;
-  if (day.step === 'discussione') return [choose(g, 'discussione', DISCUSS, flavor)];
+  if (day.step === 'discussione') return [rotatingLine(g, 'discussione', DISCUSS, flavor)];
   if (day.step === 'voto')
     return [
       day.round === 2 && day.candidates?.length !== 1
@@ -115,7 +158,7 @@ export function sayLines(g: GameState, flavor = true): string[] {
             .map((p) => p.name)
             .join(', ')
             .replace(/, ([^,]*)$/, ' e $1')}.`
-        : choose(g, 'voto', VOTE, flavor),
+        : rotatingLine(g, 'voto', VOTE, flavor),
     ];
   return [dayOutcomeLine(g, flavor)];
 }
@@ -124,5 +167,7 @@ export function sayLines(g: GameState, flavor = true): string[] {
 export function tableLines(g: GameState, flavor = true): string[] {
   if (g.phase !== 'notte' || g.nightStep === 'intro') return sayLines(g, flavor);
   const caller = g.nightStep === 'sospetti' ? currentSuspectCaller(g) : null;
-  return caller ? [`${caller.name}, indica un sospettato.`] : nightCall(g, flavor);
+  if (!caller) return nightCall(g, flavor);
+  const mood = g.draft.suspectIndex === 0 && nightMood(g, flavor);
+  return [...(mood ? [mood] : []), `${caller.name}, indica un sospettato.`];
 }

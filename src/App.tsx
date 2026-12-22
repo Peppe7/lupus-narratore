@@ -99,7 +99,7 @@ export default function App() {
   }, [musicOn, settings.musicTrack, scene, view, settings.musicVolume]);
 
   // Voce del narratore: legge la frase di ogni passo, una volta sola.
-  const voiceOn = IN_SITE && settings.voice && !settings.muted && inGame;
+  const voiceOn = settings.voice && !settings.muted && inGame;
   const names = game?.players.map((p) => p.name) ?? [];
   const say = useCallback(
     (lines: string[]) => {
@@ -109,10 +109,17 @@ export default function App() {
     [voiceOn, names.join('|')],
   );
   const lines = game && inGame ? tableLines(game, settings.flavor) : [];
-  const linesKey = lines.length ? `${game!.night}|${game!.phase}|${game!.nightStep}|${lines.join(' ')}` : '';
+  const linesKey = lines.length ? `${game!.id}|${game!.night}|${game!.phase}|${game!.nightStep}|${lines.join(' ')}` : '';
   useEffect(() => {
-    if (!voiceOn) stopVoice();
-    else if (linesKey) say(lines);
+    if (!game || !inGame) return;
+    const playScene = game.phase === 'notte' && (game.nightStep !== 'sospetti' || game.draft.suspectIndex === 0);
+    void speak(lines, names, {
+      voice: voiceOn,
+      scene: playScene
+        ? { id: game.id, night: game.night, step: game.nightStep, universe: universeOf(game.settings.universe).id }
+        : undefined,
+    });
+    return stopVoice;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linesKey, voiceOn]);
 
@@ -308,7 +315,7 @@ export default function App() {
         <TopBar game={inGame || view === 'riepilogo' ? game : null} onCover={() => setCovered(true)}>
           <AudioMenu
             prefs={settings}
-            voice={IN_SITE}
+            voice
             onChange={(patch) => {
               if (patch.muted === false || patch.music || patch.sounds || patch.voice) unlockAudio();
               setSettings((s) => ({ ...s, ...patch }));

@@ -39,4 +39,4 @@ createRoot(document.getElementById('root')!).render(
 
 registerServiceWorker();
 // Registrazioni di prima, che non servono più.
-if ('caches' in window) for (const old of ['voce', 'voce-2', 'voce-3']) void caches.delete(old).catch(() => undefined);
+if ('caches' in window) for (const old of ['voce', 'voce-2', 'voce-3', 'voce-4']) void caches.delete(old).catch(() => undefined);

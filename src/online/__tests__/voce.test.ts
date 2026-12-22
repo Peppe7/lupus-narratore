@@ -1,8 +1,12 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CLASSIC, ROLE_ORDER, UNIVERSE_IDS, universeOf, wakeCall } from '../../logic';
+import { newGame } from '../../logic/__tests__/helpers';
 import RECORDED from '../client/voce.json';
-import { FIXED_LINES, goodnight } from '../narration';
+import DURATIONS from '../durations.json';
+import { speechMs } from '../room';
+import { lineStarts } from '../client/voice';
+import { FIXED_LINES, goodnight, sayLines } from '../narration';
 import { clipId, clipsFor, SOMEONE, split } from '../voice-text';
 
 /** Tutto quello che il narratore può dire, con {x} al posto dei nomi. */
@@ -35,7 +39,35 @@ describe('voce del narratore', () => {
 
   it.skipIf(!!process.env.VOCE)('ogni frase possibile è registrata', () => {
     expect(texts.filter((t) => !has(t))).toEqual([]);
-    for (const id of ids) expect(existsSync(`online/voce/${id}.m4a`), id).toBe(true);
+    for (const id of ids) {
+      expect(existsSync(`online/voce/${id}.m4a`), id).toBe(true);
+      expect((DURATIONS as Record<string, number>)[id], id).toBeGreaterThan(0);
+    }
+  });
+
+  it.skipIf(!!process.env.VOCE)('il timer del server somma le durate registrate e le pause, esclusa la pausa finale', () => {
+    const ms = (text: string) => (DURATIONS as Record<string, number>)[clipId(text)];
+    const first = 'Il villaggio è diviso.';
+    const second = 'Le monete sono sparite.';
+    expect(speechMs([first])).toBe(600 + ms(first));
+    expect(speechMs([first, second])).toBe(600 + ms(first) + 260 + ms(second));
+    const intro = sayLines(newGame());
+    expect(speechMs(intro)).toBe(600 + intro.reduce((t, line) => t + ms(line), 0) + 2 * 260 + 2350);
+    const prefix = 'Il gufo ha indicato…';
+    const name = 'Zzqtlyx';
+    expect(speechMs(['Il gufo ha indicato Ada.'], ['Ada'])).toBe(600 + ms(prefix) + 60 + ms('nome:ada'));
+    expect(speechMs([`Il gufo ha indicato ${name}.`], [name])).toBeGreaterThanOrEqual(600 + ms(prefix) + 60 + 1500 + ms(SOMEONE));
+    expect(Number.isFinite(speechMs(['Frase senza registrazione.']))).toBe(true);
+  });
+
+  it.skipIf(!!process.env.VOCE)('i sottotitoli rispettano le pause e i nomi della battuta precedente', () => {
+    const intro = sayLines(newGame());
+    const pause = 2350;
+    const start = lineStarts(intro, []).at(-1)!;
+    expect(Math.round(start * 1000)).toBe(speechMs(intro.slice(0, -1)) - 600 + pause);
+    const line = 'Il gufo ha indicato Ada.';
+    const next = lineStarts([line, 'Le monete sono sparite.'], ['Ada'])[1];
+    expect(Math.round(next * 1000)).toBe(speechMs([line], ['Ada']) - 600 + 260);
   });
 
   it('i nomi registrati si compongono, gli altri si leggono come sono scritti', () => {

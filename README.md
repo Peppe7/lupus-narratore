@@ -138,12 +138,20 @@ i prompt per generarle sono in `docs/prompt-carte.md`.
 
 Regole, universi e carte sono gli stessi; ogni ingresso rimanda all'altro (`src/links.ts`).
 
-## Gioco online (con gli amici su Discord)
+## Voce e scene sonore
 
-**Voce del narratore.** Le frasi sono registrate in `online/voce` con Kokoro-82M (Apache 2.0, voce `im_nicola`, pronuncia
-italiana di espeak-ng), intere, tagliate solo attorno ai nomi, e ricomposte nel telefono con un riverbero (`src/online/client/voice.ts`). Se cambi
-una frase, il test `voce` segnala le registrazioni mancanti: si rifanno con `scripts/generate-voce.py`. I nomi
-stanno in `scripts/voce-nomi.txt`; quelli che mancano li legge la voce del telefono.
+Entrambe le versioni usano le registrazioni italiane di [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
+con la voce M5. La prima notte classica si apre con «La porta». Per ascoltarla prima della partita
+vai in **Opzioni**, attiva gli effetti sonori e premi **Ascolta «La porta»**. Il browser crea gli effetti
+in stereo e conserva in cache le battute già ascoltate. Per un nome sconosciuto o una registrazione
+non disponibile offline interviene la sintesi vocale del dispositivo, se disponibile.
+
+Le battute e i nomi di `scripts/voce-nomi.txt` si rigenerano come indicato in `scripts/generate-voce.py`.
+Il test `voce` controlla la copertura. Pubblica insieme gli audio in `online/voce`, il catalogo in
+`src/online/client/voce.json` e i tempi in `src/online/durations.json`. Quando sostituisci file esistenti,
+aggiorna la versione della cache in `vite.voice.ts`, `src/online/client/voice.ts` e `src/site/main.tsx`.
+
+## Gioco online (con gli amici su Discord)
 
 Per provarlo in pochi, chi crea la stanza può aggiungere giocatori di prova: scelgono a caso e lasciano il
 posto a chi entra. Da computer può anche aprire altri giocatori, ognuno in una scheda (`?g=…` dà a ogni scheda

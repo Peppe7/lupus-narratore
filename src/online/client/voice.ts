@@ -1,15 +1,28 @@
-import { audioContext, loadAudio, duckMusic } from '../../ui/sounds';
-import { clipId, clipsFor, type Clip } from '../voice-text';
-import RECORDED from './voce.json';
+import { audioContext, loadAudio, duckMusic, setSoundScene } from '../../ui/sounds';
+import { clipId, DOOR_REPLY, speechPlan } from '../voice-text';
+import DURATIONS from '../durations.json';
+import { startScene, type Scene } from './sceneAudio';
 
-const ids = new Set<string>(RECORDED);
-const has = (text: string) => ids.has(clipId(text));
-const url = (text: string) => `${import.meta.env.BASE_URL}voce/${clipId(text)}.m4a`;
+const duration = (text: string) => (DURATIONS as Record<string, number>)[clipId(text)] / 1000;
+const planFor = (lines: string[], names: string[]) => speechPlan(lines, names, (t) => duration(t) > 0);
+const url = (text: string) => `${import.meta.env.BASE_URL}voce/${clipId(text)}.m4a?v=5`;
+
+/** Non anticipare il finale della scena nei sottotitoli. */
+export function lineStarts(lines: string[], names: string[]): number[] {
+  const starts = lines.map(() => 0);
+  let at = 0;
+  let prev = -1;
+  for (const clip of planFor(lines, names) ?? []) {
+    if (clip.line !== prev) starts[clip.line] = at;
+    prev = clip.line;
+    at += duration(clip.text) + clip.gap;
+  }
+  return starts;
+}
 
 /** Volume della musica notturna, e quanto scende mentre parla il narratore. */
 export const MUSIC_VOLUME = 0.6;
-const MUSIC_UNDER_VOICE = 0.45;
-const PAUSE_BETWEEN_LINES = 0.5;
+const MUSIC_UNDER_VOICE = 0.28;
 
 interface Bus {
   input: GainNode;
@@ -20,7 +33,7 @@ let bus: Bus | null = null;
 /** Voce asciutta più una coda di riverbero scuro, come in una sala di pietra. */
 function voiceBus(a: AudioContext): Bus {
   if (bus?.a === a) return bus;
-  const seconds = 2.4;
+  const seconds = 1.55;
   const ir = a.createBuffer(2, Math.round(a.sampleRate * seconds), a.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch);
@@ -36,11 +49,11 @@ function voiceBus(a: AudioContext): Bus {
   const room = a.createConvolver();
   room.buffer = ir;
   const wet = a.createGain();
-  wet.gain.value = 0.42;
+  wet.gain.value = 0.14;
   const delay = a.createDelay(0.1);
   delay.delayTime.value = 0.028;
   const out = a.createGain();
-  out.gain.value = 1.5;
+  out.gain.value = 1.15;
   const limit = a.createDynamicsCompressor();
   limit.threshold.value = -10;
   limit.ratio.value = 6;
@@ -51,26 +64,43 @@ function voiceBus(a: AudioContext): Bus {
   return bus;
 }
 
-let turn = 0;
-let current: { gain: GainNode; sources: AudioBufferSourceNode[]; end: number } | null = null;
-let musicBack: number | undefined;
+/** La risposta arriva dal corridoio, filtrata dal legno della porta. */
+function behindDoor(a: AudioContext, target: AudioNode): AudioNode {
+  const low = a.createBiquadFilter();
+  low.type = 'lowpass';
+  low.frequency.value = 3480;
+  const high = a.createBiquadFilter();
+  high.type = 'highpass';
+  high.frequency.value = 155;
+  const distance = a.createGain();
+  distance.gain.value = .78;
+  const pan = a.createStereoPanner();
+  pan.pan.value = -.24;
+  low.connect(high).connect(distance).connect(pan).connect(target);
+  const delay = a.createDelay(.1);
+  delay.delayTime.value = .072;
+  const echo = a.createGain();
+  echo.gain.value = .19;
+  distance.connect(delay).connect(echo).connect(target);
+  return low;
+}
 
-/** Interrompe la voce con una breve dissolvenza. */
+let turn = 0;
+let current: { gain: GainNode; sources: AudioBufferSourceNode[] } | null = null;
+
+/** Una nuova fase annulla anche caricamenti, scene e nomi in attesa. */
 export function stopVoice() {
   turn++;
   window.speechSynthesis?.cancel();
-  const a = audioContext();
-  if (!current || !a) return;
-  if (current.gain.context !== a) {
-    current = null; // audio rifatto da capo: la frase di prima non c'è più
-    return;
-  }
+  setSoundScene();
+  duckMusic(1);
+  if (!current) return;
   const { gain, sources } = current;
   current = null;
-  gain.gain.setTargetAtTime(0, a.currentTime, 0.12);
-  for (const s of sources) s.stop(a.currentTime + 0.7);
-  window.clearTimeout(musicBack);
-  duckMusic(1);
+  const a = gain.context;
+  if (a.state === 'closed') return;
+  gain.gain.setTargetAtTime(0, a.currentTime, .02);
+  for (const s of sources) s.stop(a.currentTime + .1);
 }
 
 /** Voce maschile italiana del telefono, se c'è; altrimenti una qualsiasi italiana. */
@@ -88,9 +118,10 @@ function speakWithPhone(text: string): Promise<boolean> {
     u.lang = 'it-IT';
     const voice = phoneVoice();
     if (voice) u.voice = voice;
-    u.rate = 0.85;
-    u.pitch = 0.6;
+    u.rate = 0.96;
+    u.pitch = 0.8;
     let started = false;
+    const mine = turn;
     const done = (ok: boolean) => {
       window.clearTimeout(noStart);
       window.clearTimeout(noEnd);
@@ -99,7 +130,7 @@ function speakWithPhone(text: string): Promise<boolean> {
     // Alcuni telefoni non avvisano mai: non si resta in attesa per sempre.
     const noStart = window.setTimeout(() => {
       if (started) return;
-      synth.cancel();
+      if (mine === turn) synth.cancel();
       done(false);
     }, 1500);
     const noEnd = window.setTimeout(() => done(started), 1500 + text.length * 250);
@@ -112,76 +143,79 @@ function speakWithPhone(text: string): Promise<boolean> {
 
 const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
-/** Il narratore legge le frasi; `names` sono i nomi al tavolo. `onTalk` dice quando comincia e quando ha finito davvero. */
-export async function speak(lines: string[], names: string[], onTalk: (talking: boolean) => void = () => undefined) {
+interface Playback {
+  scene?: Scene;
+  voice?: boolean;
+  onTalk?: (talking: boolean) => void;
+}
+
+/** Carica le battute insieme e programma i passaggi tra clip sull'orologio audio. */
+export async function speak(lines: string[], names: string[], { scene, voice = true, onTalk }: Playback = {}) {
+  stopVoice();
+  const mine = turn;
+  const clips = planFor(lines, names);
+  if (!lines.length || (!voice && !scene)) return;
   const a = audioContext();
-  const mine = ++turn;
-  const text = lines.filter(Boolean);
-  const clips: Clip[] = [];
-  for (const line of text) {
-    const c = clipsFor(line, names, has);
-    if (!c) {
-      stopVoice();
-      text.forEach((t) => void speakWithPhone(t));
+  if (a && a.state !== 'running') await a.resume().catch(() => undefined);
+  if (mine !== turn) return;
+
+  const buffers = voice && a && clips
+    ? await Promise.all(clips.map((c) => loadAudio(url(c.text)).catch(() => null)))
+    : [];
+  if (mine !== turn || a !== audioContext()) return;
+  let at = (a?.currentTime ?? 0) + .1;
+  if (a && scene && clips) {
+    let total = 0;
+    let doorAt: number | undefined;
+    for (const [i, clip] of clips.entries()) {
+      if (clip.text === DOOR_REPLY) doorAt = total - 2;
+      total += (buffers[i]?.duration ?? duration(clip.text)) + clip.gap;
+    }
+    setSoundScene(() => startScene(a, a.destination, { ...scene, doorAt }, at, total));
+  }
+  if (!voice) return;
+
+  duckMusic(MUSIC_UNDER_VOICE);
+  onTalk?.(true);
+  try {
+    if (!a || !clips || !buffers.length) {
+      for (const line of lines) {
+        if (mine !== turn) return;
+        await speakWithPhone(line);
+      }
       return;
     }
-    clips.push(...c);
-    clips[clips.length - 1] = { ...clips[clips.length - 1], gap: clips[clips.length - 1].gap + PAUSE_BETWEEN_LINES };
-  }
-  if (!a || !clips.length) return;
-  let buffers: AudioBuffer[];
-  try {
-    buffers = await Promise.all(clips.map((c) => loadAudio(url(c.text))));
-  } catch {
-    if (mine === turn) text.forEach((t) => void speakWithPhone(t));
-    return;
-  }
-  if (mine !== turn || a !== audioContext()) return;
-  if (a.state !== 'running') await a.resume().catch(() => {});
-  if (mine !== turn) return;
-  // Se la frase di prima sta finendo la si lascia finire, altrimenti sfuma.
-  let at = a.currentTime + 0.1;
-  if (current && current.gain.context !== a) current = null;
-  if (current) {
-    const left = current.end - a.currentTime;
-    if (left > 2.5) {
-      stopVoice();
-      turn = mine;
-      at += 0.5;
-    } else if (left > 0) at += left;
-  }
-  const gain = a.createGain();
-  gain.connect(voiceBus(a).input);
-  const sources: AudioBufferSourceNode[] = [];
-  current = { gain, sources, end: at };
-  const play = (i: number) => {
-    const s = a.createBufferSource();
-    s.buffer = buffers[i];
-    s.connect(gain);
-    s.start(at);
-    sources.push(s);
-    at += buffers[i].duration + clips[i].gap;
-    current!.end = at;
-  };
-  onTalk(true);
-  duckMusic(MUSIC_UNDER_VOICE);
-  window.clearTimeout(musicBack);
-  for (let i = 0; i < clips.length; i++) {
-    const { say, gap } = clips[i];
-    if (!say) {
-      play(i);
-      continue;
+    const gain = a.createGain();
+    gain.connect(voiceBus(a).input);
+    const sources: AudioBufferSourceNode[] = [];
+    current = { gain, sources };
+    for (const [i, clip] of clips.entries()) {
+      const buffer = buffers[i];
+      // Offline possono mancare singoli file. Il telefono supplisce solo per quel frammento.
+      if (clip.say || !buffer) {
+        await wait((at - a.currentTime) * 1000);
+        if (mine !== turn) return;
+        const ok = await speakWithPhone(clip.say ?? clip.text.replace(/^nome:/, ''));
+        if (mine !== turn) return;
+        at = a.currentTime + .05;
+        if (ok || !buffer) {
+          at += clip.gap;
+          continue;
+        }
+      }
+      const source = a.createBufferSource();
+      source.buffer = buffer;
+      source.connect(clip.text === DOOR_REPLY ? behindDoor(a, gain) : gain);
+      source.start(at);
+      sources.push(source);
+      at += buffer.duration + clip.gap;
     }
-    // Un nome mai registrato: si aspetta la fine del pezzo prima e lo legge il telefono.
     await wait((at - a.currentTime) * 1000);
-    if (mine !== turn) return;
-    const ok = await speakWithPhone(say);
-    if (mine !== turn) return;
-    at = a.currentTime + 0.05;
-    if (ok) at += gap;
-    else play(i);
-    current.end = at;
+  } finally {
+    if (mine === turn) {
+      current = null;
+      duckMusic(1);
+      onTalk?.(false);
+    }
   }
-  musicBack = window.setTimeout(() => duckMusic(1), (at - a.currentTime) * 1000);
-  window.setTimeout(() => mine === turn && onTalk(false), Math.max(0, at - a.currentTime - PAUSE_BETWEEN_LINES) * 1000);
 }

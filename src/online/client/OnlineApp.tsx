@@ -37,7 +37,7 @@ import { putRecord } from '../../ui/storage';
 import { Backdrop } from './Backdrop';
 import { RoomControls, TimeSettings } from './RoomControls';
 import { calledRole } from '../narration';
-import { MUSIC_VOLUME, speak, stopVoice } from './voice';
+import { lineStarts, MUSIC_VOLUME, speak, stopVoice } from './voice';
 import { looksLikeOwnerKey, saveOwnerKey } from './owner';
 import { createRoomCode, forgetRoom, GUEST, guestKey, lastRoom, openGuest, rememberRoom, pageUrl, saveName, savedName, useRoom } from './connection';
 
@@ -475,14 +475,12 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number):
   const step = g?.nightStep;
   const sayKey = g ? `${g.id}|${g.night}|${g.phase}|${g.nightStep}|${g.day?.step}|${g.day?.round}|${g.say.join(' ')}` : '';
   const auto = !g?.paused && (g?.autoNarrating ?? view?.config.mode === 'auto');
-  const prev = useRef<string>('');
   // L'audio è ripartito dopo una pausa del telefono: si ripete la frase di adesso, che nessuno ha sentito.
   const [back, setBack] = useState(0);
   const [voice, setVoice] = useState<{ key: string; talking: boolean } | null>(null);
   useEffect(
     () =>
       onAudioBack(() => {
-        prev.current = '';
         setBack((n) => n + 1);
       }),
     [],
@@ -499,31 +497,30 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number):
 
   useEffect(() => {
     if (!g || !audio.sounds) return;
-    if (phase === 'notte' && step === 'intro') void playSound('gufo', 0.8);
-    else if (phase === 'notte' && step === 'lupi') void playSound('ululato', 0.5);
+    if (phase === 'notte' && step === 'intro' && g.night > 1) void playSound('gufo', .32);
+    else if (phase === 'notte' && step === 'lupi') void playSound('ululato', .28);
     else if (phase === 'mattina') void playSound('gallo', 0.8);
     else if (phase === 'fine') void playSound(g.winner === 'lupi' ? 'ululato' : 'gallo');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, step, g?.night, g?.id]);
 
   useEffect(() => {
-    if (!g || !auto || !audio.voice) {
-      stopVoice();
-      return;
-    }
-    if (prev.current === sayKey) return;
-    prev.current = sayKey;
-    void speak(
-      g.say,
-      g.players.map((p) => p.name),
-      (talking) => setVoice({ key: sayKey, talking }),
-    );
+    if (!g || g.paused) return;
+    const scene = g.phase === 'notte'
+      ? { id: g.id, night: g.night, step: g.nightStep, universe: universeOf(view.config.universe).id }
+      : undefined;
+    void speak(g.say, g.players.map((p) => p.name), {
+      scene,
+      voice: auto && audio.voice,
+      onTalk: (talking) => setVoice({ key: sayKey, talking }),
+    });
+    return stopVoice;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sayKey, auto, audio.voice, back]);
+  }, [sayKey, auto, g?.paused, audio.voice, back]);
 
   // Si sceglie solo quando il narratore ha finito: fa fede la voce di questo telefono; se è spenta, la durata della frase.
   const openAt = g?.openAt ?? null;
-  const said = voice?.key === sayKey ? voice.talking : null;
+  const said = auto && audio.voice && voice?.key === sayKey ? voice.talking : null;
   const until = openAt === null || said === false ? 0 : openAt + (said ? 6000 : 0);
   const [, wake] = useState(0);
   const left = until - (Date.now() + offset);
@@ -782,11 +779,12 @@ function NightDial({ step }: { step: NightStep }) {
 /** Mentre il narratore parla: le sue parole, riga dopo riga, uguali per tutti. */
 function Telling({ view }: { view: RoomView }) {
   const g = view.game!;
+  const starts = lineStarts(g.say, g.players.map((p) => p.name));
   return (
     <section className="telling" aria-live="polite" key={g.say.join(' ')}>
       <NightDial step={g.nightStep} />
       {g.say.map((l, i) => (
-        <p key={i} style={{ animationDelay: `${i * 1.8}s` }}>
+        <p key={i} style={{ animationDelay: `${starts[i]}s` }}>
           {l}
         </p>
       ))}

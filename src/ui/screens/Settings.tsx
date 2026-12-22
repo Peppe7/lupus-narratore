@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
+import { useEffect, useState } from 'react';
+import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, unlockAudio, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
 import type { Settings } from '../storage';
-import { IN_SITE } from '../../links';
+import { LA_PORTA } from '../../online/narration';
+import { speak, stopVoice } from '../../online/client/voice';
 import { ringBell } from '../timer';
 import { viewportInfo } from '../viewport';
 
@@ -27,6 +28,25 @@ export function SettingsScreen({
   onAbandon,
 }: Props) {
   const [name, setName] = useState('');
+  const [listening, setListening] = useState(false);
+  useEffect(() => {
+    if (!listening) return;
+    if (settings.muted || gameInProgress) {
+      setListening(false);
+      return;
+    }
+    let active = true;
+    void speak(LA_PORTA, [], {
+      scene: { id: 'anteprima', step: 'intro', night: 1, universe: 'classico' },
+    }).finally(() => {
+      if (active) setListening(false);
+    });
+    return () => {
+      active = false;
+      stopVoice();
+    };
+  }, [listening, settings.muted, gameInProgress]);
+
   const [preview, setPreview] = useState(isMusicPlaying(settings.musicTrack));
   const togglePreview = () => {
     if (preview) {
@@ -60,13 +80,19 @@ export function SettingsScreen({
         <h2>Narrazione</h2>
         <label className="switch">
           <input type="checkbox" checked={settings.flavor} onChange={(e) => onChange({ ...settings, flavor: e.target.checked })} />
-          <span>Frasi a sorpresa: varianti divertenti per la notte, il mattino, il voto e la vittoria</span>
+          <span>Racconti notturni e frasi a sorpresa durante la partita</span>
         </label>
-        {IN_SITE && (
-          <label className="switch">
-            <input type="checkbox" checked={settings.voice} onChange={(e) => onChange({ ...settings, voice: e.target.checked })} />
-            <span>Voce del narratore: l’app legge le frasi ad alta voce al posto tuo, e tu pensi solo a toccare i nomi</span>
-          </label>
+        <label className="switch">
+          <input type="checkbox" checked={settings.voice} onChange={(e) => onChange({ ...settings, voice: e.target.checked })} />
+          <span>Voce del narratore</span>
+        </label>
+        {!gameInProgress && !settings.muted && (
+          <>
+            <button className="btn ghost wide" onClick={() => { unlockAudio(); setListening(!listening); }}>
+              {listening ? 'Ferma il racconto' : 'Ascolta «La porta»'}
+            </button>
+            {!settings.sounds && <p className="hint">Attiva gli effetti sonori per sentire anche i colpi alla porta e i respiri.</p>}
+          </>
         )}
         <p className="hint">Le frasi delle monete («Il villaggio ha fiutato qualcosa», ecc.) restano sempre le stesse: sono un segnale di gioco.</p>
         <div className="stepper-row">
@@ -144,17 +170,17 @@ export function SettingsScreen({
       </section>
 
       <section className="card-panel">
-        <h2>Versi e campana</h2>
+        <h2>Effetti sonori</h2>
         <label className="switch">
           <input type="checkbox" checked={settings.sounds} onChange={(e) => onChange({ ...settings, sounds: e.target.checked })} />
-          <span>Gufo a inizio notte, ululato quando si svegliano i lupi, gallo al mattino, campana alla fine del timer</span>
+          <span>Atmosfere diverse per ogni notte e ruolo, richiami degli animali e campana del timer</span>
         </label>
         <div className="row">
           <button className="btn ghost small" onClick={() => playSound('gufo', 1, true)}>Gufo</button>
           <button className="btn ghost small" onClick={() => playSound('ululato', 1, true)}>Ululato</button>
           <button className="btn ghost small" onClick={() => playSound('gallo', 1, true)}>Gallo</button>
         </div>
-        <p className="hint">Registrazioni reali. Se non senti nulla, alza il volume del telefono.</p>
+        <p className="hint">Prova i richiami degli animali e la campana.</p>
       </section>
 
       <section className="card-panel">

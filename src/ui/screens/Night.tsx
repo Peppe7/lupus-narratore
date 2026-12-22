@@ -17,7 +17,6 @@ import {
   lupettoSignal,
   mediumAnswer,
   mythoMustCopy,
-  nightIntroLine,
   nameOf,
   nightSteps,
   owlTargetError,
@@ -53,7 +52,7 @@ import {
   ThumbIcon,
   WolfIcon,
 } from '../art/icons';
-import { ASK_TRAIL, tableLines } from '../../online/narration';
+import { ASK_TRAIL, nightMood, tableLines } from '../../online/narration';
 import { RoleScene } from '../art/RoleCard';
 import { SleepingVillage } from '../art/Scene';
 import { Blocked, PlayerGrid, Remind, useBlocked } from '../components';
@@ -189,13 +188,30 @@ interface StepProps {
   dispatch: Dispatch;
 }
 
+function Call({ g, children }: { g: GameState; children: ReactNode }) {
+  const { flavor } = usePrefs();
+  // A carte coperte la frase è già stata letta quando si è riconosciuto il ruolo.
+  const recognized = g.night === 1 && g.discovering !== undefined && !identifyRole(g);
+  const mood = !recognized && nightMood(g, flavor);
+  return <Say>{mood && `${mood} `}{children}</Say>;
+}
+
 /* ---------------- 1. Il villaggio si addormenta ---------------- */
 
 function Intro({ g, dispatch }: StepProps) {
   const { flavor } = usePrefs();
+  const lines = tableLines(g, flavor);
   return (
     <Stage g={g} accent="villaggio" art={<SleepingVillage width={92} />} who="Scende la notte">
-      <Say>{nightIntroLine(g, flavor)}</Say>
+      <Say small={lines.length > 1}>
+        {lines.length === 1 ? lines[0] : (
+          <>
+            {lines.slice(0, -1).join(' ')}
+            <br />
+            <strong>«{lines.at(-1)}»</strong>
+          </>
+        )}
+      </Say>
       <Todo>Aspetta che tutti abbiano gli occhi chiusi, poi vai avanti.</Todo>
       <Remind items={reminders(g)} />
       <ActionBar>
@@ -232,9 +248,9 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
         </>
       }
     >
-      <Say>
+      <Call g={g}>
         Buongiorno {roleCall(role)}, {role === 'lupo' ? 'aprite' : 'apri'} gli occhi.
-      </Say>
+      </Call>
       <Todo>
         Guarda chi apre gli occhi e tocca {want > 1 ? `i ${want} nomi` : 'il suo nome'}.
         {rolesToIdentify(g).length === 1 && ' Tutti quelli che restano saranno cittadini.'}
@@ -269,6 +285,7 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
 /* ---------------- 2. Sospetti ---------------- */
 
 function Suspects({ g, dispatch }: StepProps) {
+  const { flavor } = usePrefs();
   const caller = currentSuspectCaller(g)!;
   const [blocked, setBlocked] = useBlocked();
   const others = alivePlayers(g).filter((p) => p.id !== caller.id);
@@ -293,7 +310,7 @@ function Suspects({ g, dispatch }: StepProps) {
           {i + 1} di {n}
         </em>
       </div>
-      <Say>{caller.name}, indica un sospettato.</Say>
+      <Say>{tableLines(g, flavor).join(' ')}</Say>
       <Todo>
         {caller.name} apre gli occhi e punta il dito su qualcuno: tocca quel nome. Se non indica nessuno, tocca «Nessuno».
         {caller.hidden ? (
@@ -357,7 +374,7 @@ function Wolves({ g, dispatch }: StepProps) {
   if (sub === 'vittima') {
     return (
       <Stage g={g} accent="lupo" art={art} who={who} sub="vittima">
-        <Say>{wakeCall('lupo')}</Say>
+        <Call g={g}>{wakeCall('lupo')}</Call>
         <Todo>Quando i lupi si mettono d’accordo, tocca il nome della vittima. I lupi non compaiono: non possono sbranarsi tra loro.</Todo>
         <PlayerGrid
           g={g}
@@ -456,7 +473,7 @@ function Tenente({ g, dispatch }: StepProps) {
   const alive = roleAlive(g, 'tenente');
   return (
     <Stage g={g} accent="tenente" art={<RoleScene role="tenente" width={92} dim={!alive} />} who={wakeTitle('tenente')}>
-      <Say>{wakeCall('tenente')}</Say>
+      <Call g={g}>{wakeCall('tenente')}</Call>
       {alive ? (
         <>
           <Todo>Il tenente indica chi vuole salvare stanotte: tocca il nome e conferma. Può scegliere anche se stesso.</Todo>
@@ -493,7 +510,7 @@ function Lupetto({ g, dispatch }: StepProps) {
   const sig = lupettoSignal(g);
   return (
     <Stage g={g} accent="lupetto" art={<RoleScene role="lupetto" width={92} dim={sig === 'morto'} />} who={wakeTitle('lupetto')}>
-      <Say>{wakeCall('lupetto')}</Say>
+      <Call g={g}>{wakeCall('lupetto')}</Call>
       {sig === 'morto' ? (
         <DeadCall role="lupetto" />
       ) : sig === 'gia-lupo' ? (
@@ -562,7 +579,7 @@ function Seer({ g, dispatch, who = 'veggente' }: StepProps & { who?: SeerKind })
         </>
       ) : (
         <>
-          <Say>{wakeCall(who)}</Say>
+          <Call g={g}>{wakeCall(who)}</Call>
           {!alive ? (
             <DeadCall role={who} />
           ) : (
@@ -605,7 +622,7 @@ function Medium({ g, dispatch }: StepProps) {
   const m = mediumAnswer(g);
   return (
     <Stage g={g} accent="medium" art={<RoleScene role="medium" width={92} dim={!alive} />} who={wakeTitle('medium')}>
-      <Say>{wakeCall('medium')}</Say>
+      <Call g={g}>{wakeCall('medium')}</Call>
       {!alive ? (
         <DeadCall role="medium" />
       ) : m ? (
@@ -651,7 +668,7 @@ function Revive({ g, dispatch }: StepProps) {
         </>
       }
     >
-      <Say>{wakeCall('puttana')}</Say>
+      <Call g={g}>{wakeCall('puttana')}</Call>
       {can ? (
         <>
           <Todo>Indica tra chi è già fuori la persona da riportare in vita: tocca il nome e conferma, oppure «Nessuno».</Todo>
@@ -707,7 +724,7 @@ function Mythoman({ g, dispatch }: StepProps) {
       art={<RoleScene role="mitomane" width={92} dim={!alive} />}
       who={wakeTitle('mitomane')}
     >
-      {!copy && <Say>{wakeCall('mitomane')}</Say>}
+      {!copy && <Call g={g}>{wakeCall('mitomane')}</Call>}
       {choosing ? (
         <>
           <Todo>Il mitomane indica chi vuole imitare: tocca il nome e conferma. Succede solo stanotte.</Todo>
@@ -764,7 +781,7 @@ function Owl({ g, dispatch }: StepProps) {
   const alive = roleAlive(g, 'gufo');
   return (
     <Stage g={g} accent="gufo" art={<RoleScene role="gufo" width={92} dim={!alive} />} who={wakeTitle('gufo')}>
-      <Say>{wakeCall('gufo')}</Say>
+      <Call g={g}>{wakeCall('gufo')}</Call>
       {alive ? (
         <>
           <Todo>

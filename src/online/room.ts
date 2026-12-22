@@ -52,6 +52,8 @@ import {
   wakeTitle,
 } from '../logic';
 import { calledRole, sayLines } from './narration';
+import { clipId, speechPlan } from './voice-text';
+import DURATIONS from './durations.json';
 import { autoNarrating, control, manage, narratorFallbackAt, onPresence, pollStatus, recoveryWake, scheduleDeadline, shortDiscussion } from './recovery';
 import type { GameAction, GameState, Player, Role } from '../logic';
 import type {
@@ -702,7 +704,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     if (room.pending.key !== key) {
       room.pending = emptyPending(key);
       if (autoNarrating(room)) {
-        room.pending.openAt = now + speechMs(sayLines(g));
+        room.pending.openAt = now + speechMs(sayLines(g), g.players.map((p) => p.name));
         room.pending.floor = between(rand, 10000, 14000);
       }
       if (g.phase === 'giorno' && g.day?.step === 'discussione') {
@@ -815,8 +817,20 @@ function commitWolves(room: Room): string | null {
   return null;
 }
 
-/** Durata delle frasi registrate, misurata sui file: serve a chi gioca con la voce spenta e ai tempi di copertura. */
-export const speechMs = (lines: string[]) => 600 + lines.reduce((t, l) => t + 1350 + l.length * 67, 0);
+const duration = (text: string) => (DURATIONS as Record<string, number>)[clipId(text)];
+
+/** Stesso montaggio del telefono. Lascia un margine per l'avvio e per i nomi letti dalla sintesi vocale. */
+export function speechMs(lines: string[], names: string[] = []): number {
+  const clips = speechPlan(lines, names, (text) => duration(text) > 0);
+  const startup = 600;
+  if (!clips) return startup + lines.reduce((ms, line) => ms + 1500 + line.length * 100, 0);
+  return clips.reduce((ms, clip) => {
+    const recorded = duration(clip.text) ?? 0;
+    // Il telefono attende fino a 1,5 s per avviare la sintesi, poi può ripiegare su «Qualcuno».
+    const spoken = clip.say ? 1500 + Math.max(recorded, clip.say.length * 250) + 50 : recorded;
+    return ms + spoken + Math.round(clip.gap * 1000);
+  }, startup);
+}
 
 const between = (rand: Rand, a: number, b: number) => Math.round(a + rand() * (b - a));
 

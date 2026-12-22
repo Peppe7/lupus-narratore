@@ -84,8 +84,8 @@ function useAmbientSounds(history: GameHistory, enabled: boolean) {
     const before = prev.current;
     prev.current = cur;
     if (!enabled || !before || cur.len <= before.len) return; // niente suoni all'avvio o dopo "Annulla"
-    if (cur.phase === 'notte' && cur.step === 'intro' && before.phase !== 'notte') playSound('gufo');
-    else if (cur.phase === 'notte' && cur.step === 'lupi' && before.step !== 'lupi') playSound('ululato');
+    if (cur.phase === 'notte' && cur.step === 'intro' && before.phase !== 'notte') playSound('gufo', .32);
+    else if (cur.phase === 'notte' && cur.step === 'lupi' && before.step !== 'lupi') playSound('ululato', .28);
     else if (cur.phase === 'mattina' && before.phase === 'notte') playSound('gallo');
     else if (cur.phase === 'fine' && before.phase !== 'fine') playSound(g.winner === 'lupi' ? 'ululato' : 'gallo');
   }, [history.past.length, g.phase, g.nightStep, g.winner, enabled]);

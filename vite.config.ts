@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { voiceCache, voiceFiles } from './vite.voice.ts';
 
 // Il base path deve corrispondere al nome del repository su GitHub Pages
 // (https://<utente>.github.io/<repository>/). Il workflow lo passa in BASE_PATH.
@@ -15,6 +16,7 @@ export default defineConfig(() => ({
   },
   plugins: [
     react(),
+    voiceFiles('dist'),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
@@ -43,6 +45,7 @@ export default defineConfig(() => ({
       workbox: {
         // Tutto il necessario (codice, stili, font, icone) è precaricato: l'app funziona offline.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a,webp}'],
+        ...voiceCache,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
