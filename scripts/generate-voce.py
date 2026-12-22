@@ -132,7 +132,8 @@ def record(key: str):
         score, heard = clarity(audio, text)
         if score > best[0]:
             best = (score, heard, audio)
-        if score > 0.995:
+        # I nomi di paesi inventati non tornano mai perfetti: dopo tre prove basta una versione molto chiara.
+        if score > 0.995 or (seed >= 3 and best[0] > 0.965):
             break
     save(key, best[2])
     return key, best[0], best[1]
