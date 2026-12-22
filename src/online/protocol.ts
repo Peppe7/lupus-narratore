@@ -104,6 +104,10 @@ export type Task =
       draft: WolfDraft;
       /** Proposta di ogni lupo. */
       picks: Record<string, WolfPick>;
+      /** Falsa traccia proposta da ogni lupo (assente = nessuna). */
+      trails: Record<string, string | null>;
+      /** Vittima e falsa traccia uguali per tutti: si può confermare. */
+      agreed: boolean;
       chat: WolfMsg[];
       ready: Record<string, boolean>;
       pack: { id: string; name: string }[];

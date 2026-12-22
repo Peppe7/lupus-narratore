@@ -3,7 +3,7 @@ import { awakeWolves, chronicle, isWolf, type GameState } from '../../logic';
 import { sayLines } from '../narration';
 import type { ClientMsg, Task } from '../protocol';
 import { isOwnerKey } from '../owner';
-import { handle, newRoom, setOwner, tick, setOnline, viewFor } from '../room';
+import { handle, newRoom, sync, setOwner, tick, setOnline, viewFor } from '../room';
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -44,7 +44,7 @@ class Table {
   }
   /** Aspetta che il narratore automatico lasci questo passo della notte. */
   untilLeft(step: string) {
-    for (let i = 0; i < 40 && this.g.phase === 'notte' && this.g.nightStep === step; i++) this.wait(500);
+    for (let i = 0; i < 100 && this.g.phase === 'notte' && this.g.nightStep === step; i++) this.wait(500);
   }
   withRole(role: string) {
     return this.g.players.filter((p) => p.role === role);
@@ -77,6 +77,7 @@ function playNight(t: Table, victim: string, auto: boolean) {
   if (ten.alive) {
     const target = t.g.players.find((p) => p.alive && p.id !== t.g.lastProtected && p.id !== victim)!.id;
     t.ok(t.member(ten.id), { t: 'protect', target });
+    if (auto) t.untilLeft('tenente');
   } else if (auto) t.untilLeft('tenente');
   else t.ok(narr, { t: 'next' });
   expect(t.g.nightStep).toBe('lupetto');
@@ -218,6 +219,27 @@ describe('stanza online', () => {
     expect(viewFor(h.room, h.ids[0], h.now).game!.openAt).toBeNull();
   });
 
+  it('il turno di un ruolo dura uguale se è vivo, veloce o fuori; il timer parte a voce finita', () => {
+    const t = setup('auto');
+    t.untilLeft('intro');
+    for (const pid of t.g.draft.suspectOrder) t.ok(t.member(pid), { t: 'suspect', target: null });
+    for (const w of awakeWolves(t.g)) t.ok(t.member(w.id), { t: 'wolfPick', pick: { kind: 'uccidi', target: t.withRole('cittadino')[0].id } });
+    for (const w of awakeWolves(t.g)) t.ok(t.member(w.id), { t: 'wolfReady', ready: true });
+    const ten = t.member(t.withRole('tenente')[0].id);
+    const { openAt, floor } = t.room.pending;
+    expect(floor).toBeGreaterThanOrEqual(10000);
+    t.ok(ten, { t: 'protect', target: t.withRole('veggente')[0].id });
+    // Ha già scelto: niente più da fare, ma si passa oltre solo a turno finito.
+    expect(viewFor(t.room, ten, t.now).task).toBeNull();
+    expect(t.g.nightStep).toBe('tenente');
+    expect(t.room.scheduled!.at).toBe(openAt! + floor!);
+    t.untilLeft('tenente');
+    expect(t.g.draft.protect).toBe(t.withRole('veggente')[0].id);
+    t.room.game = { ...t.g, phase: 'giorno', day: { step: 'discussione', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } };
+    t.room = sync(t.room, t.now, t.rand);
+    expect(t.room.timer!.endsAt).toBe(t.room.pending.openAt! + t.room.timer!.total);
+  });
+
   it('la falsa traccia sul veggente non viene rifiutata (lo rivelerebbe) ma va sprecata', () => {
     const t = setup('auto');
     t.untilLeft('intro');
@@ -227,6 +249,9 @@ describe('stanza online', () => {
     const victim = t.withRole('cittadino')[0].id;
     for (const w of pack) t.ok(w, { t: 'wolfPick', pick: { kind: 'uccidi', target: victim } });
     t.ok(pack[0], { t: 'wolfTrail', target: seer });
+    // Anche sulla falsa traccia serve l'accordo.
+    expect(t.send(pack[0], { t: 'wolfReady', ready: true })).toMatch(/falsa traccia/);
+    t.ok(pack[1], { t: 'wolfTrail', target: seer });
     for (const w of pack) t.ok(w, { t: 'wolfReady', ready: true });
     expect(t.g.nightStep).toBe('tenente');
     expect(t.g.draft.falseTrail).toBeNull();

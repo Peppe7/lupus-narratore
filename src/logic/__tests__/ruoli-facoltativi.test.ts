@@ -55,15 +55,15 @@ function night(state: GameState, plan: Plan): GameState {
 }
 
 describe('ruoli facoltativi: composizione', () => {
-  it('ogni ruolo in più prende il posto di un cittadino e restano almeno 4 cittadini', () => {
+  it('ogni ruolo in più prende il posto di un cittadino', () => {
     expect(compositionFor(11, 2, EXTRAS)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 1, puttana: 0, criceto: 1, indemoniato: 0, mitomane: 0, cittadino: 4 });
     expect(compositionFor(10, null, ['gufo']).cittadino).toBe(4);
-    expect(maxWolves(10, EXTRAS)).toBe(1);
-    expect(maxWolves(11, EXTRAS)).toBe(2);
+    expect(maxWolves(10, EXTRAS)).toBe(3);
+    expect(maxWolves(11, EXTRAS)).toBe(4);
     expect(maxWolves(10)).toBe(3);
     const players = ROSTER.map(([name, role]) => ({ name, role }));
     expect(validateSetup(players, { extras: EXTRAS })).toEqual([]);
-    expect(validateSetup(players, { extras: EXTRAS, wolves: 3 }).join(' ')).toMatch(/da 1 a 2/);
+    expect(validateSetup(players, { extras: EXTRAS, wolves: 5 }).join(' ')).toMatch(/da 1 a [34]/);
     expect(validateSetup(players, {}).join(' ')).toMatch(/gufi/);
   });
 

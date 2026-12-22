@@ -922,8 +922,126 @@
   font-weight: 600;
   cursor: pointer;
 }
+.mycard-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.mycard-tabs .mycard-toggle {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.mycard-tabs .mycard-toggle.on {
+  background: color-mix(in srgb, #e8c36a 28%, transparent);
+  border-color: #e8c36a;
+}
+.mycard-body,
 .mycard-notes {
-  grid-column: 1 / -1;
+  margin-top: 10px;
+}
+
+/* Chi è chi, a carte scoperte */
+.who {
+  --side: #8fb6ff;
+  margin-top: 14px;
+}
+.who-lupi {
+  --side: #ff7d6b;
+}
+.who-criceto {
+  --side: #e8c36a;
+}
+.who h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--side);
+  font-size: 1rem;
+}
+.who h4 span {
+  font-size: 0.8rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.who ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  gap: 10px;
+}
+.who li {
+  display: grid;
+}
+.who-card {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--side) 55%, transparent);
+  background: color-mix(in srgb, var(--side) 12%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.who-card strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.who-art {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 5px;
+  line-height: 0;
+}
+.who-art > * {
+  max-width: 100%;
+  border-radius: 10px;
+}
+.who-role {
+  font-size: 0.82rem;
+}
+.who-fate {
+  margin-top: 3px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.who-card.out {
+  border-style: dashed;
+  background: none;
+}
+.who-card.out .who-art {
+  filter: grayscale(1) brightness(0.6);
+}
+.who-card.out strong {
+  text-decoration: line-through;
+}
+.who-card.sel {
+  border-color: var(--side);
+  box-shadow: 0 0 0 2px var(--side);
+}
+.who-card.awake {
+  border-color: #e8c36a;
+  box-shadow: 0 0 18px rgba(232, 195, 106, 0.55);
+}
+.who-power {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--side);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--side) 10%, transparent);
+  font-size: 0.92rem;
 }
 .my-notes.compact {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

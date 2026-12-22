@@ -92,9 +92,9 @@ describe('carte coperte: i ruoli si scoprono nella prima notte', () => {
 describe('numero di lupi a scelta', () => {
   const names = ROSTER.map(([name]) => ({ name, role: null }));
 
-  it('limiti: almeno 1 lupo e almeno 4 cittadini', () => {
+  it('limiti: almeno 1 lupo, e i lupi non vincono subito', () => {
     expect(maxWolves(10)).toBe(3);
-    expect(maxWolves(15)).toBe(7);
+    expect(maxWolves(15)).toBe(6);
     expect(compositionFor(10, 3)).toEqual({ lupo: 3, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, puttana: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 4 });
     expect(validateSetup(names, { rolesLater: true, wolves: 3 })).toEqual([]);
     expect(validateSetup(names, { rolesLater: true, wolves: 4 }).join(' ')).toMatch(/da 1 a 3/);

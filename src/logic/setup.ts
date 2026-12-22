@@ -24,27 +24,23 @@ function suggestedWolves(n: number): number {
   return n >= 14 ? 3 : 2;
 }
 
-/** In ogni partita restano almeno 4 semplici cittadini. */
-export const MIN_CITIZENS = 4;
-
 /**
  * Lupi massimi: devono essere meno di tutti gli altri (o vincerebbero subito)
- * e devono restare i cittadini minimi.
+ * anche se il lupetto (e il mitomane) passa con loro già nella prima notte.
  */
 export function maxWolves(n: number, extras: readonly ExtraRole[] = []): number {
-  // Lupetto e mitomane possono passare con i lupi già nella prima notte: non devono vincere subito.
-  const cap = extras.includes('mitomane') ? Math.floor((n - 5) / 2) : Math.floor((n - 1) / 2);
-  return Math.max(1, Math.min(cap, n - 3 - extras.length - MIN_CITIZENS));
+  const cap = extras.includes('mitomane') ? Math.floor((n - 5) / 2) : Math.floor((n - 3) / 2);
+  return Math.max(1, Math.min(cap, n - 3 - extras.length));
 }
 
-/** Quanti ruoli facoltativi ci stanno: servono i lupi, i tre ruoli fissi e i cittadini minimi. */
+/** Quanti ruoli facoltativi ci stanno: servono i lupi e i tre ruoli fissi, anche senza semplici cittadini. */
 export function maxExtras(n: number, wolves = 1): number {
-  return Math.max(0, Math.min(EXTRA_ROLES.length, n - wolves - 3 - MIN_CITIZENS));
+  return Math.max(0, Math.min(EXTRA_ROLES.length, n - wolves - 3));
 }
 
 export function extrasError(n: number, extras: readonly ExtraRole[]): string | null {
   const max = maxExtras(n);
-  return n >= MIN_PLAYERS && extras.length > max ? `Con ${n} giocatori i ruoli facoltativi possono essere al massimo ${max}: devono restare almeno ${MIN_CITIZENS} cittadini.` : null;
+  return n >= MIN_PLAYERS && extras.length > max ? `Con ${n} giocatori i ruoli facoltativi possono essere al massimo ${max}.` : null;
 }
 
 /**
@@ -86,7 +82,7 @@ export function validateSetup(
   if (tooMany) errors.push(tooMany);
   const max = maxWolves(n, extras);
   if (wolves !== null && n >= MIN_PLAYERS && n <= MAX_PLAYERS && (!Number.isInteger(wolves) || wolves < 1 || wolves > max))
-    errors.push(`Con ${n} giocatori${extras.length ? ' e questi ruoli' : ''} i lupi possono essere da 1 a ${max}: devono restare almeno ${MIN_CITIZENS} cittadini.`);
+    errors.push(`Con ${n} giocatori${extras.length ? ' e questi ruoli' : ''} i lupi possono essere da 1 a ${max}.`);
   if (opts.rolesLater) return errors;
   const missing = players.filter((p) => !p.role).map((p) => p.name.trim());
   if (missing.length) errors.push(`Ruolo da assegnare: ${missing.join(', ')}.`);

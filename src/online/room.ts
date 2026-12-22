@@ -82,8 +82,13 @@ export interface Pending {
   suspects: Record<string, string | null>;
   /** Quando il narratore automatico ha finito di parlare. */
   openAt?: number;
+  /** Quanto dura almeno il turno di un ruolo dopo la chiamata: uguale che sia vivo, veloce o già fuori. */
+  floor?: number;
+  /** Scelta già fatta, che vale quando il turno è durato abbastanza. */
+  held?: { memberId: string; msg: ClientMsg } | null;
   wolf: WolfDraft;
   wolfPicks?: Record<string, WolfPick>;
+  wolfTrails?: Record<string, string | null>;
   wolfChat?: WolfMsg[];
   wolfReady: Record<string, boolean>;
   wolfError: string | null;
@@ -185,7 +190,7 @@ export function startBlock(room: Room): string | null {
   const extras = extrasError(n, room.config.extras);
   if (extras) return extras;
   const max = maxWolves(n, room.config.extras);
-  if (room.config.wolves !== null && room.config.wolves > max) return `Con ${n} giocatori i lupi possono essere al massimo ${max}: devono restare almeno 4 cittadini.`;
+  if (room.config.wolves !== null && room.config.wolves > max) return `Con ${n} giocatori i lupi possono essere al massimo ${max}.`;
   return null;
 }
 
@@ -423,6 +428,14 @@ function agreed(pend: Pending, pack: { id: string }[]): WolfPick | null {
   return first && pack.every((w) => samePick(pend.wolfPicks?.[w.id], first)) ? first : null;
 }
 
+const trailOf = (pend: Pending, id: string) => pend.wolfTrails?.[id] ?? null;
+/** Anche la falsa traccia (o il farne a meno) dev'essere la stessa per tutti. */
+const sameTrail = (pend: Pending, pack: { id: string }[]) => pack.every((w) => trailOf(pend, w.id) === trailOf(pend, pack[0].id));
+
+/** Quando il turno del ruolo chiamato può finire. */
+const floorAt = (pend: Pending) => (pend.openAt ?? 0) + (pend.floor ?? 0);
+const HELD: ClientMsg['t'][] = ['protect', 'owl', 'revive'];
+
 function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: number, rand: Rand): Outcome {
   const fail = (error: string): Outcome => ({ room: room0, error });
   const g = room.game;
@@ -448,6 +461,15 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   room.pending = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
   const pend = room.pending;
   const step = g.phase === 'notte' ? g.nightStep : null;
+
+  // Chi sceglie in un attimo rivelerebbe che il suo ruolo è vivo: la scelta si controlla subito e vale poco dopo.
+  if (room.config.mode === 'auto' && HELD.includes(msg.t) && now < floorAt(pend)) {
+    if (pend.held) return fail('Hai già scelto.');
+    const trial = play(clone(room), room0, memberId, msg, floorAt(pend), rand);
+    if (trial.error) return trial;
+    pend.held = { memberId, msg };
+    return { room: sync(room, now, rand) };
+  }
 
   switch (msg.t) {
     case 'suspect': {
@@ -477,7 +499,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     }
     case 'wolfTrail': {
       if (step !== 'lupi' || !isWolf(g, p)) return fail('Non è il turno dei lupi.');
-      pend.wolf.trail = msg.target;
+      pend.wolfTrails = { ...pend.wolfTrails, [p.id]: msg.target };
+      pend.wolf.trail = sameTrail(pend, awakeWolves(g)) ? msg.target : null;
       pend.wolfReady = {};
       pend.wolfError = null;
       break;
@@ -485,6 +508,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     case 'wolfReady': {
       if (step !== 'lupi' || !isWolf(g, p)) return fail('Non è il turno dei lupi.');
       if (msg.ready && !pend.wolf.pick) return fail('Prima scegliete tutti la stessa vittima.');
+      if (msg.ready && !sameTrail(pend, awakeWolves(g))) return fail('Mettetevi d’accordo anche sulla falsa traccia.');
       pend.wolfReady[p.id] = msg.ready;
       break;
     }
@@ -632,9 +656,13 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     const key = stepKey(g);
     if (room.pending.key !== key) {
       room.pending = emptyPending(key);
-      if (room.config.mode === 'auto') room.pending.openAt = now + speechMs(sayLines(g));
+      if (room.config.mode === 'auto') {
+        room.pending.openAt = now + speechMs(sayLines(g));
+        room.pending.floor = between(rand, 10000, 14000);
+      }
       if (g.phase === 'giorno' && g.day?.step === 'discussione') {
-        room.timer = timerAction(null, room.config.mode === 'auto' ? 'start' : 'reset', room.config.minutes, now);
+        // Il tempo comincia quando il narratore ha finito di parlare.
+        room.timer = timerAction(null, room.config.mode === 'auto' ? 'start' : 'reset', room.config.minutes, room.pending.openAt ?? now);
       } else if (!(g.phase === 'giorno' && g.day?.step === 'voto')) room.timer = null;
     }
     const pend = room.pending;
@@ -706,7 +734,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
       continue;
     }
 
-    schedule(room, g, now, rand);
+    schedule(room, g, now);
     scheduleBots(room, g, now, rand);
     return room;
   }
@@ -747,13 +775,14 @@ export const speechMs = (lines: string[]) => 600 + lines.reduce((t, l) => t + 13
 const between = (rand: Rand, a: number, b: number) => Math.round(a + rand() * (b - a));
 
 /** Quanto aspettare, da quando il narratore tace, prima di andare avanti da soli (null = si aspetta qualcuno). */
-function autoDelay(room: Room, g: GameState, rand: Rand): { ms: number; variant: string } | null {
+function autoDelay(room: Room, g: GameState): { ms: number; variant: string; floor?: boolean } | null {
   const pend = room.pending;
-  const cover = () => ({ ms: between(rand, 6000, 11000), variant: 'copertura' });
+  const cover = () => ({ ms: 0, floor: true, variant: 'copertura' });
+  if (pend.held) return { ms: 0, floor: true, variant: 'tenuta' };
   /** C'è una risposta da leggere: si va avanti quando l'ha vista. */
   const reading = (role: Role) => {
     const who = g.players.find((p) => p.role === role)!;
-    return pend.acks[who.id] ? { ms: 1500, variant: 'ok' } : { ms: 20000, variant: 'attesa' };
+    return pend.acks[who.id] ? { ms: 1500, floor: true, variant: 'ok' } : { ms: 20000, variant: 'attesa' };
   };
   if (g.phase === 'notte') {
     switch (g.nightStep) {
@@ -801,12 +830,12 @@ function autoDelay(room: Room, g: GameState, rand: Rand): { ms: number; variant:
   return null;
 }
 
-function schedule(room: Room, g: GameState, now: number, rand: Rand) {
+function schedule(room: Room, g: GameState, now: number) {
   if (room.config.mode !== 'auto') {
     room.scheduled = null;
     return;
   }
-  const d = autoDelay(room, g, rand);
+  const d = autoDelay(room, g);
   if (!d) {
     room.scheduled = null;
     return;
@@ -814,7 +843,7 @@ function schedule(room: Room, g: GameState, now: number, rand: Rand) {
   const key = `${stepKey(g)}#${d.variant}`;
   if (room.scheduled?.key === key) return;
   // Il timer della discussione usa l'ora esatta di fine, non un ritardo da adesso.
-  const at = g.phase === 'giorno' && g.day?.step === 'discussione' && room.timer?.endsAt ? room.timer.endsAt : Math.max(now, room.pending.openAt ?? 0) + d.ms;
+  const at = g.phase === 'giorno' && g.day?.step === 'discussione' && room.timer?.endsAt ? room.timer.endsAt : Math.max(Math.max(now, room.pending.openAt ?? 0) + d.ms, d.floor ? floorAt(room.pending) : 0);
   room.scheduled = { at, key };
 }
 
@@ -838,9 +867,10 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       return task.done ? null : { t: 'suspect', target: any(task.choices) };
     case 'wolves': {
       if (task.ready[p.id]) return null;
-      if (task.draft.pick) return { t: 'wolfReady', ready: true };
       // Nel branco decidono le persone vere: i bot si accodano quando sono d'accordo.
       const people = humans(task.pack);
+      if (people.length && sameTrail(pend, people) && trailOf(pend, p.id) !== trailOf(pend, people[0].id)) return { t: 'wolfTrail', target: trailOf(pend, people[0].id) };
+      if (task.agreed) return { t: 'wolfReady', ready: true };
       const lead = people.length ? agreed(pend, people) : Object.values(task.picks)[0];
       if (lead) return samePick(task.picks[p.id], lead) ? null : { t: 'wolfPick', pick: lead };
       const target = people.length ? null : any(task.victims);
@@ -917,6 +947,12 @@ export function tick(room0: Room, now: number, rand: Rand): Room {
   if (!s || !g || s.at > now || !s.key.startsWith(`${stepKey(g)}#`)) return room0;
   const room = clone(room0);
   room.scheduled = null;
+  const { held } = room.pending;
+  if (held) {
+    room.pending.held = null;
+    const out = play(room, room, held.memberId, held.msg, now, rand);
+    return out.error ? sync(out.room, now, rand) : out.room;
+  }
   if (g.phase === 'giorno' && g.day?.step === 'discussione') room.timer = null;
   apply(room, { type: 'NEXT' });
   return sync(room, now, rand);
@@ -942,6 +978,7 @@ function choicesOf(_g: GameState, players: Player[], reason: (id: string) => str
 function taskFor(room: Room, g: GameState, p: Player): Task | null {
   if (!p.alive) return null;
   const pend = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
+  if (pend.held && room.seat[pend.held.memberId] === p.id) return null;
   const alive = alivePlayers(g);
   const others = alive.filter((x) => x.id !== p.id);
   const seeTask = (role: 'veggente' | 'mitomane'): Task => {
@@ -967,6 +1004,8 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
           k: 'wolves',
           draft: pend.wolf,
           picks: pend.wolfPicks ?? {},
+          trails: pend.wolfTrails ?? {},
+          agreed: !!pend.wolf.pick && sameTrail(pend, pack),
           chat: pend.wolfChat ?? [],
           ready: pend.wolfReady,
           pack: pack.map((w) => ({ id: w.id, name: w.name })),

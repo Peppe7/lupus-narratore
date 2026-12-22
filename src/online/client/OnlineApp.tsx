@@ -9,7 +9,6 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
-  MIN_CITIZENS,
   maxExtras,
   maxWolves,
   suggestedComposition,
@@ -663,7 +662,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
         <p className="muted small">Suggeriti {suggested}. Veggente, lupetto e tenente sono sempre uno; gli altri cittadini.</p>
         <h2>Ruoli in più</h2>
         <p className="muted small">
-          Restano sempre almeno {MIN_CITIZENS} cittadini: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}.
+          Ognuno prende il posto di un cittadino: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}.
         </p>
 
         <div className="extra-grid">
@@ -815,7 +814,9 @@ function GameScreen({ view, send, offset, talking }: { view: RoomView; send: Sen
 
 /** La propria carta: coperta finché non la tieni premuta o la tocchi. */
 function MyCard({ view }: { view: RoomView }) {
-  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'carta' | 'appunti' | null>(null);
+  const open = tab === 'carta';
+  const { notes } = view.me;
   const role = view.me.role;
   if (!role) return null;
   const became = view.me.became;
@@ -823,10 +824,20 @@ function MyCard({ view }: { view: RoomView }) {
   const pack = view.game!.players.filter((p) => p.wolf && p.id !== myPid(view));
   return (
     <section className={`mycard card-panel${open ? ' open' : ''}`}>
-      <button className="mycard-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {open ? 'Copri la carta' : 'Guarda la tua carta'}
-      </button>
-      {!open && <button className="mycard-back" tabIndex={-1} aria-hidden="true" onClick={() => setOpen(true)} />}
+      <div className="mycard-tabs">
+        <button className={`mycard-toggle${open ? ' on' : ''}`} onClick={() => setTab(open ? null : 'carta')} aria-expanded={open}>
+          {open ? 'Copri la carta' : 'La tua carta'}
+        </button>
+        <button className={`mycard-toggle${tab === 'appunti' ? ' on' : ''}`} onClick={() => setTab(tab === 'appunti' ? null : 'appunti')} aria-expanded={tab === 'appunti'}>
+          {tab === 'appunti' ? 'Chiudi gli appunti' : 'I tuoi appunti'}
+        </button>
+      </div>
+      {tab === null && <button className="mycard-back" tabIndex={-1} aria-hidden="true" onClick={() => setTab('carta')} />}
+      {tab === 'appunti' && (
+        <div className="mycard-notes">
+          {notes.length > 0 ? <Notes notes={notes} isOut={isOut(view)} /> : <p className="muted small">Ancora niente: qui trovi le tue mosse, notte per notte.</p>}
+        </div>
+      )}
       {open && (
         <div className="mycard-body">
           <RoleCard role={shown} width={130} />
@@ -837,12 +848,6 @@ function MyCard({ view }: { view: RoomView }) {
             <p className="small">{ROLES[shown].power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
           </div>
-          {view.me.notes.length > 0 && (
-            <div className="mycard-notes">
-              <p className="notes-title">I tuoi appunti</p>
-              <Notes notes={view.me.notes} isOut={isOut(view)} />
-            </div>
-          )}
         </div>
       )}
     </section>
@@ -1129,10 +1134,20 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
     if (alone || !k || k.kind !== 'uccidi') continue;
     tags[k.target] = [tags[k.target], w.id === myId ? 'tu' : w.name].filter(Boolean).join(', ');
   }
+  const myTrail = task.trails[myId] ?? null;
+  const trailTags: Record<string, string> = {};
+  for (const w of task.pack) {
+    const t = task.trails[w.id];
+    if (!alone && t) trailTags[t] = [trailTags[t], w.id === myId ? 'tu' : w.name].filter(Boolean).join(', ');
+  }
+  const anyTrail = Object.values(task.trails).some(Boolean);
   const says = (id: string) => {
     const k = task.picks[id];
-    return !k ? 'sta scegliendo…' : k.kind === 'braccia' ? 'braccia incrociate' : nameIn(view, k.target);
+    const t = task.trails[id];
+    const kill = !k ? 'sta scegliendo…' : k.kind === 'braccia' ? 'braccia incrociate' : nameIn(view, k.target);
+    return anyTrail ? `${kill} · traccia: ${t ? nameIn(view, t) : 'nessuna'}` : kill;
   };
+  const plan = d.pick ? `${d.pick.kind === 'braccia' ? 'braccia incrociate' : nameIn(view, d.pick.target)}${d.trail ? `, traccia su ${nameIn(view, d.trail)}` : ''}` : '';
   const missing = task.pack.filter((w) => w.id !== myId && !task.ready[w.id]).map((w) => w.name);
   return (
     <Wake role="lupo" title={wakeTitle('lupo')}>
@@ -1169,28 +1184,30 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
           <h3>Falsa traccia? (una volta a partita)</h3>
           <p className="muted small">
             Se stanotte il veggente guarda quella persona, gli sembrerà {FOE}. Sul veggente stesso non ha effetto.
+            {!alone && ' Anche qui dovete proporre la stessa persona; tocca di nuovo un nome per toglierlo.'}
           </p>
           <Grid
             view={view}
             choices={task.trail.choices}
-            selected={[d.trail]}
-            onPick={(id) => send({ t: 'wolfTrail', target: d.trail === id ? null : id })}
+            selected={[myTrail]}
+            tags={trailTags}
+            onPick={(id) => send({ t: 'wolfTrail', target: myTrail === id ? null : id })}
           />
         </>
       )}
       <PastChoices view={view} />
       {task.error && <p className="blocked-inline">{task.error}</p>}
       <div className="actionbar">
-        <button className={`btn ${ready ? 'ghost' : 'primary'} wide`} disabled={!d.pick} onClick={() => send({ t: 'wolfReady', ready: !ready })}>
+        <button className={`btn ${ready ? 'ghost' : 'primary'} wide`} disabled={!task.agreed} onClick={() => send({ t: 'wolfReady', ready: !ready })}>
           {ready
             ? `Manca la conferma di ${missing.join(', ')} (tocca per ripensarci)`
-            : d.pick
-              ? d.pick.kind === 'braccia'
-                ? 'Confermo: braccia incrociate'
-                : `Confermo: ${nameIn(view, d.pick.target)}`
+            : task.agreed
+              ? `Confermo: ${plan}`
               : !mine
                 ? 'Scegli una vittima'
-                : 'Non siete ancora d’accordo'}
+                : d.pick
+                  ? 'Non siete d’accordo sulla falsa traccia'
+                  : 'Non siete ancora d’accordo'}
         </button>
       </div>
     </Wake>
@@ -1483,7 +1500,7 @@ function TimerView({ timer, offset }: { timer: NonNullable<RoomView['game']>['ti
     return () => window.clearInterval(id);
   }, []);
   if (!timer) return null;
-  const left = timer.endsAt ? Math.max(0, timer.endsAt - (Date.now() + offset)) : timer.left;
+  const left = timer.endsAt ? Math.max(0, Math.min(timer.total, timer.endsAt - (Date.now() + offset))) : timer.left;
   if (timer.endsAt && left === 0 && !rang.current) {
     rang.current = true;
     void playSound('campana');
@@ -1506,22 +1523,78 @@ function TimerView({ timer, offset }: { timer: NonNullable<RoomView['game']>['ti
 
 /* ---------- Narratore e fantasmi ---------- */
 
+const AWAKE_ROLE: Partial<Record<NightStep, Role>> = { lupi: 'lupo' };
+
+/** Chi è chi: il tavolo a carte scoperte, diviso per squadre. Tocca una carta per rileggere il ruolo. */
 function SeeAll({ view }: { view: RoomView }) {
   const g = view.game!;
+  const [sel, setSel] = useState<string | null>(null);
+  const deaths = new Map(view.full?.players.map((p) => [p.id, p.death]));
+  const awake = g.phase === 'notte' ? (AWAKE_ROLE[g.nightStep] ?? g.nightStep) : null;
+  const known = g.players.filter((p) => p.role);
+  const side = (p: PlayerPublic) => (p.wolf ? 'lupi' : ROLES[p.role!].team);
+  const groups = [
+    { k: 'lupi', title: 'Dalla parte dei lupi' },
+    { k: 'villaggio', title: 'Il villaggio' },
+    { k: 'criceto', title: 'Per conto suo' },
+  ].map((x) => ({ ...x, list: known.filter((p) => side(p) === x.k).sort((a, b) => +b.alive - +a.alive) }));
+  const picked = known.find((p) => p.id === sel);
+  const fate = (p: PlayerPublic) => {
+    if (p.alive) return awake && (p.role === awake || (awake === 'lupo' && p.wolf)) ? 'sveglia adesso' : 'in gioco';
+    const d = deaths.get(p.id);
+    return d ? `† ${d.phase === 'notte' ? 'notte' : 'giorno'} ${d.n}` : '† fuori';
+  };
   return (
     <section className="seeall card-panel">
       <h3>Chi è chi</h3>
-      <ul className="rolelist">
-        {g.players.map((p) => (
-          <li key={p.id} className={p.alive ? '' : 'dead'}>
-            <span className="rl-name">{p.name}</span>
-            <span className="rl-role">
-              {p.role ? `${CAST[p.role].name}${p.became ? ` (${p.became})` : ''}` : '?'}
-            </span>
-            <span className="rl-state">{p.alive ? 'vivo' : 'morto'}</span>
-          </li>
-        ))}
-      </ul>
+      {groups.map(
+        (x) =>
+          x.list.length > 0 && (
+            <div key={x.k} className={`who who-${x.k}`}>
+              <h4>
+                {x.title}
+                <span>
+                  {x.list.filter((p) => p.alive).length} in gioco su {x.list.length}
+                </span>
+              </h4>
+              <ul>
+                {x.list.map((p) => {
+                  const f = fate(p);
+                  return (
+                    <li key={p.id}>
+                      <button
+                        className={`who-card${p.alive ? '' : ' out'}${f === 'sveglia adesso' ? ' awake' : ''}${sel === p.id ? ' sel' : ''}`}
+                        aria-expanded={sel === p.id}
+                        onClick={() => setSel(sel === p.id ? null : p.id)}
+                      >
+                        <span className="who-art">
+                          <RoleScene role={p.became ?? p.role!} width={92} />
+                        </span>
+                        <strong>
+                          {p.name}
+                          {p.id === myPid(view) && ' (tu)'}
+                        </strong>
+                        <span className="who-role">
+                          {CAST[p.role!].name}
+                          {p.became && ` → ${p.became}`}
+                        </span>
+                        <span className="who-fate">{f}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {picked && side(picked) === x.k && (
+                <p className="who-power" role="status">
+                  <strong>
+                    {picked.name}, {CAST[picked.role!].name}.
+                  </strong>{' '}
+                  {ROLES[picked.became ?? picked.role!].power}
+                </p>
+              )}
+            </div>
+          ),
+      )}
       <details open={g.phase === 'fine'}>
         <summary>Cronaca segreta</summary>
         <Chronicle log={view.log} />

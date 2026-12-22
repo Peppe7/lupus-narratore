@@ -11,7 +11,6 @@ import {
   compositionFor,
   countRoles,
   extrasError,
-  MIN_CITIZENS,
   maxExtras,
   maxWolves,
   suggestedComposition,
@@ -232,7 +231,7 @@ export function Setup({
             })}
           </div>
           {tooMany && <p className="blocked-inline">{tooMany}</p>}
-          <p className="muted small">Ogni ruolo in più prende il posto di un cittadino, ma ne restano sempre almeno {MIN_CITIZENS}: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}. Le regole sono nella scheda Ruoli.</p>
+          <p className="muted small">Ogni ruolo in più prende il posto di un cittadino: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}. Le regole sono nella scheda Ruoli.</p>
         </section>
         <p className="muted">Carte da distribuire ({n} giocatori):</p>
         <ul className={`deal-list${u.id === 'classico' ? '' : ' long'}`} style={{ '--cols': shown.length } as CSSProperties}>

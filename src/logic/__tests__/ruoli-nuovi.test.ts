@@ -19,7 +19,6 @@ import {
   tallySuspicions,
   toRecord,
   validateAction,
-  validateSetup,
   type ExtraRole,
   type GameState,
   type Role,
@@ -66,18 +65,19 @@ function day(state: GameState, out: string | null): GameState {
 describe('composizione con i nuovi ruoli', () => {
   it('ogni ruolo prende il posto di un cittadino, entro i limiti', () => {
     expect(compositionFor(13, 2, EXTRAS)).toMatchObject({ lupo: 2, medium: 1, puttana: 1, indemoniato: 1, mitomane: 1, cittadino: 4 });
-    expect(maxExtras(10)).toBe(2);
-    expect([10, 11, 12, 13].map((n) => maxExtras(n, 2))).toEqual([1, 2, 3, 4]);
+    expect(maxExtras(10)).toBe(6);
+    expect([10, 11, 12, 13].map((n) => maxExtras(n, 2))).toEqual([5, 6, 6, 6]);
     expect(maxExtras(15)).toBe(6);
     const five: ExtraRole[] = [...EXTRAS, 'gufo'];
-    expect(validateSetup(Array.from({ length: 10 }, (_, i) => ({ name: `G${i}`, role: null })), { rolesLater: true, extras: five }).join()).toMatch(/al massimo 2/);
-    expect(maxWolves(15, five)).toBe(3);
-    expect(maxWolves(12, ['criceto', 'indemoniato'])).toBe(3);
-    // In nessuna combinazione valida restano meno di 4 cittadini.
+    expect(maxWolves(15, five)).toBe(5);
+    expect(maxWolves(10, EXTRA_ROLES)).toBe(1);
+    expect(maxWolves(12, ['criceto', 'indemoniato'])).toBe(4);
+    // In nessuna combinazione valida ci sono più ruoli che persone.
     for (let n = 10; n <= 15; n++)
       for (let e = 0; e <= maxExtras(n); e++)
         for (let w = 1; w <= maxWolves(n, EXTRA_ROLES.slice(0, e)); w++)
-          expect(compositionFor(n, w, EXTRA_ROLES.slice(0, e)).cittadino).toBeGreaterThanOrEqual(4);
+          expect(compositionFor(n, w, EXTRA_ROLES.slice(0, e)).cittadino).toBeGreaterThanOrEqual(0);
+    for (let n = 10; n <= 15; n++) expect(maxWolves(n) + 1).toBeLessThan(n - maxWolves(n) - 1);
     for (let n = 10; n <= 15; n++) {
       // Lupetto e mitomane trasformati la prima notte non bastano a far vincere subito i lupi.
       const w = maxWolves(n, ['mitomane']);

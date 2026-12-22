@@ -183,8 +183,7 @@ export function RulesScreen() {
       <h2>Taratura</h2>
       <p>
         Se dopo almeno dieci partite una squadra vince più del 70% delle volte, si può cambiare il numero di
-        lupi: uno in meno se dominano loro, uno in più se domina il villaggio. In ogni partita restano comunque almeno
-        quattro cittadini.
+        lupi: uno in meno se dominano loro, uno in più se domina il villaggio.
       </p>
     </div>
   );
