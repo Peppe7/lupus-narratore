@@ -73,7 +73,7 @@ export function DiscussionTimer({ timerKey }: { timerKey: string }) {
       ) : (
         <div className="row dtimer-row">
           {done ? (
-            <button className="btn small" onClick={() => ringBell(1)}>
+            <button className="btn small" onClick={() => ringBell(1, 1, true)}>
               Suona
             </button>
           ) : running ? (

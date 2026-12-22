@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CoinDecision, GameHistory, GameState, Player } from '../../logic';
 import {
+  CAST,
+  WIN,
   alivePlayers,
   canUndo,
   dayCandidates,
   dayOutcomeLine,
   morningLinesFlavored,
   toRecord,
-  universeOf,
   victoryLine,
   nameOf,
   needsCoinDecision,
@@ -48,6 +49,7 @@ export function Game({ history, dispatch, sounds, onHome, onNewGame }: Props) {
 
   return (
     <div className="screen game">
+      {g.phase !== 'fine' && <Fallen g={g} />}
       {body}
       <div className="undo-row">
         <button className="btn ghost small" disabled={!undo} onClick={() => dispatch({ type: 'UNDO' })}>
@@ -55,6 +57,17 @@ export function Game({ history, dispatch, sounds, onHome, onNewGame }: Props) {
         </button>
       </div>
     </div>
+  );
+}
+
+/** Chi è già fuori, sempre in vista. */
+function Fallen({ g }: { g: GameState }) {
+  const out = g.players.filter((p) => !p.alive);
+  if (!out.length) return null;
+  return (
+    <p className="fallen-line">
+      <strong>Eliminati ({out.length}):</strong> {out.map((p) => p.name).join(', ')}
+    </p>
   );
 }
 
@@ -216,7 +229,7 @@ function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       <>
         <Phrase
           step={`Giorno ${g.night} · Discussione`}
-          say={`Il villaggio discute: chi sono ${universeOf(g.settings.universe).cast.lupo.the}? Poi si vota.`}
+          say={`Il villaggio discute: chi sono ${CAST.lupo.the}? Poi si vota.`}
         />
         <DiscussionTimer timerKey={`${g.id}-${g.night}`} />
         <Remind items={rem} />
@@ -417,7 +430,7 @@ function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; o
         ) : (
           <Village className="v-art" />
         )}
-        <h1>{universeOf(g.settings.universe).win[g.winner!]}</h1>
+        <h1>{WIN[g.winner!]}</h1>
         <p>{victoryLine(g, flavor)}</p>
         <p className="muted">Notti giocate: {g.night}. La partita è stata salvata nello storico.</p>
         <button className="btn wide story-btn" onClick={() => setStory(true)}>
@@ -439,7 +452,6 @@ function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; o
 }
 
 export function RoleList({ g }: { g: GameState }) {
-  const u = universeOf(g.settings.universe);
   const sorted = [...g.players].sort((a, b) => roleRank(a) - roleRank(b));
   return (
     <ul className="rolelist">
@@ -447,7 +459,7 @@ export function RoleList({ g }: { g: GameState }) {
         <li key={p.id} className={p.alive ? '' : 'dead'}>
           <span className="rl-name">{p.name}</span>
           <span className="rl-role">
-            {p.hidden ? 'da scoprire' : u.cast[p.role].name}
+            {p.hidden ? 'da scoprire' : CAST[p.role].name}
             {p.role === 'lupetto' && g.lupettoTransformedNight !== null ? ` (lupo dalla notte ${g.lupettoTransformedNight})` : ''}
           </span>
           <span className="rl-state">

@@ -118,7 +118,7 @@ export function SettingsScreen({
             </button>
           </div>
         </div>
-        <button className="btn ghost small" onClick={() => ringBell(1)}>
+        <button className="btn ghost small" onClick={() => ringBell(1, 1, true)}>
           Prova la campana
         </button>
       </section>
@@ -168,15 +168,15 @@ export function SettingsScreen({
       </section>
 
       <section className="card-panel">
-        <h2>Versi degli animali</h2>
+        <h2>Versi e campana</h2>
         <label className="switch">
           <input type="checkbox" checked={settings.sounds} onChange={(e) => onChange({ ...settings, sounds: e.target.checked })} />
-          <span>Gufo a inizio notte, ululato quando si svegliano i lupi, gallo al mattino</span>
+          <span>Gufo a inizio notte, ululato quando si svegliano i lupi, gallo al mattino, campana alla fine del timer</span>
         </label>
         <div className="row">
-          <button className="btn ghost small" onClick={() => playSound('gufo')}>Gufo</button>
-          <button className="btn ghost small" onClick={() => playSound('ululato')}>Ululato</button>
-          <button className="btn ghost small" onClick={() => playSound('gallo')}>Gallo</button>
+          <button className="btn ghost small" onClick={() => playSound('gufo', 1, true)}>Gufo</button>
+          <button className="btn ghost small" onClick={() => playSound('ululato', 1, true)}>Ululato</button>
+          <button className="btn ghost small" onClick={() => playSound('gallo', 1, true)}>Gallo</button>
         </div>
         <p className="hint">Registrazioni reali. Se non senti nulla, alza il volume del telefono.</p>
       </section>

@@ -116,7 +116,7 @@ Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità c
 
 ## Universi
 
-Villaggio, Mitologia greca, Fiaba, Pirati e Giganti cambiano nomi, luoghi, frasi, racconto e colori (`src/logic/universes.ts`);
+Villaggio, Mitologia greca, Fiaba, Pirati e Giganti cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
 regole e frasi delle monete restano uguali. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`;
 i prompt per generarle sono in `docs/prompt-carte.md`.
 

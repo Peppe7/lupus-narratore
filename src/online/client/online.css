@@ -346,15 +346,37 @@
   max-height: 40vh;
   overflow: auto;
 }
-.alive-list {
-  margin-top: 16px;
+.fallen {
+  padding: 10px 12px;
+  margin: 0 0 12px;
 }
-.alive-list ul {
-  padding-left: 18px;
+.fallen-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
 }
-.alive-list li.dead {
-  opacity: 0.55;
-  text-decoration: line-through;
+.chip-out {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #b8564a;
+  background: #5a1f1f;
+  color: #ffe3dc;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.fallen details {
+  margin-top: 6px;
+}
+.fallen summary {
+  padding: 4px 0;
+}
+.fallen details p {
+  margin: 4px 0 0;
+}
+.icon-btn.mute.off {
+  color: #ff8c7a;
 }
 .timer-online {
   display: grid;
@@ -684,7 +706,7 @@
   .t-roster li.dead .ro-name {
     text-decoration: line-through;
   }
-  .play .alive-list {
+  .fallen {
     display: none;
   }
 }

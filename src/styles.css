@@ -2636,12 +2636,12 @@ h3 {
 .uni-fan .rolescene:nth-child(3) {
   transform: rotate(7deg) translateY(4px);
 }
-.role-hint {
-  display: block;
-  font-family: var(--font-text);
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--muted);
+.fallen-line {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid #b8564a;
+  border-radius: 6px;
+  background: rgb(90 31 31 / 0.45);
 }
 .role-who {
   font-style: italic;

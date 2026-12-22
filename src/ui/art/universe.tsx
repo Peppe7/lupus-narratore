@@ -1,18 +1,11 @@
 import { createContext, useContext, useEffect, useRef } from 'react';
-import type { Role, UniverseId } from '../../logic';
+import type { UniverseId } from '../../logic';
 import { UNIVERSES, UNIVERSE_IDS, universeOf } from '../../logic';
 import { RoleScene } from './RoleCard';
 
 /** Universo attivo: quello della partita in corso, altrimenti quello scelto per la prossima. */
 export const UniverseContext = createContext<UniverseId>('classico');
 export const useUniverse = () => universeOf(useContext(UniverseContext));
-
-/** Sottotitolo con il personaggio dell'universo, accanto al ruolo di gioco con cui viene chiamato. */
-export function RoleHint({ role }: { role: Role }) {
-  const u = useUniverse();
-  if (u.id === 'classico') return null;
-  return <span className="role-hint">{u.cast[role].name}</span>;
-}
 
 /** Scelta dell'universo, con un'anteprima dei personaggi. */
 export function UniversePicker({

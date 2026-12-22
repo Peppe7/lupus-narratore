@@ -26,19 +26,44 @@ export const AUDIO_CREDITS: { what: string; author: string; source: string }[] =
 ];
 
 let ctx: AudioContext | null = null;
+
+/**
+ * Su iPhone (Safari 16.4+): 'playback' suona anche con l'interruttore laterale su silenzioso,
+ * 'ambient' lo rispetta e convive con le altre app (Discord).
+ */
+let sessionType: 'playback' | 'ambient' = 'playback';
+function applySession() {
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = sessionType;
+  } catch {
+    /* non supportato */
+  }
+}
+export function setAudioSession(type: typeof sessionType) {
+  sessionType = type;
+  if (ctx) applySession();
+}
+
+let soundsOn = true;
+let soundsTurn = 0;
+const playing = new Set<AudioBufferSourceNode>();
+
+/** Versi e campana: spegnendoli tace subito anche quello che sta già suonando. */
+export function enableSounds(on: boolean) {
+  soundsOn = on;
+  if (on) return;
+  soundsTurn++;
+  for (const s of playing) s.stop();
+  playing.clear();
+}
 const buffers = new Map<string, Promise<AudioBuffer>>();
 
 export function audioContext(): AudioContext | null {
   if (ctx) return ctx;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
-  // Su iPhone fa suonare l'app anche con l'interruttore laterale su silenzioso (Safari 16.4+).
-  try {
-    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = 'playback';
-  } catch {
-    /* non supportato */
-  }
+  applySession();
   ctx = new AC();
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
@@ -89,16 +114,24 @@ function loopBounds(b: AudioBuffer): [number, number] {
   return [start / b.sampleRate, (end + 1) / b.sampleRate];
 }
 
-export async function playSound(name: SoundName, volume = 1) {
+/** `preview`: ascolto di prova dalle impostazioni, vale anche con i suoni spenti. */
+export async function playSound(name: SoundName, volume = 1, preview = false) {
+  if (!soundsOn && !preview) return;
   const a = audioContext();
   if (!a) return;
+  const mine = soundsTurn;
   try {
     const buf = await loadAudio(BASE + `${name}.m4a`);
+    // Spenti nel frattempo, o app in secondo piano: il suono non deve partire più tardi.
+    if (mine !== soundsTurn || document.visibilityState === 'hidden') return;
+    if (a.state !== 'running') void a.resume();
     const src = a.createBufferSource();
     const g = a.createGain();
     g.gain.value = volume;
     src.buffer = buf;
     src.connect(g).connect(a.destination);
+    playing.add(src);
+    src.onended = () => playing.delete(src);
     src.start();
   } catch {
     /* audio non disponibile: si gioca in silenzio */

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameRecord } from '../../logic';
-import { POWER_LABELS, computeStats, parseBackup, universeOf, type PowerKey } from '../../logic';
+import { CAST, WIN, POWER_LABELS, computeStats, parseBackup, type PowerKey } from '../../logic';
 import { ScrollIcon } from '../art/icons';
 import { clearRecords, deleteRecord, listRecords, putRecords } from '../storage';
 import { StorySheet } from './Story';
@@ -181,7 +181,7 @@ export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2
         {records.map((r) => (
           <li key={r.id} className={`card-panel game-row ${r.winner === 'lupi' ? 'w-wolves' : r.winner === 'criceto' ? 'w-hamster' : 'w-village'}`}>
             <button className="game-row-head" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
-              <strong>{universeOf(r.universe).win[r.winner]}</strong>
+              <strong>{WIN[r.winner]}</strong>
               <span>{formatDate(r.endedAt || r.date)}</span>
               <span className="muted">
                 {r.players.length} giocatori · {r.nights} notti
@@ -190,7 +190,7 @@ export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2
             {open === r.id && (
               <div className="game-detail">
                 <p>
-                  {r.players.map((p) => `${p.name} (${universeOf(r.universe).cast[p.role]?.name ?? p.role}${p.alive ? '' : ', †'})`).join(', ')}
+                  {r.players.map((p) => `${p.name} (${CAST[p.role]?.name ?? p.role}${p.alive ? '' : ', †'})`).join(', ')}
                 </p>
                 <details>
                   <summary>Registro</summary>

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  CAST,
+  FOE,
+  WIN,
   EXTRA_ROLES,
   capital,
   MAX_PLAYERS,
@@ -17,7 +20,7 @@ import { RoleIcon, MoonIcon, SunIcon, CoinIcon, SilenceIcon, ScrollIcon } from '
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
-import { playSound, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
+import { enableSounds, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
 import { Backdrop } from './Backdrop';
@@ -33,10 +36,14 @@ interface AudioPrefs {
   music: boolean;
   sounds: boolean;
   voice: boolean;
+  /** Tutto spento con un tocco, senza perdere le scelte qui sopra. */
+  muted: boolean;
 }
+// L'interruttore del silenzioso vale anche qui, e la chiamata su Discord non si interrompe.
+setAudioSession('ambient');
 const KEY_AUDIO = guestKey('lupus.online.audio');
 // Le schede in più partono mute: suona e parla solo la prima.
-const AUDIO_ON: AudioPrefs = { music: !GUEST, sounds: !GUEST, voice: !GUEST };
+const AUDIO_ON: AudioPrefs = { music: !GUEST, sounds: !GUEST, voice: !GUEST, muted: false };
 function loadAudio(): AudioPrefs {
   try {
     return {
@@ -282,7 +289,8 @@ function RoomBar({
   const [open, setOpen] = useState(false);
   const label = !g ? `Stanza ${view.code}` : g.phase === 'fine' ? 'Fine' : g.phase === 'notte' ? `Notte ${g.night}` : `Giorno ${g.night}`;
   const toggle = (k: keyof AudioPrefs) => {
-    unlockAudio();
+    // Sblocca l'audio solo quando si accende qualcosa.
+    if (audio[k] === (k === 'muted')) unlockAudio();
     setAudio({ ...audio, [k]: !audio[k] });
   };
   return (
@@ -300,7 +308,15 @@ function RoomBar({
       )}
       <span className="spacer" />
       <span className={`net net-${status}`} title={status} />
-      <button className="icon-btn" aria-label="Audio" onClick={() => setOpen(!open)}>
+      <button
+        className={`icon-btn mute${audio.muted ? ' off' : ''}`}
+        aria-pressed={audio.muted}
+        aria-label={audio.muted ? 'Riattiva l’audio' : 'Silenzia tutto'}
+        onClick={() => toggle('muted')}
+      >
+        <SpeakerIcon muted={audio.muted} />
+      </button>
+      <button className="icon-btn" aria-label="Scegli i suoni" onClick={() => setOpen(!open)}>
         ♪
       </button>
       {open && (
@@ -314,14 +330,36 @@ function RoomBar({
           <label>
             <input type="checkbox" checked={audio.voice} onChange={() => toggle('voice')} /> Voce del narratore automatico
           </label>
+          {audio.muted && <p className="muted small">Ora è tutto silenziato: tocca l’altoparlante per riattivare.</p>}
+          <p className="muted small">Su iPhone conta anche l’interruttore laterale del silenzioso.</p>
         </div>
       )}
     </header>
   );
 }
 
+function SpeakerIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+      {muted ? <path d="M16 9.5l5 5m0-5l-5 5" /> : <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />}
+    </svg>
+  );
+}
+
 /** Musica, versi e voce, uguali su tutti i telefoni. */
-function useGameAudio(view: RoomView | null, audio: AudioPrefs) {
+function useGameAudio(view: RoomView | null, prefs: AudioPrefs) {
+  const audio = prefs.muted ? { music: false, sounds: false, voice: false } : prefs;
   const g = view?.game;
   const phase = g?.phase;
   const step = g?.nightStep;
@@ -331,8 +369,10 @@ function useGameAudio(view: RoomView | null, audio: AudioPrefs) {
 
   useEffect(() => {
     if (audio.music && phase === 'notte') void startMusic('inquietante', MUSIC_VOLUME);
-    else stopMusic(2);
+    else stopMusic(phase === 'notte' ? 0.2 : 2);
   }, [phase, audio.music]);
+
+  useEffect(() => enableSounds(audio.sounds), [audio.sounds]);
 
   useEffect(() => {
     if (!g || !audio.sounds) return;
@@ -530,7 +570,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
               >
                 <RoleScene role={r} width={40} />
                 <span>
-                  <strong>{u.cast[r].name}</strong>
+                  <strong>{CAST[r].name}</strong>
                   <span className="extra-state">{on ? '✓ In partita' : 'Non in partita'}</span>
                 </span>
               </button>
@@ -595,6 +635,7 @@ function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset
 
   return (
     <div className={`screen play table phase-${g.phase}`}>
+      <Fallen view={view} />
       <aside className="t-card">
         {ghost && <p className="ghost-banner">Sei un fantasma: vedi tutto, ma non puoi parlare né fare segni ai vivi.</p>}
         {me.silenced && (
@@ -622,7 +663,6 @@ function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset
 
 /** La propria carta: coperta finché non la tieni premuta o la tocchi. */
 function MyCard({ view }: { view: RoomView }) {
-  const u = useUniverse();
   const [open, setOpen] = useState(false);
   const role = view.me.role;
   if (!role) return null;
@@ -639,14 +679,8 @@ function MyCard({ view }: { view: RoomView }) {
           <RoleCard role={shown} width={130} />
           <div>
             <p className="mycard-role">
-              Sei{' '}
-              {role === 'lupetto' && view.me.wolf ? `${u.cast.lupetto.the}, ormai ${u.foe}` : role === 'lupo' ? u.foe : u.cast[role].the}
+              Sei {role === 'lupetto' && view.me.wolf ? `${CAST.lupetto.the}, ormai ${FOE}` : role === 'lupo' ? FOE : CAST[role].the}
             </p>
-            {u.id !== 'classico' && (
-              <p className="small">
-                Ruolo di gioco: {ROLES[shown].name.toLowerCase()}. {u.cast[shown].who}
-              </p>
-            )}
             <p className="small">{ROLES[shown].power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
             {view.me.notes.length > 0 && (
@@ -771,7 +805,6 @@ function Wake({ role, title, children }: { role: Role; title: string; children: 
 }
 
 function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Send }) {
-  const u = useUniverse();
   switch (task.k) {
     case 'suspect':
       return <SuspectTask view={view} task={task} send={send} />;
@@ -806,7 +839,7 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
           <div className={`thumb-big ${task.signal === 'si' ? 'yes' : 'no'}`}>{task.signal === 'si' ? 'SÌ' : 'NO'}</div>
           <p>
             {task.signal === 'si'
-              ? `${capital(u.cast.lupo.the)} ti hanno preso con loro: da domani notte ti svegli con il branco.`
+              ? `${capital(CAST.lupo.the)} ti hanno preso con loro: da domani notte ti svegli con il branco.`
               : 'Per ora resti con il villaggio.'}
           </p>
           {!task.acked ? (
@@ -839,7 +872,6 @@ function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task,
 }
 
 function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'wolves' }>; send: Send }) {
-  const u = useUniverse();
   const d = task.draft;
   const myId = myPid(view);
   const ready = !!(myId && task.ready[myId]);
@@ -879,7 +911,7 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
         <>
           <h3>Falsa traccia? (una volta a partita)</h3>
           <p className="muted small">
-            Se stanotte il veggente guarda quella persona, gli sembrerà {u.foe}. Sul veggente stesso non ha effetto.
+            Se stanotte il veggente guarda quella persona, gli sembrerà {FOE}. Sul veggente stesso non ha effetto.
           </p>
           <Grid view={view} choices={task.trail.choices} selected={[d.trail]} onPick={(id) => set({ trail: d.trail === id ? null : id })} />
         </>
@@ -935,7 +967,6 @@ function PickOne({
 }
 
 function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'see' }>; send: Send }) {
-  const u = useUniverse();
   const [double, setDouble] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const max = double ? 2 : 1;
@@ -947,7 +978,7 @@ function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k
             <div key={r.id} className={`thumb-card flip ${r.yes ? 'yes' : 'no'}`}>
               <p className="sig-name">{nameIn(view, r.id)}</p>
               <p className="thumb-word">{r.yes ? 'SÌ' : 'NO'}</p>
-              <p className="small">{r.yes ? `è ${u.foe}` : `non è ${u.foe}`}</p>
+              <p className="small">{r.yes ? `è ${FOE}` : `non è ${FOE}`}</p>
             </div>
           ))}
         </div>
@@ -963,7 +994,7 @@ function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k
   }
   return (
     <Wake role="veggente" title={`Tocca a te, ${roleCall('veggente')}`}>
-      <p>Di chi vuoi sapere se è {u.foe}?</p>
+      <p>Di chi vuoi sapere se è {FOE}?</p>
       {task.double.ok && (
         <button
           className={`chip-toggle${double ? ' sel' : ''}`}
@@ -1024,9 +1055,7 @@ function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: n
     <>
       <SayBox lines={g.say} step={step} />
       {g.owlToday && day?.step !== 'esito' && g.phase !== 'mattina' && (
-        <p className="muted small">
-          Il gufo ha indicato {nameIn(view, g.owlToday)}: va al ballottaggio con il più votato.
-        </p>
+        <p className="muted small">Il gufo ha indicato {nameIn(view, g.owlToday)}: va al ballottaggio con il più votato.</p>
       )}
       {g.doubleVote && <p className="muted small">{nameIn(view, g.doubleVote)} oggi ha il doppio voto.</p>}
       {day?.step === 'discussione' && g.timer && <TimerView timer={g.timer} offset={offset} />}
@@ -1049,7 +1078,6 @@ function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: n
       )}
       {day?.step === 'esito' && day.lastTally && <Tally view={view} tally={day.lastTally} />}
       {g.waiting && <p className="muted small center">{g.waiting}</p>}
-      <AliveList view={view} />
     </>
   );
 }
@@ -1113,7 +1141,7 @@ function Tally({ view, tally }: { view: RoomView; tally: Record<string, number> 
   );
 }
 
-/** Il tavolo sempre in vista, solo sugli schermi larghi (sul telefono c'è AliveList). */
+/** Il tavolo sempre in vista, solo sugli schermi larghi (sul telefono c'è Fallen). */
 function Roster({ view }: { view: RoomView }) {
   const g = view.game!;
   return (
@@ -1134,26 +1162,28 @@ function Roster({ view }: { view: RoomView }) {
   );
 }
 
-function AliveList({ view }: { view: RoomView }) {
-  const u = useUniverse();
-  const g = view.game!;
+/** Sul telefono: chi è fuori e chi è ancora in gioco, in cima e in ogni momento della partita. */
+function Fallen({ view }: { view: RoomView }) {
+  const { players } = view.game!;
+  const out = players.filter((p) => !p.alive);
+  const alive = players.filter((p) => p.alive);
   return (
-    <details className="alive-list">
-      <summary>
-        Vivi: {g.players.filter((p) => p.alive).length} di {g.players.length}
-      </summary>
-      <ul>
-        {g.players.map((p) => (
-          <li key={p.id} className={p.alive ? '' : 'dead'}>
-            {p.name}
-            {!p.alive && ' †'}
-            {p.role && (
-              <span className="muted"> · {p.wolf && p.role === 'lupetto' ? `${u.cast.lupetto.name} (lupo)` : u.cast[p.role].name}</span>
-            )}
-          </li>
+    <section className="fallen card-panel" aria-label="Chi è fuori dal gioco">
+      <p className="fallen-row">
+        <strong>Eliminati ({out.length})</strong>
+        {out.length === 0 && <span className="muted">ancora nessuno</span>}
+        {out.map((p) => (
+          <span key={p.id} className="chip-out">
+            † {p.name}
+            {p.id === myPid(view) && ' (tu)'}
+          </span>
         ))}
-      </ul>
-    </details>
+      </p>
+      <details>
+        <summary>In gioco ({alive.length})</summary>
+        <p className="small">{alive.map((p) => p.name).join(', ')}</p>
+      </details>
+    </section>
   );
 }
 
@@ -1189,7 +1219,6 @@ function TimerView({ timer, offset }: { timer: NonNullable<RoomView['game']>['ti
 /* ---------- Narratore e fantasmi ---------- */
 
 function SeeAll({ view }: { view: RoomView }) {
-  const u = useUniverse();
   const g = view.game!;
   return (
     <section className="seeall card-panel">
@@ -1199,7 +1228,7 @@ function SeeAll({ view }: { view: RoomView }) {
           <li key={p.id} className={p.alive ? '' : 'dead'}>
             <span className="rl-name">{p.name}</span>
             <span className="rl-role">
-              {p.role ? (p.wolf && p.role === 'lupetto' ? `${u.cast.lupetto.name} (lupo)` : u.cast[p.role].name) : '?'}
+              {p.role ? (p.wolf && p.role === 'lupetto' ? `${CAST.lupetto.name} (lupo)` : CAST[p.role].name) : '?'}
             </span>
             <span className="rl-state">{p.alive ? 'vivo' : 'morto'}</span>
           </li>
@@ -1228,6 +1257,7 @@ function NarratorPanel({ view, send, offset }: { view: RoomView; send: Send; off
         : `Giorno ${g.night} · ${day?.step === 'discussione' ? 'Discussione' : day?.step === 'voto' ? 'Votazione' : 'Esito'}`;
   return (
     <div className="screen narrator table">
+      <Fallen view={view} />
       <div className="t-main">
         <p className="narr-banner">Sei il narratore: leggi ad alta voce su Discord e vai avanti quando è il momento.</p>
         {g.phase === 'notte' && <NightTrail view={view} />}
@@ -1296,7 +1326,6 @@ function nextLabel(view: RoomView): string {
 /* ---------- Vittoria ---------- */
 
 function Victory({ view, send }: { view: RoomView; send: Send }) {
-  const u = useUniverse();
   const g = view.game!;
   const [story, setStory] = useState(false);
   const record = useMemo(() => (view.full ? toRecord(view.full, new Date().toISOString()) : null), [view.full]);
@@ -1314,7 +1343,7 @@ function Victory({ view, send }: { view: RoomView; send: Send }) {
         ) : (
           <Village className="v-art" />
         )}
-        <h1>{u.win[g.winner!]}</h1>
+        <h1>{WIN[g.winner!]}</h1>
         {record && (
           <button className="btn wide story-btn" onClick={() => setStory(true)}>
             <ScrollIcon size={22} /> Racconto della partita

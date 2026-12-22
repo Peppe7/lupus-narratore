@@ -108,6 +108,7 @@ export async function speak(lines: string[], names: string[]) {
   }
   if (mine !== turn) return;
   if (a.state !== 'running') await a.resume().catch(() => {});
+  if (mine !== turn) return;
   // Se la frase di prima sta finendo la si lascia finire, altrimenti sfuma.
   let at = a.currentTime + 0.1;
   if (current) {

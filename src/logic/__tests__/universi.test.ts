@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ROLE_ORDER,
   UNIVERSES,
   UNIVERSE_IDS,
   buildStory,
@@ -50,7 +49,10 @@ describe('universi', () => {
     for (const id of UNIVERSE_IDS) {
       const u = UNIVERSES[id];
       expect(u.id).toBe(id);
-      for (const r of ROLE_ORDER) for (const v of Object.values(u.cast[r])) expect(v).not.toBe('');
+      // Nessun soprannome: i ruoli sono quelli di gioco ovunque.
+      expect(JSON.stringify(u)).not.toMatch(
+        /licaon|cassandra|ettore|medusa|specchio|tremotino|cappuccett|ammutinat|cartomante|nostromo|mozzo|pappagallo|fantasma|runista|portascudo|troll|montanar|traditor/i,
+      );
       if (id === 'classico') continue;
       const { night, death, two, none, eliminated } = u.lines!;
       for (const l of night) expect(l).toContain('tamburellate piano');

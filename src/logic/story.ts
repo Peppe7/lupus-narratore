@@ -98,10 +98,7 @@ export function buildStory(r: GameRecord): Story {
   const u = universeOf(r.universe);
   const borgo = villageName(r.id, r.universe);
   const reveal = (role: Role): string => {
-    if (!u.story) return ROLE_REVEAL[role];
-    if (role === 'lupo') return u.story.revealWolf;
-    const { the } = u.cast[role];
-    return role === 'veggente' || role === 'tenente' ? `Peccato: era ${the}.` : `Era ${the}${role === 'criceto' ? '!' : '.'}`;
+    return (role === 'lupo' && u.story?.revealWolf) || ROLE_REVEAL[role];
   };
   // Le varianti dello stesso tipo si alternano, così la stessa frase non si ripete di seguito.
   const used: Record<string, number> = {};
@@ -140,7 +137,7 @@ export function buildStory(r: GameRecord): Story {
         return [say(ev.power, { x: ev.who ?? '' })];
       case 'eliminato': {
         const p = player(ev.who);
-        const text = p ? (p.role === 'lupetto' && p.team === 'lupi' ? (u.story ? `Era ${u.cast.lupetto.the}, ormai passato con ${u.cast.lupo.the}.` : 'Era il lupetto, ormai diventato lupo.') : reveal(p.role)) : '';
+        const text = p ? (p.role === 'lupetto' && p.team === 'lupi' ? 'Era il lupetto, ormai diventato lupo.' : reveal(p.role)) : '';
         return [`${say('eliminato', { x: ev.who })} ${text}`.trim()];
       }
       case 'salvi':
@@ -196,8 +193,6 @@ export function buildStory(r: GameRecord): Story {
       .filter(pred)
       .map((p) => (p.alive ? p.name : `${p.name} †`))
       .join(', ');
-  // Negli altri universi accanto al personaggio resta il ruolo di gioco.
-  const label = (role: Role, base: string) => (u.id === 'classico' ? base : `${u.cast[role].name} (${base.toLowerCase()})`);
   const cast = (
     [
       ['lupo', 'Lupi'],
@@ -209,7 +204,7 @@ export function buildStory(r: GameRecord): Story {
       ['cittadino', 'Cittadini'],
     ] as [Role, string][]
   )
-    .map(([role, base]) => `${label(role, base)}: ${names((p) => p.role === role)}`)
+    .map(([role, base]) => `${base}: ${names((p) => p.role === role)}`)
     .filter((l) => !l.endsWith(': '));
 
   return { title: `La cronaca di ${borgo}`, intro, chapters: shown, ending, cast };

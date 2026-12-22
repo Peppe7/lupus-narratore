@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import type { ExtraRole, Role, SetupPlayer, Universe, UniverseId } from '../../logic';
+import type { ExtraRole, Role, SetupPlayer, UniverseId } from '../../logic';
 import {
+  CAST,
   EXTRA_ROLES,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -34,8 +35,7 @@ interface Props {
 }
 
 /** Nome corto per le tessere piccole. */
-function shortName(u: Universe, r: Role, plural = false): string {
-  if (u.id !== 'classico') return u.cast[r].name;
+function shortName(r: Role, plural = false): string {
   if (r === 'criceto') return plural ? 'Criceti' : 'Criceto';
   return plural ? ROLES[r].plural : ROLES[r].name;
 }
@@ -223,7 +223,7 @@ export function Setup({
                 >
                   <RoleScene role={r} width={44} />
                   <span>
-                    <strong>{u.cast[r].name}</strong>
+                    <strong>{CAST[r].name}</strong>
                     <span className="extra-state">{on ? '✓ In partita' : EXTRA_TEXT[r]}</span>
                   </span>
                 </button>
@@ -237,7 +237,7 @@ export function Setup({
           {shown.map((r, i) => (
             <li key={r} className={`role-${r}`} style={{ animationDelay: `${i * 70}ms` }}>
               <RoleScene role={r} width={44} />
-              <span className="deal-name">{shortName(u, r, want[r] > 1)}</span>
+              <span className="deal-name">{shortName(r, want[r] > 1)}</span>
               <span className="deal-count" key={want[r]}>
                 ×{want[r]}
               </span>
@@ -305,7 +305,6 @@ function AssignRoles({
   onBack: () => void;
   onStart: (p: SetupPlayer[]) => void;
 }) {
-  const u = useUniverse();
   const n = draft.length;
   const want = compositionFor(n, wolves, extras);
   const have = countRoles(draft.map((p) => p.role));
@@ -355,14 +354,14 @@ function AssignRoles({
               key={r}
               role="radio"
               aria-checked={active === r}
-              aria-label={`${u.cast[r].name}: ${have[r]} su ${want[r]}`}
+              aria-label={`${CAST[r].name}: ${have[r]} su ${want[r]}`}
               className={`rp-tile role-${r} ${state}${active === r ? ' active' : ''}`}
               onClick={() => setActive(r)}
             >
               <span className="rp-art">
                 <RoleScene role={r} width={50} />
               </span>
-              <span className="rp-name">{shortName(u, r)}</span>
+              <span className="rp-name">{shortName(r)}</span>
               <span className="rp-count">
                 {state === 'ok' ? '✓ ' : ''}
                 {have[r]}/{want[r]}
@@ -379,11 +378,11 @@ function AssignRoles({
             {want[active] - have[active] > 0 ? (
               <>
                 Tocca {want[active] - have[active] > 1 ? `i ${want[active] - have[active]} giocatori` : 'il giocatore'} con il
-                ruolo <strong>{u.cast[active].name}</strong>
+                ruolo <strong>{CAST[active].name}</strong>
               </>
             ) : (
               <>
-                <strong>{u.cast[active].name}</strong>: completo. Tocca un nome per toglierlo.
+                <strong>{CAST[active].name}</strong>: completo. Tocca un nome per toglierlo.
               </>
             )}
           </span>
@@ -399,7 +398,7 @@ function AssignRoles({
           <li key={p.name}>
             <button
               className={`pcard${p.role ? ` has role-${p.role}` : ''}`}
-              aria-label={`${p.name}: ${p.role ? u.cast[p.role].name : 'nessun ruolo'}`}
+              aria-label={`${p.name}: ${p.role ? CAST[p.role].name : 'nessun ruolo'}`}
               onClick={() => tap(i)}
             >
               <span className="pcard-badge" key={p.role ?? 'none'}>
@@ -407,7 +406,7 @@ function AssignRoles({
               </span>
               <span className="pcard-text">
                 <span className="pcard-name">{p.name}</span>
-                <span className="pcard-role">{p.role ? u.cast[p.role].name : 'da assegnare'}</span>
+                <span className="pcard-role">{p.role ? CAST[p.role].name : 'da assegnare'}</span>
               </span>
             </button>
           </li>

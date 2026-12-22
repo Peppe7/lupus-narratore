@@ -8,7 +8,7 @@ import { UniverseContext } from './ui/art/universe';
 import { Sky } from './ui/art/Scene';
 import { Cover, TopBar } from './ui/components';
 import { useWakeLock } from './ui/hooks';
-import { startMusic, stopMusic, unlockAudio } from './ui/sounds';
+import { enableSounds, startMusic, stopMusic, unlockAudio } from './ui/sounds';
 import { Game } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RolesScreen, RulesScreen, SummaryScreen } from './ui/screens/Info';
@@ -76,6 +76,8 @@ export default function App() {
   const game = history?.present ?? null;
   const active = !!game && game.phase !== 'fine';
   const wake = useWakeLock(active && settings.wakeLock && inGame);
+
+  useEffect(() => enableSounds(settings.sounds), [settings.sounds]);
 
   // Musica notturna: suona per tutta la notte e sfuma all'alba.
   const night = inGame && game?.phase === 'notte';

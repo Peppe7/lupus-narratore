@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { GameState, LogEntry } from '../../logic';
-import { ROLES, ROLE_ORDER, nameOf, suggestedComposition, universeOf } from '../../logic';
+import { CAST, ROLES, ROLE_ORDER, nameOf, suggestedComposition } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
 import { UniversePicker, useUniverse } from '../art/universe';
 import { RoleList } from './Game';
@@ -9,7 +9,6 @@ import { RoleList } from './Game';
 
 export function RolesScreen() {
   const [id, setId] = useState(useUniverse().id);
-  const u = universeOf(id);
   return (
     <div className="screen">
       <h1 className="title">Ruoli</h1>
@@ -21,14 +20,9 @@ export function RolesScreen() {
             <div className="role-head">
               <RoleCard role={r} width={110} universe={id} />
               <div>
-                <h2>{u.cast[r].name}</h2>
-                <p className="role-who">{u.cast[r].who}</p>
+                <h2>{CAST[r].name}</h2>
+                <p className="role-who">{CAST[r].who}</p>
                 <p className="muted">
-                  {id !== 'classico' && (
-                    <>
-                      Ruolo: <strong>{info.name.toLowerCase()}</strong> ·{' '}
-                    </>
-                  )}
                   Squadra: <strong>{info.team === 'lupi' ? 'lupi' : info.team === 'criceto' ? 'gioca da solo' : 'villaggio'}</strong>
                   {info.optional && ' · facoltativo'}
                 </p>
@@ -97,8 +91,7 @@ export function RulesScreen() {
       <h2>Universi</h2>
       <p>
         Prima di cominciare si sceglie l’ambientazione: Villaggio, Mitologia greca, Fiaba, Pirati o Giganti. Cambiano
-        carte, nomi, luoghi e frasi del narratore. Regole, poteri e frasi delle monete restano gli stessi; sulle carte,
-        sotto il personaggio, c’è sempre scritto il ruolo di gioco.
+        illustrazioni, luoghi e frasi del narratore. Nomi dei ruoli, regole, poteri e frasi delle monete restano gli stessi.
       </p>
 
       <h2>Come si vince</h2>

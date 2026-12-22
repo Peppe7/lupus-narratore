@@ -52,8 +52,8 @@ export function remainingOf(t: TimerState, now = Date.now()): number {
 }
 
 /** Tre rintocchi di campana e, dove si può, una vibrazione. */
-export function ringBell(times = 3, volume = 1) {
-  for (let i = 0; i < times; i++) window.setTimeout(() => void playSound('campana', volume), i * 1700);
+export function ringBell(times = 3, volume = 1, preview = false) {
+  for (let i = 0; i < times; i++) window.setTimeout(() => void playSound('campana', volume, preview), i * 1700);
   try {
     navigator.vibrate?.(times > 1 ? [400, 200, 400, 200, 400] : 200);
   } catch {

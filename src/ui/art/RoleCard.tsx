@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import type { Role, Universe, UniverseId } from '../../logic';
-import { ROLES, UNIVERSES, universeOf } from '../../logic';
+import { CAST, ROLES, universeOf } from '../../logic';
 import { RoleIcon } from './icons';
 import { cardPhoto } from './photos';
 import { useUniverse } from './universe';
@@ -287,17 +287,16 @@ function Emblem({ role, uid, w, h, universe }: { role: Role; uid: string; w: num
   );
 }
 
-function teamLabel(role: Role, u: Universe): string {
-  if (u.id !== 'classico') return role === 'lupo' ? 'lupo' : ROLES[role].name.toLowerCase();
+function teamLabel(role: Role): string {
   if (role === 'lupetto') return 'villaggio, poi forse lupo';
   const team = ROLES[role].team;
   return team === 'lupi' ? 'squadra dei lupi' : team === 'criceto' ? 'gioca da solo' : 'squadra del villaggio';
 }
 
-/** Carta a tutta illustrazione: immagine (o stemma), nome in basso e ruolo di gioco. */
+/** Carta a tutta illustrazione: immagine (o stemma), nome in basso e squadra. */
 function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Universe; photo?: string }) {
   const uid = useId().replace(/:/g, '');
-  const name = u.cast[role].name;
+  const name = CAST[role].name;
   const fontSize = Math.min(13, 150 / name.length);
   return (
     <svg
@@ -305,7 +304,7 @@ function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Uni
       height={(width * 190) / 120}
       viewBox="0 0 120 190"
       role="img"
-      aria-label={`Carta: ${name}, ${teamLabel(role, u)}`}
+      aria-label={`Carta: ${name}, ${teamLabel(role)}`}
       className="rolecard"
     >
       <defs>
@@ -332,7 +331,7 @@ function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Uni
         {name}
       </text>
       <text x="60" y="178" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8" fill="#e3c481">
-        {teamLabel(role, u)}
+        {teamLabel(role)}
       </text>
     </svg>
   );
@@ -413,7 +412,7 @@ function DrawnCard({ role, width }: { role: Role; width: number }) {
         <RoleIcon role={role} size={22} x={49} y={146} />
       </g>
       <text x="60" y="176" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8.5" fill={look.band}>
-        {teamLabel(role, UNIVERSES.classico)}
+        {teamLabel(role)}
       </text>
     </svg>
   );
