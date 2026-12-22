@@ -942,7 +942,7 @@
   font-weight: 600;
 }
 
-.return-room.btn {
+.app.online .btn.return-room {
   display: grid;
   place-items: center;
   margin-bottom: 20px;
