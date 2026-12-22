@@ -15,7 +15,15 @@ export interface RoomConfig {
 
 export type WolfPick = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
 
+/** Messaggio fra lupi: esiste solo durante il loro turno, poi sparisce. */
+export interface WolfMsg {
+  from: string;
+  name: string;
+  text: string;
+}
+
 export interface WolfDraft {
+  /** La vittima, solo quando tutto il branco propone la stessa. */
   pick: WolfPick | null;
   trail: string | null;
 }
@@ -31,7 +39,10 @@ export type ClientMsg =
   /** Giocatori di prova: true = riempi fino al minimo, false = toglili tutti. */
   | { t: 'bots'; fill: boolean }
   | { t: 'suspect'; target: string | null }
-  | { t: 'wolfDraft'; draft: WolfDraft }
+  /** La proposta di un lupo: i compagni la vedono subito. */
+  | { t: 'wolfPick'; pick: WolfPick }
+  | { t: 'wolfTrail'; target: string | null }
+  | { t: 'wolfChat'; text: string }
   | { t: 'wolfReady'; ready: boolean }
   | { t: 'protect'; target: string }
   | { t: 'see'; targets: string[] }
@@ -91,6 +102,9 @@ export type Task =
   | {
       k: 'wolves';
       draft: WolfDraft;
+      /** Proposta di ogni lupo. */
+      picks: Record<string, WolfPick>;
+      chat: WolfMsg[];
       ready: Record<string, boolean>;
       pack: { id: string; name: string }[];
       victims: Choice[];
@@ -139,6 +153,8 @@ export interface PublicGame {
   coins: number;
   /** Frase del narratore per questo momento. */
   say: string[];
+  /** Con il narratore automatico: ora in cui la frase è finita e si può scegliere (orologio del server). */
+  openAt: number | null;
   /** Chi è sveglio adesso (titolo uguale per tutti). */
   awake: string;
   doubleVote: string | null;
@@ -153,11 +169,16 @@ export interface PublicGame {
   waiting: string | null;
 }
 
-export interface PastChoice {
-  k: 'sospetto' | 'voto' | 'ballottaggio';
-  /** Notte o giorno. */
+/** Una mossa o una cosa scoperta da un giocatore, per i suoi appunti. */
+export interface Note {
+  k: 'notte' | 'giorno';
   n: number;
-  target: string | null;
+  /** Icona. */
+  mark: Role | 'voto';
+  label: string;
+  text: string;
+  /** La persona scelta, per segnare se è fuori. */
+  target?: string | null;
 }
 
 export interface Me {
@@ -177,10 +198,8 @@ export interface Me {
   became?: MythoRole | null;
   /** Narratore, o morto che non può più tornare in vita: vede tutto. */
   seesAll: boolean;
-  /** Promemoria privati (visioni del veggente, scelte fatte…). */
-  notes: string[];
-  /** I propri sospetti (solo se valgono) e i propri voti finora. */
-  past: PastChoice[];
+  /** Tutto quello che ha fatto e scoperto, notte per notte e giorno per giorno. */
+  notes: Note[];
 }
 
 export interface RoomView {

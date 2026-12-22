@@ -112,8 +112,8 @@ function speakWithPhone(text: string): Promise<boolean> {
 
 const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
-/** Il narratore legge le frasi; `names` sono i nomi al tavolo. */
-export async function speak(lines: string[], names: string[]) {
+/** Il narratore legge le frasi; `names` sono i nomi al tavolo. `onTalk` dice quando comincia e quando ha finito davvero. */
+export async function speak(lines: string[], names: string[], onTalk: (talking: boolean) => void = () => undefined) {
   const a = audioContext();
   const mine = ++turn;
   const text = lines.filter(Boolean);
@@ -163,6 +163,7 @@ export async function speak(lines: string[], names: string[]) {
     at += buffers[i].duration + clips[i].gap;
     current!.end = at;
   };
+  onTalk(true);
   duckMusic(MUSIC_UNDER_VOICE);
   window.clearTimeout(musicBack);
   for (let i = 0; i < clips.length; i++) {
@@ -182,4 +183,5 @@ export async function speak(lines: string[], names: string[]) {
     current.end = at;
   }
   musicBack = window.setTimeout(() => duckMusic(1), (at - a.currentTime) * 1000);
+  window.setTimeout(() => mine === turn && onTalk(false), Math.max(0, at - a.currentTime - PAUSE_BETWEEN_LINES) * 1000);
 }

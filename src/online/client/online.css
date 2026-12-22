@@ -913,24 +913,170 @@
 
 /* Le proprie scelte di prima, mentre si sceglie di nuovo */
 .past {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px 16px;
   margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  font-size: 0.92rem;
   text-align: left;
 }
-.past h4 {
-  margin: 0 0 4px;
+.past summary {
+  min-height: 32px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mycard-notes {
+  grid-column: 1 / -1;
+}
+.my-notes.compact {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+.my-notes.compact .cr-card {
+  padding: 8px 10px;
+}
+.my-notes.compact h4 {
+  margin-bottom: 2px;
   font-size: 0.85rem;
 }
-.past ul {
+.my-notes.compact .cr-row {
+  padding: 2px 0;
+  font-size: 0.85rem;
+}
+.my-notes p {
+  overflow-wrap: anywhere;
+}
+
+/* Il branco si mette d'accordo */
+.pack-picks {
   list-style: none;
-  margin: 0;
+  margin: 0 0 10px;
   padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.pack-picks li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.pack-picks li.ready {
+  border-color: #7fd99a;
+}
+.pack-picks li > :last-child {
+  margin-left: auto;
+}
+.pbtn-tag {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #ff9d8c;
+}
+.pbtn.sel .pbtn-tag {
+  color: inherit;
+}
+.wolf-chat {
+  margin: 0 0 14px;
+  text-align: left;
+}
+.wolf-chat ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+.wolf-chat li {
+  justify-self: start;
+  max-width: 85%;
+  padding: 7px 11px;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  overflow-wrap: anywhere;
+}
+.wolf-chat li.mine {
+  justify-self: end;
+  background: color-mix(in srgb, #ff8c7a 28%, transparent);
+}
+.wolf-chat li strong {
+  display: block;
+  font-size: 0.75rem;
+}
+.wolf-chat form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.wolf-chat input {
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+/* Mentre parla il narratore */
+.telling {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 12px;
+  text-align: center;
+}
+.telling p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 1.2rem;
+  line-height: 1.45;
+  animation: stage-in 0.9s ease both;
+}
+.hush {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.waves {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+.waves i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: #e8c36a;
+  animation: wave 0.9s ease-in-out infinite alternate;
+}
+.waves i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.waves i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+.waves i:nth-child(4) {
+  animation-delay: -0.15s;
+}
+@keyframes wave {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waves i,
+  .telling p {
+    animation: none;
+  }
 }
 
 .notice {
@@ -949,4 +1095,9 @@
   color: #22160a;
   text-decoration: none;
   text-shadow: none;
+}
+
+/* Mentre si scrive in chat, il pulsante in basso non copre la tastiera e il testo. */
+.wake:has(.wolf-chat input:focus) > .actionbar {
+  position: static;
 }

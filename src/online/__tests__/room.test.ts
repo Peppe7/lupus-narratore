@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SUSPECT_ROLES, awakeWolves, chronicle, isWolf, type GameState } from '../../logic';
+import { awakeWolves, chronicle, isWolf, type GameState } from '../../logic';
 import { sayLines } from '../narration';
-import type { ClientMsg } from '../protocol';
+import type { ClientMsg, Task } from '../protocol';
 import { isOwnerKey } from '../owner';
 import { handle, newRoom, setOwner, tick, setOnline, viewFor } from '../room';
 
@@ -70,7 +70,7 @@ function playNight(t: Table, victim: string, auto: boolean) {
   for (const pid of t.g.draft.suspectOrder) t.ok(t.member(pid), { t: 'suspect', target: null });
   expect(t.g.nightStep).toBe('lupi');
   const pack = awakeWolves(t.g);
-  t.ok(t.member(pack[0].id), { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target: victim }, trail: null } });
+  for (const w of pack) t.ok(t.member(w.id), { t: 'wolfPick', pick: { kind: 'uccidi', target: victim } });
   for (const w of pack) t.ok(t.member(w.id), { t: 'wolfReady', ready: true });
   expect(t.g.nightStep).toBe('tenente');
   const ten = t.withRole('tenente')[0];
@@ -138,7 +138,7 @@ describe('stanza online', () => {
       playNight(t, victim.id, true);
       if (ended(t)) break;
       expect(t.g.phase).toBe('mattina');
-      t.wait(20000);
+      t.wait(40000);
       expect(t.g.day?.step).toBe('discussione');
       // Tutti pronti a votare: si passa al voto senza aspettare il timer.
       for (const p of t.g.players.filter((x) => x.alive)) {
@@ -151,7 +151,7 @@ describe('stanza online', () => {
         t.ok(t.member(p.id), { t: 'vote', target: p.id === target.id ? null : target.id });
       if (ended(t)) break;
       expect(t.g.day?.eliminated).toBe(target.id);
-      t.wait(13000);
+      t.wait(20000);
     }
     expect(t.g.phase).toBe('fine');
     expect(t.g.winner).toBe('villaggio');
@@ -177,32 +177,56 @@ describe('stanza online', () => {
 
   it('lupi: si decide solo quando tutto il branco è pronto; cambiare scelta azzera i pronti', () => {
     const t = setup('auto');
-    t.wait(12000);
+    t.untilLeft('intro');
     for (const pid of t.g.draft.suspectOrder) t.ok(t.member(pid), { t: 'suspect', target: null });
     const [a, b] = awakeWolves(t.g).map((w) => t.member(w.id));
     const v1 = t.withRole('cittadino')[0].id;
     const v2 = t.withRole('cittadino')[1].id;
-    t.ok(a, { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target: v1 }, trail: null } });
+    const kill = (target: string) => ({ t: 'wolfPick', pick: { kind: 'uccidi', target } }) as const;
+    const task = (id: string) => viewFor(t.room, id, t.now).task as Extract<Task, { k: 'wolves' }>;
+    t.ok(a, kill(v1));
+    // Il compagno vede la proposta, ma da soli non si conferma.
+    expect(task(b).picks).toEqual({ [t.room.seat[a]]: { kind: 'uccidi', target: v1 } });
+    expect(t.send(a, { t: 'wolfReady', ready: true })).toMatch(/stessa vittima/);
+    t.ok(b, kill(v1));
     t.ok(a, { t: 'wolfReady', ready: true });
-    t.ok(b, { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target: v2 }, trail: null } });
+    // La chat la leggono solo i lupi.
+    t.ok(a, { t: 'wolfChat', text: ' meglio lui ' });
+    expect(task(b).chat.map((m) => m.text)).toEqual(['meglio lui']);
+    expect(t.send(t.member(v1), { t: 'wolfChat', text: 'ciao' })).toMatch(/turno dei lupi/);
+    expect(JSON.stringify(viewFor(t.room, t.member(v1), t.now))).not.toContain('meglio lui');
+    t.ok(b, kill(v2));
+    t.ok(a, kill(v2));
     expect(t.room.pending.wolfReady).toEqual({});
     t.ok(b, { t: 'wolfReady', ready: true });
     expect(t.g.nightStep).toBe('lupi');
     t.ok(a, { t: 'wolfReady', ready: true });
     expect(t.g.nightStep).toBe('tenente');
     expect(t.g.draft.wolves).toEqual({ kind: 'uccidi', target: v2 });
+    expect(JSON.stringify(t.room)).not.toContain('meglio lui');
+    expect(viewFor(t.room, b, t.now).me.notes.map((n) => n.label)).toEqual(['Sospetto', 'Vittima']);
     // Un cittadino non può fare la mossa dei lupi.
     expect(t.send(t.member(v1), { t: 'wolfReady', ready: true })).toMatch(/turno dei lupi/);
   });
 
+  it('narratore automatico: bot e passi automatici aspettano che la frase sia finita', () => {
+    const t = setup('auto');
+    const open = viewFor(t.room, t.ids[0], t.now).game!.openAt!;
+    expect(open - t.now).toBeGreaterThan(3000);
+    expect(t.room.scheduled!.at).toBeGreaterThan(open);
+    const h = setup('umano');
+    expect(viewFor(h.room, h.ids[0], h.now).game!.openAt).toBeNull();
+  });
+
   it('la falsa traccia sul veggente non viene rifiutata (lo rivelerebbe) ma va sprecata', () => {
     const t = setup('auto');
-    t.wait(12000);
+    t.untilLeft('intro');
     for (const pid of t.g.draft.suspectOrder) t.ok(t.member(pid), { t: 'suspect', target: null });
     const pack = awakeWolves(t.g).map((w) => t.member(w.id));
     const seer = t.withRole('veggente')[0].id;
     const victim = t.withRole('cittadino')[0].id;
-    t.ok(pack[0], { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target: victim }, trail: seer } });
+    for (const w of pack) t.ok(w, { t: 'wolfPick', pick: { kind: 'uccidi', target: victim } });
+    t.ok(pack[0], { t: 'wolfTrail', target: seer });
     for (const w of pack) t.ok(w, { t: 'wolfReady', ready: true });
     expect(t.g.nightStep).toBe('tenente');
     expect(t.g.draft.falseTrail).toBeNull();
@@ -215,9 +239,9 @@ function ended(t: Table): boolean {
 }
 
 describe('appunti e riavvio', () => {
-  it('ognuno ritrova fra i suoi appunti il sospetto dato, solo se vale', () => {
+  it('ognuno ritrova fra i suoi appunti il sospetto dato', () => {
     const t = setup('auto');
-    t.wait(12000);
+    t.untilLeft('intro');
     const wolf = t.withRole('lupo')[0];
     const order = [...t.g.draft.suspectOrder];
     const target = (id: string) => (id === wolf.id ? null : wolf.id);
@@ -225,8 +249,8 @@ describe('appunti e riavvio', () => {
     t.ok(t.member(order[0]), { t: 'suspect', target: null });
     for (const id of order) t.ok(t.member(id), { t: 'suspect', target: target(id) });
     for (const p of t.g.players) {
-      const notes = viewFor(t.room, t.member(p.id), t.now).me.notes.filter((n) => n.includes('sospetto'));
-      expect(notes, p.role).toEqual(SUSPECT_ROLES.includes(p.role) ? [`Notte 1: il tuo sospetto era ${wolf.name}.`] : []);
+      const notes = viewFor(t.room, t.member(p.id), t.now).me.notes;
+      expect(notes, p.role).toMatchObject([{ k: 'notte', n: 1, label: 'Sospetto', text: p.id === wolf.id ? 'nessuno' : wolf.name }]);
     }
   });
 
@@ -240,16 +264,16 @@ describe('appunti e riavvio', () => {
     t.room = setOwner(t.room, boss);
     expect(viewFor(t.room, host, t.now).me.canRestart).toBe(false);
     expect(viewFor(t.room, boss, t.now).me.canRestart).toBe(true);
-    t.wait(12000);
+    t.untilLeft('intro');
     for (const id of t.g.draft.suspectOrder) t.ok(t.member(id), { t: 'suspect', target: null });
     t.now += 1000;
     t.ok(boss, { t: 'restart', to: 'carte' });
     expect(t.g.id).not.toBe(first);
     expect([t.g.night, t.g.nightStep, t.g.players.length]).toEqual([1, 'intro', 10]);
     expect(viewFor(t.room, host, t.now).game!.restarted).toBe(true);
-    expect(Object.values(t.room.notes).flat().filter((n) => n.includes('sospetto'))).toEqual([]);
+    expect(Object.values(t.room.notes).flat().filter((n) => n.label === 'Sospetto')).toEqual([]);
     // La nuova partita va avanti da sola.
-    t.wait(12000);
+    t.untilLeft('intro');
     expect(t.g.nightStep).toBe('sospetti');
     t.ok(boss, { t: 'restart', to: 'sala' });
     expect(t.room.stage).toBe('lobby');
@@ -271,16 +295,13 @@ describe('appunti e riavvio', () => {
     const wolf = t.withRole('lupo')[0];
     const victim = t.withRole('cittadino')[0];
     playNight(t, victim.id, true);
-    t.wait(20000);
+    t.wait(40000);
     for (const p of t.g.players.filter((x) => x.alive)) if (t.g.day?.step === 'discussione') t.ok(t.member(p.id), { t: 'readyToVote' });
     for (const p of t.g.players.filter((x) => x.alive)) t.ok(t.member(p.id), { t: 'vote', target: p.id === wolf.id ? null : wolf.id });
-    const past = (role: string) => viewFor(t.room, t.member(t.withRole(role).at(-1)!.id), t.now).me.past;
-    expect(past('cittadino')).toEqual([
-      { k: 'sospetto', n: 1, target: null },
-      { k: 'voto', n: 1, target: wolf.id },
-    ]);
-    // Chi ha un sospetto che non vale rivede solo i voti.
-    expect(past('tenente')).toEqual([{ k: 'voto', n: 1, target: wolf.id }]);
+    const past = (role: string) => viewFor(t.room, t.member(t.withRole(role).at(-1)!.id), t.now).me.notes.map((n) => `${n.k} ${n.n} ${n.label}: ${n.text}`);
+    expect(past('cittadino')).toEqual(['notte 1 Sospetto: nessuno', `giorno 1 Voto: ${wolf.name}`]);
+    expect(past('lupo')).toContain(`notte 1 Vittima: ${victim.name}`);
+    expect(past('tenente')[1]).toMatch(/Hai protetto/);
     const day = chronicle(t.g.log).find((s) => s.kind === 'giorno')!;
     expect(day.rows[0].votes![0]).toMatchObject({ target: wolf.name });
     expect(day.rows[0].votes![0].by).toHaveLength(8);

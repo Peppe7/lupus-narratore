@@ -64,8 +64,8 @@ describe('giocatori di prova', () => {
             if (v.game!.canNext) send(id, { t: 'next' });
             else if (k?.k === 'suspect' && !k.done) send(id, { t: 'suspect', target: null });
             else if (k?.k === 'wolves') {
-              if (!k.draft.pick) send(id, { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target: pick(k.victims) }, trail: null } });
-              else if (!k.ready[v.me.pid!]) send(id, { t: 'wolfReady', ready: true });
+              if (!k.picks[v.me.pid!]) send(id, { t: 'wolfPick', pick: { kind: 'uccidi', target: pick(k.victims) } });
+              else if (k.draft.pick && !k.ready[v.me.pid!]) send(id, { t: 'wolfReady', ready: true });
             } else if (k?.k === 'protect') send(id, { t: 'protect', target: pick(k.choices) });
             else if (k?.k === 'owl') send(id, { t: 'owl', target: null });
             else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: [pick(k.choices)] });

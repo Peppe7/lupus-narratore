@@ -28,6 +28,7 @@ import { EXTRA_TEXT } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
+import { Notes } from '../../ui/Notes';
 import { Chronicle } from '../../ui/Chronicle';
 import { Entry } from '../../ui/Entry';
 import { Guide } from '../../ui/Guide';
@@ -165,7 +166,7 @@ function Home({
   audio: AudioPrefs;
   onEnter: (code: string, name: string) => void;
 }) {
-  useGameAudio(null, audio);
+  useGameAudio(null, audio, 0);
   const [owner, setOwner] = useState(false);
   const [n, setN] = useState(name);
   const [c, setC] = useState(code ?? '');
@@ -278,7 +279,7 @@ function Room({
   useEffect(() => {
     if (view) rememberRoom(code);
   }, [code, view]);
-  useGameAudio(view, audio);
+  const talking = useGameAudio(view, audio, conn.offset);
 
   if (joinError) {
     return (
@@ -330,7 +331,7 @@ function Room({
       {view.stage === 'lobby' || !g ? (
         <Lobby view={view} send={send} onLeave={onLeave} />
       ) : (
-        <GameScreen key={g.id} view={view} send={send} offset={conn.offset} />
+        <GameScreen key={g.id} view={view} send={send} offset={conn.offset} talking={talking} />
       )}
     </Shell>
   );
@@ -441,7 +442,7 @@ function RoomBar({
 }
 
 /** Musica, versi e voce, uguali su tutti i telefoni. */
-function useGameAudio(view: RoomView | null, prefs: AudioPrefs) {
+function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number): boolean {
   const audio = prefs.muted ? { music: false, sounds: false, voice: false } : prefs;
   const g = view?.game;
   const phase = g?.phase;
@@ -451,6 +452,7 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs) {
   const prev = useRef<string>('');
   // L'audio è ripartito dopo una pausa del telefono: si ripete la frase di adesso, che nessuno ha sentito.
   const [back, setBack] = useState(0);
+  const [voice, setVoice] = useState<{ key: string; talking: boolean } | null>(null);
   useEffect(
     () =>
       onAudioBack(() => {
@@ -488,9 +490,24 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs) {
     void speak(
       g.say,
       g.players.map((p) => p.name),
+      (talking) => setVoice({ key: sayKey, talking }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sayKey, auto, audio.voice, back]);
+
+  // Si sceglie solo quando il narratore ha finito: fa fede la voce di questo telefono; se è spenta, la durata della frase.
+  const openAt = g?.openAt ?? null;
+  const said = voice?.key === sayKey ? voice.talking : null;
+  const until = openAt === null || said === false ? 0 : openAt + (said ? 6000 : 0);
+  const [, wake] = useState(0);
+  const left = until - (Date.now() + offset);
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = window.setTimeout(() => wake((n) => n + 1), left + 30);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [until, offset]);
+  return left > 0;
 }
 
 /* ====================== Sala d'attesa ====================== */
@@ -717,14 +734,44 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
 
 /* ====================== Partita ====================== */
 
-function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset: number }) {
+/** Mentre il narratore parla: le sue parole, riga dopo riga, uguali per tutti. */
+function Telling({ view }: { view: RoomView }) {
+  const g = view.game!;
+  return (
+    <section className="telling" aria-live="polite" key={g.say.join(' ')}>
+      <div className="sleep-moon">
+        <MoonIcon size={64} />
+      </div>
+      {g.say.map((l, i) => (
+        <p key={i} style={{ animationDelay: `${i * 1.8}s` }}>
+          {l}
+        </p>
+      ))}
+      <Hush />
+    </section>
+  );
+}
+
+const Hush = () => (
+  <div className="hush muted small">
+    <span className="waves" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
+    Parla il narratore: poi si sceglie.
+  </div>
+);
+
+function GameScreen({ view, send, offset, talking }: { view: RoomView; send: Send; offset: number; talking: boolean }) {
   const g = view.game!;
   const { me, task } = view;
   const narrator = me.narrator;
   const ghost = !narrator && me.alive === false && g.phase !== 'fine';
 
   // Vibra quando tocca a te.
-  const taskKey = task ? `${task.k}|${g.night}|${g.phase}|${g.nightStep}` : '';
+  const taskKey = task && !talking ? `${task.k}|${g.night}|${g.phase}|${g.nightStep}` : '';
   useEffect(() => {
     if (taskKey && g.phase === 'notte') navigator.vibrate?.(200);
   }, [taskKey, g.phase]);
@@ -750,13 +797,15 @@ function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset
       </aside>
       <div className="t-main">
         {g.phase === 'notte' ? (
-          task ? (
+          talking ? (
+            <Telling view={view} />
+          ) : task ? (
             <TaskPanel view={view} task={task} send={send} />
           ) : (
             <Sleeping view={view} ghost={ghost} />
           )
         ) : (
-          <DayArea view={view} send={send} offset={offset} />
+          <DayArea view={view} send={send} offset={offset} talking={talking} />
         )}
       </div>
       <aside className="t-players">{ghost && me.seesAll ? <SeeAll view={view} /> : <Roster view={view} />}</aside>
@@ -787,17 +836,13 @@ function MyCard({ view }: { view: RoomView }) {
             </p>
             <p className="small">{ROLES[shown].power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
-            {view.me.notes.length > 0 && (
-              <>
-              <p className="small notes-title">I tuoi appunti</p>
-              <ul className="notes small">
-                {view.me.notes.map((n, i) => (
-                  <li key={i}>{n}</li>
-                ))}
-              </ul>
-              </>
-            )}
           </div>
+          {view.me.notes.length > 0 && (
+            <div className="mycard-notes">
+              <p className="notes-title">I tuoi appunti</p>
+              <Notes notes={view.me.notes} isOut={isOut(view)} />
+            </div>
+          )}
         </div>
       )}
     </section>
@@ -857,11 +902,14 @@ function Grid({
   view,
   choices,
   selected,
+  tags,
   onPick,
 }: {
   view: RoomView;
   choices: Choice[];
   selected: (string | null | undefined)[];
+  /** Scritta sotto un nome (chi lo propone). */
+  tags?: Record<string, string>;
   onPick: (id: string) => void;
 }) {
   const [why, setWhy] = useState<string | null>(null);
@@ -885,7 +933,10 @@ function Grid({
                   <RoleIcon role={p.wolf ? 'lupo' : p.role} size={18} />
                 </span>
               )}
-              <span className="pbtn-name">{p.name}</span>
+              <span className="pbtn-name">
+                {p.name}
+                {tags?.[c.id] && <small className="pbtn-tag">{tags[c.id]}</small>}
+              </span>
             </button>
           );
         })}
@@ -1039,35 +1090,16 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
   }
 }
 
-const PAST_LABEL = { sospetto: 'Notte', voto: 'Giorno', ballottaggio: 'Ballottaggio' } as const;
+const isOut = (view: RoomView) => (id: string) => !view.game!.players.find((p) => p.id === id)?.alive;
 
-/** Chi ho già indicato di notte e votato di giorno: serve proprio mentre si sceglie. */
+/** Cosa ho fatto finora, di notte e di giorno: serve proprio mentre si sceglie. */
 function PastChoices({ view }: { view: RoomView }) {
-  const { past } = view.me;
-  if (!past.length) return null;
-  const out = (id: string) => !view.game!.players.find((p) => p.id === id)?.alive;
-  const list = (title: string, items: typeof past) =>
-    items.length > 0 && (
-      <div>
-        <h4>{title}</h4>
-        <ul>
-          {items.map((c, i) => (
-            <li key={i}>
-              <span className="muted">
-                {PAST_LABEL[c.k]} {c.n}:
-              </span>{' '}
-              <strong>{c.target ? nameIn(view, c.target) : 'nessuno'}</strong>
-              {c.target && out(c.target) && <span className="muted small"> · fuori</span>}
-            </li>
-          ))}
-        </ul>
-      </div>
-    );
+  if (!view.me.notes.length) return null;
   return (
-    <section className="past" aria-label="Le tue scelte finora">
-      {list('I tuoi sospetti', past.filter((c) => c.k === 'sospetto'))}
-      {list('I tuoi voti', past.filter((c) => c.k !== 'sospetto'))}
-    </section>
+    <details className="past" open>
+      <summary>Le tue mosse finora</summary>
+      <Notes notes={view.me.notes} isOut={isOut(view)} compact />
+    </details>
   );
 }
 
@@ -1075,7 +1107,7 @@ function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task,
   if (task.done) return <Sleeping view={view} ghost={false} />;
   return (
     <Wake role="cittadino" title="Indica un sospettato">
-      <p className="muted small">Lo fanno tutti, ma contano solo cittadini, medium, gufo e puttana. Nessuno vede chi hai indicato.</p>
+      <p className="muted small">Lo fanno tutti, ma per le monete contano solo cittadini, medium, gufo e puttana. Nessuno vede chi hai indicato.</p>
       <PastChoices view={view} />
       <Grid view={view} choices={task.choices} selected={[]} onPick={(id) => send({ t: 'suspect', target: id })} />
       <button className="btn ghost wide" onClick={() => send({ t: 'suspect', target: null })}>
@@ -1087,26 +1119,48 @@ function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task,
 
 function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'wolves' }>; send: Send }) {
   const d = task.draft;
-  const myId = myPid(view);
-  const ready = !!(myId && task.ready[myId]);
-  const set = (patch: Partial<typeof d>) => send({ t: 'wolfDraft', draft: { ...d, ...patch } });
-  const victimId = d.pick?.kind === 'uccidi' ? d.pick.target : null;
+  const myId = myPid(view)!;
+  const ready = !!task.ready[myId];
+  const alone = task.pack.length < 2;
+  const mine = task.picks[myId];
+  const tags: Record<string, string> = {};
+  for (const w of task.pack) {
+    const k = task.picks[w.id];
+    if (alone || !k || k.kind !== 'uccidi') continue;
+    tags[k.target] = [tags[k.target], w.id === myId ? 'tu' : w.name].filter(Boolean).join(', ');
+  }
+  const says = (id: string) => {
+    const k = task.picks[id];
+    return !k ? 'sta scegliendo…' : k.kind === 'braccia' ? 'braccia incrociate' : nameIn(view, k.target);
+  };
+  const missing = task.pack.filter((w) => w.id !== myId && !task.ready[w.id]).map((w) => w.name);
   return (
     <Wake role="lupo" title={wakeTitle('lupo')}>
-      <p className="pack">
-        Branco:{' '}
-        {task.pack.map((w) => (
-          <span key={w.id} className={`pack-wolf${task.ready[w.id] ? ' ready' : ''}`}>
-            {w.name}
-            {task.ready[w.id] ? ' ✓' : ''}
-          </span>
-        ))}
-      </p>
-      <p className="muted small">Le scelte sono condivise: decidete insieme. Si va avanti quando siete tutti d’accordo.</p>
+      {!alone && (
+        <>
+          <ul className="pack-picks" aria-label="Le proposte del branco">
+            {task.pack.map((w) => (
+              <li key={w.id} className={task.ready[w.id] ? 'ready' : ''}>
+                <span>{w.id === myId ? 'Tu' : w.name}</span>
+                <strong>{says(w.id)}</strong>
+                <span className="muted small">{task.ready[w.id] ? 'confermato ✓' : ''}</span>
+              </li>
+            ))}
+          </ul>
+          <WolfChat task={task} me={myId} send={send} />
+        </>
+      )}
       <h3>Vittima</h3>
-      <Grid view={view} choices={task.victims} selected={[victimId]} onPick={(id) => set({ pick: { kind: 'uccidi', target: id } })} />
+      {!alone && <p className="muted small">Tocca un nome per proporlo: il branco lo vede subito. Quando proponete la stessa persona, confermate insieme.</p>}
+      <Grid
+        view={view}
+        choices={task.victims}
+        selected={[mine?.kind === 'uccidi' ? mine.target : null]}
+        tags={tags}
+        onPick={(id) => send({ t: 'wolfPick', pick: { kind: 'uccidi', target: id } })}
+      />
       {task.braccia.ok ? (
-        <button className={`btn wide option${d.pick?.kind === 'braccia' ? ' sel' : ''}`} onClick={() => set({ pick: { kind: 'braccia' } })}>
+        <button className={`btn wide option${mine?.kind === 'braccia' ? ' sel' : ''}`} onClick={() => send({ t: 'wolfPick', pick: { kind: 'braccia' } })}>
           Braccia incrociate (nessuna vittima, il villaggio perde le monete)
         </button>
       ) : null}
@@ -1116,20 +1170,68 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
           <p className="muted small">
             Se stanotte il veggente guarda quella persona, gli sembrerà {FOE}. Sul veggente stesso non ha effetto.
           </p>
-          <Grid view={view} choices={task.trail.choices} selected={[d.trail]} onPick={(id) => set({ trail: d.trail === id ? null : id })} />
+          <Grid
+            view={view}
+            choices={task.trail.choices}
+            selected={[d.trail]}
+            onPick={(id) => send({ t: 'wolfTrail', target: d.trail === id ? null : id })}
+          />
         </>
       )}
+      <PastChoices view={view} />
       {task.error && <p className="blocked-inline">{task.error}</p>}
       <div className="actionbar">
-        <button
-          className={`btn ${ready ? 'ghost' : 'primary'} wide`}
-          disabled={!d.pick}
-          onClick={() => send({ t: 'wolfReady', ready: !ready })}
-        >
-          {ready ? 'Aspetto il branco… (tocca per cambiare)' : d.pick ? 'Siamo d’accordo' : 'Scegliete la vittima'}
+        <button className={`btn ${ready ? 'ghost' : 'primary'} wide`} disabled={!d.pick} onClick={() => send({ t: 'wolfReady', ready: !ready })}>
+          {ready
+            ? `Manca la conferma di ${missing.join(', ')} (tocca per ripensarci)`
+            : d.pick
+              ? d.pick.kind === 'braccia'
+                ? 'Confermo: braccia incrociate'
+                : `Confermo: ${nameIn(view, d.pick.target)}`
+              : !mine
+                ? 'Scegli una vittima'
+                : 'Non siete ancora d’accordo'}
         </button>
       </div>
     </Wake>
+  );
+}
+
+/** Chat del branco: solo durante il turno dei lupi, poi sparisce. */
+function WolfChat({ task, me, send }: { task: Extract<Task, { k: 'wolves' }>; me: string; send: Send }) {
+  const [text, setText] = useState('');
+  const list = useRef<HTMLUListElement>(null);
+  const n = task.chat.length;
+  useEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight });
+  }, [n]);
+  return (
+    <section className="wolf-chat" aria-label="Chat del branco">
+      <p className="muted small">Chat del branco: la leggete solo voi, e si cancella appena finisce il vostro turno.</p>
+      {n > 0 && (
+        <ul ref={list} aria-live="polite">
+          {task.chat.map((m, i) => (
+            <li key={i} className={m.from === me ? 'mine' : ''}>
+              {m.from !== me && <strong>{m.name}</strong>}
+              <span>{m.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!text.trim()) return;
+          send({ t: 'wolfChat', text });
+          setText('');
+        }}
+      >
+        <input value={text} maxLength={200} onChange={(e) => setText(e.target.value)} placeholder="Scrivi al branco" aria-label="Scrivi al branco" autoComplete="off" enterKeyHint="send" />
+        <button className="btn" disabled={!text.trim()}>
+          Invia
+        </button>
+      </form>
+    </section>
   );
 }
 
@@ -1224,9 +1326,9 @@ function SayBox({ lines, step }: { lines: string[]; step?: string }) {
   );
 }
 
-function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: number }) {
+function DayArea({ view, send, offset, talking = false }: { view: RoomView; send: Send; offset: number; talking?: boolean }) {
   const g = view.game!;
-  const task = view.task;
+  const task = talking ? null : view.task;
   const day = g.day;
   const step =
     g.phase === 'mattina'
@@ -1239,6 +1341,7 @@ function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: n
   return (
     <>
       <SayBox lines={g.say} step={step} />
+      {talking && view.task && <Hush />}
       {g.owlToday && day?.step !== 'esito' && g.phase !== 'mattina' && (
         <p className="muted small">Il gufo ha indicato {nameIn(view, g.owlToday)}: va al ballottaggio con il più votato.</p>
       )}
