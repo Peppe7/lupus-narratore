@@ -10,19 +10,24 @@ import {
   ROLE_ORDER,
   alivePlayers,
   awakeWolves,
+  ballot,
   becameOf,
   bracciaAvailability,
   capital,
+  coinDeferral,
   compositionFor,
   copyTargetError,
   createGame,
   dayCandidates,
+  dayMajority,
   deadPlayers,
   extrasError,
   falseTrailAvailability,
+  falseTrailTargetError,
   gameReducer,
   isWolf,
   lupettoSignal,
+  majorityNeeded,
   maxWolves,
   mediumAnswer,
   mythoMustCopy,
@@ -47,10 +52,12 @@ import {
   wakeTitle,
 } from '../logic';
 import { calledRole, sayLines } from './narration';
+import { autoNarrating, control, manage, narratorFallbackAt, onPresence, pollStatus, recoveryWake, scheduleDeadline, shortDiscussion } from './recovery';
 import type { GameAction, GameState, Player, Role } from '../logic';
 import type {
   Choice,
   ClientMsg,
+  CoinPower,
   MemberView,
   PlayerPublic,
   PublicGame,
@@ -69,15 +76,18 @@ export interface Member {
   name: string;
   token: string;
   online: boolean;
+  offlineSince?: number;
+  substitute?: boolean;
   /** Giocatore di prova: sceglie da solo, a caso. */
   bot?: boolean;
   /** Ha creato l'app: il suo codice è stato verificato. */
   owner?: boolean;
 }
 
-type CoinPower = 'doppioVoto' | 'scudo' | 'rimanda';
+const POWERS: CoinPower[] = ['doppioVoto', 'scudo', 'rimanda'];
 
 export interface Pending {
+  deadline?: { at: number; kind: string };
   key: string;
   suspects: Record<string, string | null>;
   /** Quando il narratore automatico ha finito di parlare. */
@@ -93,14 +103,21 @@ export interface Pending {
   wolfReady: Record<string, boolean>;
   wolfError: string | null;
   acks: Record<string, boolean>;
-  coinPower: Record<string, CoinPower>;
+  coinPower: Record<string, CoinPower | null>;
+  coinPowerRunoff?: CoinPower[];
   coinWinner: 'doppioVoto' | 'scudo' | null;
-  coinTarget: Record<string, string>;
+  coinTarget: Record<string, string | null>;
+  coinTargetRunoff?: string[];
   votes: Record<string, string | null>;
   readyToVote: Record<string, boolean>;
 }
 
 export interface Room {
+  pausedAt?: number;
+  emptyPause?: boolean;
+  narratorAway?: boolean;
+  quietCycles?: number;
+  endPoll?: { expires: number; votes: Record<string, boolean> };
   code: string;
   hostId: string | null;
   narratorId: string | null;
@@ -213,12 +230,30 @@ const clone = <T>(x: T): T => structuredClone(x);
 export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now: number, rand: Rand): Outcome {
   const room = clone(room0);
   if (msg.t === 'ping') return { room: room0 };
-  if (msg.t === 'join') return join(room, msg.name, msg.token, !!msg.back, now);
+  if (msg.t === 'join') {
+    const out = join(room, msg.name, msg.token, !!msg.back, now);
+    if (out.memberId) {
+      onPresence(room, out.memberId, true, now);
+      if (room.game) sync(room, now, rand);
+    }
+    return out;
+  }
   if (!memberId) return { room: room0, error: 'Prima entra nella stanza.' };
   const me = room.members.find((m) => m.id === memberId);
   if (!me) return { room: room0, error: 'Non sei in questa stanza.' };
   const host = room.hostId === memberId;
   const fail = (error: string): Outcome => ({ room: room0, error });
+
+  if (msg.t === 'pause' || msg.t === 'substitute' || msg.t === 'endPoll' || msg.t === 'endVote') {
+    const result = control(room, memberId, msg, now);
+    if (result === 'lobby') backToLobby(room);
+    else if (result) return fail(result);
+    return { room: sync(room, now, rand) };
+  }
+  if (room.pausedAt != null && msg.t !== 'restart') return fail('La partita è in pausa.');
+  if (room.pending.deadline && now >= room.pending.deadline.at && msg.t !== 'restart') {
+    return { room: tick(room0, now, rand), error: 'Tempo scaduto.' };
+  }
 
   switch (msg.t) {
     case 'config': {
@@ -227,6 +262,9 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       c.extras = normalizeExtras(c.extras);
       c.universe = universeOf(c.universe).id;
       c.minutes = Math.min(20, Math.max(1, Math.round(c.minutes)));
+      if (!Number.isFinite(c.minutes)) return fail('Durata non valida.');
+      c.relaxed = c.relaxed === true;
+      c.antiStall = c.antiStall === true;
       if (c.wolves !== null) c.wolves = Math.max(1, Math.round(c.wolves));
       if (c.mode !== 'umano' && c.mode !== 'auto') c.mode = 'umano';
       room.config = c;
@@ -257,7 +295,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può iniziare.');
       return start(room, now, rand);
     case 'lobby':
-      if (!host || (room.game && room.game.phase !== 'fine')) return fail('Solo chi ha creato la stanza può farlo, a partita finita.');
+      if (!manage(room, memberId) || (room.game && room.game.phase !== 'fine')) return fail('Solo chi gestisce la stanza può farlo, a partita finita.');
       backToLobby(room);
       return { room };
     case 'restart': {
@@ -277,6 +315,13 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
 }
 
 function backToLobby(room: Room) {
+  room.hostId = room.members.find((m) => manage(room, m.id))?.id ?? room.hostId;
+  delete room.pausedAt;
+  delete room.emptyPause;
+  delete room.narratorAway;
+  delete room.endPoll;
+  delete room.quietCycles;
+  for (const m of room.members) delete m.substitute;
   room.stage = 'lobby';
   room.game = null;
   room.seat = {};
@@ -412,6 +457,9 @@ function apply(room: Room, action: GameAction): string | null {
   const err = validateAction(g, action);
   if (err) return err;
   room.game = gameReducer(g, action);
+  if (room.game.night !== g.night) {
+    room.quietCycles = g.day?.eliminated || g.morning?.dead || g.morning?.seerDead ? 0 : (room.quietCycles ?? 0) + 1;
+  }
   return null;
 }
 
@@ -450,9 +498,10 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     return { room: sync(room, now, rand) };
   }
   if (msg.t === 'timer') {
-    if (!narrator) return fail('Solo il narratore gestisce il timer.');
+    if (!narrator && !(manage(room, memberId) && msg.action === 'add')) return fail('Solo il narratore gestisce il timer.');
+    if (g.phase !== 'giorno' || g.day?.step !== 'discussione' || shortDiscussion(room)) return fail('Timer non disponibile.');
     room.timer = timerAction(room.timer, msg.action, room.config.minutes, now);
-    return { room };
+    return { room: sync(room, now, rand) };
   }
 
   const p = playerOf(room, memberId);
@@ -463,7 +512,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   const step = g.phase === 'notte' ? g.nightStep : null;
 
   // Chi sceglie in un attimo rivelerebbe che il suo ruolo è vivo: la scelta si controlla subito e vale poco dopo.
-  if (room.config.mode === 'auto' && HELD.includes(msg.t) && now < floorAt(pend)) {
+  if (autoNarrating(room) && HELD.includes(msg.t) && now < floorAt(pend)) {
     if (pend.held) return fail('Hai già scelto.');
     const trial = play(clone(room), room0, memberId, msg, floorAt(pend), rand);
     if (trial.error) return trial;
@@ -578,13 +627,14 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     }
     case 'coinPower': {
       if (!needsCoinDecision(g) || pend.coinWinner) return fail('Non è il momento delle monete.');
+      if (!(pend.coinPowerRunoff ?? POWERS).includes(msg.power)) return fail('Potere non valido.');
       pend.coinPower[p.id] = msg.power;
       break;
     }
     case 'coinTarget': {
       if (!needsCoinDecision(g) || !pend.coinWinner) return fail('Non è il momento di scegliere.');
       const t = playerById(g, msg.target);
-      if (!t || !t.alive) return fail('Scelta non valida.');
+      if (!t?.alive || (pend.coinTargetRunoff && !pend.coinTargetRunoff.includes(t.id))) return fail('Scelta non valida.');
       pend.coinTarget[p.id] = msg.target;
       break;
     }
@@ -628,27 +678,22 @@ function timerAction(t: TimerState | null, action: 'start' | 'pause' | 'reset' |
 
 /* ---------------- Avanzamento automatico ---------------- */
 
-function majority<T extends string>(votes: T[]): T | null {
+function coinBallot<T extends string>(votes: (T | null)[]) {
   const count = new Map<T, number>();
-  for (const v of votes) count.set(v, (count.get(v) ?? 0) + 1);
-  let best: T | null = null;
-  let max = 0;
-  let tie = false;
-  for (const [k, c] of count) {
-    if (c > max) {
-      best = k;
-      max = c;
-      tie = false;
-    } else if (c === max) tie = true;
-  }
-  return tie ? null : best;
+  for (const v of votes) if (v !== null) count.set(v, (count.get(v) ?? 0) + 1);
+  return ballot([...count], majorityNeeded(votes.length));
 }
 
 /** Risolve quello che è già deciso (sospetti, lupi, monete, voti) e programma il narratore automatico. */
 export function sync(room: Room, now: number, rand: Rand): Room {
+  if (room.endPoll && now >= room.endPoll.expires) delete room.endPoll;
+  if (room.pausedAt != null) return room;
+  for (const m of room.members) if (!m.online) m.offlineSince ??= now;
   for (let guard = 0; guard < 60; guard++) {
     const g = room.game;
     if (!g || g.phase === 'fine') {
+      delete room.endPoll;
+      delete room.pending.deadline;
       room.scheduled = null;
       room.botMove = null;
       return room;
@@ -656,13 +701,14 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     const key = stepKey(g);
     if (room.pending.key !== key) {
       room.pending = emptyPending(key);
-      if (room.config.mode === 'auto') {
+      if (autoNarrating(room)) {
         room.pending.openAt = now + speechMs(sayLines(g));
         room.pending.floor = between(rand, 10000, 14000);
       }
       if (g.phase === 'giorno' && g.day?.step === 'discussione') {
         // Il tempo comincia quando il narratore ha finito di parlare.
-        room.timer = timerAction(null, room.config.mode === 'auto' ? 'start' : 'reset', room.config.minutes, room.pending.openAt ?? now);
+        const short = shortDiscussion(room);
+        room.timer = timerAction(null, autoNarrating(room) || short ? 'start' : 'reset', short ? 1 : room.config.minutes, room.pending.openAt ?? now);
       } else if (!(g.phase === 'giorno' && g.day?.step === 'voto')) room.timer = null;
     }
     const pend = room.pending;
@@ -691,19 +737,28 @@ export function sync(room: Room, now: number, rand: Rand): Room {
       }
     }
 
-    // Monete: il tavolo vota prima il potere, poi il destinatario. Parità = si rimanda.
+    // Servono due maggioranze assolute, prima sul potere e poi sul destinatario.
     if (needsCoinDecision(g)) {
       if (!pend.coinWinner && alive.every((p) => p.id in pend.coinPower)) {
-        const w = majority(alive.map((p) => pend.coinPower[p.id]));
-        if (!w || w === 'rimanda') apply(room, { type: 'COINS', decision: { kind: 'rimanda' } });
-        else pend.coinWinner = w;
+        const { winner, runoff } = coinBallot(alive.map((p) => pend.coinPower[p.id]));
+        if (runoff.length && !pend.coinPowerRunoff) {
+          pend.coinPowerRunoff = runoff;
+          pend.coinPower = {};
+        } else if (!winner || winner === 'rimanda') {
+          apply(room, { type: 'COINS', decision: { kind: 'rimanda', reason: winner ? 'scelta' : 'potere' } });
+        } else pend.coinWinner = winner;
         continue;
       }
       if (pend.coinWinner && alive.every((p) => p.id in pend.coinTarget)) {
-        const target = majority(alive.map((p) => pend.coinTarget[p.id]));
+        const { winner: target, runoff } = coinBallot(alive.map((p) => pend.coinTarget[p.id]));
+        if (runoff.length && !pend.coinTargetRunoff) {
+          pend.coinTargetRunoff = runoff;
+          pend.coinTarget = {};
+          continue;
+        }
         apply(room, {
           type: 'COINS',
-          decision: target ? { kind: pend.coinWinner, target } : { kind: 'rimanda' },
+          decision: target ? { kind: pend.coinWinner, target } : { kind: 'rimanda', reason: 'destinatario' },
         });
         continue;
       }
@@ -724,7 +779,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
 
     // Discussione: con il narratore automatico si vota quando la maggioranza è pronta.
     if (
-      room.config.mode === 'auto' &&
+      autoNarrating(room) &&
       g.phase === 'giorno' &&
       g.day?.step === 'discussione' &&
       alive.filter((p) => pend.readyToVote[p.id]).length > alive.length / 2
@@ -734,6 +789,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
       continue;
     }
 
+    scheduleDeadline(room, now);
     schedule(room, g, now);
     scheduleBots(room, g, now, rand);
     return room;
@@ -745,26 +801,16 @@ function commitWolves(room: Room): string | null {
   const g = room.game!;
   const d = room.pending.wolf;
   if (!d.pick) return 'Scegliete la vittima.';
-  // Online la falsa traccia sul veggente non si blocca (lo rivelerebbe): si spreca e basta.
-  const wasted = !!d.trail && playerById(g, d.trail)?.role === 'veggente' && !g.used.falsaTraccia;
   const err = apply(room, {
     type: 'WOLVES',
     choice: d.pick,
-    falseTrail: wasted ? null : d.trail,
+    falseTrail: d.trail,
   });
   if (err) return err;
   for (const w of awakeWolves(g)) {
     if (d.pick.kind === 'uccidi') note(room, w.id, 'notte', g.night, 'lupo', 'Vittima', nameOf(g, d.pick.target), d.pick.target);
     else note(room, w.id, 'notte', g.night, 'lupo', 'Vittima', 'nessuna, braccia incrociate');
     if (d.trail) note(room, w.id, 'notte', g.night, 'lupo', 'Falsa traccia', nameOf(g, d.trail), d.trail);
-  }
-  if (wasted) {
-    const s = room.game!;
-    room.game = {
-      ...s,
-      used: { ...s.used, falsaTraccia: true },
-      log: [...s.log, { n: s.night, phase: 'notte', text: `Falsa traccia sul veggente (${nameOf(s, d.trail)}): sprecata.` }],
-    };
   }
   return null;
 }
@@ -831,7 +877,7 @@ function autoDelay(room: Room, g: GameState): { ms: number; variant: string; flo
 }
 
 function schedule(room: Room, g: GameState, now: number) {
-  if (room.config.mode !== 'auto') {
+  if (!autoNarrating(room) && !shortDiscussion(room) && !room.pending.held) {
     room.scheduled = null;
     return;
   }
@@ -861,7 +907,7 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
     return ok.length ? ok[Math.floor(rand() * ok.length)].id : null;
   };
   const humans = (players: { id: string }[]) =>
-    players.filter((x) => room.members.some((m) => !m.bot && room.seat[m.id] === x.id));
+    players.filter((x) => room.members.some((m) => !m.bot && !m.substitute && room.seat[m.id] === x.id));
   switch (task.k) {
     case 'suspect':
       return task.done ? null : { t: 'suspect', target: any(task.choices) };
@@ -898,8 +944,10 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
     }
     case 'owl':
       return { t: 'owl', target: any(task.choices) };
-    case 'coinPower':
-      return task.mine ? null : { t: 'coinPower', power: rand() < 0.5 ? 'scudo' : 'doppioVoto' };
+    case 'coinPower': {
+      const options = task.runoff ?? POWERS;
+      return task.mine ? null : { t: 'coinPower', power: options[Math.floor(rand() * options.length)] };
+    }
     case 'coinTarget': {
       const target = task.mine ? null : any(task.choices);
       return target ? { t: 'coinTarget', target } : null;
@@ -908,7 +956,7 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       return task.mine === undefined ? { t: 'vote', target: any(task.choices) } : null;
     case 'discuss':
       // Pronti solo quando lo sono tutte le persone vere ancora vive.
-      return room.config.mode === 'auto' && !task.ready && humans(alivePlayers(g)).every((x) => pend.readyToVote[x.id])
+      return autoNarrating(room) && !task.ready && humans(alivePlayers(g)).every((x) => pend.readyToVote[x.id])
         ? { t: 'readyToVote' }
         : null;
   }
@@ -916,7 +964,7 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
 
 function scheduleBots(room: Room, g: GameState, now: number, rand: Rand) {
   const key = stepKey(g);
-  if (!room.members.some((m) => m.bot && botMsg(room, m.id, () => 0))) room.botMove = null;
+  if (!room.members.some((m) => (m.bot || m.substitute) && botMsg(room, m.id, () => 0))) room.botMove = null;
   else if (room.botMove?.key !== key) room.botMove = { at: Math.max(now, room.pending.openAt ?? 0) + between(rand, 2500, 5000), key };
 }
 
@@ -924,7 +972,7 @@ function moveBots(room0: Room, now: number, rand: Rand): Room {
   let room = clone(room0);
   const key = stepKey(room.game!);
   room.botMove = null;
-  for (const m of room.members.filter((x) => x.bot)) {
+  for (const m of room.members.filter((x) => x.bot || x.substitute)) {
     if (!room.game || stepKey(room.game) !== key) break;
     const msg = botMsg(room, m.id, rand);
     if (msg) room = play(clone(room), room, m.id, msg, now, rand).room;
@@ -934,8 +982,43 @@ function moveBots(room0: Room, now: number, rand: Rand): Room {
 
 /** Quando deve svegliarsi il server (null = mai). */
 export function nextWake(room: Room): number | null {
-  const at = [room.scheduled?.at, room.botMove?.at].filter((x): x is number => x != null);
-  return at.length ? Math.min(...at) : null;
+  return recoveryWake(room);
+}
+
+/** Nessuna risposta vale astensione. Solo per i ruoli obbligati sceglie un bot, senza spendere poteri facoltativi. */
+function expire(room: Room, now: number, rand: Rand): Room {
+  const g = room.game!;
+  const p = room.pending;
+  delete p.deadline;
+  if (g.phase === 'giorno' && g.day?.step === 'voto') {
+    for (const x of alivePlayers(g)) p.votes[x.id] ??= null;
+  } else if (needsCoinDecision(g)) {
+    const votes = p.coinWinner ? p.coinTarget : p.coinPower;
+    for (const x of alivePlayers(g)) votes[x.id] ??= null;
+  } else if (g.phase === 'notte') {
+    if (g.nightStep === 'sospetti') {
+      for (const id of g.draft.suspectOrder) p.suspects[id] ??= null;
+    } else if (g.nightStep === 'lupi') {
+      const pack = awakeWolves(g);
+      const valid = alivePlayers(g).filter((x) => !victimError(g, x.id));
+      const proposed = valid.filter((x) => pack.some((w) => {
+        const pick = p.wolfPicks?.[w.id];
+        return pick?.kind === 'uccidi' && pick.target === x.id;
+      }));
+      const choices = proposed.length ? proposed : valid;
+      p.wolf = { pick: { kind: 'uccidi', target: choices[Math.floor(rand() * choices.length)].id }, trail: null };
+      for (const w of pack) p.wolfReady[w.id] = true;
+    } else {
+      for (const m of playingMembers(room)) {
+        const msg = botMsg(room, m.id, rand);
+        if (!msg) continue;
+        if (msg.t === 'revive' || msg.t === 'owl') msg.target = null;
+        const result = play(room, room, m.id, msg, now, rand);
+        if (!result.error) return result.room;
+      }
+    }
+  }
+  return sync(room, now, rand);
 }
 
 /** Sveglia del server: esegue il passo programmato, se è ancora quello giusto. */
@@ -943,8 +1026,18 @@ export function tick(room0: Room, now: number, rand: Rand): Room {
   const s = room0.scheduled;
   const g = room0.game;
   const b = room0.botMove;
-  if (g && b && b.at <= now && b.key === stepKey(g)) return moveBots(room0, now, rand);
-  if (!s || !g || s.at > now || !s.key.startsWith(`${stepKey(g)}#`)) return room0;
+  if (room0.endPoll && room0.endPoll.expires <= now) return sync(clone(room0), now, rand);
+  if (!g || g.phase === 'fine' || room0.pausedAt != null) return room0;
+  if ((narratorFallbackAt(room0) ?? Infinity) <= now) {
+    const recovery = clone(room0);
+    recovery.narratorAway = true;
+    if (g.phase === 'giorno' && g.day?.step === 'discussione' && !recovery.timer?.endsAt)
+      recovery.timer = timerAction(recovery.timer, 'start', recovery.config.minutes, now);
+    return sync(recovery, now, rand);
+  }
+  if (room0.pending.deadline && room0.pending.deadline.at <= now) return expire(clone(room0), now, rand);
+  if (b && b.at <= now && b.key === stepKey(g)) return moveBots(room0, now, rand);
+  if (!s || s.at > now || !s.key.startsWith(`${stepKey(g)}#`)) return room0;
   const room = clone(room0);
   room.scheduled = null;
   const { held } = room.pending;
@@ -1013,8 +1106,7 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
           braccia: bracciaAvailability(g),
           trail: {
             ...ft,
-            // Il veggente non si esclude: online lo rivelerebbe ai lupi.
-            choices: choicesOf(g, alive, (id) => (isWolf(g, playerById(g, id)) ? 'È dei vostri.' : null)),
+            choices: choicesOf(g, alive, (id) => falseTrailTargetError(g, id)),
           },
           error: pend.wolfError,
         };
@@ -1056,11 +1148,12 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
   }
   if (g.phase === 'mattina' && needsCoinDecision(g)) {
     if (!pend.coinWinner)
-      return { k: 'coinPower', mine: pend.coinPower[p.id] ?? null, votes: Object.keys(pend.coinPower).length, voters: alive.length };
+      return { k: 'coinPower', mine: pend.coinPower[p.id] ?? null, votes: Object.keys(pend.coinPower).length, voters: alive.length, runoff: pend.coinPowerRunoff };
     return {
       k: 'coinTarget',
       power: pend.coinWinner,
-      choices: choicesOf(g, alive, () => null),
+      runoff: !!pend.coinTargetRunoff,
+      choices: choicesOf(g, alive.filter((x) => !pend.coinTargetRunoff || pend.coinTargetRunoff.includes(x.id)), () => null),
       mine: pend.coinTarget[p.id] ?? null,
       votes: Object.keys(pend.coinTarget).length,
       voters: alive.length,
@@ -1080,6 +1173,7 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
       choices: choicesOf(g, dayCandidates(g), (id) => (id === p.id ? 'Non puoi votare te stesso.' : null)),
       mine: p.id in pend.votes ? pend.votes[p.id] : undefined,
       round: g.day.round,
+      needed: dayMajority(g),
       votes: Object.keys(pend.votes).length,
       voters: alive.length,
       double: g.doubleVote === p.id,
@@ -1126,7 +1220,7 @@ function waitingText(room: Room, g: GameState, seesAll: boolean): string | null 
     const r = alive.filter((p) => pend.readyToVote[p.id]).length;
     const need = Math.floor(alive.length / 2) + 1;
     // Un solo numero per tutti: quanti pronti servono davvero, non quanti sono al tavolo.
-    if (room.config.mode === 'auto') return `Si vota quando sono pronti in ${need} (la maggioranza dei ${alive.length} in gioco): ora ${r}.`;
+    if (autoNarrating(room)) return `Si vota quando sono pronti in ${need} (la maggioranza dei ${alive.length} in gioco): ora ${r}.`;
     return r ? `Pronti a votare: ${r} di ${alive.length}. Decide il narratore quando si vota.` : null;
   }
   return null;
@@ -1149,12 +1243,16 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     narrator: isNarrator(room, x.id),
     host: room.hostId === x.id,
     bot: !!x.bot,
+    offlineSince: x.offlineSince,
+    substitute: x.substitute,
   }));
 
   let game: PublicGame | null = null;
+  const task = g && p && room.stage === 'gioco' && room.pausedAt == null ? taskFor(room, g, p) : null;
   if (g && room.stage === 'gioco') {
     const players: PlayerPublic[] = g.players.map((x) => {
       const pub: PlayerPublic = { id: x.id, name: x.name, alive: x.alive };
+      if (g.phase === 'giorno' && g.day?.step === 'voto') pub.voted = x.id in room.pending.votes;
       if (seesAll || x.id === p?.id) {
         pub.role = x.role;
         pub.wolf = isWolf(g, x);
@@ -1168,6 +1266,11 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     });
     const nextErr = validateAction(g, { type: 'NEXT' });
     game = {
+      paused: room.pausedAt != null,
+      endPoll: pollStatus(room, memberId),
+      autoNarrating: autoNarrating(room),
+      shortDiscussion: shortDiscussion(room),
+      deadline: task || narrator || g.phase !== 'notte' ? room.pending.deadline?.at ?? null : null,
       id: g.id,
       restarted: !!room.restarted,
       night: g.night,
@@ -1180,6 +1283,11 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       openAt: (room.pending.key === stepKey(g) && room.pending.openAt) || null,
       awake: g.phase === 'notte' ? awakeLine(g) : '',
       doubleVote: g.doubleVote,
+      coinResult: g.phase === 'mattina' && g.morning?.coinDecision
+        ? g.morning.coinDecision.kind === 'rimanda'
+          ? coinDeferral[g.morning.coinDecision.reason ?? 'scelta']
+          : `${g.morning.coinDecision.kind === 'scudo' ? 'Scudo' : 'Doppio voto'} a ${nameOf(g, g.morning.coinDecision.target)}.`
+        : null,
       owlToday: g.owlToday ?? null,
       day: g.day,
       winner: g.winner,
@@ -1196,6 +1304,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     config: room.config,
     members,
     me: {
+      manages: manage(room, m.id),
       id: m.id,
       pid: p?.id,
       name: m.name,
@@ -1213,7 +1322,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     stage: room.stage,
     startBlock: room.stage === 'lobby' ? startBlock(room) : null,
     game,
-    task: g && p && room.stage === 'gioco' ? taskFor(room, g, p) : null,
+    task,
     full: seesAll && g ? g : null,
     reminders: narrator && g && !ended ? reminders(g) : [],
     log: seesAll && g ? g.log : [],
@@ -1222,9 +1331,8 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
   };
 }
 
-export function setOnline(room0: Room, memberId: string, online: boolean): Room {
+export function setOnline(room0: Room, memberId: string, online: boolean, now = Date.now(), rand: Rand = Math.random): Room {
   const room = clone(room0);
-  const m = room.members.find((x) => x.id === memberId);
-  if (m) m.online = online;
-  return room;
+  onPresence(room, memberId, online, now);
+  return room.game ? sync(room, now, rand) : room;
 }

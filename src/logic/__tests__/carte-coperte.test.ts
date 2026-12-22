@@ -64,7 +64,7 @@ describe('carte coperte: i ruoli si scoprono nella prima notte', () => {
     expect(s.coins).toBe(1);
   });
 
-  it('falsa traccia sul veggente ancora sconosciuto: non vale e resta disponibile', () => {
+  it('falsa traccia sul veggente ancora sconosciuto: si consuma senza effetto', () => {
     let s = suspects(coveredGame());
     s = act(s, { type: 'IDENTIFY', role: 'lupo', ids: ['p1', 'p2'] });
     s = act(s, { type: 'WOLVES', choice: { kind: 'uccidi', target: 'p6' }, falseTrail: 'p3' });
@@ -76,7 +76,8 @@ describe('carte coperte: i ruoli si scoprono nella prima notte', () => {
     expect(s.draft.falseTrail).toBeNull();
     s = act(s, { type: 'SEE', targets: ['p7'] });
     s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
-    expect(s.used.falsaTraccia).toBe(false);
+    expect(s.used.falsaTraccia).toBe(true);
+    expect(s.powers).toMatchObject({ falsaTraccia: 1, tracceSprecate: 1, tracceRiuscite: 0 });
   });
 
   it('annulla toglie anche l’indicazione di un ruolo', () => {

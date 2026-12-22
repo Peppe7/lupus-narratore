@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react';
+import type { ClientMsg, RoomView } from '../protocol';
+import './room-controls.css';
+
+type Props = { view: RoomView; send: (msg: ClientMsg) => void };
+
+export function TimeSettings({ view, send }: Props) {
+  const { config, me } = view;
+  const factor = config.relaxed ? 2 : 1;
+  return (
+    <details className="time-settings">
+      <summary>Tempi e recupero</summary>
+      <label>
+        <input type="checkbox" disabled={!me.host} checked={!!config.relaxed}
+          onChange={(e) => send({ t: 'config', config: { relaxed: e.target.checked } })} />
+        Raddoppia i tempi di scelta
+      </label>
+      <p className="muted small">
+        {30 * factor} s per le scelte notturne, {90 * factor} s per il branco, {45 * factor} s per ciascun voto.
+        Alla scadenza chi tace si astiene. Per le mosse obbligatorie il gioco sorteggia un bersaglio valido.
+        Se i lupi non confermano sceglie fra le vittime proposte, o fra quelle possibili se non ci sono proposte.
+        I poteri facoltativi restano disponibili.
+      </p>
+      <label>
+        <input type="checkbox" disabled={!me.host} checked={!!config.antiStall}
+          onChange={(e) => send({ t: 'config', config: { antiStall: e.target.checked } })} />
+        Accelera in caso di stallo
+      </label>
+      <p className="muted small">
+        Dopo due cicli senza eliminazioni, se nessuno muore di notte si vota entro un minuto anche con il narratore umano.
+        Serve sempre la maggioranza assoluta.
+      </p>
+    </details>
+  );
+}
+
+export function RoomControls({ view, send, offset }: Props & { offset: number }) {
+  const g = view.game!;
+  const { me } = view;
+  const { paused, endPoll, deadline } = g;
+  const [confirm, setConfirm] = useState(false);
+  const [, refresh] = useState(0);
+  const away = view.members.filter((m) => !m.online && m.offlineSince != null);
+  const running = !!(endPoll || away.length || deadline);
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => refresh((x) => x + 1), 500);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
+  const now = Date.now() + offset;
+  const left = (end: number) => Math.max(0, Math.ceil((end - now) / 1000));
+  const missing = away.filter((m) => m.offlineSince! + 15_000 <= now);
+  const voting = g.phase === 'giorno' && g.day?.step === 'voto';
+  const voted = g.players.filter((p) => p.voted);
+  const hasTime = !paused && deadline && now >= (g.openAt ?? 0);
+  const acting = me.manages && !me.host;
+  return (
+    <section className="room-tools" aria-label="Stato della partita">
+      {paused && <strong role="status">Partita in pausa</strong>}
+      {hasTime && (
+        <strong className={left(deadline) <= 10 ? 'urgent' : ''} role="timer">
+          Tempo rimasto · {left(deadline)} s
+        </strong>
+      )}
+      {g.shortDiscussion && <span>Due cicli senza eliminazioni. Si vota entro un minuto.</span>}
+      {view.config.mode === 'umano' && g.autoNarrating && <span>Narratore automatico fino al rientro di chi narra.</span>}
+      {me.manages && (
+        <details>
+          <summary>{acting ? 'Gestione temporanea' : 'Gestisci stanza'}</summary>
+          <div className="control-actions">
+            <button type="button" className="btn small" onClick={() => send({ t: 'pause', paused: !paused })}>
+              {paused ? 'Riprendi partita' : 'Pausa per tutti'}
+            </button>
+            {!paused && g.day?.step === 'discussione' && !g.shortDiscussion && !me.narrator &&
+              <button className="btn small" onClick={() => send({ t: 'timer', action: 'add' })}>+1 min di discussione</button>}
+            {!endPoll && !confirm && <button className="btn ghost small" onClick={() => setConfirm(true)}>Proponi di interrompere</button>}
+            {!endPoll && confirm && (
+              <>
+                <p>Se la maggioranza accetta, tornate in sala senza salvare questa partita. La tua proposta conta come un sì.</p>
+                <button className="btn small" onClick={() => { setConfirm(false); send({ t: 'endPoll' }); }}>Conferma proposta</button>
+                <button className="btn ghost small" onClick={() => setConfirm(false)}>Annulla</button>
+              </>
+            )}
+          </div>
+        </details>
+      )}
+      {voting && voted.length > 0 && (
+        <details>
+          <summary>Voti ricevuti · {voted.length}</summary>
+          <p>{voted.map((p) => p.name).join(', ')}</p>
+        </details>
+      )}
+      {missing.map((m) => {
+        const remaining = left(m.offlineSince! + 60_000);
+        return (
+          <span key={m.id}>
+            {m.name} · {m.substitute ? 'bot fino al rientro' : 'disconnesso'}
+            {!m.substitute && !m.narrator && me.manages && (
+              remaining === 0
+                ? <button className="btn small" onClick={() => send({ t: 'substitute', id: m.id })}>Attiva bot fino al rientro</button>
+                : remaining <= 30 && <span> · Bot disponibile tra {remaining} s</span>
+            )}
+          </span>
+        );
+      })}
+      {endPoll && (
+        <div className="control-actions card-panel">
+          <strong>Interrompere senza salvare e tornare in sala?</strong>
+          <span>Servono {endPoll.required} sì. Ricevuti {endPoll.yes} · {left(endPoll.expires)} s</span>
+          {[true, false].map((yes) => (
+            <button key={String(yes)} className={endPoll.mine === yes ? 'btn primary small' : 'btn small'} aria-pressed={endPoll.mine === yes}
+              onClick={() => send({ t: 'endVote', yes })}>{yes ? 'Sì, interrompi' : 'No, continua'}</button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

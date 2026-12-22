@@ -130,7 +130,7 @@ describe('gufo', () => {
     s = act(s, { type: 'OWL', target: 'p7' });
     s = act(s, { type: 'NEXT' });
     expect(s.owlToday).toBe('p7');
-    expect(morningLines(s)).toContain('Il gufo ha indicato Marco: oggi andrà comunque al ballottaggio.');
+    expect(morningLines(s)).toContain('Il gufo ha indicato Marco.');
   });
 
   it('il più votato va al ballottaggio con l’indicato dal gufo', () => {
@@ -148,7 +148,17 @@ describe('gufo', () => {
     expect(s.day!.eliminated).toBe('p7');
   });
 
-  it('se il più votato è proprio l’indicato dal gufo, esce subito', () => {
+  it('il gufo garantisce un voto di conferma anche se tutti si astengono', () => {
+    let s = night(newGame(), { wolves: { kind: 'uccidi', target: 'p6' }, owl: 'p7' });
+    s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
+    const votes = Object.fromEntries(s.players.filter((p) => p.alive).map((p) => [p.id, null]));
+    const runoff = act(s, { type: 'DAY_VOTES', votes });
+    expect(runoff.day).toMatchObject({ round: 2, candidates: ['p7'], eliminated: null });
+    expect(act(s, { type: 'DAY_ELIMINATE', target: null }).day!.candidates).toEqual(['p7']);
+    expect(act(runoff, { type: 'DAY_VOTES', votes }).day).toMatchObject({ step: 'esito', eliminated: null });
+  });
+
+  it('se l’indicato dal gufo ha la maggioranza assoluta, esce subito', () => {
     let s = night(newGame(), { wolves: { kind: 'uccidi', target: 'p6' }, owl: 'p7' });
     s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
     s = act(s, { type: 'DAY_ELIMINATE', target: 'p7' });

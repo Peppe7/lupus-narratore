@@ -33,7 +33,7 @@ describe('preparazione', () => {
   });
 });
 
-function rec(winner: 'lupi' | 'villaggio', nights: number, wolfNames = ['Lupo1', 'Lupo2']): GameRecord {
+function rec(winner: GameRecord['winner'], nights: number, wolfNames = ['Lupo1', 'Lupo2']): GameRecord {
   return {
     id: Math.random().toString(36),
     date: '2026-01-01',
@@ -52,6 +52,15 @@ function rec(winner: 'lupi' | 'villaggio', nights: number, wolfNames = ['Lupo1',
 }
 
 describe('statistiche', () => {
+  it('distingue le vittorie del criceto e legge anche i vecchi contatori dei poteri', () => {
+    const records = Array.from({ length: 10 }, (_, i) => rec(i < 8 ? 'criceto' : 'lupi', 2));
+    records[0].powers = { ...records[0].powers, falsaTraccia: 1, tracceSprecate: 1 };
+    const stats = computeStats(records);
+    expect(stats).toMatchObject({ hamsterWins: 8, hamsterPct: 80, balance: { dominant: 'criceto' } });
+    expect(stats.powers.tracceSprecate).toMatchObject({ games: 1, total: 1, pct: 10 });
+    expect(stats.powers.tracceRiuscite.total).toBe(0);
+  });
+
   it('conteggi e percentuali', () => {
     const st = computeStats([rec('lupi', 3), rec('villaggio', 5), rec('villaggio', 4)]);
     expect(st.games).toBe(3);

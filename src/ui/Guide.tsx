@@ -1,29 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RolesScreen, RulesScreen } from './screens/Info';
 
-/** Ruoli e regolamento sopra la schermata in cui si è, senza perderla. */
-export function Guide({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<'ruoli' | 'regole'>('ruoli');
+type Tab = 'ruoli' | 'regole';
+
+/** Il dialogo nativo tiene il focus nella guida e lo restituisce al pulsante di apertura. */
+export function Guide({ onClose, initial = 'ruoli' }: { onClose: () => void; initial?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initial);
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
   return (
-    <div className="guide" role="dialog" aria-modal="true" aria-label="Ruoli e regole">
+    <dialog className="guide" ref={dialog} onCancel={onClose} aria-label="Ruoli e regole">
       <div className="guide-bar">
-        <div className="seg" role="radiogroup" aria-label="Sezione">
+        <div className="seg" role="group" aria-label="Sezione">
           {(['ruoli', 'regole'] as const).map((t) => (
             <button key={t} className={`seg-btn${tab === t ? ' sel' : ''}`} aria-pressed={tab === t} onClick={() => setTab(t)}>
               {t === 'ruoli' ? 'Ruoli' : 'Regole'}
             </button>
           ))}
         </div>
-        <button className="btn small" onClick={onClose}>
-          Chiudi
-        </button>
+        <button className="btn small" onClick={onClose}>Chiudi</button>
       </div>
-      <div className="guide-body">{tab === 'ruoli' ? <RolesScreen /> : <RulesScreen />}</div>
-    </div>
+      <div key={tab} className="guide-body">{tab === 'ruoli' ? <RolesScreen /> : <RulesScreen />}</div>
+    </dialog>
   );
 }

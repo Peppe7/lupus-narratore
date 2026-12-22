@@ -377,7 +377,7 @@ function Wolves({ g, dispatch }: StepProps) {
               next();
             }}
           >
-            <BracciaIcon size={22} /> Oppure: braccia incrociate (nessuna vittima)
+            <BracciaIcon size={22} /> Oppure: braccia incrociate (nessun morso)
           </button>
         )}
         <Remind items={reminders(g)} />
@@ -390,7 +390,7 @@ function Wolves({ g, dispatch }: StepProps) {
       <Stage g={g} accent="lupo" art={art} who={who} sub="traccia">
         <Say>{ASK_TRAIL}</Say>
         <Todo>
-          Serve a ingannare il veggente: stanotte quella persona gli sembrerà un lupo. Si usa una volta sola. Se non la vogliono, tocca «No».
+          Stanotte quella persona sembrerà un lupo. Sul veggente stesso la traccia si consuma senza effetto. Non rivelarlo al branco. Se non la vogliono, tocca «No».
         </Todo>
         <PlayerGrid
           g={g}
@@ -557,7 +557,7 @@ function Seer({ g, dispatch, who = 'veggente' }: StepProps & { who?: SeerKind })
             Fai il segno al {who}: pollice in SU se è un lupo, in GIÙ se non lo è. Poi di’ «Buonanotte {roleCall(who)}.»
           </Todo>
           {res.targets.some((id) => g.players.find((p) => p.id === id)?.role === 'criceto') && (
-            <p className="hint secret-note">Solo per te: era il criceto mannaro. Per il veggente è NO, ma a fine notte muore.</p>
+            <p className="hint secret-note">Solo per te. Era il criceto mannaro e a fine notte muore, anche se c’è una falsa traccia.</p>
           )}
         </>
       ) : (
@@ -768,7 +768,7 @@ function Owl({ g, dispatch }: StepProps) {
       {alive ? (
         <>
           <Todo>
-            Il gufo indica una persona: domani andrà comunque al ballottaggio. Tocca il nome e conferma, oppure «Nessuno».
+            Il gufo può mandare una persona al ballottaggio. Tocca il nome e conferma, oppure «Nessuno».
           </Todo>
           <PlayerGrid
             g={g}

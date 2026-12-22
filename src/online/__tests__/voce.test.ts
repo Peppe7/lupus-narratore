@@ -13,7 +13,7 @@ function everyLine(): string[] {
     'Il villaggio ha fiutato qualcosa.',
     'Il villaggio è diviso.',
     'Le monete sono sparite.',
-    'Il gufo ha indicato {x}: oggi andrà comunque al ballottaggio.',
+    'Il gufo ha indicato {x}.',
     'Un miracolo: {x} è di nuovo tra noi.',
     '{x} e {x}.',
   ];

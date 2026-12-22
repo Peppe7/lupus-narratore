@@ -1,0 +1,66 @@
+// Riproduce il server della stanza senza rete o orologio reale.
+import { runnerImport } from 'vite';
+
+const games = Number(process.argv[2] ?? 25);
+const firstSeed = Number(process.argv[3] ?? 1);
+if (!Number.isInteger(games) || games < 1 || games > 10000 ||
+    !Number.isInteger(firstSeed) || firstSeed < 0 || firstSeed + games > 2 ** 32)
+  throw new Error('Uso: npm run simulate -- [partite per scenario, 1–10000] [seme iniziale, intero a 32 bit]');
+
+const { module: { newRoom, handle, nextWake, tick } } = await runnerImport('./src/online/room.ts', { configFile: false });
+const roles = ['gufo', 'criceto', 'mitomane', 'puttana', 'medium', 'indemoniato'];
+const scenarios = [[], ...roles.map((r) => [r]), ['medium', 'puttana', 'mitomane', 'indemoniato']];
+
+function simulate(extras, seed) {
+  let s = seed;
+  const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  let now = 1000;
+  let room = newRoom('TEST');
+  const send = (msg) => {
+    const out = handle(room, room.hostId, msg, now, rand);
+    if (out.error) throw new Error(out.error);
+    room = out.room;
+  };
+  send({ t: 'join', name: 'Anna', token: 'simulation-1' });
+  send({ t: 'config', config: { mode: 'auto', extras } });
+  send({ t: 'bots', fill: true });
+  room.members[0].bot = true;
+  send({ t: 'start' });
+  for (let i = 0; i < 3000 && room.game.phase !== 'fine'; i++) {
+    const wake = nextWake(room);
+    if (wake == null || room.game.night > 60) break;
+    now = Math.max(now, wake);
+    room = tick(room, now, rand);
+  }
+  return room.game;
+}
+
+console.log(`10 bot · ${games} partite per scenario · semi da ${firstSeed} a ${firstSeed + games - 1}`);
+console.table(scenarios.map((extras) => {
+  const wins = { lupi: 0, villaggio: 0, criceto: 0 };
+  const stalls = [];
+  let nights = 0;
+  let transformations = 0;
+  for (let seed = firstSeed; seed < firstSeed + games; seed++) {
+    const g = simulate(extras, seed);
+    if (!g.winner) {
+      stalls.push(seed);
+      continue;
+    }
+    wins[g.winner]++;
+    nights += g.night;
+    if (g.lupettoTransformedNight !== null) transformations++;
+  }
+  const done = games - stalls.length;
+  const pct = (n) => done ? (100 * n / done).toFixed(1) + '%' : '—';
+  if (stalls.length) console.warn('Stalli', extras, stalls);
+  return {
+    extra: extras.join(', ') || 'nessuno',
+    lupi: pct(wins.lupi),
+    villaggio: pct(wins.villaggio),
+    criceto: pct(wins.criceto),
+    'notti medie': done ? (nights / done).toFixed(2) : '—',
+    'lupetto trasformato': pct(transformations),
+    stalli: stalls.length,
+  };
+}));

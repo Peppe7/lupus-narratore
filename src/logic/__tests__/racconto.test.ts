@@ -4,7 +4,7 @@ import { morningLines } from '../reminders';
 import { toRecord } from '../stats';
 import { buildStory, storyText } from '../story';
 import type { GameRecord, GameState } from '../types';
-import { act, citizensAccuse, newGame, playNight } from './helpers';
+import { act, citizensAccuse, killOff, newGame, playNight } from './helpers';
 
 const kill = (target: string) => ({ kind: 'uccidi' as const, target });
 
@@ -53,6 +53,13 @@ describe('frasi a sorpresa', () => {
 });
 
 describe('racconto della partita', () => {
+  it('racconta la falsa traccia anche se il lupetto diventa lupo dopo la visione', () => {
+    const g = killOff(newGame(), ['p6', 'p7', 'p8', 'p9']);
+    const s = playNight(g, { wolves: kill('p4'), falseTrail: 'p4', protect: 'p5', see: ['p4'] });
+    const story = buildStory(toRecord(s, '2026-01-01'));
+    expect(story.chapters[0].lines.join(' ')).toContain('impronte false dei lupi');
+  });
+
   it('capitoli per notti e giorni, con i fatti principali e il finale', () => {
     const s = fullGame();
     expect(s.winner).toBe('villaggio');

@@ -178,7 +178,6 @@ export function falseTrailTargetError(state: GameState, id: string): string | nu
   if (!p) return 'Giocatore sconosciuto.';
   if (!p.alive) return `${p.name} è già morto.`;
   if (isWolf(state, p)) return `${p.name} è un lupo: la falsa traccia va su un innocente.`;
-  if (p.role === 'veggente') return 'La falsa traccia non può essere posata sul veggente.';
   return null;
 }
 
@@ -279,6 +278,52 @@ export function dayCandidates(state: GameState): Player[] {
   const c = state.day?.candidates;
   return alivePlayers(state).filter((p) => !c || c.includes(p.id));
 }
+
+export const majorityNeeded = (weight: number) => Math.floor(weight / 2) + 1;
+
+/** Al ballottaggio passano i primi due e gli eventuali pari merito. */
+export function ballot<T extends string>(scores: [T, number][], needed: number) {
+  const ranked = scores.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const top = ranked.filter(([, n]) => n === ranked[0][1]).map(([id]) => id);
+  const winner = ranked.length && ranked[0][1] >= needed ? ranked[0][0] : null;
+  const runoff = winner ? [] : ranked.filter(([, n]) => n >= (ranked[1]?.[1] ?? 1)).map(([id]) => id);
+  return { winner, top, runoff };
+}
+
+/** Anche chi si astiene partecipa al calcolo della soglia. */
+export function dayMajority(state: GameState): number {
+  const weight = alivePlayers(state).reduce((n, p) => n + (p.id === state.doubleVote ? 2 : 1), 0);
+  return majorityNeeded(weight);
+}
+
+/** Anche il conteggio a voce esclude il voto per se stessi. */
+export function manualMajorityError(state: GameState, target: string): string | null {
+  const others = alivePlayers(state).filter((p) => p.id !== target);
+  const max = others.length + Number(others.some((p) => p.id === state.doubleVote));
+  const needed = dayMajority(state);
+  return max < needed ? `Può ricevere al massimo ${max} voti. Per la maggioranza ne servono ${needed}.` : null;
+}
+
+/** Nel voto rapido il narratore comunica la maggioranza già verificata al tavolo. */
+export function dayVoteResult(state: GameState, tally: Record<string, number> | null, confirmed: string | null = null) {
+  const { top, winner, runoff } = tally
+    ? ballot(Object.entries(tally), dayMajority(state))
+    : { top: confirmed ? [confirmed] : [], winner: confirmed, runoff: [] };
+  const tie = top.length > 1;
+  if (state.day?.round === 2) return { winner, tie, runoff: [] };
+  const owl = state.owlToday;
+  if (owl && playerById(state, owl)?.alive && !top.includes(owl)) {
+    // Anche se tutti si astengono, si vota per confermare o salvare l'indicato.
+    return { winner: null, tie, runoff: [...top, owl] };
+  }
+  return { winner, tie, runoff };
+}
+
+export const coinDeferral = {
+  scelta: 'Il villaggio sceglie di tenere le monete per domani.',
+  potere: 'Nessuna maggioranza assoluta sul potere. Monete conservate per domani.',
+  destinatario: 'Nessuna maggioranza assoluta sul destinatario. Monete conservate per domani.',
+};
 
 export function needsCoinDecision(state: GameState): boolean {
   return state.phase === 'mattina' && state.coins >= 2 && !state.morning?.coinDecision;

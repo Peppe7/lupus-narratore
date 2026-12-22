@@ -85,12 +85,14 @@ describe('lupetto', () => {
 describe('falsa traccia e visioni', () => {
   it('falsa traccia controllata: il veggente vede SÌ su un innocente', () => {
     const s = playNight(newGame(), { wolves: kill('p7'), falseTrail: 'p6', protect: 'p5', see: ['p6'] });
+    expect(s.powers).toMatchObject({ falsaTraccia: 1, tracceRiuscite: 1, tracceSprecate: 0 });
     expect(s.log.some((l) => l.text.includes('Anna: SÌ'))).toBe(true);
     expect(s.used.falsaTraccia).toBe(true);
   });
 
   it('falsa traccia non controllata: si consuma comunque e non vale la notte dopo', () => {
     let s = playNight(newGame(), { wolves: kill('p7'), falseTrail: 'p6', protect: 'p5', see: ['p8'] });
+    expect(s.powers).toMatchObject({ falsaTraccia: 1, tracceRiuscite: 0, tracceSprecate: 1 });
     expect(s.log.some((l) => l.text.includes('Luca: NO'))).toBe(true);
     expect(s.used.falsaTraccia).toBe(true);
     s = skipDay(s);
@@ -100,10 +102,17 @@ describe('falsa traccia e visioni', () => {
     expect(validateAction(s, { type: 'WOLVES', choice: kill('p8'), falseTrail: 'p9' })).toMatch(/già stata usata/);
   });
 
-  it('falsa traccia: vietata sul veggente e sui lupi, ammessa sul lupetto non trasformato', () => {
+  it('falsa traccia sul veggente a carte scoperte consumata una sola volta', () => {
+    const s = playNight(newGame(), { wolves: kill('p7'), falseTrail: 'p3', protect: 'p5', see: ['p6'] });
+    expect(s.used.falsaTraccia).toBe(true);
+    expect(s.draft.falseTrail).toBeNull();
+    expect(s.powers).toMatchObject({ falsaTraccia: 1, tracceRiuscite: 0, tracceSprecate: 1 });
+  });
+
+  it('falsa traccia: vietata sui lupi, ammessa sul veggente e sul lupetto non trasformato', () => {
     let s = act(newGame(), { type: 'NEXT' });
     while (s.nightStep === 'sospetti') s = act(s, { type: 'SUSPECT', target: null });
-    expect(validateAction(s, { type: 'WOLVES', choice: kill('p6'), falseTrail: 'p3' })).toMatch(/veggente/);
+    expect(validateAction(s, { type: 'WOLVES', choice: kill('p6'), falseTrail: 'p3' })).toBeNull();
     expect(validateAction(s, { type: 'WOLVES', choice: kill('p6'), falseTrail: 'p2' })).toMatch(/lupo/);
     expect(validateAction(s, { type: 'WOLVES', choice: kill('p6'), falseTrail: 'p4' })).toBeNull();
   });
@@ -231,7 +240,7 @@ describe('giorno e vittoria', () => {
     expect(s.players.every((p) => p.alive)).toBe(true);
   });
 
-  it('il doppio voto vale 2 e rompe la parità', () => {
+  it('il doppio voto vale 2 ma una maggioranza relativa non elimina', () => {
     let s = twoCoinsMorning();
     s = act(s, { type: 'COINS', decision: { kind: 'doppioVoto', target: 'p6' } });
     s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
@@ -240,7 +249,38 @@ describe('giorno e vittoria', () => {
     };
     s = act(s, { type: 'DAY_VOTES', votes });
     expect(s.day!.lastTally).toEqual({ p6: 1, p7: 1, p1: 2 });
+    expect(s.day!.round).toBe(2);
+    expect(s.day!.candidates).toEqual(['p1', 'p6', 'p7']);
+    expect(s.day!.eliminated).toBeNull();
+    s = act(s, { type: 'DAY_VOTES', votes: { ...votes, p2: 'p1', p3: 'p1', p4: 'p1', p5: 'p1' } });
+    expect(s.day!.lastTally!.p1).toBe(6);
     expect(s.day!.eliminated).toBe('p1');
+  });
+
+  it('5 voti su 10 non bastano nemmeno al ballottaggio, anche se gli altri si astengono', () => {
+    let s = playNight(newGame(), { wolves: kill('p6'), protect: 'p6' });
+    s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
+    const votes = Object.fromEntries(s.players.map((p, i) => [p.id, i < 5 ? 'p6' : null]));
+    s = act(s, { type: 'DAY_VOTES', votes });
+    expect(s.day!.candidates).toEqual(['p6']);
+    s = act(s, { type: 'DAY_VOTES', votes });
+    expect(s.day).toMatchObject({ step: 'esito', eliminated: null, finalTie: false });
+  });
+
+  it('anche il doppio voto astenuto alza la soglia da 5 su 9 a 6 su 10', () => {
+    let s = playNight(newGame(), { wolves: kill('p10'), protect: 'p6' });
+    s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
+    const votes = Object.fromEntries(s.players.filter((p) => p.alive).map((p, i) => [p.id, i < 5 ? 'p6' : null]));
+    expect(act(s, { type: 'DAY_VOTES', votes }).day!.eliminated).toBe('p6');
+    expect(act({ ...s, doubleVote: 'p7' }, { type: 'DAY_VOTES', votes }).day!.round).toBe(2);
+  });
+
+  it('con tre vivi il voto rapido non può dichiarare tre voti contro chi vota doppio', () => {
+    let s = killOff(newGame(), ['p2', 'p3', 'p4', 'p7', 'p8', 'p9', 'p10']);
+    s = playNight(s, { wolves: kill('p6'), protect: 'p6' });
+    s = act(act({ ...s, doubleVote: 'p1' }, { type: 'NEXT' }), { type: 'NEXT' });
+    expect(validateAction(s, { type: 'DAY_ELIMINATE', target: 'p1' })).toMatch(/massimo 2 voti/);
+    expect(validateAction(s, { type: 'DAY_ELIMINATE', target: 'p6' })).toBeNull();
   });
 
   it('vittoria dei lupi dopo la trasformazione del lupetto', () => {

@@ -3,6 +3,7 @@ import { Backdrop } from './online/client/Backdrop';
 import { speak, stopVoice } from './online/client/voice';
 import { tableLines } from './online/narration';
 import { AudioMenu } from './ui/AudioMenu';
+import { OfflineStatus } from './ui/OfflineStatus';
 import { Entry } from './ui/Entry';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
@@ -355,7 +356,7 @@ function Home({
   onRules: () => void;
 }) {
   return (
-    <Entry title="Assistente narratore" text="Un solo telefono, a chi narra: guida la notte passo per passo, anche senza rete.">
+    <Entry title="Assistente narratore" text="Raduna da 10 a 15 giocatori. Tieni il telefono con te e guida il villaggio, una notte alla volta.">
       <div className="stack">
         {!IN_SITE && (
           <a className="version" href={SITE_URL}>
@@ -389,6 +390,7 @@ function Home({
           </a>
         )}
       </div>
+      <OfflineStatus />
     </Entry>
   );
 }

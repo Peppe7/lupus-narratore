@@ -7,6 +7,7 @@ import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
 import '../styles.css';
 import '../online/client/online.css';
+import '../atmosphere.css';
 import { NARRATOR_PATH, ONLINE_PATH } from '../links';
 import { ownerKey, takeOwnerLink } from '../online/client/owner';
 import { registerServiceWorker } from '../pwa';

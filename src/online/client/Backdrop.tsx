@@ -10,6 +10,17 @@ export const Backdrop = memo(function Backdrop({ mode }: { mode: (typeof MOODS)[
         <div key={m} className={`bd bd-${m}${m === mode ? ' on' : ''}`} />
       ))}
       <div className="bd-mist" />
+      {mode !== 'giorno' && <Embers />}
+    </div>
+  );
+});
+
+export const Embers = memo(function Embers() {
+  return (
+    <div className="embers" aria-hidden="true">
+      {Array.from({ length: 28 }, (_, i) => (
+        <i key={i} style={{ left: (i * 43) % 100 + '%', bottom: (i * 17) % 43 + '%', animationDuration: 7 + i % 9 + 's', animationDelay: -(i * 3.7 % 14) + 's' }} />
+      ))}
     </div>
   );
 });

@@ -1,0 +1,61 @@
+.night-recap {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.night-recap details {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: .91rem;
+}
+.night-recap summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  padding: 14px;
+  cursor: pointer;
+}
+.night-recap summary::-webkit-details-marker { display: none; }
+.night-recap summary::after {
+  content: '';
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+}
+.night-recap details[open] summary::after { transform: rotate(225deg); }
+.nr-number {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 1rem var(--font-title);
+  color: var(--primary);
+}
+.nr-number + span > span { display: block; }
+.night-recap .morte b { color: var(--danger); }
+.night-recap .bene b { color: var(--ok); }
+.night-recap .svolta b { color: var(--primary); }
+.nr-decisions {
+  padding: 0 14px 12px;
+  color: var(--muted);
+}
+.nr-decisions > div {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+}
+.nr-decisions svg { justify-self: center; color: var(--accent); }
+.nr-decisions b { color: var(--text); }
+.nr-decisions .nr-vote { border-top: 1px solid var(--border); margin-top: 10px; }
+.nr-decisions .nr-vote svg { color: var(--primary); }
+@media (prefers-reduced-motion: no-preference) {
+  details[open] .nr-decisions { animation: nr-reveal .25s ease-out; }
+  @keyframes nr-reveal { from { opacity: 0; transform: translateY(-4px); } }
+}

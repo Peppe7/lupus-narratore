@@ -5,8 +5,13 @@ import {
   WIN,
   alivePlayers,
   canUndo,
+  coinDeferral,
   dayCandidates,
+  dayMajority,
   dayOutcomeLine,
+  dayVoteResult,
+  majorityNeeded,
+  manualMajorityError,
   morningLinesFlavored,
   toRecord,
   victoryLine,
@@ -14,7 +19,6 @@ import {
   needsCoinDecision,
   reminders,
   tallyDayVotes,
-  topOf,
 } from '../../logic';
 import { CoinIcon, ScrollIcon, UndoIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
@@ -24,6 +28,7 @@ import { playSound } from '../sounds';
 import { Night } from './Night';
 import { ActionBar, NextButton, usePrefs, type Dispatch } from './shared';
 import { StorySheet } from './Story';
+import { NightRecap } from '../NightRecap';
 import { DiscussionTimer } from './Timer';
 
 
@@ -122,7 +127,7 @@ function MultiLine({ lines }: { lines: string[] }) {
 function CoinDecisionNote({ g, d }: { g: GameState; d: CoinDecision }) {
   const text =
     d.kind === 'rimanda'
-      ? 'Monete rimandate: restano 2 fino a domattina.'
+      ? coinDeferral[d.reason ?? 'scelta']
       : d.kind === 'doppioVoto'
         ? `Doppio voto a ${nameOf(g, d.target)}: oggi vale 2 voti.`
         : `Scudo a ${nameOf(g, d.target)}: la prossima notte non può essere ucciso né trasformato.`;
@@ -137,17 +142,18 @@ function CoinDecisionNote({ g, d }: { g: GameState; d: CoinDecision }) {
 function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
   const [power, setPower] = useState<'doppioVoto' | 'scudo' | null>(null);
   const [target, setTarget] = useState<string | null>(null);
+  const needed = majorityNeeded(alivePlayers(g).length);
   return (
     <section className="sub coins-choice card-panel">
       <h3>
         <CoinIcon size={24} /> Il villaggio ha 2 monete
       </h3>
-      <p>Il tavolo sceglie a maggioranza il potere e il destinatario.</p>
+      <p>Servono almeno <strong>{needed} voti</strong> prima sul potere, poi sul destinatario. Senza maggioranza assoluta, fate un ballottaggio tra i primi due, inclusi i pari merito.</p>
       <div className="seg wide-seg">
-        <button className={`seg-btn${power === 'doppioVoto' ? ' sel' : ''}`} onClick={() => setPower('doppioVoto')}>
+        <button className={`seg-btn${power === 'doppioVoto' ? ' sel' : ''}`} onClick={() => { setPower('doppioVoto'); setTarget(null); }}>
           Doppio voto
         </button>
-        <button className={`seg-btn${power === 'scudo' ? ' sel' : ''}`} onClick={() => setPower('scudo')}>
+        <button className={`seg-btn${power === 'scudo' ? ' sel' : ''}`} onClick={() => { setPower('scudo'); setTarget(null); }}>
           Scudo
         </button>
       </div>
@@ -155,24 +161,33 @@ function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
         {power === 'doppioVoto'
           ? 'Il destinatario vale 2 voti nella votazione di oggi.'
           : power === 'scudo'
-            ? 'Il destinatario non può essere ucciso né trasformato la prossima notte.'
-            : 'Se il tavolo è in parità, rimandate: le monete restano fino a domattina.'}
+            ? 'La prossima notte i lupi non potranno uccidere né trasformare chi riceve lo scudo.'
+            : 'Registra la scelta che ha raggiunto la maggioranza.'}
       </p>
       {power && (
         <PlayerGrid g={g} players={alivePlayers(g)} selected={target ? [target] : []} onPick={setTarget} showRoles={false} />
       )}
       <div className="row">
-        <button className="btn ghost" onClick={() => dispatch({ type: 'COINS', decision: { kind: 'rimanda' } })}>
-          Parità: rimanda
-        </button>
-        <button
-          className="btn primary"
-          disabled={!power || !target}
-          onClick={() => power && target && dispatch({ type: 'COINS', decision: { kind: power, target } })}
-        >
-          Usa le monete
-        </button>
+        {power ? (
+          <button className="btn ghost" onClick={() => { setPower(null); setTarget(null); }}>Indietro</button>
+        ) : (
+          <button className="btn ghost" onClick={() => dispatch({ type: 'COINS', decision: { kind: 'rimanda', reason: 'scelta' } })}>
+            La maggioranza vuole rimandare
+          </button>
+        )}
+        {power && (
+          <button
+            className="btn primary"
+            disabled={!target}
+            onClick={() => target && dispatch({ type: 'COINS', decision: { kind: power, target } })}
+          >
+            Usa le monete
+          </button>
+        )}
       </div>
+      <button className="btn ghost wide" onClick={() => dispatch({ type: 'COINS', decision: { kind: 'rimanda', reason: power ? 'destinatario' : 'potere' } })}>
+        Nessuna maggioranza sul {power ? 'destinatario' : 'potere'} dopo il ballottaggio
+      </button>
     </section>
   );
 }
@@ -279,7 +294,8 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
 
   const done = i >= voters.length;
   const tally = useMemo(() => tallyDayVotes(g, votes), [g, votes]);
-  const top = topOf(tally);
+  const { winner, runoff } = dayVoteResult(g, tally);
+  const needed = dayMajority(g);
 
   const cast = (target: string | null) => {
     const v = voters[i];
@@ -293,18 +309,21 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
         step={`Giorno ${g.night} · ${title}`}
         say={
           day.round === 2
-            ? `Si rivota solo tra ${cands.map((c) => c.name).join(' e ')}.`
+            ? cands.length === 1
+              ? `Chi vuole eliminare ${cands[0].name}? Gli altri si astengono.`
+              : `Si rivota solo tra ${cands.map((c) => c.name).join(' e ')}.`
             : owl
-              ? `È il momento di votare. Ognuno indichi chi eliminare: il più votato andrà al ballottaggio con ${nameOf(g, owl)}, indicato dal gufo.`
+              ? `Il gufo ha indicato ${nameOf(g, owl)}. Se non riceve la maggioranza assoluta, va al ballottaggio. Ora votate.`
               : 'È il momento di votare. Ognuno indichi chi eliminare.'
         }
       />
+      <p className="hint">Maggioranza assoluta · almeno <strong>{needed} voti</strong>. Le astensioni non abbassano la soglia.</p>
       <div className="seg wide-seg" role="tablist">
         <button className={`seg-btn${mode === 'voti' ? ' sel' : ''}`} onClick={() => setMode('voti')}>
           Voto per voto
         </button>
         <button className={`seg-btn${mode === 'eliminato' ? ' sel' : ''}`} onClick={() => setMode('eliminato')}>
-          Solo l’eliminato
+          Esito del tavolo
         </button>
       </div>
 
@@ -313,17 +332,11 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
           <>
             <TallyView g={g} tally={tally} />
             <p className="progress">
-              {owl && top.length >= 1
-                ? top.length === 1 && top[0] === owl
-                  ? `Esce ${nameOf(g, owl)}: è il più votato ed era indicato dal gufo.`
-                  : `Al ballottaggio: ${[...top.filter((id) => id !== owl), owl].map((id) => nameOf(g, id)).join(', ')}.`
-                : top.length === 1
-                ? `Esce ${nameOf(g, top[0])}.`
-                : top.length > 1
-                  ? day.round === 1
-                    ? 'Parità: si andrà al ballottaggio.'
-                    : 'Parità al ballottaggio: non esce nessuno.'
-                  : 'Nessun voto: non esce nessuno.'}
+              {winner
+                ? `Esce ${nameOf(g, winner)}.`
+                : runoff.length
+                  ? `Al ballottaggio: ${runoff.map((id) => nameOf(g, id)).join(', ')}.`
+                  : 'Nessuna maggioranza assoluta. Non esce nessuno.'}
             </p>
             <ActionBar>
               <button className="btn ghost" onClick={() => setI(i - 1)}>
@@ -362,18 +375,22 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
         )
       ) : (
         <>
-          {owl && (
-            <p className="hint">Tocca il più votato: se non è {nameOf(g, owl)}, i due vanno al ballottaggio.</p>
-          )}
+          <p className="hint">
+            Seleziona solo chi ha ricevuto almeno {needed} voti.
+            {day.round === 1 && ' Se ci sono voti ma manca la maggioranza, usa «Voto per voto» per calcolare il ballottaggio.'}
+          </p>
           <PlayerGrid
             g={g}
             players={cands}
             showRoles={false}
             selected={elim ? [elim] : []}
+            reason={(id) => manualMajorityError(g, id)}
+            onBlocked={setBlocked}
             onPick={(id) => setElim(id)}
           />
+          <Blocked msg={blocked} />
           <button className={`btn ghost wide${elim === null ? ' sel' : ''}`} onClick={() => setElim(null)}>
-            Non esce nessuno
+            {day.round === 1 ? 'Tutti astenuti' : 'Nessuna maggioranza'}
           </button>
           <ActionBar>
             <button
@@ -385,9 +402,11 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
                 ? owl && elim !== owl
                   ? `Ballottaggio: ${nameOf(g, elim)} e ${nameOf(g, owl)}`
                   : `Elimina ${nameOf(g, elim)}`
-                : elim === null
-                  ? 'Conferma: nessuno'
-                  : 'Scegli l’esito'}
+                : elim === undefined
+                  ? 'Scegli l’esito'
+                  : owl
+                    ? `Ballottaggio per ${nameOf(g, owl)}`
+                    : 'Conferma: nessuno'}
             </button>
           </ActionBar>
         </>
@@ -431,6 +450,7 @@ function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; o
         </button>
       </section>
       {story && <StorySheet record={record} onClose={() => setStory(false)} />}
+      <NightRecap record={record} />
       <RoleList g={g} />
       <ActionBar>
         <button className="btn ghost" onClick={onHome}>

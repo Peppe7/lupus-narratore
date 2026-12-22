@@ -2,15 +2,18 @@ import {
   alivePlayers,
   bracciaAvailability,
   checkWinner,
+  coinDeferral,
   currentSuspectCaller,
   copyTargetError,
   dayCandidates,
+  dayVoteResult,
   deadPlayers,
   falseTrailAvailability,
   falseTrailTargetError,
   identifyRole,
   identifyTargetError,
   isWolf,
+  manualMajorityError,
   mediumAnswer,
   mythoMustCopy,
   nameOf,
@@ -184,7 +187,7 @@ export function validateAction(state: GameState, action: GameAction): string | n
       if (state.phase !== 'giorno' || state.day?.step !== 'voto') return 'Non è il momento della votazione.';
       if (action.target === null) return null;
       const ok = dayCandidates(state).some((p) => p.id === action.target);
-      return ok ? null : `${nameOf(state, action.target)} non è votabile in questo turno.`;
+      return ok ? manualMajorityError(state, action.target) : `${nameOf(state, action.target)} non è votabile in questo turno.`;
     }
   }
 }
@@ -313,7 +316,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           ? 'I lupi incrociano le braccia.'
           : `I lupi scelgono ${nameOf(s, action.choice.target)}.`,
       );
-      if (falseTrail)
+      if (falseTrail && playerById(s, falseTrail)?.role === 'veggente')
+        s = wasteTrailOnSeer(s, falseTrail);
+      else if (falseTrail)
         s = addLog(s, 'notte', `Falsa traccia su ${nameOf(s, falseTrail)}.`, { k: 'traccia', who: nameOf(s, falseTrail) });
       return setStep(s, 'tenente');
     }
@@ -341,7 +346,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         s,
         'notte',
         `Il ${who} interroga — ${nameOf(s, target)}: ${yes ? 'SÌ' : 'NO'}.`,
-        { k: 'visione', seen: [{ who: nameOf(s, target), yes }] },
+        { k: 'visione', seen: [{ who: nameOf(s, target), yes, falseTrail: s.draft.falseTrail === target }] },
       );
     }
 
@@ -384,7 +389,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           coinsHeld: true,
           powers: { ...state.powers, rimanda: state.powers.rimanda + 1 },
         };
-        return addLog(s, 'mattina', 'Parità sul potere: le 2 monete sono rimandate a domani.', { k: 'monete', power: 'rimanda' });
+        return addLog(s, 'mattina', coinDeferral[d.reason ?? 'scelta'], { k: 'monete', power: 'rimanda' });
       }
       const base: GameState = { ...state, morning, coins: 0, coinsHeld: false };
       if (d.kind === 'doppioVoto') {
@@ -405,67 +410,57 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'DAY_VOTES': {
       const tally = tallyDayVotes(state, action.votes);
-      const top = topOf(tally);
       const day = state.day!;
       const parts = Object.entries(tally)
         .sort((a, b) => b[1] - a[1])
         .map(([id, v]) => `${nameOf(state, id)} ${v}`)
         .join(', ');
-      let s = addLog(
+      const s = addLog(
         state,
         'giorno',
         `${day.round === 2 ? 'Ballottaggio' : 'Votazione'}: ${parts || 'nessun voto'}.`,
         undefined,
         groupVotes(state, action.votes),
       );
-      const owl = owlCandidate(s);
-      if (owl && top.length >= 1) return withOwl(s, top, owl, tally);
-      if (top.length === 1) return eliminate(s, top[0], tally);
-      if (top.length > 1 && day.round === 1) {
-        s = addLog(s, 'giorno', `Parità tra ${top.map((id) => nameOf(s, id)).join(', ')}: si rivota.`);
-        return { ...s, day: { ...day, round: 2, candidates: top, lastTally: tally } };
-      }
-      s = addLog(s, 'giorno', top.length > 1 ? 'Parità anche al ballottaggio: non esce nessuno.' : 'Nessuno è eliminato.', {
-        k: 'salvi',
-        tie: top.length > 1,
-      });
-      return {
-        ...s,
-        day: { ...day, step: 'esito', lastTally: tally, eliminated: null, finalTie: top.length > 1 },
-      };
+      return finishVote(s, tally);
     }
 
     case 'DAY_ELIMINATE':
-      if (action.target === null) {
-        const s = addLog(state, 'giorno', 'Nessuno è eliminato.', { k: 'salvi', tie: false });
-        return { ...s, day: { ...s.day!, step: 'esito', eliminated: null, lastTally: null } };
-      }
-      {
-        // Con il gufo, "solo l'eliminato" indica il più votato: se non è l'indicato dal gufo si va al ballottaggio.
-        const owl = owlCandidate(state);
-        if (owl) return withOwl(state, [action.target], owl, null);
-      }
-      return eliminate(state, action.target, null);
+      return finishVote(state, null, action.target);
   }
 }
 
-/** L'indicato dal gufo partecipa al ballottaggio di oggi (solo al primo turno di voto). */
-function owlCandidate(state: GameState): string | null {
-  const id = state.owlToday ?? null;
-  if (!id || state.day?.round !== 1 || !playerById(state, id)?.alive) return null;
-  return id;
+function finishVote(state: GameState, tally: Record<string, number> | null, confirmed?: string | null): GameState {
+  const { winner, tie, runoff } = dayVoteResult(state, tally, confirmed);
+  if (winner) return eliminate(state, winner, tally);
+  if (runoff.length) {
+    const names = runoff.map((id) => nameOf(state, id)).join(', ');
+    const s = addLog(state, 'giorno', `Al ballottaggio: ${names}.`);
+    return { ...s, day: { ...s.day!, round: 2, candidates: runoff, lastTally: tally } };
+  }
+  const text = tie ? 'Parità anche al ballottaggio: non esce nessuno.' : 'Nessuno è eliminato. Manca la maggioranza assoluta.';
+  const s = addLog(state, 'giorno', text, { k: 'salvi', tie });
+  return { ...s, day: { ...s.day!, step: 'esito', lastTally: tally, eliminated: null, finalTie: tie } };
 }
 
-/** Primo turno con il gufo: al ballottaggio vanno i più votati e l'indicato dal gufo. */
-function withOwl(state: GameState, top: string[], owl: string, tally: Record<string, number> | null): GameState {
-  const cands = top.includes(owl) ? top : [...top, owl];
-  if (cands.length === 1) return eliminate(state, owl, tally);
-  const s = addLog(
-    state,
-    'giorno',
-    `Al ballottaggio: ${cands.map((id) => nameOf(state, id)).join(', ')}${top.includes(owl) ? '' : ` (${nameOf(state, owl)} per il gufo)`}.`,
+/** La scelta viene accettata anche sul veggente per non tradirne l'identità. */
+function wasteTrailOnSeer(s: GameState, target: string): GameState {
+  const spent = countTrail(s, false);
+  return addLog(
+    { ...spent, draft: { ...spent.draft, falseTrail: null } },
+    'notte',
+    `Falsa traccia sul veggente (${nameOf(s, target)}): sprecata.`,
+    { k: 'traccia', who: nameOf(s, target), wasted: true },
   );
-  return { ...s, day: { ...s.day!, round: 2, candidates: cands, lastTally: tally } };
+}
+
+function countTrail(s: GameState, success: boolean): GameState {
+  const key = success ? 'tracceRiuscite' : 'tracceSprecate';
+  return {
+    ...s,
+    used: { ...s.used, falsaTraccia: true },
+    powers: { ...s.powers, falsaTraccia: s.powers.falsaTraccia + 1, [key]: (s.powers[key] ?? 0) + 1 },
+  };
 }
 
 export const IDENTIFY_WHO: Record<SpecialRole, string> = {
@@ -493,8 +488,7 @@ function identify(state: GameState, role: SpecialRole, ids: string[]): GameState
   const names = ids.map((id) => nameOf(s, id)).join(', ');
   s = addLog(s, 'notte', role === 'lupo' ? `I lupi sono: ${names}.` : `${ROLES[role].name}: ${names}.`);
   if (role === 'veggente' && s.draft.falseTrail && ids.includes(s.draft.falseTrail)) {
-    s = { ...s, draft: { ...s.draft, falseTrail: null } };
-    s = addLog(s, 'notte', 'La falsa traccia era sul veggente: non vale e resta disponibile.');
+    s = wasteTrailOnSeer(s, s.draft.falseTrail);
   }
   if (!rolesToIdentify(s).length) {
     s = { ...s, discovering: false, players: s.players.map((p) => (p.hidden ? { ...p, hidden: false } : p)) };
@@ -719,7 +713,8 @@ export function resolveNight(state: GameState): GameState {
   if (d.copy) s = { ...s, mythoman: d.copy.becomes };
 
   if (d.falseTrail) {
-    s = { ...s, used: { ...s.used, falsaTraccia: true }, powers: { ...s.powers, falsaTraccia: s.powers.falsaTraccia + 1 } };
+    // Anche con due visioni nella stessa notte, il branco spende un solo potere.
+    s = countTrail(s, !!(d.seer?.results[d.falseTrail] || d.mythoSeer?.results[d.falseTrail]));
   }
   // 4. Lo scudo scade a fine notte; la falsa traccia vale solo stanotte (resta nella bozza della notte).
   s = { ...s, shield: null, lastProtected: d.protect };

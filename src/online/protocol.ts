@@ -2,6 +2,7 @@ import type { ExtraRole, GameState, LogEntry, MythoRole, NightStep, Role, Team, 
 
 /** Come si conduce la partita online. */
 export type NarratorMode = 'umano' | 'auto';
+export type CoinPower = 'doppioVoto' | 'scudo' | 'rimanda';
 
 export interface RoomConfig {
   mode: NarratorMode;
@@ -11,6 +12,10 @@ export interface RoomConfig {
   universe: UniverseId;
   /** Minuti di discussione (con il narratore automatico il voto parte alla fine). */
   minutes: number;
+  /** Raddoppia i limiti di scelta per tutto il tavolo. */
+  relaxed?: boolean;
+  /** Dopo due cicli senza eliminazioni, discussione di un minuto e voto obbligatorio. */
+  antiStall?: boolean;
 }
 
 export type WolfPick = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
@@ -50,12 +55,16 @@ export type ClientMsg =
   | { t: 'copy'; target: string }
   | { t: 'owl'; target: string | null }
   | { t: 'ack' }
-  | { t: 'coinPower'; power: 'doppioVoto' | 'scudo' | 'rimanda' }
+  | { t: 'coinPower'; power: CoinPower }
   | { t: 'coinTarget'; target: string }
   | { t: 'vote'; target: string | null }
   | { t: 'readyToVote' }
   | { t: 'next' }
   | { t: 'timer'; action: 'start' | 'pause' | 'reset' | 'add' }
+  | { t: 'pause'; paused: boolean }
+  | { t: 'substitute'; id: string }
+  | { t: 'endPoll' }
+  | { t: 'endVote'; yes: boolean }
   | { t: 'lobby' }
   /** Codice di chi ha creato l'app: lo controlla il server (worker). */
   | { t: 'owner'; key: string }
@@ -71,9 +80,13 @@ export interface MemberView {
   host: boolean;
   /** Giocatore di prova, mosso dal server. */
   bot: boolean;
+  offlineSince?: number;
+  substitute?: boolean;
 }
 
 export interface PlayerPublic {
+  /** Ha già espresso la propria scelta nel voto pubblico. */
+  voted?: boolean;
   id: string;
   name: string;
   alive: boolean;
@@ -130,9 +143,9 @@ export type Task =
   | { k: 'revive'; choices: Choice[]; left: number }
   | { k: 'copy'; choices: Choice[]; result: { id: string; becomes: MythoRole | null } | null; acked: boolean }
   | { k: 'owl'; choices: Choice[] }
-  | { k: 'coinPower'; mine: string | null; votes: number; voters: number }
-  | { k: 'coinTarget'; power: 'doppioVoto' | 'scudo'; choices: Choice[]; mine: string | null; votes: number; voters: number }
-  | { k: 'vote'; choices: Choice[]; mine: string | null | undefined; round: 1 | 2; votes: number; voters: number; double: boolean }
+  | { k: 'coinPower'; mine: string | null; votes: number; voters: number; runoff?: CoinPower[] }
+  | { k: 'coinTarget'; power: 'doppioVoto' | 'scudo'; choices: Choice[]; mine: string | null; votes: number; voters: number; runoff: boolean }
+  | { k: 'vote'; choices: Choice[]; mine: string | null | undefined; round: 1 | 2; votes: number; voters: number; double: boolean; needed: number }
   | { k: 'discuss'; ready: boolean; readyCount: number; needed: number };
 
 export interface TimerState {
@@ -144,6 +157,12 @@ export interface TimerState {
 }
 
 export interface PublicGame {
+  paused: boolean;
+  /** Orario della propria scadenza, mai quello di un altro ruolo notturno. */
+  deadline: number | null;
+  autoNarrating: boolean;
+  shortDiscussion: boolean;
+  endPoll: { expires: number; yes: number; required: number; mine?: boolean } | null;
   /** Cambia a ogni distribuzione delle carte. */
   id: string;
   /** Le carte sono state ridistribuite interrompendo la partita di prima. */
@@ -162,6 +181,7 @@ export interface PublicGame {
   /** Chi è sveglio adesso (titolo uguale per tutti). */
   awake: string;
   doubleVote: string | null;
+  coinResult: string | null;
   owlToday: string | null;
   day: GameState['day'];
   winner: Team | null;
@@ -186,6 +206,7 @@ export interface Note {
 }
 
 export interface Me {
+  manages: boolean;
   id: string;
   /** Id del proprio posto nella partita. */
   pid?: string;
@@ -227,4 +248,4 @@ export interface RoomView {
   error: string | null;
 }
 
-export type ServerMsg = { t: 'view'; view: RoomView } | { t: 'error'; message: string; back?: boolean } | { t: 'pong' } | { t: 'check' };
+export type ServerMsg = { t: 'view'; view: RoomView; received?: ClientMsg['t'] } | { t: 'error'; message: string; back?: boolean } | { t: 'pong' } | { t: 'check' };

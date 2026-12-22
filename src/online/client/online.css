@@ -11,18 +11,44 @@
   gap: 2px;
   margin-left: 8px;
 }
-.net {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 8px;
-  background: #e0a030;
+.signal {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--danger);
+  white-space: nowrap;
 }
-.net-online {
-  background: var(--ok, #4ccf8a);
+.signal i { width: 3px; height: 6px; background: currentColor; border-radius: 2px; }
+.signal i:nth-child(2) { height: 10px; }
+.signal i:nth-child(3) { height: 14px; }
+.net-online { color: var(--ok); }
+.net-connessione { color: var(--primary); }
+.signal small { margin-left: 6px; font-size: .75rem; line-height: 1.1; color: var(--muted); }
+.receipt {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--top-h) + 10px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 15;
+  pointer-events: none;
+  padding: 8px 16px;
+  background: var(--bar-bg);
+  color: var(--text);
+  border: 1px solid var(--ok);
+  border-radius: 22px;
+  box-shadow: 0 3px 14px #0005;
+  font-size: .9rem;
+  animation: dawn .2s backwards;
 }
-.net-offline {
-  background: #e05050;
+@media (max-width: 560px) {
+  .signal small { display: none; }
+  .online .topbar:has(.signal) { gap: 4px; padding-inline: max(5px,var(--safe-left)) max(5px,var(--safe-right)); }
+  .online .topbar:has(.signal) .icon-btn { min-width: 38px; }
+}
+@media (max-width: 385px) {
+  .online .topbar:has(.signal) .topbar-title { font-size: .84rem; gap: 3px; }
+  .online .topbar:has(.signal) .topbar-title svg { display: none; }
+  .coins-mini { margin-left: 0; gap: 0; }
 }
 .audio-menu {
   position: absolute;
@@ -189,21 +215,6 @@
   text-align: center;
   gap: 8px;
   padding: 30px 10px;
-}
-.sleep-moon {
-  animation: breathe 4s ease-in-out infinite;
-  opacity: 0.85;
-}
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 1;
-  }
 }
 .sleep-title {
   font-family: var(--font-title);
@@ -540,9 +551,6 @@
     gap: 56px;
     align-items: center;
   }
-  .hero-phone {
-    display: none;
-  }
   .hero-fan {
     position: relative;
     display: block;
@@ -595,6 +603,7 @@
     align-items: start;
   }
   .lobby > .settings-online {
+    min-width: 0;
     padding: 20px 24px;
   }
   .lobby > .actionbar,
@@ -661,11 +670,18 @@
     outline: 1px solid rgba(227, 196, 129, 0.7);
     outline-offset: -9px;
     background:
-      radial-gradient(circle at 50% 50%, #e3c481 0 25px, transparent 26px),
-      radial-gradient(circle at 50% 50%, rgba(227, 196, 129, 0.25) 0 44px, transparent 45px),
-      repeating-linear-gradient(45deg, rgba(227, 196, 129, 0.09) 0 2px, transparent 2px 14px),
-      repeating-linear-gradient(-45deg, rgba(227, 196, 129, 0.09) 0 2px, transparent 2px 14px),
-      linear-gradient(160deg, #27305f, #0c1230);
+      linear-gradient(#01121e22 35%,#01121ee6 80%), url('../../assets/bosco.webp') 80% 50% / cover;
+    color: #ffe4ab;
+    padding-top: 85%;
+    font: 700 1.65rem var(--font-title);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 6px #000;
+    animation: reveal .5s ease-out backwards;
+    transition: filter .3s;
+  }
+  .mycard-back:hover {
+    filter: brightness(1.18);
   }
   .mycard-body {
     grid-template-columns: 1fr;
@@ -728,49 +744,6 @@
 
 /* ---------------- Sito unico: scelta iniziale, guida, assistente ---------------- */
 
-.choice-title {
-  margin: 0 0 12px;
-  text-align: center;
-}
-.choices {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.choice {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
-  border-radius: 18px;
-  border: 1px solid var(--border);
-  background: var(--panel);
-  color: var(--text);
-  text-decoration: none;
-  transition: border-color 0.2s;
-}
-.choice .rolescene {
-  flex: none;
-  border-radius: 14px;
-}
-.choice > span {
-  display: grid;
-  gap: 2px;
-}
-.choice strong {
-  font-family: var(--font-title);
-  font-size: 1.15rem;
-}
-.choice-name {
-  color: var(--primary);
-  font-weight: 700;
-}
-.choice .small {
-  color: var(--muted);
-}
-.choice:active {
-  border-color: var(--primary);
-}
 .home-links {
   display: flex;
   gap: 10px;
@@ -816,11 +789,6 @@
     display: none;
   }
 }
-@media (hover: hover) {
-  .choice:hover {
-    border-color: var(--primary);
-  }
-}
 @media (min-width: 960px) {
   .assistant .bottomnav {
     justify-content: center;
@@ -864,18 +832,11 @@
   .assistant .topbar.in-game .icon-btn {
     min-width: 40px;
   }
-  .online-hero .hero-phone .rolescene {
-    width: 92px;
-    height: auto;
-  }
   .online-hero h1 {
     margin: 8px 0 4px;
   }
   .online-hero p {
     margin: 0 0 14px;
-  }
-  .choice {
-    padding: 10px 12px;
   }
 }
 
@@ -1206,14 +1167,6 @@
   font-weight: 600;
 }
 
-.app.online .btn.return-room {
-  display: grid;
-  place-items: center;
-  margin-bottom: 20px;
-  color: #22160a;
-  text-decoration: none;
-  text-shadow: none;
-}
 
 /* Mentre si scrive in chat, il pulsante in basso non copre la tastiera e il testo. */
 .wake:has(.wolf-chat input:focus) > .actionbar {

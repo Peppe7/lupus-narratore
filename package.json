@@ -8,6 +8,7 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "simulate": "node scripts/simulate.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "build:online": "tsc --noEmit -p worker && vite build -c vite.online.config.ts",
     "dev:online": "vite build -c vite.online.config.ts && wrangler dev",

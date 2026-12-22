@@ -66,6 +66,7 @@ export class RoomDO extends DurableObject<Env> {
     } catch {
       return;
     }
+    if (!msg || typeof msg.t !== 'string') return;
     if (msg.t === 'ping') {
       ws.send(JSON.stringify({ t: 'pong' } satisfies ServerMsg));
       return;
@@ -89,7 +90,7 @@ export class RoomDO extends DurableObject<Env> {
       ws.send(JSON.stringify({ t: 'error', message: out.error, back: out.back } satisfies ServerMsg));
       return;
     }
-    this.broadcast(att.memberId ? { [att.memberId]: out.error ?? null } : {});
+    this.broadcast(att.memberId ? { [att.memberId]: out.error ?? null } : {}, out.error ? undefined : { ws, action: msg.t });
   }
 
   /** Un telefono chiuso di colpo può sembrare ancora collegato: gli si chiede un cenno, e se tace si libera il posto. */
@@ -109,12 +110,15 @@ export class RoomDO extends DurableObject<Env> {
       s.serializeAttachment({ memberId: null } satisfies Attachment);
       s.close(4000, 'altro dispositivo');
     }
-    await this.save(setOnline(await this.load(''), memberId, false));
+    await this.save(setOnline(await this.load(''), memberId, false, Date.now(), rand));
     return true;
   }
 
   async webSocketClose(ws: WebSocket) {
-    await this.disconnect(ws);
+    const disconnected = this.disconnect(ws);
+    // Completa la chiusura prima di attendere il salvataggio della stanza.
+    ws.close();
+    await disconnected;
   }
 
   async webSocketError(ws: WebSocket) {
@@ -124,10 +128,10 @@ export class RoomDO extends DurableObject<Env> {
   private async disconnect(ws: WebSocket) {
     const att = ws.deserializeAttachment() as Attachment | null;
     if (!att?.memberId) return;
-    const others = this.ctx.getWebSockets().filter((s) => s !== ws && (s.deserializeAttachment() as Attachment | null)?.memberId === att.memberId);
+    const others = this.ctx.getWebSockets().filter((s) => s !== ws && s.readyState === WebSocket.OPEN && (s.deserializeAttachment() as Attachment | null)?.memberId === att.memberId);
     if (others.length) return;
     const room = await this.load('');
-    await this.save(setOnline(room, att.memberId, false));
+    await this.save(setOnline(room, att.memberId, false, Date.now(), rand));
     this.broadcast({});
   }
 
@@ -141,15 +145,18 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   /** Manda a ogni telefono la sua vista (e l'eventuale errore a chi ha sbagliato). */
-  private broadcast(errors: Record<string, string | null>) {
+  private broadcast(errors: Record<string, string | null>, ack?: { ws: WebSocket; action: ClientMsg['t'] }) {
     const room = this.room;
     if (!room) return;
     const now = Date.now();
     for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
       const att = ws.deserializeAttachment() as Attachment | null;
       if (!att?.memberId || !room.members.some((m) => m.id === att.memberId)) continue;
       try {
-        ws.send(JSON.stringify({ t: 'view', view: viewFor(room, att.memberId, now, errors[att.memberId] ?? null) } satisfies ServerMsg));
+        const view = viewFor(room, att.memberId, now, errors[att.memberId] ?? null);
+        // Soltanto il mittente riceve la conferma, senza rivelare le azioni notturne agli altri.
+        ws.send(JSON.stringify({ t: 'view', view, received: ack?.ws === ws ? ack.action : undefined } satisfies ServerMsg));
       } catch {
         /* connessione chiusa */
       }

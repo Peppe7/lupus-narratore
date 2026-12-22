@@ -194,6 +194,8 @@ export function createGame(opts: CreateGameOptions): GameState {
     powers: {
       braccia: 0,
       falsaTraccia: 0,
+      tracceRiuscite: 0,
+      tracceSprecate: 0,
       visioni: 0,
       risurrezioni: 0,
       doppioVoto: 0,

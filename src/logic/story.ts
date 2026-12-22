@@ -29,7 +29,7 @@ function fill(t: string, v: Vars): string {
 
 const LINES: Record<string, readonly string[]> = {
   braccia: [
-    'I lupi, stranamente sazi, incrociarono le braccia: nessuna vittima, ma le monete del villaggio sparirono.',
+    'I lupi, stranamente sazi, incrociarono le braccia: nessuno sbranato, ma le monete del villaggio sparirono.',
     'Quella notte il branco restò a braccia conserte. Nessun morto, ma addio monete.',
   ],
   ucciso: [
@@ -67,7 +67,7 @@ const LINES: Record<string, readonly string[]> = {
   diviso: ['I sospetti volarono in tutte le direzioni: il villaggio era diviso.'],
   doppioVoto: ['Il villaggio spese le monete: a {x} un voto che valeva doppio.'],
   scudo: ['Con le monete il villaggio comprò uno scudo per {x}.'],
-  rimanda: ['Nessun accordo sulle monete: messe da parte per il giorno dopo.'],
+  rimanda: ['Le monete rimasero da parte per il giorno dopo.'],
   eliminato: [
     'Il villaggio puntò il dito contro {x}, e la sentenza fu senza appello.',
     'Forconi e torce: per {x} le porte del villaggio si aprirono, ma solo verso l’esterno.',
@@ -75,7 +75,7 @@ const LINES: Record<string, readonly string[]> = {
   ],
   salviParita: ['Voti in parità anche al ballottaggio: nessuno lasciò il villaggio.'],
   salvi: ['Quel giorno il villaggio non cacciò nessuno.'],
-  gufo: ['Dal ramo più alto il gufo fissò {x}: il giorno dopo, ballottaggio assicurato.', 'Un gufo bubolò sotto la finestra di {x}. Cattivo presagio.'],
+  gufo: ['Dal ramo più alto il gufo fissò {x}.', 'Un gufo bubolò sotto la finestra di {x}. Cattivo presagio.'],
   pelliccia: [
     'I lupi azzannarono {x}… e si ruppero i denti: era il criceto mannaro.',
     'Assalto a {x}, ma la pelliccia del criceto mannaro era più dura delle zanne.',
@@ -137,11 +137,14 @@ export function buildStory(r: GameRecord): Story {
       case 'zittito':
         return [say('zittito', { x: ev.who })];
       case 'traccia':
+        if (ev.wasted) return [`La falsa traccia si perse. ${ev.who} era il veggente.`];
         return [say('traccia', { x: ev.who })];
       case 'visione':
-        return ev.seen.map((s) =>
-          say(!s.yes ? 'visioneNo' : isWolfName(s.who) ? 'visioneLupo' : 'visioneTraccia', { x: s.who }),
-        );
+        return ev.seen.map((s) => {
+          // Il lupetto e il mitomane possono aver cambiato squadra dopo la visione.
+          const deceived = s.falseTrail ?? !isWolfName(s.who);
+          return say(!s.yes ? 'visioneNo' : deceived ? 'visioneTraccia' : 'visioneLupo', { x: s.who });
+        });
       case 'fiutato':
         return [say('fiutato', { x: ev.who })];
       case 'diviso':

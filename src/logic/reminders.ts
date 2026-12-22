@@ -91,9 +91,9 @@ export function reminders(state: GameState): string[] {
         push('Non possono scegliere un lupo come vittima.');
         push(bracciaLine(state));
         push(falseTrailLine(state));
-        if (!state.used.falsaTraccia) push('La falsa traccia va su un non lupo vivo, mai sul veggente (il lupetto non trasformato è ammesso).');
+        if (!state.used.falsaTraccia) push('I lupi possono indicare un non lupo vivo. Sul veggente la traccia si consuma senza effetto. Non rivelarlo al branco.');
         if (state.shield) push(`${nameOf(state, state.shield)} ha lo scudo: stanotte non può essere ucciso né trasformato.`);
-        if (hamsterAround(state)) push('Se scelgono il criceto mannaro non muore nessuno: non far capire niente.');
+        if (hamsterAround(state)) push('Se scelgono il criceto mannaro non sbranano nessuno: non far capire niente.');
         break;
       }
       case 'tenente':
@@ -126,7 +126,7 @@ export function reminders(state: GameState): string[] {
         push(deadRoleLine(state, 'gufo', 'Il gufo'));
         if (roleAlive(state, 'gufo')) {
           push('Non può indicare se stesso. Domattina annuncerai il nome, senza dire chi è il gufo.');
-          push('L’indicato va al ballottaggio insieme al più votato del primo voto.');
+          push('L’indicato va al ballottaggio se non riceve già la maggioranza assoluta.');
         }
         break;
       case 'medium': {
@@ -159,14 +159,14 @@ export function reminders(state: GameState): string[] {
   } else if (state.phase === 'mattina') {
     push('Non rivelare mai il motivo per cui qualcuno si è salvato.');
     if (state.coins >= 2 && !state.morning?.coinDecision)
-      push('Con 2 monete il tavolo sceglie a maggioranza potere e destinatario; in caso di parità si rimanda.');
+      push('Potere e destinatario richiedono la maggioranza assoluta dei vivi. Se manca anche al ballottaggio, si rimanda.');
   } else if (state.phase === 'giorno') {
     if (state.doubleVote) push(`${nameOf(state, state.doubleVote)} ha il doppio voto: vale 2 (contato in automatico).`);
     if (state.owlToday && state.day?.round === 1 && state.players.find((p) => p.id === state.owlToday)?.alive)
-      push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}: va al ballottaggio con il più votato (se il più votato è proprio questa persona, esce subito).`);
+      push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}. Va al ballottaggio se non riceve la maggioranza assoluta, anche se tutti si astengono.`);
     if (state.day?.round === 2 && state.day.candidates)
-      push(`Ballottaggio solo tra: ${state.day.candidates.map((id) => nameOf(state, id)).join(', ')}. Se resta la parità non esce nessuno.`);
-    else push('Il più votato è eliminato; con la parità si rivota solo tra i pari.');
+      push(`Ballottaggio per ${state.day.candidates.map((id) => nameOf(state, id)).join(', ')}. Senza maggioranza assoluta non esce nessuno.`);
+    else push('Per eliminare serve la maggioranza assoluta. Altrimenti si rivota tra i primi due, inclusi i pari merito.');
   }
   return r;
 }
@@ -195,6 +195,6 @@ export function morningLines(state: GameState): string[] {
   if (m.outcome === 'fiutato') lines.push('Il villaggio ha fiutato qualcosa.');
   else if (m.outcome === 'diviso') lines.push('Il villaggio è diviso.');
   else if (m.outcome === 'sparite') lines.push('Le monete sono sparite.');
-  if (m.owl && state.phase !== 'fine') lines.push(`Il gufo ha indicato ${nameOf(state, m.owl)}: oggi andrà comunque al ballottaggio.`);
+  if (m.owl && state.phase !== 'fine') lines.push(`Il gufo ha indicato ${nameOf(state, m.owl)}.`);
   return lines;
 }

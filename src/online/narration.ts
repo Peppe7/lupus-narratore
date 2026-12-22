@@ -110,7 +110,7 @@ export function sayLines(g: GameState, flavor = true): string[] {
   if (day.step === 'discussione') return [choose(g, 'discussione', DISCUSS, flavor)];
   if (day.step === 'voto')
     return [
-      day.round === 2
+      day.round === 2 && day.candidates?.length !== 1
         ? `Ballottaggio tra ${dayCandidates(g)
             .map((p) => p.name)
             .join(', ')

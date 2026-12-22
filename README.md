@@ -158,11 +158,43 @@ quello che quella persona può sapere.
 - **Due modi di gioco**, a scelta di chi crea la stanza:
   - *Narratore in carne e ossa*: una persona conduce, vede tutto, legge le frasi e decide quando andare avanti;
   - *Narratore automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti.
-- Di notte lo schermo di chi dorme è nero e uguale per tutti; si “sveglia” solo il telefono del ruolo chiamato.
-  I lupi scelgono insieme (si va avanti quando sono tutti d’accordo), sospetti, monete e voti si danno sul telefono.
-- I morti diventano fantasmi e vedono tutto. A fine partita: ruoli di tutti e racconto.
-- Stesse regole dell’app del narratore (stesso codice e stessi test), con un’eccezione: la falsa traccia posata sul
-  veggente non viene rifiutata (lo rivelerebbe ai lupi), semplicemente va sprecata.
+- Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
+- I fantasmi vedono tutte le carte solo quando non possono più tornare in vita. A fine partita si rivelano tutti i ruoli.
+- La falsa traccia sul veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
+  Una traccia riesce se altera almeno una visione. Altrimenti conta come sprecata.
+
+### Come si vota
+
+Per eliminare un giocatore o decidere come usare le monete serve più della metà dei voti disponibili.
+Le astensioni non abbassano la soglia. Il doppio voto aumenta di uno il totale dei voti disponibili
+per l’eliminazione e vale anche al ballottaggio. Per potere e destinatario ogni persona viva ha un voto.
+Senza maggioranza si rivota una volta fra i primi due, inclusi i pari merito. Se manca ancora la maggioranza,
+nessuno esce oppure si conservano le monete. Con il Gufo si applica la regola speciale descritta nella sua scheda.
+Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a voce.
+
+### Tempi e recupero online
+
+I sospetti e le azioni notturne durano al massimo 30 secondi, il turno del branco 90 e ciascuno
+scrutinio 45. La sala consente di raddoppiare questi tempi. Chi non risponde si astiene.
+Per le azioni obbligatorie il server sorteggia un bersaglio valido senza spendere poteri facoltativi.
+Per il branco sceglie tra le vittime proposte, oppure fra tutti i bersagli validi se mancano proposte.
+Con l’opzione antistallo, dopo due cicli senza eliminazioni e un’altra notte senza vittime, si vota entro
+un minuto anche con il narratore umano. Serve sempre la maggioranza assoluta.
+
+Chi gestisce la stanza può mettere in pausa, prolungare la discussione ordinaria e proporre di tornare
+in sala senza salvare. Per interrompere serve il sì di oltre metà delle persone, inclusi narratore e
+fantasmi, esclusi i bot. Se chi gestisce si scollega subentra temporaneamente la prima persona connessa.
+Dopo un minuto di assenza si può affidare un posto a un bot fino al rientro. Per il narratore assente
+il subentro è automatico. Se si scollegano tutti, la partita si ferma fino al primo rientro.
+
+### Simulazioni locali
+
+Con `npm run simulate -- 125 1` si simulano 1.000 partite in otto configurazioni da dieci bot.
+Il primo numero indica le partite per scenario, il secondo è il seme iniziale. Il comando usa
+il motore delle stanze, anticipando l’orologio alla prossima azione. Non contatta il sito.
+Vittorie, notti medie e trasformazioni si riferiscono alle sole partite concluse. Una partita senza
+altre azioni programmate o ancora aperta oltre 60 notti o 3.000 passi conta come stallo.
+I bot non simulano strategie sociali, quindi i risultati vanno confrontati con lo storico reale.
 
 ### Attivarlo (una volta sola, da telefono)
 

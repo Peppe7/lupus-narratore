@@ -36,8 +36,10 @@ export interface Stats {
   games: number;
   wolfWins: number;
   villageWins: number;
+  hamsterWins: number;
   wolfPct: number;
   villagePct: number;
+  hamsterPct: number;
   avgNights: number;
   players: PlayerStats[];
   /** Per ogni potere: partite in cui è stato usato e utilizzi totali. */
@@ -57,6 +59,8 @@ export const BALANCE_THRESHOLD = 0.7;
 const POWER_KEYS: PowerKey[] = [
   'braccia',
   'falsaTraccia',
+  'tracceRiuscite',
+  'tracceSprecate',
   'visioni',
   'risurrezioni',
   'doppioVoto',
@@ -67,7 +71,9 @@ const POWER_KEYS: PowerKey[] = [
 
 export const POWER_LABELS: Record<PowerKey, string> = {
   braccia: 'Braccia incrociate',
-  falsaTraccia: 'Falsa traccia',
+  falsaTraccia: 'False tracce usate',
+  tracceRiuscite: 'False tracce riuscite',
+  tracceSprecate: 'False tracce sprecate',
   visioni: 'Visioni del veggente',
   risurrezioni: 'Risurrezioni',
   doppioVoto: 'Doppio voto',
@@ -78,7 +84,7 @@ export const POWER_LABELS: Record<PowerKey, string> = {
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 
-export function balanceAdvice(games: number, wolfWins: number, villageWins: number): BalanceAdvice | null {
+export function balanceAdvice(games: number, wolfWins: number, villageWins: number, hamsterWins = 0): BalanceAdvice | null {
   if (games < BALANCE_MIN_GAMES) return null;
   if (wolfWins / games > BALANCE_THRESHOLD)
     return {
@@ -92,6 +98,12 @@ export function balanceAdvice(games: number, wolfWins: number, villageWins: numb
       pct: pct(villageWins, games),
       text: 'Il villaggio vince troppo spesso: prova con un lupo in più, oppure aggiungi l’indemoniato.',
     };
+  if (hamsterWins / games > BALANCE_THRESHOLD)
+    return {
+      dominant: 'criceto',
+      pct: pct(hamsterWins, games),
+      text: 'Il criceto vince spesso. Per confrontare i risultati provate anche una partita senza di lui.',
+    };
   return null;
 }
 
@@ -99,6 +111,7 @@ export function computeStats(records: GameRecord[]): Stats {
   const games = records.length;
   const wolfWins = records.filter((r) => r.winner === 'lupi').length;
   const villageWins = records.filter((r) => r.winner === 'villaggio').length;
+  const hamsterWins = records.filter((r) => r.winner === 'criceto').length;
   const byName = new Map<string, PlayerStats>();
   const powers = Object.fromEntries(POWER_KEYS.map((k) => [k, { games: 0, total: 0, pct: 0 }])) as Stats['powers'];
   let nights = 0;
@@ -126,12 +139,14 @@ export function computeStats(records: GameRecord[]): Stats {
     games,
     wolfWins,
     villageWins,
+    hamsterWins,
     wolfPct: pct(wolfWins, games),
     villagePct: pct(villageWins, games),
+    hamsterPct: pct(hamsterWins, games),
     avgNights: games ? Math.round((nights / games) * 10) / 10 : 0,
     players: [...byName.values()].sort((a, b) => b.won - a.won || b.played - a.played || a.name.localeCompare(b.name, 'it')),
     powers,
-    balance: balanceAdvice(games, wolfWins, villageWins),
+    balance: balanceAdvice(games, wolfWins, villageWins, hamsterWins),
   };
 }
 
@@ -174,6 +189,8 @@ export function emptyPowers(): PowerCounts {
   return {
     braccia: 0,
     falsaTraccia: 0,
+    tracceRiuscite: 0,
+    tracceSprecate: 0,
     visioni: 0,
     risurrezioni: 0,
     doppioVoto: 0,

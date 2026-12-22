@@ -59,7 +59,7 @@ export type VictimFate = 'morto' | 'protetto' | 'scudo' | 'trasformato' | 'crice
 export type CoinDecision =
   | { kind: 'doppioVoto'; target: string }
   | { kind: 'scudo'; target: string }
-  | { kind: 'rimanda' };
+  | { kind: 'rimanda'; reason?: 'scelta' | 'potere' | 'destinatario' };
 
 export interface MorningState {
   night: number;
@@ -67,7 +67,7 @@ export interface MorningState {
   dead: string | null;
   /** Criceto mannaro interrogato dal veggente: muore anche lui. */
   seerDead?: string | null;
-  /** Chi ha indicato il gufo (vivo): oggi va comunque al ballottaggio. */
+  /** Chi ha indicato il gufo (vivo): ballottaggio salvo eliminazione diretta. */
   owl?: string | null;
   /** Chi è tornato in vita stanotte. */
   revived?: string | null;
@@ -86,7 +86,7 @@ export interface MorningState {
 export interface DayState {
   step: 'discussione' | 'voto' | 'esito';
   round: 1 | 2;
-  /** Candidati votabili: null = tutti i vivi; al ballottaggio solo i pari. */
+  /** Candidati votabili: null = tutti i vivi, al ballottaggio solo i finalisti. */
   candidates: string[] | null;
   lastTally: Record<string, number> | null;
   eliminated: string | null;
@@ -102,8 +102,8 @@ export type StoryEvent =
   | { k: 'trasformato'; who: string }
   /** Regola tolta: resta per leggere le partite vecchie dello storico. */
   | { k: 'zittito'; who: string }
-  | { k: 'traccia'; who: string }
-  | { k: 'visione'; seen: { who: string; yes: boolean }[] }
+  | { k: 'traccia'; who: string; wasted?: boolean }
+  | { k: 'visione'; seen: { who: string; yes: boolean; falseTrail?: boolean }[] }
   | { k: 'fiutato'; who: string }
   | { k: 'diviso' }
   | { k: 'monete'; power: 'doppioVoto' | 'scudo' | 'rimanda'; who?: string }
@@ -129,6 +129,9 @@ export interface LogEntry {
 export interface PowerCounts {
   braccia: number;
   falsaTraccia: number;
+  /** Assenti nello storico precedente alla distinzione tra tentativi ed esiti. */
+  tracceRiuscite?: number;
+  tracceSprecate?: number;
   visioni: number;
   risurrezioni: number;
   doppioVoto: number;
@@ -165,7 +168,7 @@ export interface GameState {
   /** Chi è stato eliminato al voto il giorno prima: lo chiede il medium. */
   lastVoted?: string | null;
   doubleVote: string | null;
-  /** Indicato dal gufo: oggi va comunque al ballottaggio. */
+  /** Indicato dal gufo: ballottaggio salvo eliminazione diretta. */
   owlToday?: string | null;
   shield: string | null;
   morning: MorningState | null;

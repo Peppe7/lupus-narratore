@@ -1,4 +1,5 @@
 import { Chronicle } from '../Chronicle';
+import { NightRecap } from '../NightRecap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameRecord } from '../../logic';
 import { CAST, WIN, POWER_LABELS, computeStats, parseBackup, type PowerKey } from '../../logic';
@@ -84,13 +85,20 @@ export function HistoryScreen({
             <strong>{stats.wolfWins}</strong>
             <span>Lupi · {stats.wolfPct}%</span>
           </div>
+          {stats.hamsterWins > 0 && (
+            <div className="duel-side" style={{ textAlign: 'center', color: 'var(--ok)' }}>
+              <strong>{stats.hamsterWins}</strong>
+              <span>Criceto · {stats.hamsterPct}%</span>
+            </div>
+          )}
           <div className="duel-side d-village">
             <strong>{stats.villageWins}</strong>
             <span>Villaggio · {stats.villagePct}%</span>
           </div>
         </div>
-        <div className="duel-bar" aria-hidden="true">
+        <div className="duel-bar" aria-hidden="true" style={{ display: 'flex' }}>
           <span style={{ width: `${stats.games ? stats.wolfPct : 50}%` }} />
+          <span style={{ width: `${stats.hamsterPct}%`, background: 'var(--ok)' }} />
         </div>
         <p className="muted">
           {stats.games === 1 ? '1 partita' : `${stats.games} partite`} · durata media {stats.avgNights} notti
@@ -102,7 +110,7 @@ export function HistoryScreen({
         {stats.balance ? (
           <>
             <p>
-              {stats.balance.text} ({stats.balance.dominant === 'lupi' ? 'lupi' : 'villaggio'} al {stats.balance.pct}%)
+              {stats.balance.text} ({stats.balance.dominant} al {stats.balance.pct}%)
             </p>
           </>
         ) : stats.games < 10 ? (
@@ -113,7 +121,7 @@ export function HistoryScreen({
       </section>
 
       {stats.players.length > 0 && (
-        <section className="card-panel">
+        <section className="card-panel" style={{ overflowX: 'auto' }}>
           <h2>Giocatori</h2>
           <table className="table">
             <thead>
@@ -123,6 +131,7 @@ export function HistoryScreen({
                 <th>Vinte</th>
                 <th>da lupo</th>
                 <th>da villaggio</th>
+                {stats.hamsterWins > 0 && <th>da criceto</th>}
               </tr>
             </thead>
             <tbody>
@@ -133,6 +142,7 @@ export function HistoryScreen({
                   <td>{p.won}</td>
                   <td>{p.wonAsWolf}</td>
                   <td>{p.wonAsVillage}</td>
+                  {stats.hamsterWins > 0 && <td>{p.won - p.wonAsWolf - p.wonAsVillage}</td>}
                 </tr>
               ))}
             </tbody>
@@ -197,6 +207,7 @@ export function HistoryScreen({
                 <p>
                   {r.players.map((p) => `${p.name} (${CAST[p.role]?.name ?? p.role}${p.alive ? '' : ', †'})`).join(', ')}
                 </p>
+                <NightRecap record={r} />
                 <details>
                   <summary>Cronaca segreta</summary>
                   <Chronicle log={r.log} />

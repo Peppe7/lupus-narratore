@@ -39,8 +39,8 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Ogni notte i lupi si svegliano insieme e scelgono una vittima da sbranare, oppure incrociano le braccia.',
     limits: [
       'Non possono scegliere come vittima un altro lupo (nemmeno il lupetto già trasformato).',
-      'Braccia incrociate: una volta a partita e solo se il villaggio ha almeno 1 moneta. Nessuna vittima, monete azzerate.',
-      'Falsa traccia: una volta a partita, su un non lupo vivo che non sia il veggente. Il veggente lo vedrà come lupo solo quella notte.',
+      'Braccia incrociate: una volta a partita e solo se il villaggio ha almeno 1 moneta. Nessuno sbranato, monete azzerate.',
+      'Una volta a partita puoi lasciare una falsa traccia su un non lupo vivo. Se il veggente lo guarda quella notte, vedrà un lupo. Sul veggente stesso la traccia si consuma senza effetto.',
     ],
     special: [
       'Il lupetto trasformato si sveglia con i lupi dalla notte successiva alla trasformazione.',
@@ -58,7 +58,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     ],
     special: [
       'La falsa traccia posata dai lupi quella notte fa risultare SÌ un innocente.',
-      'Il lupetto risulta NO se non è trasformato, o se è stato trasformato nella stessa notte.',
+      'Salvo falsa traccia, il lupetto risulta NO fino alla notte in cui si trasforma, inclusa.',
     ],
   },
   lupetto: {
@@ -106,14 +106,14 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Gufi',
     team: 'villaggio',
     optional: true,
-    power: 'Ogni notte indica un giocatore: il giorno dopo quella persona va comunque al ballottaggio.',
+    power: 'Ogni notte indica un giocatore: se sopravvive e non esce al primo voto, quella persona va al ballottaggio.',
     limits: [
       'Non può indicare se stesso; può anche non indicare nessuno.',
       'Se l’indicato muore nella notte, l’effetto si perde.',
     ],
     special: [
       'Al mattino il narratore annuncia chi ha indicato il gufo, senza dire chi è il gufo.',
-      'Dopo il primo voto vanno al ballottaggio il più votato e l’indicato dal gufo. Se il più votato è proprio lui, esce subito.',
+      'L’indicato esce subito solo se riceve la maggioranza assoluta. Altrimenti va al ballottaggio con chi è in testa, oppure da solo se tutti si astengono.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
@@ -144,8 +144,8 @@ export const ROLES: Record<Role, RoleInfo> = {
     optional: true,
     power: 'Gioca da solo: se è ancora vivo quando la partita finisce, vince lui al posto di lupi o villaggio.',
     limits: [
-      'I lupi non possono ucciderlo: se lo attaccano, quella notte non muore nessuno.',
-      'Se il veggente lo interroga, risulta NO ma muore a fine notte.',
+      'I lupi non possono ucciderlo: se lo attaccano, nessuno viene sbranato.',
+      'Se il veggente lo interroga, risulta NO salvo falsa traccia. In entrambi i casi muore a fine notte.',
       'Al voto del giorno muore come tutti.',
     ],
     special: [

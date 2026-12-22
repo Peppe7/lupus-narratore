@@ -10,41 +10,45 @@ import { RoleList } from './Game';
 
 export function RolesScreen() {
   const [id, setId] = useState(useUniverse().id);
+  const [role, setRole] = useState(ROLE_ORDER[0]);
+  const info = ROLES[role];
   return (
     <div className="screen">
       <h1 className="title">Ruoli</h1>
       <UniversePicker value={id} onChange={setId} />
-      {ROLE_ORDER.map((r) => {
-        const info = ROLES[r];
-        return (
-          <article key={r} className="role-card card-panel">
-            <div className="role-head">
-              <RoleCard role={r} width={110} universe={id} />
-              <div>
-                <h2>{CAST[r].name}</h2>
-                <p className="role-who">{CAST[r].who}</p>
-                <p className="muted">
-                  Squadra: <strong>{info.team === 'lupi' ? 'lupi' : info.team === 'criceto' ? 'gioca da solo' : 'villaggio'}</strong>
-                  {info.optional && ' · facoltativo'}
-                </p>
-                <p>{info.power}</p>
-              </div>
-            </div>
-            <h3>Limiti</h3>
-            <ul>
-              {info.limits.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-            <h3>Casi particolari</h3>
-            <ul>
-              {info.special.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-          </article>
-        );
-      })}
+      <div className="role-picker" role="group" aria-label="Scegli una carta">
+        {ROLE_ORDER.map(r => (
+          <button key={r} aria-label={CAST[r].name} aria-pressed={role === r} onClick={() => setRole(r)}>
+            <RoleCard role={r} width={78} universe={id} />
+          </button>
+        ))}
+      </div>
+      <article key={role + id} aria-live="polite" className="role-card card-panel">
+        <div className="role-head">
+          <RoleCard role={role} width={190} universe={id} />
+          <div>
+            <h2>{CAST[role].name}</h2>
+            <p className="role-who">{CAST[role].who}</p>
+            <p className="muted">
+              Squadra: <strong>{info.team === 'lupi' ? 'lupi' : info.team === 'criceto' ? 'gioca da solo' : 'villaggio'}</strong>
+              {info.optional && ' · facoltativo'}
+            </p>
+            <p>{info.power}</p>
+          </div>
+        </div>
+        <h3>Limiti</h3>
+        <ul>
+          {info.limits.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+        <h3>Casi particolari</h3>
+        <ul>
+          {info.special.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      </article>
     </div>
   );
 }
@@ -58,6 +62,11 @@ export function RulesScreen() {
     <div className="screen prose">
       <h1 className="title">Regolamento</h1>
 
+      <ol className="quick-start">
+        <li><strong>Distribuite le carte</strong>Al tavolo, una persona guida il gioco dal telefono. Online, condividete il codice e scegliete chi narra. Potete anche far narrare l’app.</li>
+        <li><strong>Di notte</strong>Tenete segreto il vostro ruolo. Quando venite chiamati, fate la vostra scelta. I lupi decidono insieme chi attaccare.</li>
+        <li><strong>Di giorno</strong>Discutete e votate. Serve più della metà dei voti disponibili per eliminare qualcuno. Online usate una chiamata di gruppo per parlarvi.</li>
+      </ol>
       <h2>Lo spirito del gioco</h2>
       <p>
         In un villaggio medievale si nascondono alcuni lupi travestiti da cittadini. Di notte sbranano qualcuno, di
@@ -78,8 +87,8 @@ export function RulesScreen() {
       <h2>Ruoli facoltativi</h2>
       <p>
         Prima di distribuire le carte si possono aggiungere medium, gufo, puttana, criceto mannaro, indemoniato e
-        mitomane; ognuno prende il posto di un cittadino. Con 10 giocatori se ne possono scegliere al massimo quattro,
-        da 12 in su anche tutti.
+        mitomane; ognuno prende il posto di un cittadino. Con 10 giocatori e 2 lupi puoi sceglierne fino a {c10.cittadino},
+        con 10 giocatori e un solo lupo puoi usarli tutti e sei.
       </p>
       <p>
         Il medium gioca con il villaggio: dalla seconda notte scopre se chi è uscito al voto il giorno prima era un
@@ -100,13 +109,14 @@ export function RulesScreen() {
         il branco; se è il veggente diventa veggente e dalla notte dopo interroga una persona a notte; altrimenti resta un abitante senza poteri.
       </p>
       <p>
-        Il gufo gioca con il villaggio: ogni notte, dopo il veggente, indica una persona che il giorno
-        dopo va comunque al ballottaggio insieme al più votato (se il più votato è proprio quella persona, esce
-        subito). Il narratore lo annuncia al mattino senza dire chi è il gufo.
+        Il Gufo gioca con il villaggio. Ogni notte indica una persona. Se è ancora viva al mattino,
+        il narratore ne annuncia il nome senza rivelare il Gufo. Se riceve la maggioranza assoluta esce subito.
+        Altrimenti va al ballottaggio con chi è in testa, anche se un altro ha già la maggioranza.
+        Se tutti si astengono, il villaggio vota solo sull’indicato e chi vuole salvarlo si astiene.
       </p>
       <p>
-        Il criceto mannaro gioca da solo. I lupi non possono ucciderlo: se lo scelgono, quella notte non muore
-        nessuno. Se il veggente lo interroga risulta NO, ma muore a fine notte. Se è ancora vivo quando lupi o
+        Il criceto mannaro gioca da solo. I lupi non possono ucciderlo: se lo scelgono, non sbranano
+        nessuno. Se il veggente lo interroga risulta NO salvo falsa traccia e muore a fine notte. Se è ancora vivo quando lupi o
         villaggio vincono, la vittoria è sua. Di notte non si sveglia; con le carte coperte apre gli occhi solo nella
         prima notte, per farsi riconoscere.
       </p>
@@ -132,8 +142,8 @@ export function RulesScreen() {
       <p>
         Poi si svegliano i lupi e scelgono una vittima, che non può essere un altro lupo. In alternativa, una sola
         volta a partita e solo se il villaggio possiede almeno una moneta, possono incrociare le braccia: quella notte
-        non muore nessuno ma le monete del villaggio spariscono. Una volta a partita possono anche posare una falsa traccia su un innocente vivo
-        che non sia il veggente: se quella notte il veggente lo interroga, lo vedrà come lupo.
+        non sbranano nessuno ma le monete del villaggio spariscono. Una volta a partita possono anche posare una falsa traccia su un innocente vivo
+        per farlo apparire come lupo a chi lo interroga quella notte. Sul veggente stesso la traccia si consuma senza effetto.
       </p>
       <p>
         Il tenente protegge una persona, anche se stesso, ma mai la stessa della notte precedente. Il lupetto viene
@@ -147,10 +157,10 @@ export function RulesScreen() {
 
       <h2>Cosa succede all’alba</h2>
       <p>
-        Se i lupi hanno incrociato le braccia non muore nessuno, le monete tornano a zero e quella notte non se ne
+        Se i lupi hanno incrociato le braccia non sbranano nessuno, le monete tornano a zero e quella notte non se ne
         guadagnano. Altrimenti si guarda la vittima: se è protetta dal tenente o ha lo scudo non succede nulla; se è
         il lupetto non ancora trasformato non muore ma diventa lupo, e dalla notte successiva si sveglia con il
-        branco; in tutti gli altri casi muore.
+        branco. Il criceto sopravvive al morso, ma se viene visto dal veggente muore anche con lo scudo o la protezione del tenente. Negli altri casi la vittima muore.
       </p>
       <p>
         Poi si contano i sospetti di cittadini, medium, gufo e puttana vivi all’inizio della notte, anche di chi è morto proprio
@@ -164,20 +174,28 @@ export function RulesScreen() {
         sparite».
       </p>
 
+      <h2>La maggioranza assoluta</h2>
+      <p>
+        Per le monete e le eliminazioni servono più della metà dei voti disponibili. Con 10 voti ne servono
+        6, con 9 ne servono 5. Astenersi non abbassa la soglia. Se nessuno la raggiunge, si rivota una sola
+        volta fra i due più votati, includendo i pari merito. Se c’è un solo nome si vota per confermarlo.
+        Senza voti si chiude subito, salvo l’indicazione del Gufo.
+      </p>
+
       <h2>Le monete</h2>
       <p>
-        Con due monete il tavolo decide a maggioranza un potere e il suo destinatario. Il doppio voto fa valere doppio
-        il voto di quella persona nella votazione del giorno. Lo scudo la rende intoccabile la notte seguente: non può
-        essere uccisa né trasformata. Se il tavolo è in parità si rimanda: le due monete restano fino al mattino dopo,
-        senza aggiungerne altre. Dopo l’uso le monete tornano a zero.
+        Con due monete si sceglie prima il potere e poi chi lo riceve. Ogni scelta richiede la maggioranza
+        assoluta dei vivi. Se la maggioranza decide di rimandare o manca dopo un ballottaggio, le due monete
+        restano fino al mattino successivo. Il doppio voto vale in entrambi i turni di eliminazione del giorno.
+        Lo scudo impedisce l’uccisione e la trasformazione da parte dei lupi per la notte seguente.
+        Dopo l’uso le monete tornano a zero.
       </p>
 
       <h2>Il giorno</h2>
       <p>
-        Il villaggio discute e poi vota: chi riceve più
-        voti è eliminato. In caso di parità si rivota solo tra i pari; se la parità resta, quel giorno non esce
-        nessuno. Dopo la votazione si controlla la vittoria, il doppio voto si azzera e scende una
-        nuova notte.
+        Il villaggio discute e poi vota. Chi riceve la maggioranza assoluta è eliminato, salvo l’intervento del Gufo.
+        Il doppio voto conta due volte anche nel calcolo della soglia. Se manca la maggioranza al ballottaggio non
+        esce nessuno. Dopo la votazione si controlla la vittoria, il doppio voto si azzera e scende una nuova notte.
       </p>
 
       <h2>Taratura</h2>

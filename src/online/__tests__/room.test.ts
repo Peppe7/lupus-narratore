@@ -131,6 +131,49 @@ describe('stanza online', () => {
     expect(vc.game!.canNext).toBe(false);
   });
 
+  it('monete: 4 su 9 non bastano, serve la maggioranza anche sul destinatario', () => {
+    const t = setup('auto');
+    playNight(t, t.withRole('cittadino')[0].id, true);
+    t.g.coins = 2;
+    t.room = sync(t.room, t.now, t.rand);
+    const alive = t.g.players.filter((p) => p.alive);
+    const ids = alive.map((p) => t.member(p.id));
+    ids.forEach((id, i) => t.ok(id, { t: 'coinPower', power: i < 4 ? 'scudo' : i < 7 ? 'doppioVoto' : 'rimanda' }));
+    expect(t.room.pending.coinPowerRunoff).toEqual(['scudo', 'doppioVoto']);
+    expect(t.send(ids[0], { t: 'coinPower', power: 'rimanda' })).toBeTruthy();
+    ids.forEach((id, i) => t.ok(id, { t: 'coinPower', power: i < 5 ? 'scudo' : 'doppioVoto' }));
+    expect(t.room.pending.coinWinner).toBe('scudo');
+    ids.forEach((id, i) => t.ok(id, { t: 'coinTarget', target: alive[i < 4 ? 0 : i < 7 ? 1 : 2].id }));
+    expect(t.room.pending.coinTargetRunoff).toEqual([alive[0].id, alive[1].id]);
+    expect(t.send(ids[0], { t: 'coinTarget', target: alive[2].id })).toBeTruthy();
+    ids.forEach((id, i) => t.ok(id, { t: 'coinTarget', target: alive[i < 5 ? 1 : 0].id }));
+    expect(t.g.shield).toBe(alive[1].id);
+    expect(t.g.coins).toBe(0);
+  });
+
+  it.each(['scelta', 'potere', 'destinatario'] as const)('monete: distingue il motivo del rinvio (%s)', (reason) => {
+    const t = setup('auto');
+    playNight(t, t.withRole('cittadino')[0].id, true);
+    t.g.coins = 2;
+    t.room = sync(t.room, t.now, t.rand);
+    const alive = t.g.players.filter((p) => p.alive);
+    const ids = alive.map((p) => t.member(p.id));
+    if (reason === 'scelta') ids.forEach((id) => t.ok(id, { t: 'coinPower', power: 'rimanda' }));
+    else if (reason === 'potere') {
+      for (let round = 1; round <= 2; round++)
+        ids.forEach((id, i) => t.ok(id, { t: 'coinPower', power: i < 3 ? 'rimanda' : i < 6 ? 'scudo' : 'doppioVoto' }));
+    } else {
+      ids.forEach((id) => t.ok(id, { t: 'coinPower', power: 'scudo' }));
+      for (let round = 1; round <= 2; round++)
+        ids.forEach((id, i) => t.ok(id, { t: 'coinTarget', target: alive[i % 3].id }));
+    }
+    expect(t.g.morning!.coinDecision).toEqual({ kind: 'rimanda', reason });
+    expect(t.g.coins).toBe(2);
+    const log = t.g.log.at(-1)!;
+    expect(log.text).toContain(reason === 'scelta' ? 'sceglie' : reason);
+    expect(chronicle([log])[0].rows[0].text).toBe(log.text);
+  });
+
   it('partita completa con il narratore automatico', () => {
     const t = setup('auto');
     expect(t.room.narratorId).toBeNull();
@@ -256,6 +299,9 @@ describe('stanza online', () => {
     expect(t.g.nightStep).toBe('tenente');
     expect(t.g.draft.falseTrail).toBeNull();
     expect(t.g.used.falsaTraccia).toBe(true);
+    expect(t.g.powers).toMatchObject({ falsaTraccia: 1, tracceSprecate: 1, tracceRiuscite: 0 });
+    expect(viewFor(t.room, pack[0], t.now).log).toEqual([]);
+    expect(viewFor(t.room, pack[0], t.now).full).toBeNull();
   });
 });
 

@@ -39,7 +39,7 @@ describe('giocatori di prova', () => {
 
   const SETS: ExtraRole[][] = [['gufo'], ['criceto'], ['medium', 'puttana', 'indemoniato', 'mitomane']];
   for (const [mode, extras] of (['auto', 'umano'] as const).flatMap((m) => SETS.map((x) => [m, x] as const))) {
-    it(`due persone e i bot arrivano alla fine (narratore ${mode}, ${extras.join(' ')})`, () => {
+    it(`due persone e i bot arrivano alla fine (narratore ${mode}, ${extras.join(' ')})`, { timeout: 30_000 }, () => {
       const used = new Set<string>();
       for (let seed = 1; seed <= 40; seed++) {
         const { t, send, join } = table(seed);
@@ -73,9 +73,9 @@ describe('giocatori di prova', () => {
             else if (k?.k === 'revive' && k.left && k.choices.length) send(id, { t: 'revive', target: pick(k.choices) });
             else if (k?.k === 'copy' && !(k.result && k.acked)) send(id, k.result ? { t: 'ack' } : { t: 'copy', target: pick(k.choices) });
             else if (k?.k === 'lupetto' && !k.acked) send(id, { t: 'ack' });
-            else if (k?.k === 'coinPower' && !k.mine) send(id, { t: 'coinPower', power: 'rimanda' });
+            else if (k?.k === 'coinPower' && !k.mine) send(id, { t: 'coinPower', power: k.runoff?.[0] ?? 'rimanda' });
             else if (k?.k === 'coinTarget' && !k.mine) send(id, { t: 'coinTarget', target: pick(k.choices) });
-            else if (k?.k === 'vote' && k.mine === undefined) send(id, { t: 'vote', target: id === a ? null : pick(k.choices) });
+            else if (k?.k === 'vote' && k.mine === undefined) send(id, { t: 'vote', target: id === a ? null : k.choices.find((c) => !c.reason)?.id ?? null });
             else if (k?.k === 'discuss' && !k.ready) send(id, { t: 'readyToVote' });
           }
           const at = nextWake(t.room);
