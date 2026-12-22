@@ -400,7 +400,7 @@ function DrawnCard({ role, width }: { role: Role; width: number }) {
         textAnchor="middle"
         fontFamily="Cinzel, serif"
         fontWeight="700"
-        fontSize="12"
+        fontSize={Math.min(12, 96 / info.name.length)}
         letterSpacing="1.5"
         fill="#fff8e6"
       >
