@@ -1,3 +1,4 @@
+import { Chronicle } from '../Chronicle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameRecord } from '../../logic';
 import { CAST, WIN, POWER_LABELS, computeStats, parseBackup, type PowerKey } from '../../logic';
@@ -6,10 +7,8 @@ import { clearRecords, deleteRecord, listRecords, loadRoster, putRecords } from 
 import { StorySheet } from './Story';
 
 export function HistoryScreen({
-  onApplySilence,
   onRoster,
 }: {
-  onApplySilence: (mode: 'max2' | 'ogni') => void;
   /** Nomi della rubrica trovati nel backup importato. */
   onRoster: (names: string[]) => void;
 }) {
@@ -105,9 +104,6 @@ export function HistoryScreen({
             <p>
               {stats.balance.text} ({stats.balance.dominant === 'lupi' ? 'lupi' : 'villaggio'} al {stats.balance.pct}%)
             </p>
-            <button className="btn" onClick={() => onApplySilence(stats.balance!.suggestion as 'max2' | 'ogni')}>
-              Applica alle prossime partite
-            </button>
           </>
         ) : stats.games < 10 ? (
           <p className="muted">Servono almeno 10 partite per valutare l’equilibrio (ora {stats.games}).</p>
@@ -202,14 +198,8 @@ export function HistoryScreen({
                   {r.players.map((p) => `${p.name} (${CAST[p.role]?.name ?? p.role}${p.alive ? '' : ', †'})`).join(', ')}
                 </p>
                 <details>
-                  <summary>Registro</summary>
-                  <ul className="log-flat">
-                    {r.log.map((e, i) => (
-                      <li key={i}>
-                        {e.n}·{e.phase}: {e.text}
-                      </li>
-                    ))}
-                  </ul>
+                  <summary>Cronaca segreta</summary>
+                  <Chronicle log={r.log} />
                 </details>
                 <div className="row">
                   <button className="btn small" onClick={() => setStory(r)}>

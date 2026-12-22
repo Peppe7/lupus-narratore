@@ -40,15 +40,15 @@ describe('voce del narratore', () => {
 
   it('i nomi registrati si compongono, gli altri si leggono come sono scritti', () => {
     const known = new Set(['nome:ada', 'nome:maria', 'nome:rossi']);
-    const has = (t: string) => (t.startsWith('nome:') ? known.has(t) : !/ada|peppins|rossi|fefe|🐺/.test(t));
+    const has = (t: string) => (t.startsWith('nome:') ? known.has(t) : !/ada|peppins|rossi|fefe|🐺/i.test(t));
     const say = (l: string, names: string[]) => clipsFor(l, names, has)?.map((c) => c.say ?? c.text);
-    expect(say('Brutte notizie: stanotte ci ha lasciato Ada (bot).', ['Ada (bot)'])).toEqual(['brutte notizie:', 'stanotte ci ha lasciato…', 'nome:ada']);
-    expect(say('Il villaggio ha eliminato Peppins.', ['Peppins'])).toEqual(['il villaggio ha eliminato…', 'Peppins']);
-    expect(say('Il villaggio ha eliminato maria rossi.', ['maria rossi'])).toEqual(['il villaggio ha eliminato…', 'nome:maria', 'nome:rossi']);
+    expect(say('Brutte notizie: stanotte ci ha lasciato Ada (bot).', ['Ada (bot)'])).toEqual(['Brutte notizie: stanotte ci ha lasciato…', 'nome:ada']);
+    expect(say('Il villaggio ha eliminato Peppins.', ['Peppins'])).toEqual(['Il villaggio ha eliminato…', 'Peppins']);
+    expect(say('Il villaggio ha eliminato maria rossi.', ['maria rossi'])).toEqual(['Il villaggio ha eliminato…', 'nome:maria', 'nome:rossi']);
     // Due omonimi restano distinguibili.
-    expect(say('Il villaggio ha eliminato Ada B.', ['Ada B.'])).toEqual(['il villaggio ha eliminato…', 'Ada B']);
+    expect(say('Il villaggio ha eliminato Ada B.', ['Ada B.'])).toEqual(['Il villaggio ha eliminato…', 'Ada B']);
     expect(say('fefe, indica un sospettato.', ['fefe'])).toEqual(['fefe', 'indica un sospettato.']);
-    expect(say('Il villaggio ha eliminato 🐺✨.', ['🐺✨'])).toEqual(['il villaggio ha eliminato…', SOMEONE]);
+    expect(say('Il villaggio ha eliminato 🐺✨.', ['🐺✨'])).toEqual(['Il villaggio ha eliminato…', SOMEONE]);
     expect(clipsFor('Frase mai vista', [], () => false)).toBeNull();
   });
 });

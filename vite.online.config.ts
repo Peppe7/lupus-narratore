@@ -54,7 +54,7 @@ export default defineConfig({
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/voce/'),
             handler: 'CacheFirst',
-            options: { cacheName: 'voce-2', cacheableResponse: { statuses: [200] } },
+            options: { cacheName: 'voce-3', cacheableResponse: { statuses: [200] } },
           },
         ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,

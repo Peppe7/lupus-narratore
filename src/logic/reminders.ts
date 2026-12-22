@@ -15,7 +15,6 @@ import {
   roleCount,
   roleInGame,
   rolesToIdentify,
-  silenceAvailability,
 } from './rules';
 import { SUSPECT_ROLES } from './roles';
 import type { GameState, Role } from './types';
@@ -31,14 +30,6 @@ function deadRoleLine(state: GameState, role: Role, label: string): string | nul
   const ps = playersWithRole(state, role);
   if (ps.length && ps.every((p) => !p.alive)) return `${label} è ${role === 'puttana' ? 'morta' : 'morto'}: chiama comunque, aspetta qualche secondo, poi chiudi.`;
   return null;
-}
-
-export function silenceLine(state: GameState): string {
-  const a = silenceAvailability(state);
-  const already = state.silencedEver.map((id) => nameOf(state, id));
-  const tail = already.length ? `già zittiti: ${already.join(', ')}` : 'nessuno zittito finora';
-  if (!a.ok) return `Stanotte niente silenzio (${a.reason!.replace(/\.$/, '')}); ${tail}.`;
-  return `Stanotte i lupi possono zittire; ${tail}.`;
 }
 
 export function bracciaLine(state: GameState): string {
@@ -99,7 +90,6 @@ export function reminders(state: GameState): string[] {
         push(`Si svegliano: ${w.join(', ')}.`);
         push('Non possono scegliere un lupo come vittima.');
         push(bracciaLine(state));
-        push(silenceLine(state));
         push(falseTrailLine(state));
         if (!state.used.falsaTraccia) push('La falsa traccia va su un non lupo vivo, mai sul veggente (il lupetto non trasformato è ammesso).');
         if (state.shield) push(`${nameOf(state, state.shield)} ha lo scudo: stanotte non può essere ucciso né trasformato.`);
@@ -163,17 +153,14 @@ export function reminders(state: GameState): string[] {
         }
         break;
       case 'giro':
-        push('Passa dietro a tutti allo stesso modo, così nessuno capisce chi hai toccato.');
-        if (!state.draft.silence) push('Nessuno da zittire stanotte: fai comunque il giro completo.');
+        push('Aspetta che tutti abbiano gli occhi chiusi, poi annuncia il mattino.');
         break;
     }
   } else if (state.phase === 'mattina') {
     push('Non rivelare mai il motivo per cui qualcuno si è salvato.');
     if (state.coins >= 2 && !state.morning?.coinDecision)
       push('Con 2 monete il tavolo sceglie a maggioranza potere e destinatario; in caso di parità si rimanda.');
-    if (state.silencedToday) push(`${nameOf(state, state.silencedToday)} è zittito: non parla e non fa segni, ma vota.`);
   } else if (state.phase === 'giorno') {
-    if (state.silencedToday) push(`${nameOf(state, state.silencedToday)} è zittito: non parla e non fa segni, ma vota.`);
     if (state.doubleVote) push(`${nameOf(state, state.doubleVote)} ha il doppio voto: vale 2 (contato in automatico).`);
     if (state.owlToday && state.day?.round === 1 && state.players.find((p) => p.id === state.owlToday)?.alive)
       push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}: va al ballottaggio con il più votato (se il più votato è proprio questa persona, esce subito).`);

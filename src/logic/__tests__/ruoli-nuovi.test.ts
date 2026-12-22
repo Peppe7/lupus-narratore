@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EXTRA_ROLES,
   alivePlayers,
   awakeWolves,
   buildStory,
@@ -26,9 +27,9 @@ import {
 import { act, playUntilTenente } from './helpers';
 
 const EXTRAS: ExtraRole[] = ['medium', 'puttana', 'indemoniato', 'mitomane'];
-/** p1-p2 lupi, p3 veggente, p4 lupetto, p5 tenente, p6 medium, p7 puttana, p8 indemoniato, p9 mitomane, p10-p12 cittadini. */
+/** p1-p2 lupi, p3 veggente, p4 lupetto, p5 tenente, p6 medium, p7 puttana, p8 indemoniato, p9 mitomane, p10-p13 cittadini. */
 const ROLES_IN: Role[] = [
-  'lupo', 'lupo', 'veggente', 'lupetto', 'tenente', 'medium', 'puttana', 'indemoniato', 'mitomane', 'cittadino', 'cittadino', 'cittadino',
+  'lupo', 'lupo', 'veggente', 'lupetto', 'tenente', 'medium', 'puttana', 'indemoniato', 'mitomane', 'cittadino', 'cittadino', 'cittadino', 'cittadino',
 ];
 const game = () => createGame({ players: ROLES_IN.map((role, i) => ({ name: `G${i + 1}`, role })), extras: EXTRAS, wolves: 2, seed: 3 });
 
@@ -64,15 +65,19 @@ function day(state: GameState, out: string | null): GameState {
 
 describe('composizione con i nuovi ruoli', () => {
   it('ogni ruolo prende il posto di un cittadino, entro i limiti', () => {
-    expect(compositionFor(12, 2, EXTRAS)).toMatchObject({ lupo: 2, medium: 1, puttana: 1, indemoniato: 1, mitomane: 1, cittadino: 3 });
-    expect(maxExtras(10)).toBe(4);
+    expect(compositionFor(13, 2, EXTRAS)).toMatchObject({ lupo: 2, medium: 1, puttana: 1, indemoniato: 1, mitomane: 1, cittadino: 4 });
+    expect(maxExtras(10)).toBe(2);
+    expect([10, 11, 12, 13].map((n) => maxExtras(n, 2))).toEqual([1, 2, 3, 4]);
     expect(maxExtras(15)).toBe(6);
     const five: ExtraRole[] = [...EXTRAS, 'gufo'];
-    expect(validateSetup(Array.from({ length: 10 }, (_, i) => ({ name: `G${i}`, role: null })), { rolesLater: true, extras: five }).join()).toMatch(/al massimo 4/);
-    // In 12 con 3 lupi e cinque ruoli resta un cittadino, ma i voti validi per i sospetti sono 4.
-    expect(maxWolves(12, five)).toBe(3);
-    expect(maxWolves(12, ['criceto', 'indemoniato'])).toBe(5);
-    expect(maxWolves(10, ['criceto', 'indemoniato', 'mitomane'])).toBe(2);
+    expect(validateSetup(Array.from({ length: 10 }, (_, i) => ({ name: `G${i}`, role: null })), { rolesLater: true, extras: five }).join()).toMatch(/al massimo 2/);
+    expect(maxWolves(15, five)).toBe(3);
+    expect(maxWolves(12, ['criceto', 'indemoniato'])).toBe(3);
+    // In nessuna combinazione valida restano meno di 4 cittadini.
+    for (let n = 10; n <= 15; n++)
+      for (let e = 0; e <= maxExtras(n); e++)
+        for (let w = 1; w <= maxWolves(n, EXTRA_ROLES.slice(0, e)); w++)
+          expect(compositionFor(n, w, EXTRA_ROLES.slice(0, e)).cittadino).toBeGreaterThanOrEqual(4);
     for (let n = 10; n <= 15; n++) {
       // Lupetto e mitomane trasformati la prima notte non bastano a far vincere subito i lupi.
       const w = maxWolves(n, ['mitomane']);

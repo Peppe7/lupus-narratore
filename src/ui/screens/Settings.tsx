@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { SilenceMode } from '../../logic';
 import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
 import type { Settings } from '../storage';
 import { IN_SITE } from '../../links';
@@ -11,25 +10,17 @@ interface Props {
   onChange: (s: Settings) => void;
   roster: string[];
   onRosterChange: (r: string[]) => void;
-  currentGameMode: SilenceMode | null;
   wakeStatus: string;
   gameInProgress: boolean;
   onRestart: () => void;
   onAbandon: () => void;
 }
 
-const MODES: [SilenceMode, string, string][] = [
-  ['dispari', 'Notti dispari', 'Predefinita: il silenzio si può usare nelle notti 1, 3, 5…'],
-  ['ogni', 'Ogni notte', 'Aiuta i lupi: utile se il villaggio vince troppo.'],
-  ['max2', 'Massimo 2 volte', 'Aiuta il villaggio: utile se i lupi vincono troppo.'],
-];
-
 export function SettingsScreen({
   settings,
   onChange,
   roster,
   onRosterChange,
-  currentGameMode,
   wakeStatus,
   gameInProgress,
   onRestart,
@@ -64,29 +55,6 @@ export function SettingsScreen({
           <p className="hint">La partita interrotta non viene salvata nello storico.</p>
         </section>
       )}
-
-      <section className="card-panel">
-        <h2>Silenzio dei lupi</h2>
-        <div className="radio-list" role="radiogroup">
-          {MODES.map(([m, label, hint]) => (
-            <label key={m} className={`radio${settings.silenceMode === m ? ' sel' : ''}`}>
-              <input
-                type="radio"
-                name="silence"
-                checked={settings.silenceMode === m}
-                onChange={() => onChange({ ...settings, silenceMode: m })}
-              />
-              <span>
-                <strong>{label}</strong>
-                <small>{hint}</small>
-              </span>
-            </label>
-          ))}
-        </div>
-        {currentGameMode && currentGameMode !== settings.silenceMode && (
-          <p className="hint">La partita in corso mantiene la regola con cui è iniziata; la nuova vale dalla prossima.</p>
-        )}
-      </section>
 
       <section className="card-panel">
         <h2>Narrazione</h2>

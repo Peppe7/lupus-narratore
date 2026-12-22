@@ -140,10 +140,10 @@ Regole, universi e carte sono gli stessi; ogni ingresso rimanda all'altro (`src/
 
 ## Gioco online (con gli amici su Discord)
 
-**Voce del narratore.** Le frasi sono registrate a pezzi in `online/voce` con Kokoro-82M (Apache 2.0, voce
-`im_nicola`), rese più gravi e ricomposte nel telefono con un riverbero (`src/online/client/voice.ts`). Se cambi
+**Voce del narratore.** Le frasi sono registrate in `online/voce` con Supertonic 3 (licenza MIT, voce 9), intere,
+tagliate solo attorno ai nomi, e ricomposte nel telefono con un riverbero (`src/online/client/voice.ts`). Se cambi
 una frase, il test `voce` segnala le registrazioni mancanti: si rifanno con `scripts/generate-voce.py`. I nomi
-stanno in `scripts/voce-nomi.txt`; quelli che mancano vengono detti «qualcuno».
+stanno in `scripts/voce-nomi.txt`; quelli che mancano li legge la voce del telefono.
 
 Per provarlo in pochi, chi crea la stanza può aggiungere giocatori di prova: scelgono a caso e lasciano il
 posto a chi entra. Da computer può anche aprire altri giocatori, ognuno in una scheda (`?g=…` dà a ogni scheda

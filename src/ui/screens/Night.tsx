@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import type { GameState, NightStep, Player, Role, SpecialRole, WolfChoice } from '../../logic';
+import type { GameState, NightStep, Role, SpecialRole, WolfChoice } from '../../logic';
 import {
   CAST,
   ROLES,
@@ -31,8 +31,6 @@ import {
   seerOfStep,
   seerResult,
   seerTargetError,
-  silenceAvailability,
-  silenceTargetError,
   victimError,
   type SeerKind,
   roleCall,
@@ -50,12 +48,12 @@ import {
   PawIcon,
   RoleIcon,
   SeerIcon,
-  SilenceIcon,
   TenenteIcon,
+  SunIcon,
   ThumbIcon,
   WolfIcon,
 } from '../art/icons';
-import { ASK_SILENCE, ASK_TRAIL } from '../../online/narration';
+import { ASK_TRAIL, tableLines } from '../../online/narration';
 import { RoleScene } from '../art/RoleCard';
 import { SleepingVillage } from '../art/Scene';
 import { Blocked, PlayerGrid, Remind, useBlocked } from '../components';
@@ -74,7 +72,7 @@ const STEPS: { step: NightStep; label: string; icon: ReactNode }[] = [
   { step: 'criceto', label: 'Criceto', icon: <CricetoIcon size={18} /> },
   { step: 'indemoniato', label: 'Indemoniato', icon: <RoleIcon role="indemoniato" size={18} /> },
   { step: 'mitomane', label: 'Mitomane', icon: <RoleIcon role="mitomane" size={18} /> },
-  { step: 'giro', label: 'Giro', icon: <SilenceIcon size={18} /> },
+  { step: 'giro', label: 'Alba', icon: <SunIcon size={18} /> },
 ];
 
 /* ---------------- Struttura comune di ogni passo ---------------- */
@@ -323,22 +321,19 @@ function Suspects({ g, dispatch }: StepProps) {
 
 /* ---------------- 3. Lupi: un sotto-passo per ogni domanda ---------------- */
 
-type WolfSub = 'vittima' | 'silenzio' | 'traccia' | 'conferma';
+type WolfSub = 'vittima' | 'traccia' | 'conferma';
 
 function Wolves({ g, dispatch }: StepProps) {
   const bra = bracciaAvailability(g);
-  const sil = silenceAvailability(g);
   const ft = falseTrailAvailability(g);
-  const subs: WolfSub[] = ['vittima', ...(sil.ok ? (['silenzio'] as const) : []), ...(ft.ok ? (['traccia'] as const) : []), 'conferma'];
+  const subs: WolfSub[] = ['vittima', ...(ft.ok ? (['traccia'] as const) : []), 'conferma'];
   const [idx, setIdx] = useState(0);
   const [choice, setChoice] = useState<WolfChoice | null>(null);
-  const [silence, setSilence] = useState<string | null>(null);
   const [trail, setTrail] = useState<string | null>(null);
   const sub = subs[idx];
   const { say } = usePrefs();
   useEffect(() => {
-    if (sub === 'silenzio') say([ASK_SILENCE]);
-    else if (sub === 'traccia') say([ASK_TRAIL]);
+    if (sub === 'traccia') say([ASK_TRAIL]);
   }, [sub, say]);
   const next = () => setIdx((i) => Math.min(i + 1, subs.length - 1));
   const back = () => setIdx((i) => Math.max(i - 1, 0));
@@ -390,39 +385,6 @@ function Wolves({ g, dispatch }: StepProps) {
     );
   }
 
-  if (sub === 'silenzio') {
-    return (
-      <Stage g={g} accent="lupo" art={art} who={who} sub="silenzio">
-        <Say>{ASK_SILENCE}</Say>
-        <Todo>Se indicano qualcuno, tocca il nome: domani non potrà parlare. Se fanno no con la testa, tocca «Nessuno».</Todo>
-        <PlayerGrid
-          g={g}
-          players={alive.filter((p) => !silenceTargetError(g, p.id))}
-          selected={silence ? [silence] : []}
-          onPick={(id) => {
-            setSilence(id);
-            next();
-          }}
-        />
-        <div className="row">
-          {backBtn}
-          <button
-            className="btn ghost"
-            onClick={() => {
-              setSilence(null);
-              next();
-            }}
-          >
-            Nessuno
-          </button>
-        </div>
-        {g.silencedEver.length > 0 && (
-          <p className="hint">Già zittiti (non selezionabili): {g.silencedEver.map((id) => nameOf(g, id)).join(', ')}.</p>
-        )}
-      </Stage>
-    );
-  }
-
   if (sub === 'traccia') {
     return (
       <Stage g={g} accent="lupo" art={art} who={who} sub="traccia">
@@ -459,7 +421,6 @@ function Wolves({ g, dispatch }: StepProps) {
   const summary: [ReactNode, string][] = [
     [<WolfIcon size={20} />, choice?.kind === 'uccidi' ? `Vittima: ${nameOf(g, choice.target)}` : 'Braccia incrociate: nessuna vittima'],
   ];
-  if (sil.ok) summary.push([<SilenceIcon size={20} />, silence ? `Zittito: ${nameOf(g, silence)}` : 'Nessuno zittito']);
   if (ft.ok) summary.push([<PawIcon size={20} />, trail ? `Falsa traccia: ${nameOf(g, trail)}` : 'Nessuna falsa traccia']);
   return (
     <Stage g={g} accent="lupo" art={art} who={who} sub="conferma">
@@ -478,7 +439,7 @@ function Wolves({ g, dispatch }: StepProps) {
         <button
           className="btn primary"
           disabled={!choice}
-          onClick={() => choice && dispatch({ type: 'WOLVES', choice, silence, falseTrail: trail })}
+          onClick={() => choice && dispatch({ type: 'WOLVES', choice, falseTrail: trail })}
         >
           Confermo
         </button>
@@ -855,27 +816,14 @@ function Resting({ g, dispatch, role }: StepProps & { role: Role }) {
   );
 }
 
-/* ---------------- 7. Giro del tavolo ---------------- */
+/* ---------------- 7. Fine della notte ---------------- */
 
 function Round({ g, dispatch }: StepProps) {
-  const target: Player | undefined = g.draft.silence ? g.players.find((p) => p.id === g.draft.silence) : undefined;
+  const { flavor } = usePrefs();
   return (
-    <Stage g={g} accent="villaggio" art={<SleepingVillage width={92} />} who="Ultimo passo della notte">
-      {target ? (
-        <div className="tap-card">
-          <SilenceIcon size={34} />
-          <p>
-            Tocca sulla spalla
-            <span className="big-name">{target.name}</span>
-            domani è zittito.
-          </p>
-        </div>
-      ) : null}
-      <Todo>
-        In silenzio, alzati e fai il giro del tavolo: passa dietro a tutti allo stesso modo, così nessuno capisce chi hai toccato.
-        {!target && ' Stanotte non devi toccare nessuno, ma fai comunque il giro.'}
-      </Todo>
-      <Remind items={reminders(g)} />
+    <Stage g={g} accent="villaggio" art={<SleepingVillage width={92} />} who="Sta per fare giorno">
+      <Say>{tableLines(g, flavor).join(' ')}</Say>
+      <Todo>Controlla che tutti abbiano gli occhi chiusi, poi annuncia il mattino.</Todo>
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label="Arriva il mattino" />
       </ActionBar>

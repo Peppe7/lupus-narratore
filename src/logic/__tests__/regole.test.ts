@@ -209,40 +209,6 @@ describe('tenente e silenzio', () => {
     expect(reminders(s)).toContain('Il tenente non può proteggere Marco (protetto ieri).');
     expect(validateAction(s, { type: 'PROTECT', target: 'p5' })).toBeNull();
   });
-
-  it('persona zittita due volte: bloccato', () => {
-    let s = playNight(newGame(), { wolves: kill('p6'), silence: 'p7', protect: 'p5' });
-    expect(s.silencedToday).toBe('p7');
-    s = skipDay(s); // notte 2
-    expect(s.silencedToday).toBeNull();
-    s = skipDay(playNight(s, { wolves: kill('p8'), protect: 'p9' })); // notte 3
-    expect(s.night).toBe(3);
-    s = act(s, { type: 'NEXT' });
-    while (s.nightStep === 'sospetti') s = act(s, { type: 'SUSPECT', target: null });
-    expect(validateAction(s, { type: 'WOLVES', choice: kill('p9'), silence: 'p7' })).toMatch(/già stato zittito/);
-    expect(validateAction(s, { type: 'WOLVES', choice: kill('p9'), silence: 'p1' })).toBeNull();
-  });
-
-  it('silenzio in una notte pari con l’impostazione predefinita: bloccato', () => {
-    let s = skipDay(playNight(newGame(), { wolves: kill('p6'), protect: 'p5' }));
-    expect(s.night).toBe(2);
-    s = act(s, { type: 'NEXT' });
-    while (s.nightStep === 'sospetti') s = act(s, { type: 'SUSPECT', target: null });
-    expect(validateAction(s, { type: 'WOLVES', choice: kill('p7'), silence: 'p8' })).toMatch(/dispari/);
-  });
-
-  it('impostazione "ogni notte" ammette il silenzio nelle notti pari; "max 2" lo limita', () => {
-    let s = skipDay(playNight(newGame('ogni'), { wolves: kill('p6'), protect: 'p5' }));
-    s = playUntilTenente(s, { wolves: kill('p7'), silence: 'p8' });
-    expect(s.draft.silence).toBe('p8');
-
-    let m = playNight(newGame('max2'), { wolves: kill('p6'), silence: 'p7', protect: 'p5' });
-    m = skipDay(m);
-    m = skipDay(playNight(m, { wolves: kill('p8'), silence: 'p9', protect: 'p9' }));
-    m = act(m, { type: 'NEXT' });
-    while (m.nightStep === 'sospetti') m = act(m, { type: 'SUSPECT', target: null });
-    expect(validateAction(m, { type: 'WOLVES', choice: kill('p10'), silence: 'p1' })).toMatch(/2 volte/);
-  });
 });
 
 describe('giorno e vittoria', () => {

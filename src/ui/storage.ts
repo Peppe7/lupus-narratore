@@ -1,4 +1,4 @@
-import type { ExtraRole, GameHistory, GameRecord, SetupPlayer, SilenceMode, UniverseId } from '../logic';
+import type { ExtraRole, GameHistory, GameRecord, SetupPlayer, UniverseId } from '../logic';
 import type { MusicTrack } from './sounds';
 
 const KEY_GAME = 'lupus.partita.v1';
@@ -7,7 +7,6 @@ const KEY_SETTINGS = 'lupus.impostazioni.v1';
 const KEY_SETUP = 'lupus.preparazione.v1';
 
 export interface Settings {
-  silenceMode: SilenceMode;
   /** Versi reali: gufo, ululato, gallo. */
   sounds: boolean;
   /** Voce che legge le frasi del narratore. */
@@ -32,7 +31,6 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  silenceMode: 'dispari',
   sounds: false,
   voice: false,
   muted: false,

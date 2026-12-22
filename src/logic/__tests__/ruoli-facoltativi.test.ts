@@ -9,9 +9,9 @@ import type { ExtraRole, GameState, Role, WolfChoice } from '../types';
 import { act, killOff } from './helpers';
 
 /**
- * Tavolo di prova con i ruoli facoltativi (10 giocatori):
+ * Tavolo di prova con i ruoli facoltativi (11 giocatori):
  * p1 Lupo1, p2 Lupo2 · p3 Vera (veggente) · p4 Leo (lupetto) · p5 Tina (tenente)
- * p6 Anna, p7 Marco, p8 Luca (cittadini) · p9 Sara (gufo) · p10 Paolo (criceto mannaro)
+ * p6 Anna, p7 Marco, p8 Luca (cittadini) · p9 Sara (gufo) · p10 Paolo (criceto mannaro) · p11 Nora (cittadina)
  */
 const ROSTER: [string, Role][] = [
   ['Lupo1', 'lupo'],
@@ -24,6 +24,7 @@ const ROSTER: [string, Role][] = [
   ['Luca', 'cittadino'],
   ['Sara', 'gufo'],
   ['Paolo', 'criceto'],
+  ['Nora', 'cittadino'],
 ];
 const EXTRAS: ExtraRole[] = ['gufo', 'criceto'];
 
@@ -54,14 +55,15 @@ function night(state: GameState, plan: Plan): GameState {
 }
 
 describe('ruoli facoltativi: composizione', () => {
-  it('ogni ruolo in più prende il posto di un cittadino e restano almeno un cittadino e 2 voti validi', () => {
-    expect(compositionFor(10, 2, EXTRAS)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 1, puttana: 0, criceto: 1, indemoniato: 0, mitomane: 0, cittadino: 3 });
+  it('ogni ruolo in più prende il posto di un cittadino e restano almeno 4 cittadini', () => {
+    expect(compositionFor(11, 2, EXTRAS)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 1, puttana: 0, criceto: 1, indemoniato: 0, mitomane: 0, cittadino: 4 });
     expect(compositionFor(10, null, ['gufo']).cittadino).toBe(4);
-    expect(maxWolves(10, EXTRAS)).toBe(4);
-    expect(maxWolves(10)).toBe(4);
+    expect(maxWolves(10, EXTRAS)).toBe(1);
+    expect(maxWolves(11, EXTRAS)).toBe(2);
+    expect(maxWolves(10)).toBe(3);
     const players = ROSTER.map(([name, role]) => ({ name, role }));
     expect(validateSetup(players, { extras: EXTRAS })).toEqual([]);
-    expect(validateSetup(players, { extras: EXTRAS, wolves: 5 }).join(' ')).toMatch(/da 1 a 4/);
+    expect(validateSetup(players, { extras: EXTRAS, wolves: 3 }).join(' ')).toMatch(/da 1 a 2/);
     expect(validateSetup(players, {}).join(' ')).toMatch(/gufi/);
   });
 
@@ -190,7 +192,7 @@ describe('carte coperte con i ruoli facoltativi', () => {
     s = act(s, { type: 'IDENTIFY', role: 'criceto', ids: ['p10'] });
     expect(s.discovering).toBe(false);
     expect(s.nightStep).toBe('giro');
-    expect(s.players.filter((p) => p.role === 'cittadino').map((p) => p.id)).toEqual(['p6', 'p7', 'p8']);
+    expect(s.players.filter((p) => p.role === 'cittadino').map((p) => p.id)).toEqual(['p6', 'p7', 'p8', 'p11']);
     s = act(s, { type: 'NEXT' });
     // I lupi avevano scelto il criceto, che non muore.
     expect(s.morning!.victim).toEqual({ id: 'p10', fate: 'criceto' });

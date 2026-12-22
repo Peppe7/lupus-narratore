@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reviveStillPossible, type ExtraRole } from '../../logic';
+import { describeEntry, reviveStillPossible, type ExtraRole } from '../../logic';
 import type { ClientMsg } from '../protocol';
 import { handle, newRoom, nextWake, playingMembers, sync, tick, viewFor, type Room } from '../room';
 
@@ -37,7 +37,7 @@ describe('giocatori di prova', () => {
     expect(bots(t.room)).toBe(0);
   });
 
-  const SETS: ExtraRole[][] = [['gufo', 'criceto'], ['medium', 'puttana', 'indemoniato', 'mitomane']];
+  const SETS: ExtraRole[][] = [['gufo'], ['criceto'], ['medium', 'puttana', 'indemoniato', 'mitomane']];
   for (const [mode, extras] of (['auto', 'umano'] as const).flatMap((m) => SETS.map((x) => [m, x] as const))) {
     it(`due persone e i bot arrivano alla fine (narratore ${mode}, ${extras.join(' ')})`, () => {
       const used = new Set<string>();
@@ -45,6 +45,8 @@ describe('giocatori di prova', () => {
         const { t, send, join } = table(seed);
         const a = join('Anna');
         const b = join('Bea');
+        // Con quattro ruoli in più servono 13 giocatori: devono restare 4 cittadini.
+        const more = extras.length > 1 ? ['Ciro', 'Dora', 'Elio', 'Fina', 'Gino', 'Ines', 'Lello', 'Mina', 'Nino', 'Olga', 'Pia', 'Rino'].slice(0, mode === 'umano' ? 12 : 11).map(join) : [];
         send(a, { t: 'config', config: { mode, extras } });
         if (mode === 'umano') send(a, { t: 'narrator', id: a });
         send(a, { t: 'bots', fill: true });
@@ -52,7 +54,7 @@ describe('giocatori di prova', () => {
         let guard = 0;
         while (t.room.game!.phase !== 'fine') {
           expect(guard++).toBeLessThan(3000);
-          for (const id of [a, b]) {
+          for (const id of [a, b, ...more]) {
             const v = viewFor(t.room, id, t.now);
             const k = v.task;
             // Finché la puttana può riportare qualcuno, chi è fuori non vede i ruoli degli altri.
@@ -62,7 +64,7 @@ describe('giocatori di prova', () => {
             if (v.game!.canNext) send(id, { t: 'next' });
             else if (k?.k === 'suspect' && !k.done) send(id, { t: 'suspect', target: null });
             else if (k?.k === 'wolves') {
-              if (!k.draft.pick) send(id, { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target: pick(k.victims) }, silence: null, trail: null } });
+              if (!k.draft.pick) send(id, { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target: pick(k.victims) }, trail: null } });
               else if (!k.ready[v.me.pid!]) send(id, { t: 'wolfReady', ready: true });
             } else if (k?.k === 'protect') send(id, { t: 'protect', target: pick(k.choices) });
             else if (k?.k === 'owl') send(id, { t: 'owl', target: null });
@@ -73,7 +75,7 @@ describe('giocatori di prova', () => {
             else if (k?.k === 'lupetto' && !k.acked) send(id, { t: 'ack' });
             else if (k?.k === 'coinPower' && !k.mine) send(id, { t: 'coinPower', power: 'rimanda' });
             else if (k?.k === 'coinTarget' && !k.mine) send(id, { t: 'coinTarget', target: pick(k.choices) });
-            else if (k?.k === 'vote' && k.mine === undefined) send(id, { t: 'vote', target: null });
+            else if (k?.k === 'vote' && k.mine === undefined) send(id, { t: 'vote', target: id === a ? null : pick(k.choices) });
             else if (k?.k === 'discuss' && !k.ready) send(id, { t: 'readyToVote' });
           }
           const at = nextWake(t.room);
@@ -82,6 +84,8 @@ describe('giocatori di prova', () => {
             t.room = tick(t.room, t.now, t.rand);
           }
         }
+        // La cronaca sa leggere ogni frase del registro.
+        for (const l of t.room.game!.log) expect(describeEntry(l), l.text).not.toBeUndefined();
         for (const x of ['imita', 'interroga', 'medium scopre', 'torna in vita']) if (t.room.game!.log.some((l) => l.text.includes(x))) used.add(x);
       }
       if (extras.includes('medium')) expect([...used].sort()).toEqual(['imita', 'interroga', 'medium scopre', 'torna in vita']);

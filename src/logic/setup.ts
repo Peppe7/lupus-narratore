@@ -1,7 +1,7 @@
 import { universeOf, type UniverseId } from './universes';
 import { shuffle } from './rng';
-import { ROLE_ORDER, SUSPECT_ROLES } from './roles';
-import type { ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer, SilenceMode } from './types';
+import { ROLE_ORDER } from './roles';
+import type { ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer } from './types';
 
 export const MIN_PLAYERS = 10;
 export const MAX_PLAYERS = 15;
@@ -24,28 +24,27 @@ function suggestedWolves(n: number): number {
   return n >= 14 ? 3 : 2;
 }
 
-/** Voti validi minimi per i sospetti e le monete (vedi SUSPECT_ROLES). */
-export const MIN_SUSPECTS = 2;
+/** In ogni partita restano almeno 4 semplici cittadini. */
+export const MIN_CITIZENS = 4;
 
 /**
  * Lupi massimi: devono essere meno di tutti gli altri (o vincerebbero subito)
- * e devono restare almeno un cittadino e 2 voti validi per i sospetti.
+ * e devono restare i cittadini minimi.
  */
 export function maxWolves(n: number, extras: readonly ExtraRole[] = []): number {
   // Lupetto e mitomane possono passare con i lupi già nella prima notte: non devono vincere subito.
   const cap = extras.includes('mitomane') ? Math.floor((n - 5) / 2) : Math.floor((n - 1) / 2);
-  const citizens = Math.max(1, MIN_SUSPECTS - extras.filter((r) => SUSPECT_ROLES.includes(r)).length);
-  return Math.max(1, Math.min(cap, n - 3 - extras.length - citizens));
+  return Math.max(1, Math.min(cap, n - 3 - extras.length - MIN_CITIZENS));
 }
 
-/** Quanti ruoli facoltativi ci stanno: servono un lupo, i tre ruoli fissi e i cittadini minimi. */
-export function maxExtras(n: number): number {
-  return Math.max(0, Math.min(EXTRA_ROLES.length, n - 1 - 3 - MIN_SUSPECTS));
+/** Quanti ruoli facoltativi ci stanno: servono i lupi, i tre ruoli fissi e i cittadini minimi. */
+export function maxExtras(n: number, wolves = 1): number {
+  return Math.max(0, Math.min(EXTRA_ROLES.length, n - wolves - 3 - MIN_CITIZENS));
 }
 
 export function extrasError(n: number, extras: readonly ExtraRole[]): string | null {
   const max = maxExtras(n);
-  return n >= MIN_PLAYERS && extras.length > max ? `Con ${n} giocatori i ruoli facoltativi possono essere al massimo ${max}.` : null;
+  return n >= MIN_PLAYERS && extras.length > max ? `Con ${n} giocatori i ruoli facoltativi possono essere al massimo ${max}: devono restare almeno ${MIN_CITIZENS} cittadini.` : null;
 }
 
 /**
@@ -87,7 +86,7 @@ export function validateSetup(
   if (tooMany) errors.push(tooMany);
   const max = maxWolves(n, extras);
   if (wolves !== null && n >= MIN_PLAYERS && n <= MAX_PLAYERS && (!Number.isInteger(wolves) || wolves < 1 || wolves > max))
-    errors.push(`Con ${n} giocatori${extras.length ? ' e questi ruoli' : ''} i lupi possono essere da 1 a ${max}.`);
+    errors.push(`Con ${n} giocatori${extras.length ? ' e questi ruoli' : ''} i lupi possono essere da 1 a ${max}: devono restare almeno ${MIN_CITIZENS} cittadini.`);
   if (opts.rolesLater) return errors;
   const missing = players.filter((p) => !p.role).map((p) => p.name.trim());
   if (missing.length) errors.push(`Ruolo da assegnare: ${missing.join(', ')}.`);
@@ -128,7 +127,6 @@ export function makeDraft(players: Player[], seed: number): [NightDraft, number]
       suspectIndex: 0,
       suspicions: {},
       wolves: null,
-      silence: null,
       falseTrail: null,
       protect: null,
       seer: null,
@@ -143,7 +141,6 @@ export function makeDraft(players: Player[], seed: number): [NightDraft, number]
 
 export interface CreateGameOptions {
   players: SetupPlayer[];
-  silenceMode?: SilenceMode;
   seed?: number;
   id?: string;
   now?: string;
@@ -175,7 +172,6 @@ export function createGame(opts: CreateGameOptions): GameState {
     startedAt: opts.now ?? new Date(0).toISOString(),
     endedAt: null,
     settings: {
-      silenceMode: opts.silenceMode ?? 'dispari',
       ...(opts.wolves != null ? { wolves: opts.wolves } : {}),
       ...(extras.length ? { extras } : {}),
       ...(opts.universe && opts.universe !== 'classico' ? { universe: universeOf(opts.universe).id } : {}),
@@ -191,10 +187,7 @@ export function createGame(opts: CreateGameOptions): GameState {
     coinsHeld: false,
     lupettoTransformedNight: null,
     lastProtected: null,
-    silencedEver: [],
-    silenceCount: 0,
     used: { braccia: false, falsaTraccia: false },
-    silencedToday: null,
     doubleVote: null,
     owlToday: null,
     shield: null,
@@ -207,7 +200,6 @@ export function createGame(opts: CreateGameOptions): GameState {
       falsaTraccia: 0,
       visioni: 0,
       risurrezioni: 0,
-      silenzi: 0,
       doppioVoto: 0,
       scudo: 0,
       rimanda: 0,

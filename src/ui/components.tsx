@@ -9,7 +9,6 @@ import {
   MoonIcon,
   PawIcon,
   RoleIcon,
-  SilenceIcon,
   SunIcon,
   WolfIcon,
   CittadinoIcon,
@@ -212,13 +211,6 @@ export function DeadRole() {
   );
 }
 
-export function SilenceBadge() {
-  return (
-    <span className="badge">
-      <SilenceIcon size={14} /> zittito
-    </span>
-  );
-}
 
 /* ---------- Schermo coperto ---------- */
 

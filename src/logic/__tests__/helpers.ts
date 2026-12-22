@@ -1,7 +1,7 @@
 import { createGame, makeDraft } from '../setup';
 import { gameReducer, validateAction } from '../reducer';
 import { currentSuspectCaller, roleAlive } from '../rules';
-import type { GameAction, GameState, Role, SilenceMode, WolfChoice } from '../types';
+import type { GameAction, GameState, Role, WolfChoice } from '../types';
 
 /**
  * Tavolo di prova (10 giocatori):
@@ -21,8 +21,8 @@ export const ROSTER: [string, Role][] = [
   ['Paolo', 'cittadino'],
 ];
 
-export function newGame(silenceMode: SilenceMode = 'dispari'): GameState {
-  return createGame({ players: ROSTER.map(([name, role]) => ({ name, role })), silenceMode, seed: 42 });
+export function newGame(): GameState {
+  return createGame({ players: ROSTER.map(([name, role]) => ({ name, role })), seed: 42 });
 }
 
 /** Applica un'azione e fallisce se non è valida. */
@@ -35,7 +35,6 @@ export function act(state: GameState, action: GameAction): GameState {
 export interface NightPlan {
   suspicions?: Record<string, string | null>;
   wolves: WolfChoice;
-  silence?: string | null;
   falseTrail?: string | null;
   protect?: string | null;
   see?: string[];
@@ -48,7 +47,7 @@ export function playUntilTenente(state: GameState, plan: NightPlan): GameState {
     const caller = currentSuspectCaller(s)!;
     s = act(s, { type: 'SUSPECT', target: plan.suspicions?.[caller.id] ?? null });
   }
-  return act(s, { type: 'WOLVES', choice: plan.wolves, silence: plan.silence, falseTrail: plan.falseTrail });
+  return act(s, { type: 'WOLVES', choice: plan.wolves, falseTrail: plan.falseTrail });
 }
 
 /** Gioca una notte completa e arriva al mattino (o alla fine). */

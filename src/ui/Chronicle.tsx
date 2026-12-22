@@ -1,0 +1,86 @@
+import { chronicle, type ChronicleMark, type ChronicleRow, type LogEntry } from '../logic';
+import { CoinIcon, MoonIcon, RoleIcon, ScrollIcon, SkullIcon, SunIcon, ThumbIcon } from './art/icons';
+
+function Mark({ mark }: { mark: ChronicleMark }) {
+  switch (mark) {
+    case 'monete':
+      return <CoinIcon size={20} />;
+    case 'alba':
+      return <SunIcon size={20} />;
+    case 'voto':
+      return <ThumbIcon down size={20} />;
+    case 'fine':
+      return <ScrollIcon size={20} />;
+    default:
+      return <RoleIcon role={mark} size={20} />;
+  }
+}
+
+/** Titoli, non persone: vogliono i due punti. */
+const LABELS = new Set(['Sospetti', 'Votazione', 'Ballottaggio', 'Al ballottaggio', 'Parità', 'Esito', 'Monete', 'Fine']);
+
+function Row({ r }: { r: ChronicleRow }) {
+  return (
+    <li className={`cr-row${r.tone ? ` cr-${r.tone}` : ''}`}>
+      <span className="cr-mark" aria-hidden="true">
+        {r.tone === 'morte' ? <SkullIcon size={20} /> : <Mark mark={r.mark} />}
+      </span>
+      <div>
+        <p>
+          <strong>
+            {r.who}
+            {LABELS.has(r.who) && !r.votes && ':'}
+          </strong>{' '}
+          {r.votes ? <span className="muted small">{r.mark === 'voto' ? 'nome votato: da chi' : 'nome indicato: da chi'}</span> : r.text}
+        </p>
+        {r.votes && (
+          <ul className="cr-votes">
+            {r.votes.map((v) => (
+              <li key={v.target ?? ''}>
+                {v.target ? (
+                  <>
+                    <strong>{v.target}</strong> ({v.by.length}): {v.by.join(', ')}
+                  </>
+                ) : (
+                  <span className="muted">Nessun nome: {v.by.join(', ')}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** Cronaca segreta: una scheda per ogni notte e ogni giorno, prima le scelte e poi com'è finita. */
+export function Chronicle({ log }: { log: readonly LogEntry[] }) {
+  const sections = chronicle(log);
+  if (!sections.length) return <p className="muted small">Ancora niente da raccontare.</p>;
+  return (
+    <div className="chronicle">
+      {sections.map((s) => (
+        <section key={`${s.kind}${s.n}`} className={`cr-card cr-${s.kind}`}>
+          <h4>
+            {s.kind === 'notte' ? <MoonIcon size={18} /> : <SunIcon size={18} />}
+            {s.kind === 'notte' ? `Notte ${s.n}` : `Giorno ${s.n}`}
+          </h4>
+          {s.rows.length > 0 && (
+            <ul>
+              {s.rows.map((r, i) => (
+                <Row key={i} r={r} />
+              ))}
+            </ul>
+          )}
+          {s.outcome.length > 0 && (
+            <ul className="cr-outcome" aria-label="Com’è finita">
+              {s.outcome.map((r, i) => (
+                <Row key={i} r={r} />
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}

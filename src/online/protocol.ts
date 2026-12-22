@@ -1,4 +1,4 @@
-import type { ExtraRole, GameState, MythoRole, NightStep, Role, Team, UniverseId } from '../logic';
+import type { ExtraRole, GameState, LogEntry, MythoRole, NightStep, Role, Team, UniverseId } from '../logic';
 
 /** Come si conduce la partita online. */
 export type NarratorMode = 'umano' | 'auto';
@@ -17,7 +17,6 @@ export type WolfPick = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
 
 export interface WolfDraft {
   pick: WolfPick | null;
-  silence: string | null;
   trail: string | null;
 }
 
@@ -95,7 +94,6 @@ export type Task =
       pack: { id: string; name: string }[];
       victims: Choice[];
       braccia: Availability;
-      silence: Availability & { choices: Choice[] };
       trail: Availability & { choices: Choice[] };
       error: string | null;
     }
@@ -142,7 +140,6 @@ export interface PublicGame {
   say: string[];
   /** Chi è sveglio adesso (titolo uguale per tutti). */
   awake: string;
-  silencedToday: string | null;
   doubleVote: string | null;
   owlToday: string | null;
   day: GameState['day'];
@@ -153,6 +150,13 @@ export interface PublicGame {
   nextBlock: string | null;
   /** Pronti al voto: quanti lo hanno chiesto. */
   waiting: string | null;
+}
+
+export interface PastChoice {
+  k: 'sospetto' | 'voto' | 'ballottaggio';
+  /** Notte o giorno. */
+  n: number;
+  target: string | null;
 }
 
 export interface Me {
@@ -174,7 +178,8 @@ export interface Me {
   seesAll: boolean;
   /** Promemoria privati (visioni del veggente, scelte fatte…). */
   notes: string[];
-  silenced: boolean;
+  /** I propri sospetti (solo se valgono) e i propri voti finora. */
+  past: PastChoice[];
 }
 
 export interface RoomView {
@@ -192,7 +197,7 @@ export interface RoomView {
   full: GameState | null;
   reminders: string[];
   /** Registro segreto (narratore e morti). */
-  log: string[];
+  log: LogEntry[];
   error: string | null;
 }
 

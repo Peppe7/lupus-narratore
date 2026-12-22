@@ -9,6 +9,7 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
+  MIN_CITIZENS,
   maxExtras,
   maxWolves,
   suggestedComposition,
@@ -18,7 +19,7 @@ import {
   wakeTitle,
 } from '../../logic';
 import type { NightStep, Role, UniverseId } from '../../logic';
-import { RoleIcon, MoonIcon, SunIcon, CoinIcon, SilenceIcon, ScrollIcon } from '../../ui/art/icons';
+import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
@@ -27,6 +28,7 @@ import { EXTRA_TEXT } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
+import { Chronicle } from '../../ui/Chronicle';
 import { Entry } from '../../ui/Entry';
 import { Guide } from '../../ui/Guide';
 import { putRecord } from '../../ui/storage';
@@ -599,6 +601,9 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
         </div>
         <p className="muted small">Suggeriti {suggested}. Veggente, lupetto e tenente sono sempre uno; gli altri cittadini.</p>
         <h2>Ruoli in più</h2>
+        <p className="muted small">
+          Restano sempre almeno {MIN_CITIZENS} cittadini: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}.
+        </p>
 
         <div className="extra-grid">
           {EXTRA_ROLES.map((r) => {
@@ -608,7 +613,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
                 key={r}
                 className={`extra-card role-${r}${on ? ' on' : ''}`}
                 aria-pressed={on}
-                disabled={!host || (!on && config.extras.length >= maxExtras(n))}
+                disabled={!host || (!on && config.extras.length >= maxExtras(n, wolves))}
                 onClick={() =>
                   send({
                     t: 'config',
@@ -697,11 +702,6 @@ function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset
               : 'Sei un fantasma, ma la puttana può ancora riportarti in vita: finché può farlo, i ruoli degli altri restano segreti anche per te.'}
           </p>
         )}
-        {me.silenced && (
-          <p className="silenced-banner">
-            <SilenceIcon size={18} /> Oggi sei zittito: non parlare su Discord (puoi votare).
-          </p>
-        )}
         {!(ghost && me.seesAll) && <MyCard view={view} />}
       </aside>
       <div className="t-main">
@@ -775,7 +775,7 @@ const STEP_LABEL: Record<NightStep, string> = {
   criceto: 'Criceto',
   indemoniato: 'Indemoniato',
   mitomane: 'Mitomane',
-  giro: 'Giro',
+  giro: 'Alba',
 };
 
 function NightTrail({ view }: { view: RoomView }) {
@@ -995,11 +995,44 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
   }
 }
 
+const PAST_LABEL = { sospetto: 'Notte', voto: 'Giorno', ballottaggio: 'Ballottaggio' } as const;
+
+/** Chi ho già indicato di notte e votato di giorno: serve proprio mentre si sceglie. */
+function PastChoices({ view }: { view: RoomView }) {
+  const { past } = view.me;
+  if (!past.length) return null;
+  const out = (id: string) => !view.game!.players.find((p) => p.id === id)?.alive;
+  const list = (title: string, items: typeof past) =>
+    items.length > 0 && (
+      <div>
+        <h4>{title}</h4>
+        <ul>
+          {items.map((c, i) => (
+            <li key={i}>
+              <span className="muted">
+                {PAST_LABEL[c.k]} {c.n}:
+              </span>{' '}
+              <strong>{c.target ? nameIn(view, c.target) : 'nessuno'}</strong>
+              {c.target && out(c.target) && <span className="muted small"> · fuori</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  return (
+    <section className="past" aria-label="Le tue scelte finora">
+      {list('I tuoi sospetti', past.filter((c) => c.k === 'sospetto'))}
+      {list('I tuoi voti', past.filter((c) => c.k !== 'sospetto'))}
+    </section>
+  );
+}
+
 function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'suspect' }>; send: Send }) {
   if (task.done) return <Sleeping view={view} ghost={false} />;
   return (
     <Wake role="cittadino" title="Indica un sospettato">
       <p className="muted small">Lo fanno tutti, ma contano solo cittadini, medium, gufo e puttana. Nessuno vede chi hai indicato.</p>
+      <PastChoices view={view} />
       <Grid view={view} choices={task.choices} selected={[]} onPick={(id) => send({ t: 'suspect', target: id })} />
       <button className="btn ghost wide" onClick={() => send({ t: 'suspect', target: null })}>
         Nessuno
@@ -1033,17 +1066,6 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
           Braccia incrociate (nessuna vittima, il villaggio perde le monete)
         </button>
       ) : null}
-      {task.silence.ok && (
-        <>
-          <h3>Zittire qualcuno? (facoltativo)</h3>
-          <Grid
-            view={view}
-            choices={task.silence.choices}
-            selected={[d.silence]}
-            onPick={(id) => set({ silence: d.silence === id ? null : id })}
-          />
-        </>
-      )}
       {task.trail.ok && (
         <>
           <h3>Falsa traccia? (una volta a partita)</h3>
@@ -1230,6 +1252,7 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
         {task.round === 2 ? 'Ballottaggio: chi esce?' : 'Chi vuoi eliminare?'}
         {task.double && <span className="badge">doppio voto</span>}
       </h3>
+      <PastChoices view={view} />
       <Grid view={view} choices={task.choices} selected={[task.mine]} onPick={(id) => send({ t: 'vote', target: id })} />
       <button className={`btn ghost wide${task.mine === null ? ' sel' : ''}`} onClick={() => send({ t: 'vote', target: null })}>
         Mi astengo
@@ -1352,13 +1375,9 @@ function SeeAll({ view }: { view: RoomView }) {
           </li>
         ))}
       </ul>
-      <details>
+      <details open={g.phase === 'fine'}>
         <summary>Cronaca segreta</summary>
-        <ul className="log small">
-          {view.log.map((l, i) => (
-            <li key={i}>{l}</li>
-          ))}
-        </ul>
+        <Chronicle log={view.log} />
       </details>
     </section>
   );

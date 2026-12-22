@@ -1487,21 +1487,6 @@ h3 {
 .facts {
   padding-left: 18px;
 }
-.log-night h3 {
-  margin-bottom: 4px;
-}
-.log-night ul,
-.log-flat {
-  margin: 0;
-  padding-left: 18px;
-}
-.log-phase {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--primary);
-  margin-right: 4px;
-}
 .secret {
   margin: 12px 0;
   padding: 10px 14px;
@@ -2784,4 +2769,66 @@ h3 {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin-bottom: 18px;
+}
+
+/* Cronaca segreta: una scheda per notte e per giorno */
+.chronicle {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  text-align: left;
+}
+.cr-card {
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 14px;
+  padding: 12px;
+}
+.cr-notte {
+  background: color-mix(in srgb, #4a5cc0 12%, transparent);
+}
+.cr-giorno {
+  background: color-mix(in srgb, #e0a030 12%, transparent);
+}
+.cr-card h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.cr-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cr-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.cr-row p {
+  margin: 0;
+}
+.cr-mark {
+  display: grid;
+  place-items: center;
+  height: 1.35em;
+}
+.cr-votes li {
+  padding: 1px 0;
+  overflow-wrap: anywhere;
+}
+.cr-card .cr-outcome {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, currentColor 30%, transparent);
+}
+.cr-morte strong {
+  text-decoration: underline;
+  text-decoration-color: #d0453a;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }

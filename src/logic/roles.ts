@@ -40,11 +40,9 @@ export const ROLES: Record<Role, RoleInfo> = {
     limits: [
       'Non possono scegliere come vittima un altro lupo (nemmeno il lupetto già trasformato).',
       'Braccia incrociate: una volta a partita e solo se il villaggio ha almeno 1 moneta. Nessuna vittima, monete azzerate.',
-      'Silenzio: nelle notti dispari (impostazione predefinita) possono zittire un vivo qualsiasi, anche un lupo, ma mai chi è già stato zittito.',
       'Falsa traccia: una volta a partita, su un non lupo vivo che non sia il veggente. Il veggente lo vedrà come lupo solo quella notte.',
     ],
     special: [
-      'Il silenzio si aggiunge all’uccisione o alle braccia incrociate.',
       'Il lupetto trasformato si sveglia con i lupi dalla notte successiva alla trasformazione.',
     ],
   },

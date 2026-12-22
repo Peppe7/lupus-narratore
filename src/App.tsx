@@ -155,7 +155,6 @@ export default function App() {
     if (!confirm(question)) return;
     onStart(
       game.players.map((p) => ({ name: p.name, role: covered ? null : p.role })),
-      game.settings.silenceMode,
       covered,
       game.settings.wolves,
       game.settings.extras ?? [],
@@ -175,7 +174,6 @@ export default function App() {
 
   const onStart = (
     players: SetupPlayer[],
-    silenceMode = settings.silenceMode,
     discover = false,
     wolves?: number,
     extras: ExtraRole[] = [],
@@ -183,7 +181,6 @@ export default function App() {
   ) => {
     const g = createGame({
       players,
-      silenceMode,
       discover,
       wolves,
       extras,
@@ -216,7 +213,7 @@ export default function App() {
           onRosterChange={setRoster}
           draft={setupDraft}
           onDraftChange={setSetupDraft}
-          onStart={(players, discover, wolves, extras) => onStart(players, settings.silenceMode, discover, wolves, extras)}
+          onStart={(players, discover, wolves, extras) => onStart(players, discover, wolves, extras)}
           wolvesPref={settings.wolves}
           onWolvesPrefChange={(w) => setSettings((s) => ({ ...s, wolves: w }))}
           extras={normalizeExtras(settings.extras)}
@@ -244,10 +241,6 @@ export default function App() {
               return [...r, ...names.filter((x) => !known.has(x.toLocaleLowerCase('it')))].sort((a, b) => a.localeCompare(b, 'it'));
             })
           }
-          onApplySilence={(m) => {
-            setSettings((s) => ({ ...s, silenceMode: m }));
-            setView('impostazioni');
-          }}
         />
       );
       break;
@@ -258,7 +251,6 @@ export default function App() {
           onChange={setSettings}
           roster={roster}
           onRosterChange={setRoster}
-          currentGameMode={active ? game!.settings.silenceMode : null}
           gameInProgress={active}
           onRestart={restartSame}
           onAbandon={abandon}

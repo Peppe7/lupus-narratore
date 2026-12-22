@@ -1,5 +1,6 @@
+import { Chronicle } from '../Chronicle';
 import { useState } from 'react';
-import type { GameState, LogEntry } from '../../logic';
+import type { GameState } from '../../logic';
 import { CAST, ROLES, ROLE_ORDER, nameOf, revivesLeft, roleInGame, suggestedComposition } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
 import { UniversePicker, useUniverse } from '../art/universe';
@@ -131,15 +132,13 @@ export function RulesScreen() {
       <p>
         Poi si svegliano i lupi e scelgono una vittima, che non può essere un altro lupo. In alternativa, una sola
         volta a partita e solo se il villaggio possiede almeno una moneta, possono incrociare le braccia: quella notte
-        non muore nessuno ma le monete del villaggio spariscono. Nelle notti dispari (1, 3, 5…) i lupi possono anche
-        zittire una persona, chiunque sia, purché non sia già stata zittita: il silenzio si aggiunge all’uccisione o
-        alle braccia incrociate. Una volta a partita possono infine posare una falsa traccia su un innocente vivo
+        non muore nessuno ma le monete del villaggio spariscono. Una volta a partita possono anche posare una falsa traccia su un innocente vivo
         che non sia il veggente: se quella notte il veggente lo interroga, lo vedrà come lupo.
       </p>
       <p>
         Il tenente protegge una persona, anche se stesso, ma mai la stessa della notte precedente. Il lupetto viene
         chiamato ogni notte e il narratore gli fa SÌ se è appena stato trasformato o se è già lupo, NO altrimenti. Il
-        veggente indica un nome ogni notte e riceve SÌ o NO. Infine il narratore fa il giro del tavolo e tocca sulla spalla chi è stato zittito.
+        veggente indica un nome ogni notte e riceve SÌ o NO. Quando un ruolo ha finito, il narratore gli dà la buonanotte.
       </p>
       <p>
         I ruoli morti vanno chiamati comunque: il narratore li chiama, aspetta qualche secondo e chiude, così nessuno
@@ -175,17 +174,17 @@ export function RulesScreen() {
 
       <h2>Il giorno</h2>
       <p>
-        Chi è stato zittito non può parlare né fare segni, ma vota. Il villaggio discute e poi vota: chi riceve più
+        Il villaggio discute e poi vota: chi riceve più
         voti è eliminato. In caso di parità si rivota solo tra i pari; se la parità resta, quel giorno non esce
-        nessuno. Dopo la votazione si controlla la vittoria, il silenzio e il doppio voto si azzerano e scende una
+        nessuno. Dopo la votazione si controlla la vittoria, il doppio voto si azzera e scende una
         nuova notte.
       </p>
 
       <h2>Taratura</h2>
       <p>
-        Se dopo almeno dieci partite una squadra vince più del 70% delle volte, si può cambiare la regola del
-        silenzio: solo due volte a partita se dominano i lupi, ogni notte se domina il villaggio. L’opzione si trova
-        nelle impostazioni.
+        Se dopo almeno dieci partite una squadra vince più del 70% delle volte, si può cambiare il numero di
+        lupi: uno in meno se dominano loro, uno in più se domina il villaggio. In ogni partita restano comunque almeno
+        quattro cittadini.
       </p>
     </div>
   );
@@ -203,9 +202,6 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
     );
   }
   const g = game;
-  const byNight = new Map<number, LogEntry[]>();
-  for (const e of g.log) byNight.set(e.n, [...(byNight.get(e.n) ?? []), e]);
-  const phaseLabel = { notte: 'Notte', mattina: 'Mattina', giorno: 'Giorno' } as const;
   return (
     <div className="screen">
       <h1 className="title">Riepilogo segreto</h1>
@@ -220,34 +216,14 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
           {g.lupettoTransformedNight !== null ? `trasformato nella notte ${g.lupettoTransformedNight}` : 'non trasformato'}
         </li>
         <li>Ultimo protetto dal tenente: {g.lastProtected ? nameOf(g, g.lastProtected) : 'nessuno'}</li>
-        <li>
-          Già zittiti: {g.silencedEver.length ? g.silencedEver.map((id) => nameOf(g, id)).join(', ') : 'nessuno'}
-        </li>
-        <li>Zittito oggi: {g.silencedToday ? nameOf(g, g.silencedToday) : 'nessuno'}</li>
         <li>Doppio voto: {g.doubleVote ? nameOf(g, g.doubleVote) : 'nessuno'}</li>
         <li>Scudo: {g.shield ? nameOf(g, g.shield) : 'nessuno'}</li>
         <li>Braccia incrociate: {g.used.braccia ? 'usate' : 'disponibili'}</li>
         <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>
         {roleInGame(g, 'puttana') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
-        <li>
-          Silenzio: {{ dispari: 'notti dispari', ogni: 'ogni notte', max2: 'massimo 2 volte' }[g.settings.silenceMode]} (usato{' '}
-          {g.silenceCount} volte)
-        </li>
       </ul>
-      <h2>Registro</h2>
-      {[...byNight.entries()].map(([n, entries]) => (
-        <section key={n} className="log-night">
-          <h3>Notte e giorno {n}</h3>
-          <ul>
-            {entries.map((e, i) => (
-              <li key={i}>
-                <span className="log-phase">{phaseLabel[e.phase]}</span> {e.text}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      {!g.log.length && <p className="muted">Il registro è ancora vuoto.</p>}
+      <h2>Cronaca</h2>
+      <Chronicle log={g.log} />
     </div>
   );
 }

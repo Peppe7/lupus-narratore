@@ -1,6 +1,6 @@
 import { universeOf } from './universes';
 import { teamOf } from './rules';
-import type { GameRecord, GameState, PowerCounts, SilenceMode, Team } from './types';
+import type { GameRecord, GameState, PowerCounts, Team } from './types';
 
 export function toRecord(state: GameState, endedAt: string): GameRecord {
   if (!state.winner) throw new Error('La partita non è conclusa.');
@@ -18,7 +18,6 @@ export function toRecord(state: GameState, endedAt: string): GameRecord {
     nights: state.night,
     log: state.log,
     powers: state.powers,
-    silenceMode: state.settings.silenceMode,
     ...(state.settings.universe ? { universe: state.settings.universe } : {}),
   };
 }
@@ -49,7 +48,6 @@ export interface Stats {
 export interface BalanceAdvice {
   dominant: Team;
   pct: number;
-  suggestion: SilenceMode;
   text: string;
 }
 
@@ -61,7 +59,6 @@ const POWER_KEYS: PowerKey[] = [
   'falsaTraccia',
   'visioni',
   'risurrezioni',
-  'silenzi',
   'doppioVoto',
   'scudo',
   'rimanda',
@@ -73,7 +70,6 @@ export const POWER_LABELS: Record<PowerKey, string> = {
   falsaTraccia: 'Falsa traccia',
   visioni: 'Visioni del veggente',
   risurrezioni: 'Risurrezioni',
-  silenzi: 'Silenzio',
   doppioVoto: 'Doppio voto',
   scudo: 'Scudo',
   rimanda: 'Monete rimandate',
@@ -88,15 +84,13 @@ export function balanceAdvice(games: number, wolfWins: number, villageWins: numb
     return {
       dominant: 'lupi',
       pct: pct(wolfWins, games),
-      suggestion: 'max2',
-      text: 'I lupi vincono troppo spesso: prova a concedere il silenzio solo 2 volte a partita.',
+      text: 'I lupi vincono troppo spesso: prova con un lupo in meno, oppure togli l’indemoniato.',
     };
   if (villageWins / games > BALANCE_THRESHOLD)
     return {
       dominant: 'villaggio',
       pct: pct(villageWins, games),
-      suggestion: 'ogni',
-      text: 'Il villaggio vince troppo spesso: prova a concedere il silenzio ogni notte.',
+      text: 'Il villaggio vince troppo spesso: prova con un lupo in più, oppure aggiungi l’indemoniato.',
     };
   return null;
 }
@@ -167,7 +161,6 @@ export function parseBackup(json: unknown): GameRecord[] {
       nights: r.nights,
       log: Array.isArray(r.log) ? r.log : [],
       powers: { ...emptyPowers(), ...(r.powers ?? {}) },
-      silenceMode: r.silenceMode ?? 'dispari',
       ...(r.universe && r.universe !== 'classico' ? { universe: universeOf(r.universe).id } : {}),
     } as GameRecord;
   });
@@ -183,7 +176,6 @@ export function emptyPowers(): PowerCounts {
     falsaTraccia: 0,
     visioni: 0,
     risurrezioni: 0,
-    silenzi: 0,
     doppioVoto: 0,
     scudo: 0,
     rimanda: 0,

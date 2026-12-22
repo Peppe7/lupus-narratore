@@ -96,15 +96,17 @@ const grecia: Universe = {
   lines: {
     night: [
       'Il carro di Elio è tramontato su {borgo}. Chiudete gli occhi.',
-      'Nyx stende il suo velo su {borgo}. Occhi chiusi.',
+      'La Notte stende il suo velo su {borgo}. Occhi chiusi.',
       'Le fiaccole del tempio si spengono. Chiudete gli occhi.',
       'Selene guarda dall’alto, e non è la sola. Chiudete gli occhi.',
+      'Morfeo passa di casa in casa, e qualcuno gli chiude la porta in faccia. Chiudete gli occhi.',
     ],
     death: [
       'Aurora si alza su {borgo}. Stanotte ci ha lasciato {x}.',
       'Caronte ha avuto un passeggero: stanotte ci ha lasciato {x}.',
       'Le Moire hanno tagliato un filo: stanotte ci ha lasciato {x}.',
       'Una moneta per il traghettatore: stanotte ci ha lasciato {x}.',
+      'Gli dèi hanno giocato a dadi, e hanno perso loro. Stanotte ci ha lasciato {x}.',
     ],
     two: [
       'Aurora si alza su {borgo}. Stanotte ci hanno lasciato {x}.',
@@ -114,12 +116,14 @@ const grecia: Universe = {
       'Aurora si alza su {borgo}. Stanotte non ci ha lasciato nessuno.',
       'Caronte ha remato a vuoto: stanotte non ci ha lasciato nessuno.',
       'Le Moire hanno riposto le forbici: stanotte non ci ha lasciato nessuno.',
+      'Ade aspettava ospiti, ma non si è visto nessuno. Stanotte non ci ha lasciato nessuno.',
     ],
     eliminated: [
       'L’assemblea ha eliminato {x}.',
       'I cocci sono stati contati: ostracismo per {x}.',
       'L’agorà ha parlato: fuori {x}.',
       'Gli dèi tacciono, l’assemblea no: fuori {x}.',
+      'Che la storia vi giudichi con clemenza. L’assemblea ha eliminato {x}.',
     ],
     nobody: ['Oggi non esce nessuno.', 'L’agorà si svuota senza condanne: oggi non esce nessuno.'],
     tie: [
@@ -179,6 +183,7 @@ const fiaba: Universe = {
       'C’era una volta, a {borgo}, una notte molto buia. Chiudete gli occhi.',
       'Le lucciole si spengono su {borgo}. Occhi chiusi.',
       'Mezzanotte: ogni incantesimo si scioglie. Chiudete gli occhi.',
+      'Rimboccate le coperte e non guardate sotto il letto. Chiudete gli occhi.',
       'Non lasciate il sentiero e non aprite a nessuno. Chiudete gli occhi.',
     ],
     death: [
@@ -195,12 +200,14 @@ const fiaba: Universe = {
       'Il sole torna su {borgo}. Stanotte non ci ha lasciato nessuno.',
       'Le briciole riportano tutti a casa: stanotte non ci ha lasciato nessuno.',
       'La fiaba continua con tutti i personaggi: stanotte non ci ha lasciato nessuno.',
+      'Che nonna grande avete, e che fortuna. Stanotte non ci ha lasciato nessuno.',
     ],
     eliminated: [
       'Il bosco ha eliminato {x}.',
       'Voltiamo pagina senza {x}: il bosco ha deciso.',
       'Tutti i cestini puntano nella stessa direzione: fuori {x}.',
       '{x} esce dalla fiaba. Sarà la scelta giusta?',
+      'Non tutte le fiabe finiscono bene. Il bosco ha eliminato {x}.',
     ],
     nobody: ['Oggi non esce nessuno.', 'Oggi nessuno viene cacciato dal bosco: non esce nessuno.'],
     tie: [
@@ -260,6 +267,7 @@ const pirati: Universe = {
       'Cala il buio sulla {borgo}. Tutti in branda: chiudete gli occhi.',
       'Spegnete le lanterne, la {borgo} dorme. Occhi chiusi.',
       'Il mare è nero e qualcuno affila il coltello. Chiudete gli occhi.',
+      'Contate i coltelli prima di dormire, e ricontateli domani. Chiudete gli occhi.',
       'Otto rintocchi di campana. Chiudete gli occhi.',
     ],
     death: [
@@ -267,6 +275,7 @@ const pirati: Universe = {
       'Un’amaca vuota sottocoperta: stanotte ci ha lasciato {x}.',
       'Un tonfo in acqua, poi più niente: stanotte ci ha lasciato {x}.',
       'Giù il cappello, ciurma: stanotte ci ha lasciato {x}.',
+      'Una razione di rum in più per tutti, purtroppo. Stanotte ci ha lasciato {x}.',
     ],
     two: [
       'Alba sulla {borgo}. Stanotte ci hanno lasciato {x}.',
@@ -276,12 +285,14 @@ const pirati: Universe = {
       'Alba sulla {borgo}. Stanotte non ci ha lasciato nessuno.',
       'All’appello rispondono tutti: stanotte non ci ha lasciato nessuno.',
       'Gli squali restano a digiuno: stanotte non ci ha lasciato nessuno.',
+      'Nessun tonfo, nessun urlo, solo qualcuno che russa. Stanotte non ci ha lasciato nessuno.',
     ],
     eliminated: [
       'La ciurma ha eliminato {x}.',
       'Fuori la passerella: la ciurma ha scelto {x}.',
       'Per {x} un giro sull’asse, e buon bagno.',
       'La legge del mare è chiara: fuori bordo {x}.',
+      'Il timoniere aveva altri sospetti, ma se li tiene. La ciurma ha eliminato {x}.',
     ],
     nobody: ['Oggi non esce nessuno.', 'La passerella resta asciutta: oggi non esce nessuno.'],
     tie: [
@@ -341,6 +352,7 @@ const giganti: Universe = {
       'La bufera chiude i passi di {borgo}. Chiudete gli occhi.',
       'I fuochi di {borgo} si abbassano. Occhi chiusi.',
       'La montagna trema, o forse respira. Chiudete gli occhi.',
+      'Tenete la spada vicina e il vicino lontano. Chiudete gli occhi.',
       'Sprangate i portoni di {borgo}. Chiudete gli occhi: ogni passo si sente.',
     ],
     death: [
@@ -348,6 +360,7 @@ const giganti: Universe = {
       'Impronte enormi nella neve: stanotte ci ha lasciato {x}.',
       'Un tetto sfondato e nessuno dentro: stanotte ci ha lasciato {x}.',
       'Accendete una pira: stanotte ci ha lasciato {x}.',
+      'Le sentinelle non hanno visto niente, e questo è il problema. Stanotte ci ha lasciato {x}.',
     ],
     two: [
       'Il corno suona l’alba su {borgo}. Stanotte ci hanno lasciato {x}.',
@@ -357,11 +370,13 @@ const giganti: Universe = {
       'Il corno suona l’alba su {borgo}. Stanotte non ci ha lasciato nessuno.',
       'Solo neve intatta davanti alle porte: stanotte non ci ha lasciato nessuno.',
       'La rocca ha retto: stanotte non ci ha lasciato nessuno.',
+      'Il freddo ha tenuto a casa anche i mostri. Stanotte non ci ha lasciato nessuno.',
     ],
     eliminated: [
       'La rocca ha eliminato {x}.',
       'Il portone si apre sulla bufera: fuori {x}.',
       'Il consiglio della rocca ha deciso: fuori {x}.',
+      'Fuori nevica, e non è una bella serata per camminare. La rocca ha eliminato {x}.',
       'Scudi battuti a terra, sentenza data: la rocca ha eliminato {x}.',
     ],
     nobody: ['Oggi non esce nessuno.', 'Il portone resta chiuso: oggi non esce nessuno.'],

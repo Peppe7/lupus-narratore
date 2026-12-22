@@ -17,7 +17,7 @@ export interface Clip {
 
 const SLOT = '{x}';
 /** Al posto di un nome non registrato, dove il telefono non sa leggere. */
-export const SOMEONE = 'qualcuno.';
+export const SOMEONE = 'Qualcuno.';
 
 export const clipId = (text: string): string => hashString(text).toString(16).padStart(8, '0');
 
@@ -25,8 +25,7 @@ const clean = (s: string) =>
   s
     .replace(/[«»]/g, '')
     .replace(/^[\s,.:;!?…]+/, '')
-    .trim()
-    .toLocaleLowerCase('it');
+    .trim();
 
 /** Un nome come va letto: senza "(bot)", emoji e segni. */
 export const spokenName = (name: string): string =>
@@ -48,23 +47,19 @@ export function nameClips(name: string, has: (text: string) => boolean): Clip[] 
 }
 
 /**
- * Divide una frase, con {x} al posto dei nomi, nei pezzi registrati. Si taglia solo dove chi parla
- * farebbe comunque una pausa: a fine frase, dopo i due punti e prima di un nome.
+ * Divide una frase, con {x} al posto dei nomi, nei pezzi registrati. Si taglia solo attorno ai nomi:
+ * tutto il resto è detto di fila, così l'intonazione corre da una frase all'altra.
  */
 export function split(template: string): (Clip | 'nome')[] {
   const out: (Clip | 'nome')[] = [];
-  for (const sentence of template.match(/[^.!?:…]+[.!?:…]*/g) ?? []) {
-    const parts = sentence.split(SLOT);
-    parts.forEach((part, i) => {
-      const before = i < parts.length - 1;
-      const text = clean(part);
-      if (/\p{L}/u.test(text)) {
-        const end = text.at(-1)!;
-        out.push(before ? { text: `${text}…`, gap: text === 'e' ? 0.08 : 0.22 } : { text, gap: end === ':' ? 0.35 : end === '…' ? 0.7 : 0.55 });
-      }
-      if (before) out.push('nome');
-    });
-  }
+  const parts = template.split(SLOT);
+  parts.forEach((part, i) => {
+    const before = i < parts.length - 1;
+    const text = clean(part);
+    // Una «e» da sola non si riesce a dire bene.
+    if (/\p{L}/u.test(text)) out.push(before ? { text: `${text === 'e' ? 'e poi' : text}…`, gap: 0.12 } : { text, gap: 0.55 });
+    if (before) out.push('nome');
+  });
   return out;
 }
 

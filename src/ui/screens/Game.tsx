@@ -16,7 +16,7 @@ import {
   tallyDayVotes,
   topOf,
 } from '../../logic';
-import { CoinIcon, ScrollIcon, SilenceIcon, UndoIcon } from '../art/icons';
+import { CoinIcon, ScrollIcon, UndoIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
 import { HowlingWolf, Village } from '../art/Scene';
 import { Blocked, Phrase, PlayerGrid, Remind, useBlocked } from '../components';
@@ -98,14 +98,6 @@ function Morning({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       <Phrase step={`Mattina del giorno ${g.night} · Leggi ad alta voce`} say={<MultiLine lines={lines} />} />
       {needCoins && <CoinChoice g={g} dispatch={dispatch} />}
       {m.coinDecision && <CoinDecisionNote g={g} d={m.coinDecision} />}
-      {g.silencedToday && (
-        <div className="callout">
-          <SilenceIcon size={28} />
-          <p>
-            Oggi <strong>{nameOf(g, g.silencedToday)}</strong> è zittito: non parla e non fa segni, ma vota.
-          </p>
-        </div>
-      )}
       <SecretNight g={g} />
       <Remind items={reminders(g)} />
       <ActionBar>
@@ -248,7 +240,7 @@ function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
         say={dayOutcomeLine(g, flavor)}
       />
       {day.lastTally && <TallyView g={g} tally={day.lastTally} />}
-      <Remind items={['Zittito e doppio voto si azzerano con la nuova notte.']} />
+      <Remind items={['Il doppio voto si azzera con la nuova notte.']} />
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label={`Inizia la notte ${g.night + 1}`} />
       </ActionBar>

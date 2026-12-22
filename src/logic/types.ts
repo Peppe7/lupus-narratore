@@ -5,8 +5,6 @@ export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'medium' | 'guf
 export type ExtraRole = 'medium' | 'gufo' | 'puttana' | 'criceto' | 'indemoniato' | 'mitomane';
 /** Il criceto mannaro gioca da solo. */
 export type Team = 'lupi' | 'villaggio' | 'criceto';
-export type SilenceMode = 'dispari' | 'ogni' | 'max2';
-
 export interface Player {
   id: string;
   name: string;
@@ -38,7 +36,6 @@ export interface NightDraft {
   suspectIndex: number;
   suspicions: Record<string, string | null>;
   wolves: WolfChoice | null;
-  silence: string | null;
   falseTrail: string | null;
   protect: string | null;
   seer: SeerResult | null;
@@ -83,7 +80,6 @@ export interface MorningState {
   coinsAfter: number;
   /** Monete già al tetto: il lupo è stato fiutato ma non si aggiungono monete. */
   capped: boolean;
-  silenced: string | null;
   coinDecision: CoinDecision | null;
 }
 
@@ -104,6 +100,7 @@ export type StoryEvent =
   | { k: 'ucciso'; who: string }
   | { k: 'salvato'; who: string; by: 'tenente' | 'scudo' }
   | { k: 'trasformato'; who: string }
+  /** Regola tolta: resta per leggere le partite vecchie dello storico. */
   | { k: 'zittito'; who: string }
   | { k: 'traccia'; who: string }
   | { k: 'visione'; seen: { who: string; yes: boolean }[] }
@@ -125,6 +122,8 @@ export interface LogEntry {
   phase: 'notte' | 'mattina' | 'giorno';
   text: string;
   ev?: StoryEvent;
+  /** Chi ha indicato chi (sospetti che valgono, voti del giorno), per la cronaca. */
+  votes?: { target: string | null; by: string[] }[];
 }
 
 export interface PowerCounts {
@@ -132,7 +131,6 @@ export interface PowerCounts {
   falsaTraccia: number;
   visioni: number;
   risurrezioni: number;
-  silenzi: number;
   doppioVoto: number;
   scudo: number;
   rimanda: number;
@@ -145,7 +143,7 @@ export interface GameState {
   startedAt: string;
   endedAt: string | null;
   /** wolves: numero di lupi scelto; se manca vale la composizione suggerita. */
-  settings: { silenceMode: SilenceMode; wolves?: number; extras?: ExtraRole[]; universe?: UniverseId };
+  settings: { wolves?: number; extras?: ExtraRole[]; universe?: UniverseId };
   players: Player[];
   /** Prima notte con le carte coperte: i ruoli si scoprono man mano che si svegliano. */
   discovering?: boolean;
@@ -159,8 +157,6 @@ export interface GameState {
   coinsHeld: boolean;
   lupettoTransformedNight: number | null;
   lastProtected: string | null;
-  silencedEver: string[];
-  silenceCount: number;
   used: { braccia: boolean; falsaTraccia: boolean };
   /** Risurrezioni già avvenute. */
   revives?: number;
@@ -168,7 +164,6 @@ export interface GameState {
   mythoman?: MythoRole | null;
   /** Chi è stato eliminato al voto il giorno prima: lo chiede il medium. */
   lastVoted?: string | null;
-  silencedToday: string | null;
   doubleVote: string | null;
   /** Indicato dal gufo: oggi va comunque al ballottaggio. */
   owlToday?: string | null;
@@ -184,7 +179,7 @@ export type GameAction =
   | { type: 'NEXT' }
   | { type: 'SUSPECT'; target: string | null }
   | { type: 'IDENTIFY'; role: SpecialRole; ids: string[] }
-  | { type: 'WOLVES'; choice: WolfChoice; silence?: string | null; falseTrail?: string | null }
+  | { type: 'WOLVES'; choice: WolfChoice; falseTrail?: string | null }
   | { type: 'PROTECT'; target: string }
   /** Un solo nome per notte. */
   | { type: 'SEE'; targets: string[] }
@@ -209,6 +204,5 @@ export interface GameRecord {
   nights: number;
   log: LogEntry[];
   powers: PowerCounts;
-  silenceMode: SilenceMode;
   universe?: UniverseId;
 }

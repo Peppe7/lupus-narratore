@@ -239,23 +239,6 @@ export function PawIcon(p: P) {
   );
 }
 
-/** Labbra chiuse con un dito davanti: "zitto!". */
-export function SilenceIcon(p: P) {
-  return (
-    <Svg {...p}>
-      <path
-        d="M8 36 Q20 26 32 31 Q44 26 56 36 Q44 48 32 46 Q20 48 8 36 Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4"
-        strokeLinejoin="round"
-      />
-      <path d="M10 36 H54" stroke="currentColor" strokeWidth="3" />
-      <rect x="27" y="6" width="10" height="52" rx="5" fill="currentColor" />
-    </Svg>
-  );
-}
-
 export function MoonIcon(p: P) {
   return (
     <Svg {...p}>

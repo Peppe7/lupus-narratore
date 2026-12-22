@@ -1,14 +1,12 @@
 {
-  "nyx": "nicse",
-  "zeus": "zèus",
-  "sorride": "sorrìde",
-  "tegea": "tegèa",
-  "mantinea": "mantinèa",
-  "cimanera": "cima néra",
-  "altogelo": "alto gèlo",
-  "selvadoro": "selva d’òro",
-  "trecciadoro": "treccia d’òro",
-  "pandizenzero": "pan di zénzero",
-  "vallefatata": "valle fatata",
-  "montezanna": "monte zanna"
+  "Mantinea": "Mantinèa",
+  "Tegea": "Tegèa",
+  "Selvadoro": "Selva d’Oro",
+  "Trecciadoro": "Treccia d’Oro",
+  "Altogelo": "Alto Gelo",
+  "Cimanera": "Cima Nera",
+  "Montezanna": "Monte Zanna",
+  "Vallefatata": "Valle Fatata",
+  "Pandizenzero": "Pan di Zenzero",
+  "Roccagelida": "Rocca Gelida"
 }

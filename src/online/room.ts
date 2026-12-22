@@ -41,8 +41,6 @@ import {
   seerOfStep,
   seerResult,
   seerTargetError,
-  silenceAvailability,
-  silenceTargetError,
   universeOf,
   validateAction,
   victimError,
@@ -62,6 +60,7 @@ import type {
   Task,
   TimerState,
   WolfDraft,
+  PastChoice,
 } from './protocol';
 
 export interface Member {
@@ -104,6 +103,8 @@ export interface Room {
   pending: Pending;
   /** Promemoria privati per giocatore. */
   notes: Record<string, string[]>;
+  /** Chi ha indicato ognuno, notte per notte e giorno per giorno. */
+  past?: Record<string, PastChoice[]>;
   timer: TimerState | null;
   /** Prossimo passo automatico (narratore automatico). */
   scheduled: { at: number; key: string } | null;
@@ -138,7 +139,7 @@ function emptyPending(key: string): Pending {
   return {
     key,
     suspects: {},
-    wolf: { pick: null, silence: null, trail: null },
+    wolf: { pick: null, trail: null },
     wolfReady: {},
     wolfError: null,
     acks: {},
@@ -179,7 +180,7 @@ export function startBlock(room: Room): string | null {
   const extras = extrasError(n, room.config.extras);
   if (extras) return extras;
   const max = maxWolves(n, room.config.extras);
-  if (room.config.wolves !== null && room.config.wolves > max) return `Con ${n} giocatori i lupi possono essere al massimo ${max}.`;
+  if (room.config.wolves !== null && room.config.wolves > max) return `Con ${n} giocatori i lupi possono essere al massimo ${max}: devono restare almeno 4 cittadini.`;
   return null;
 }
 
@@ -266,6 +267,7 @@ function backToLobby(room: Room) {
   room.game = null;
   room.seat = {};
   room.notes = {};
+  room.past = {};
   room.timer = null;
   room.scheduled = null;
   room.botMove = null;
@@ -371,6 +373,7 @@ function start(room: Room, now: number, rand: Rand): Outcome {
   room.game = game;
   room.seat = Object.fromEntries(seated.map((m, i) => [m.id, game.players[i].id]));
   room.notes = {};
+  room.past = {};
   room.timer = null;
   room.scheduled = null;
   room.pending = emptyPending('');
@@ -390,6 +393,10 @@ function apply(room: Room, action: GameAction): string | null {
 
 function note(room: Room, pid: string, text: string) {
   room.notes[pid] = [...(room.notes[pid] ?? []), text];
+}
+
+function remember(room: Room, pid: string, choice: PastChoice) {
+  room.past = { ...room.past, [pid]: [...(room.past?.[pid] ?? []), choice] };
 }
 
 function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: number, rand: Rand): Outcome {
@@ -597,8 +604,9 @@ export function sync(room: Room, now: number, rand: Rand): Room {
           apply(room, { type: 'SUSPECT', target });
           // Chi ha un sospetto che vale per le monete lo ritrova fra i suoi appunti.
           const role = playerById(g, id)?.role;
-          if (role && SUSPECT_ROLES.includes(role))
-            note(room, id, `Notte ${g.night}: ${target ? `il tuo sospetto era ${nameOf(g, target)}` : 'non hai indicato nessuno come sospetto'}.`);
+          if (!role || !SUSPECT_ROLES.includes(role)) continue;
+          remember(room, id, { k: 'sospetto', n: g.night, target });
+          note(room, id, `Notte ${g.night}: ${target ? `il tuo sospetto era ${nameOf(g, target)}` : 'non hai indicato nessuno come sospetto'}.`);
         }
         continue;
       }
@@ -634,7 +642,16 @@ export function sync(room: Room, now: number, rand: Rand): Room {
 
     // Votazione del giorno: quando hanno votato tutti i vivi.
     if (g.phase === 'giorno' && g.day?.step === 'voto' && alive.every((p) => p.id in pend.votes)) {
-      if (!apply(room, { type: 'DAY_VOTES', votes: pend.votes })) continue;
+      const { votes } = pend;
+      const k = g.day.round === 2 ? 'ballottaggio' : 'voto';
+      if (!apply(room, { type: 'DAY_VOTES', votes })) {
+        for (const p of alive) {
+          const target = votes[p.id];
+          remember(room, p.id, { k, n: g.night, target });
+          note(room, p.id, `Giorno ${g.night}${k === 'voto' ? '' : ', ballottaggio'}: ${target ? `hai votato ${nameOf(g, target)}` : 'non hai votato nessuno'}.`);
+        }
+        continue;
+      }
     }
 
     // Discussione: con il narratore automatico si vota quando la maggioranza è pronta.
@@ -665,7 +682,6 @@ function commitWolves(room: Room): string | null {
   const err = apply(room, {
     type: 'WOLVES',
     choice: d.pick,
-    silence: d.silence,
     falseTrail: wasted ? null : d.trail,
   });
   if (err) return err;
@@ -685,7 +701,7 @@ const between = (rand: Rand, a: number, b: number) => Math.round(a + rand() * (b
 /** Quanto aspettare prima di andare avanti da soli (null = si aspetta qualcuno). */
 function autoDelay(room: Room, g: GameState, rand: Rand): { ms: number; variant: string } | null {
   const pend = room.pending;
-  const cover = () => ({ ms: between(rand, 5000, 9000), variant: 'copertura' });
+  const cover = () => ({ ms: between(rand, 11000, 15000), variant: 'copertura' });
   /** C'è una risposta da leggere: si va avanti quando l'ha vista. */
   const reading = (role: Role) => {
     const who = g.players.find((p) => p.role === role)!;
@@ -721,7 +737,7 @@ function autoDelay(room: Room, g: GameState, rand: Rand): { ms: number; variant:
       case 'indemoniato':
         return { ms: 3000, variant: '' };
       case 'giro':
-        return { ms: 5000, variant: '' };
+        return { ms: 8000, variant: '' };
       default:
         return null;
     }
@@ -777,7 +793,7 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       if (task.draft.pick) return { t: 'wolfReady', ready: true };
       // Nel branco decidono le persone vere.
       const target = humans(task.pack).length ? null : any(task.victims);
-      return target ? { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target }, silence: null, trail: null } } : null;
+      return target ? { t: 'wolfDraft', draft: { pick: { kind: 'uccidi', target }, trail: null } } : null;
     }
     case 'protect': {
       const target = any(task.choices);
@@ -860,7 +876,7 @@ export function tick(room0: Room, now: number, rand: Rand): Room {
 const AWAKE: Partial<Record<GameState['nightStep'], string>> = {
   intro: 'Scende la notte',
   sospetti: 'Ognuno indica un sospettato',
-  giro: 'Il narratore passeggia nel villaggio',
+  giro: 'Sta per fare giorno',
 };
 
 function awakeLine(g: GameState): string {
@@ -895,7 +911,6 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
       case 'lupi': {
         if (!isWolf(g, p)) return null;
         const pack = awakeWolves(g);
-        const sil = silenceAvailability(g);
         const ft = falseTrailAvailability(g);
         return {
           k: 'wolves',
@@ -904,7 +919,6 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
           pack: pack.map((w) => ({ id: w.id, name: w.name })),
           victims: choicesOf(g, alive, (id) => victimError(g, id)),
           braccia: bracciaAvailability(g),
-          silence: { ...sil, choices: choicesOf(g, alive, (id) => silenceTargetError(g, id)) },
           trail: {
             ...ft,
             // Il veggente non si esclude: online lo rivelerebbe ai lupi.
@@ -1072,7 +1086,6 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       coins: g.coins,
       say: sayLines(g),
       awake: g.phase === 'notte' ? awakeLine(g) : '',
-      silencedToday: g.silencedToday,
       doubleVote: g.doubleVote,
       owlToday: g.owlToday ?? null,
       day: g.day,
@@ -1102,7 +1115,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       alive: p?.alive,
       seesAll,
       notes: p ? room.notes[p.id] ?? [] : [],
-      silenced: !!g && !!p && g.silencedToday === p.id && (g.phase === 'mattina' || g.phase === 'giorno'),
+      past: p ? room.past?.[p.id] ?? [] : [],
     },
     stage: room.stage,
     startBlock: room.stage === 'lobby' ? startBlock(room) : null,
@@ -1110,7 +1123,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     task: g && p && room.stage === 'gioco' ? taskFor(room, g, p) : null,
     full: seesAll && g ? g : null,
     reminders: narrator && g && !ended ? reminders(g) : [],
-    log: seesAll && g ? g.log.map((e) => `${e.phase === 'notte' ? 'Notte' : e.phase === 'mattina' ? 'Mattina' : 'Giorno'} ${e.n} · ${e.text}`) : [],
+    log: seesAll && g ? g.log : [],
     error,
   };
 }

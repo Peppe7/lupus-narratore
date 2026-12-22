@@ -47,8 +47,7 @@ function rec(winner: 'lupi' | 'villaggio', nights: number, wolfNames = ['Lupo1',
     winner,
     nights,
     log: [],
-    powers: { braccia: 1, falsaTraccia: 0, visioni: 0, risurrezioni: 0, silenzi: 2, doppioVoto: 0, scudo: 0, rimanda: 0, protezioniRiuscite: 0 },
-    silenceMode: 'dispari',
+    powers: { braccia: 1, falsaTraccia: 0, visioni: 0, risurrezioni: 0, doppioVoto: 0, scudo: 0, rimanda: 0, protezioniRiuscite: 0 },
   };
 }
 
@@ -64,7 +63,6 @@ describe('statistiche', () => {
     const anna = st.players.find((p) => p.name === 'Anna')!;
     expect(anna).toMatchObject({ played: 3, won: 2, wonAsVillage: 2 });
     expect(st.powers.braccia).toMatchObject({ games: 3, total: 3, pct: 100 });
-    expect(st.powers.silenzi.total).toBe(6);
     expect(st.balance).toBeNull();
   });
 
@@ -73,9 +71,9 @@ describe('statistiche', () => {
     const vill = Array.from({ length: 2 }, () => rec('villaggio', 3));
     expect(computeStats([...lupi.slice(0, 7), ...vill]).balance).toBeNull(); // 9 partite
     const st = computeStats([...lupi, ...vill]);
-    expect(st.balance).toMatchObject({ dominant: 'lupi', suggestion: 'max2' });
+    expect(st.balance).toMatchObject({ dominant: 'lupi' });
     const st2 = computeStats(Array.from({ length: 10 }, (_, i) => rec(i < 8 ? 'villaggio' : 'lupi', 3)));
-    expect(st2.balance).toMatchObject({ dominant: 'villaggio', suggestion: 'ogni' });
+    expect(st2.balance).toMatchObject({ dominant: 'villaggio' });
     const st3 = computeStats(Array.from({ length: 10 }, (_, i) => rec(i < 7 ? 'villaggio' : 'lupi', 3)));
     expect(st3.balance).toBeNull(); // esattamente 70%: non supera la soglia
   });

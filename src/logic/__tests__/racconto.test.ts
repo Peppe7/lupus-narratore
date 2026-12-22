@@ -11,7 +11,7 @@ const kill = (target: string) => ({ kind: 'uccidi' as const, target });
 /** Partita completa: notte 1 con silenzio, sospetti su Lupo1, veggente; giorno 1 eliminato Lupo1; poi Lupo2. */
 function fullGame(): GameState {
   let s = newGame();
-  s = playNight(s, { wolves: kill('p6'), protect: 'p5', silence: 'p7', suspicions: citizensAccuse('p1'), see: ['p1'] });
+  s = playNight(s, { wolves: kill('p6'), protect: 'p5', suspicions: citizensAccuse('p1'), see: ['p1'] });
   s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
   s = act(s, { type: 'DAY_ELIMINATE', target: 'p1' });
   s = act(s, { type: 'NEXT' });
@@ -61,7 +61,6 @@ describe('racconto della partita', () => {
     expect(story.chapters.map((c) => c.title)).toEqual(['Notte 1', 'Giorno 1', 'Notte 2', 'Giorno 2']);
     const n1 = story.chapters[0].lines.join(' ');
     expect(n1).toContain('Anna'); // vittima
-    expect(n1).toContain('Marco'); // zittito
     expect(n1).toContain('Lupo1'); // veggente e fiuto
     expect(story.chapters[1].lines.join(' ')).toMatch(/Lupo1.*un lupo/);
     expect(story.chapters[2].lines.join(' ')).toMatch(/Luca.*tenente/);

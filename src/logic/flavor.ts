@@ -41,6 +41,9 @@ const NIGHT_INTRO = [
   'Il gufo ha cantato: tutti a nanna. Chiudete gli occhi.',
   'La luna è alta e qualcuno ha fame. Chiudete gli occhi.',
   'Sbarrate le porte e chiudete gli occhi: il bosco ascolta.',
+  'Date la buonanotte a chi vi sta vicino: domani potrebbe non esserci. Chiudete gli occhi.',
+  'Le ombre si allungano e i sorrisi si spengono. Chiudete gli occhi.',
+  'Chi ha la coscienza pulita dormirà bene. Gli altri facciano finta. Occhi chiusi.',
   'Buonanotte {borgo}. Sogni d’oro… se ci riuscite. Occhi chiusi.',
 ];
 
@@ -52,6 +55,9 @@ const MORNING_DEATH = [
   'Brutte notizie dal bosco: stanotte ci ha lasciato {x}.',
   'Buongiorno villaggio… o quasi. Stanotte ci ha lasciato {x}. Un attimo di silenzio.',
   'Stamattina il posto di {x} a colazione resta vuoto: stanotte ci ha lasciato.',
+  'C’è una porta socchiusa e un silenzio che non promette niente di buono. Stanotte ci ha lasciato {x}.',
+  'I lupi hanno cenato, e il conto lo paghiamo noi. Stanotte ci ha lasciato {x}.',
+  'Vorrei dirvi che è stata una bella notte. Non lo è stata. Ci ha lasciato {x}.',
 ];
 
 const MORNING_TWO = [
@@ -67,6 +73,8 @@ const MORNING_NONE = [
   'Notte tranquilla… o forse no? Comunque stanotte non ci ha lasciato nessuno.',
   'Tutti vivi, tutti qui, tutti sospettosi. Stanotte non ci ha lasciato nessuno.',
   'Nessuna sedia vuota stamattina: stanotte non ci ha lasciato nessuno.',
+  'Avevo già preparato il discorso funebre, e invece niente: stanotte non ci ha lasciato nessuno.',
+  'Respirate pure, siete tutti interi. Stanotte non ci ha lasciato nessuno.',
 ];
 
 const ELIMINATED = [
@@ -76,12 +84,16 @@ const ELIMINATED = [
   'La sentenza è senza appello: il villaggio ha eliminato {x}.',
   '{x}, è stato un piacere. Il villaggio ti ha eliminato.',
   'Il villaggio ha deciso: fuori {x}. Che sia la scelta giusta?',
+  'Le mani si sono alzate, e nessuno ha abbassato lo sguardo. Il villaggio ha eliminato {x}.',
+  'Applausi, qualche fischio, e una valigia già pronta. Il villaggio ha eliminato {x}.',
+  'Se vi siete sbagliati, stanotte ve ne accorgerete. Il villaggio ha eliminato {x}.',
 ];
 
 const NOBODY = [
   'Oggi non esce nessuno.',
   'Oggi il villaggio perdona tutti… per ora. Non esce nessuno.',
   'Nessuno lascia {borgo} oggi. Chissà se i lupi ringraziano.',
+  'Tante parole e nessuna condanna. Oggi non esce nessuno, e qualcuno tira un sospiro di sollievo.',
 ];
 
 const NOBODY_TIE = [
@@ -94,6 +106,7 @@ const WIN_WOLVES = [
   'Il branco ha preso il villaggio. Le case restano buie.',
   'Ululati di festa: {borgo} adesso è una tana di lupi.',
   'I lupi si leccano i baffi: di {borgo} restano solo le ossa.',
+  'Vi avevo detto di guardarvi bene intorno. Troppo tardi: vincono i lupi.',
 ];
 
 const WIN_HAMSTER = [
@@ -106,6 +119,7 @@ const WIN_VILLAGE = [
   'Il sole sorge su un villaggio finalmente tranquillo.',
   'L’ultimo lupo è caduto: stanotte a {borgo} si dorme sereni.',
   'Festa in piazza! A {borgo} i lupi sono solo un brutto ricordo.',
+  'Contro ogni previsione, avete avuto ragione voi. Il villaggio è salvo.',
 ];
 
 /** Frasi dell'universo classico. */

@@ -98,17 +98,6 @@ export interface Availability {
   reason?: string;
 }
 
-export function silenceAvailability(state: GameState): Availability {
-  const mode = state.settings.silenceMode;
-  if (mode === 'dispari' && state.night % 2 === 0)
-    return { ok: false, reason: 'Il silenzio si usa solo nelle notti dispari.' };
-  if (mode === 'max2' && state.silenceCount >= 2)
-    return { ok: false, reason: 'Il silenzio è già stato usato 2 volte in questa partita.' };
-  const candidates = alivePlayers(state).filter((p) => !state.silencedEver.includes(p.id));
-  if (!candidates.length) return { ok: false, reason: 'Non c’è nessun vivo che non sia già stato zittito.' };
-  return { ok: true };
-}
-
 export function bracciaAvailability(state: GameState): Availability {
   if (state.used.braccia) return { ok: false, reason: 'Le braccia incrociate sono già state usate.' };
   if (state.coins < 1) return { ok: false, reason: 'Braccia incrociate non disponibili: il villaggio ha 0 monete.' };
@@ -181,14 +170,6 @@ export function victimError(state: GameState, id: string): string | null {
   if (!p) return 'Giocatore sconosciuto.';
   if (!p.alive) return `${p.name} è già morto.`;
   if (isWolf(state, p)) return `${p.name} è un lupo: i lupi non possono sbranarlo.`;
-  return null;
-}
-
-export function silenceTargetError(state: GameState, id: string): string | null {
-  const p = playerById(state, id);
-  if (!p) return 'Giocatore sconosciuto.';
-  if (!p.alive) return `${p.name} è già morto.`;
-  if (state.silencedEver.includes(id)) return `${p.name} è già stato zittito in questa partita.`;
   return null;
 }
 
