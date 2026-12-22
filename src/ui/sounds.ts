@@ -1,5 +1,5 @@
 /**
- * Audio dell'app: versi reali e campana (registrazioni libere) e musica notturna in loop (brani CC0).
+ * Audio dell'app: versi reali e campana (registrazioni libere) e musica di sottofondo in loop (brani CC0).
  * Tutto passa dalla Web Audio API: i file sono precaricati dal service worker e funzionano offline.
  */
 
@@ -14,6 +14,13 @@ export const MUSIC_TRACKS: Record<MusicTrack, { label: string; file: string }> =
   insistente: { label: 'Tensione', file: 'notte-insistente.m4a' },
 };
 
+/** Musica fuori dalla notte: di giorno e nell'attesa (ingresso, sala, fine partita). */
+export type Ambience = MusicTrack | 'giorno' | 'attesa';
+const trackFile = (t: Ambience) => (t === 'giorno' || t === 'attesa' ? `${t}.m4a` : MUSIC_TRACKS[t].file);
+/** Fuori dalla notte la musica resta più bassa: si parla. */
+export const DAY_LEVEL = 0.4;
+export const LOBBY_LEVEL = 0.55;
+
 export const AUDIO_CREDITS: { what: string; author: string; source: string }[] = [
   { what: 'Ululato del lupo', author: 'killyourpepe', source: 'freesound.org/s/395192 (CC0)' },
   { what: 'Gufo', author: 'Anthousai', source: 'freesound.org/s/398734 (CC0)' },
@@ -23,6 +30,8 @@ export const AUDIO_CREDITS: { what: string; author: string; source: string }[] =
   { what: 'Musica «Inquietante» (Creepy Ambient Loop)', author: 'epb9000', source: 'opengameart.org (CC0)' },
   { what: 'Musica «Orrore nel buio» (Ambient Horror Track 01)', author: 'Cleyton Kauffman', source: 'opengameart.org (CC0)' },
   { what: 'Musica «Tensione» (Insistent)', author: 'yd', source: 'opengameart.org (CC0)' },
+  { what: 'Musica del giorno (Medieval: Exploration, Harvest Season)', author: 'RandomMind', source: 'opengameart.org (CC0)' },
+  { what: 'Musica d’attesa (Medieval: The Old Tower Inn, The Bard’s Tale)', author: 'RandomMind', source: 'opengameart.org (CC0)' },
 ];
 
 let ctx: AudioContext | null = null;
@@ -138,16 +147,20 @@ export async function playSound(name: SoundName, volume = 1, preview = false) {
   }
 }
 
-/* ---------------- Musica notturna ---------------- */
+/* ---------------- Musica di sottofondo ---------------- */
 
 interface Playing {
-  track: MusicTrack;
+  track: Ambience;
   gain: GainNode;
   sources: AudioBufferSourceNode[];
 }
 
 let music: Playing | null = null;
 let generation = 0;
+/** Volume scelto, e quanto si abbassa mentre parla il narratore (1 = per niente). */
+let level = 0.7;
+let duck = 1;
+const target = () => Math.max(level * duck, 0.001);
 
 function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: number): AudioBufferSourceNode {
   const [ls, le] = loopBounds(buf);
@@ -163,36 +176,41 @@ function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: 
   return src;
 }
 
-/** Avvia la musica della notte (con i grilli sotto), in dissolvenza. Idempotente. */
-export async function startMusic(track: MusicTrack, volume = 0.7) {
+/** Avvia un brano in dissolvenza (di notte con i grilli sotto). Idempotente. */
+export async function startMusic(track: Ambience, volume = 0.7) {
+  level = volume;
   const a = audioContext();
   if (!a) return;
   if (music?.track === track) {
     music.gain.gain.cancelScheduledValues(a.currentTime);
-    music.gain.gain.setTargetAtTime(volume, a.currentTime, 0.4);
+    music.gain.gain.setTargetAtTime(target(), a.currentTime, 0.4);
     return;
   }
-  stopMusic(1);
+  stopMusic(1.5);
   const gen = ++generation;
   try {
-    const [buf, crickets] = await Promise.all([loadAudio(BASE + MUSIC_TRACKS[track].file), loadAudio(BASE + 'grilli.m4a')]);
+    const night = track in MUSIC_TRACKS;
+    const [buf, crickets] = await Promise.all([loadAudio(BASE + trackFile(track)), night ? loadAudio(BASE + 'grilli.m4a') : null]);
     if (gen !== generation) return; // nel frattempo è stata fermata o cambiata
     if (a.state !== 'running') void a.resume();
     const gain = a.createGain();
     gain.gain.setValueAtTime(0.0001, a.currentTime);
-    gain.gain.exponentialRampToValueAtTime(Math.max(volume, 0.001), a.currentTime + 2.5);
+    gain.gain.exponentialRampToValueAtTime(target(), a.currentTime + 2.5);
     gain.connect(a.destination);
-    const sources = [loopSource(a, buf, gain, 1), loopSource(a, crickets, gain, 0.45)];
+    const sources = [loopSource(a, buf, gain, 1)];
+    if (crickets) sources.push(loopSource(a, crickets, gain, 0.45));
     music = { track, gain, sources };
   } catch {
     /* audio non disponibile */
   }
 }
 
-export function setMusicVolume(volume: number) {
+/** Abbassa la musica sotto la voce (1 = la riporta al suo volume). */
+export function duckMusic(factor: number) {
+  duck = factor;
   if (!music || !ctx) return;
   music.gain.gain.cancelScheduledValues(ctx.currentTime);
-  music.gain.gain.setTargetAtTime(Math.max(volume, 0.001), ctx.currentTime, 0.1);
+  music.gain.gain.setTargetAtTime(target(), ctx.currentTime, 0.1);
 }
 
 /** Ferma la musica in dissolvenza (secondi). */
@@ -208,6 +226,6 @@ export function stopMusic(fade = 2) {
   for (const s of m.sources) s.stop(t + fade + 0.05);
 }
 
-export function isMusicPlaying(): boolean {
-  return music !== null;
+export function isMusicPlaying(track: Ambience): boolean {
+  return music?.track === track;
 }

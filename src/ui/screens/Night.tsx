@@ -198,7 +198,7 @@ function Intro({ g, dispatch }: StepProps) {
   return (
     <Stage g={g} accent="villaggio" art={<SleepingVillage width={92} />} who="Scende la notte">
       <Say>{nightIntroLine(g, flavor)}</Say>
-      <Todo>Aspetta che tutti abbiano gli occhi chiusi e tamburellino sul tavolo, poi vai avanti.</Todo>
+      <Todo>Aspetta che tutti abbiano gli occhi chiusi, poi vai avanti.</Todo>
       <Remind items={reminders(g)} />
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label="Tutti dormono: avanti" />

@@ -55,7 +55,7 @@ describe('universi', () => {
       );
       if (id === 'classico') continue;
       const { night, death, two, none, eliminated } = u.lines!;
-      for (const l of night) expect(l).toContain('tamburellate piano');
+      for (const l of night) expect(l).toMatch(/occhi/i);
       for (const l of [...death, ...two, ...eliminated]) expect(l).toContain('{x}');
       for (const l of death) expect(l).toContain('stanotte ci ha lasciato'.slice(1));
       for (const l of none) expect(l).toContain('non ci ha lasciato nessuno');

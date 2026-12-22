@@ -1,4 +1,4 @@
-import { audioContext, loadAudio, setMusicVolume } from '../../ui/sounds';
+import { audioContext, loadAudio, duckMusic } from '../../ui/sounds';
 import { clipId, clipsFor, type Clip } from '../voice-text';
 import RECORDED from './voce.json';
 
@@ -54,7 +54,6 @@ function voiceBus(a: AudioContext): Bus {
 let turn = 0;
 let current: { gain: GainNode; sources: AudioBufferSourceNode[]; end: number } | null = null;
 let musicBack: number | undefined;
-let musicVolume = MUSIC_VOLUME;
 
 /** Interrompe la voce con una breve dissolvenza. */
 export function stopVoice() {
@@ -67,7 +66,7 @@ export function stopVoice() {
   gain.gain.setTargetAtTime(0, a.currentTime, 0.12);
   for (const s of sources) s.stop(a.currentTime + 0.7);
   window.clearTimeout(musicBack);
-  setMusicVolume(musicVolume);
+  duckMusic(1);
 }
 
 /** Voce maschile italiana del telefono, se c'è; altrimenti una qualsiasi italiana. */
@@ -109,11 +108,10 @@ function speakWithPhone(text: string): Promise<boolean> {
 
 const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
-/** Il narratore legge le frasi; `names` sono i nomi al tavolo, `volume` quello della musica sotto. */
-export async function speak(lines: string[], names: string[], volume = MUSIC_VOLUME) {
+/** Il narratore legge le frasi; `names` sono i nomi al tavolo. */
+export async function speak(lines: string[], names: string[]) {
   const a = audioContext();
   const mine = ++turn;
-  musicVolume = volume;
   const text = lines.filter(Boolean);
   const clips: Clip[] = [];
   for (const line of text) {
@@ -160,7 +158,7 @@ export async function speak(lines: string[], names: string[], volume = MUSIC_VOL
     at += buffers[i].duration + clips[i].gap;
     current!.end = at;
   };
-  setMusicVolume(volume * MUSIC_UNDER_VOICE);
+  duckMusic(MUSIC_UNDER_VOICE);
   window.clearTimeout(musicBack);
   for (let i = 0; i < clips.length; i++) {
     const { say, gap } = clips[i];
@@ -178,5 +176,5 @@ export async function speak(lines: string[], names: string[], volume = MUSIC_VOL
     else play(i);
     current.end = at;
   }
-  musicBack = window.setTimeout(() => setMusicVolume(volume), (at - a.currentTime) * 1000);
+  musicBack = window.setTimeout(() => duckMusic(1), (at - a.currentTime) * 1000);
 }

@@ -14,7 +14,7 @@ export interface Settings {
   voice: boolean;
   /** Tutto spento con un tocco, senza perdere le scelte. */
   muted: boolean;
-  /** Musica notturna di sottofondo con i grilli. */
+  /** Musica di sottofondo (di notte con i grilli). */
   music: boolean;
   musicTrack: MusicTrack;
   musicVolume: number;

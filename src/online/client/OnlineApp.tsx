@@ -22,7 +22,7 @@ import { RoleIcon, MoonIcon, SunIcon, CoinIcon, SilenceIcon, ScrollIcon } from '
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
-import { enableSounds, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
+import { DAY_LEVEL, LOBBY_LEVEL, enableSounds, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { EXTRA_TEXT } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
@@ -32,6 +32,7 @@ import { Guide } from '../../ui/Guide';
 import { putRecord } from '../../ui/storage';
 import { Backdrop } from './Backdrop';
 import { MUSIC_VOLUME, speak, stopVoice } from './voice';
+import { looksLikeOwnerKey, saveOwnerKey } from './owner';
 import { createRoomCode, GUEST, guestKey, openGuest, pageUrl, saveName, savedName, useRoom } from './connection';
 
 type Send = (msg: ClientMsg) => void;
@@ -67,6 +68,8 @@ export function OnlineApp() {
   const [code, setCode] = useState<string | null>(codeFromUrl);
   const [name, setName] = useState(savedName);
   // Dopo un ricaricamento (es. aggiornamento del sito) si rientra da soli nella stessa stanza.
+  const [audio, setAudio] = useState(loadAudio);
+  useEffect(() => localStorage.setItem(KEY_AUDIO, JSON.stringify(audio)), [audio]);
   const [entered, setEntered] = useState(() => !!code && sessionStorage.getItem(KEY_ROOM) === code);
 
   const enter = (c: string, n: string) => {
@@ -86,12 +89,29 @@ export function OnlineApp() {
   };
 
   if (!code || !entered || !name) {
-    return <Shell sky="notte">{<Home code={code} name={name} onEnter={enter} />}</Shell>;
+    return (
+      <Shell
+        sky="notte"
+        top={
+          <header className="topbar">
+            <span className="topbar-title">
+              <MoonIcon size={20} /> Lupus
+            </span>
+            <span className="spacer" />
+            <OnlineAudio audio={audio} setAudio={setAudio} />
+          </header>
+        }
+      >
+        <Home code={code} name={name} audio={audio} onEnter={enter} />
+      </Shell>
+    );
   }
   return (
     <Room
       code={code}
       name={name}
+      audio={audio}
+      setAudio={setAudio}
       onLeave={() => {
         sessionStorage.removeItem(KEY_ROOM);
         setEntered(false);
@@ -132,7 +152,19 @@ function Shell({
 
 /* ====================== Ingresso ====================== */
 
-function Home({ code, name, onEnter }: { code: string | null; name: string; onEnter: (code: string, name: string) => void }) {
+function Home({
+  code,
+  name,
+  audio,
+  onEnter,
+}: {
+  code: string | null;
+  name: string;
+  audio: AudioPrefs;
+  onEnter: (code: string, name: string) => void;
+}) {
+  useGameAudio(null, audio);
+  const [owner, setOwner] = useState(false);
   const [n, setN] = useState(name);
   const [c, setC] = useState(code ?? '');
   const [busy, setBusy] = useState(false);
@@ -180,13 +212,27 @@ function Home({ code, name, onEnter }: { code: string | null; name: string; onEn
                 onChange={(e) => setC(e.target.value)}
                 placeholder="Codice stanza"
                 autoCapitalize="characters"
-                maxLength={8}
+                maxLength={24}
                 aria-label="Codice stanza"
               />
-              <button className="btn" disabled={!cleanName || cleanCode.length < 4} onClick={() => onEnter(cleanCode, cleanName)}>
-                Entra
-              </button>
+              {looksLikeOwnerKey(c) ? (
+                <button
+                  className="btn"
+                  onClick={() => {
+                    saveOwnerKey(c);
+                    setC('');
+                    setOwner(true);
+                  }}
+                >
+                  Attiva
+                </button>
+              ) : (
+                <button className="btn" disabled={!cleanName || cleanCode.length < 4 || cleanCode.length > 8} onClick={() => onEnter(cleanCode, cleanName)}>
+                  Entra
+                </button>
+              )}
             </div>
+            {owner && <p className="muted small">Fatto: da questo dispositivo puoi ricominciare le partite in corso con il narratore automatico.</p>}
           </>
         )}
         {err && <p className="blocked-inline">{err}</p>}
@@ -205,11 +251,21 @@ function Home({ code, name, onEnter }: { code: string | null; name: string; onEn
 
 /* ====================== Stanza ====================== */
 
-function Room({ code, name, onLeave }: { code: string; name: string; onLeave: () => void }) {
+function Room({
+  code,
+  name,
+  audio,
+  setAudio,
+  onLeave,
+}: {
+  code: string;
+  name: string;
+  audio: AudioPrefs;
+  setAudio: (a: AudioPrefs) => void;
+  onLeave: () => void;
+}) {
   const conn = useRoom(code, name);
   const { view, status, joinError, send } = conn;
-  const [audio, setAudio] = useState(loadAudio);
-  useEffect(() => localStorage.setItem(KEY_AUDIO, JSON.stringify(audio)), [audio]);
   useGameAudio(view, audio);
 
   if (joinError && !view) {
@@ -250,25 +306,66 @@ function Room({ code, name, onLeave }: { code: string; name: string; onLeave: ()
     <Shell
       sky={sky}
       universe={universeOf(view.config.universe).id}
-      top={<RoomBar view={view} status={status} audio={audio} setAudio={setAudio} />}
+      top={<RoomBar view={view} send={send} status={status} audio={audio} setAudio={setAudio} />}
     >
       {view.error && <p className="blocked-inline toast">{view.error}</p>}
       {view.stage === 'lobby' || !g ? (
         <Lobby view={view} send={send} onLeave={onLeave} />
       ) : (
-        <GameScreen view={view} send={send} offset={conn.offset} />
+        <GameScreen key={g.id} view={view} send={send} offset={conn.offset} />
       )}
     </Shell>
   );
 }
 
+function OnlineAudio({ audio, setAudio }: { audio: AudioPrefs; setAudio: (a: AudioPrefs) => void }) {
+  const change = (patch: Partial<AudioPrefs>) => {
+    // Sblocca l'audio solo quando si accende qualcosa.
+    if (patch.muted === false || patch.music || patch.sounds || patch.voice) unlockAudio();
+    setAudio({ ...audio, ...patch });
+  };
+  return <AudioMenu prefs={audio} onChange={change} note="Su iPhone conta anche l’interruttore laterale del silenzioso." />;
+}
+
+/** Solo per chi ha creato l'app: interrompe la partita e ricomincia. */
+function RestartSheet({ send, onClose }: { send: Send; onClose: () => void }) {
+  const go = (to: 'carte' | 'sala') => {
+    send({ t: 'restart', to });
+    onClose();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="restart-back" onClick={onClose}>
+      <section className="card-panel restart-sheet" role="dialog" aria-modal="true" aria-label="Ricomincia la partita" onClick={(e) => e.stopPropagation()}>
+        <h2>Ricominciare la partita?</h2>
+        <p className="muted">Quella in corso si interrompe per tutti e non va nello storico.</p>
+        <button className="btn primary wide" onClick={() => go('carte')}>
+          Ricomincia con nuove carte
+        </button>
+        <button className="btn wide" onClick={() => go('sala')}>
+          Torna alla sala d’attesa
+        </button>
+        <button className="btn ghost wide" autoFocus onClick={onClose}>
+          Continua questa partita
+        </button>
+      </section>
+    </div>
+  );
+}
+
 function RoomBar({
   view,
+  send,
   status,
   audio,
   setAudio,
 }: {
   view: RoomView;
+  send: Send;
   status: string;
   audio: AudioPrefs;
   setAudio: (a: AudioPrefs) => void;
@@ -276,11 +373,7 @@ function RoomBar({
   const g = view.game;
   const [guide, setGuide] = useState(false);
   const label = !g ? `Stanza ${view.code}` : g.phase === 'fine' ? 'Fine' : g.phase === 'notte' ? `Notte ${g.night}` : `Giorno ${g.night}`;
-  const change = (patch: Partial<AudioPrefs>) => {
-    // Sblocca l'audio solo quando si accende qualcosa.
-    if (patch.muted === false || patch.music || patch.sounds || patch.voice) unlockAudio();
-    setAudio({ ...audio, ...patch });
-  };
+  const [restart, setRestart] = useState(false);
   return (
     <header className="topbar">
       <span className="topbar-title">
@@ -299,7 +392,13 @@ function RoomBar({
       <button className="icon-btn" aria-label="Ruoli e regole" onClick={() => setGuide(true)}>
         ?
       </button>
-      <AudioMenu prefs={audio} onChange={change} note="Su iPhone conta anche l’interruttore laterale del silenzioso." />
+      {view.me.canRestart && (
+        <button className="icon-btn" aria-label="Ricomincia la partita" onClick={() => setRestart(true)}>
+          ↻
+        </button>
+      )}
+      <OnlineAudio audio={audio} setAudio={setAudio} />
+      {restart && view.me.canRestart && createPortal(<RestartSheet send={send} onClose={() => setRestart(false)} />, document.querySelector('.app')!)}
       {guide && createPortal(<Guide onClose={() => setGuide(false)} />, document.querySelector('.app')!)}
     </header>
   );
@@ -311,13 +410,15 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs) {
   const g = view?.game;
   const phase = g?.phase;
   const step = g?.nightStep;
-  const sayKey = g ? `${g.night}|${g.phase}|${g.nightStep}|${g.day?.step}|${g.day?.round}|${g.say.join(' ')}` : '';
+  const sayKey = g ? `${g.id}|${g.night}|${g.phase}|${g.nightStep}|${g.day?.step}|${g.day?.round}|${g.say.join(' ')}` : '';
   const auto = view?.config.mode === 'auto';
   const prev = useRef<string>('');
 
   useEffect(() => {
-    if (audio.music && phase === 'notte') void startMusic('inquietante', MUSIC_VOLUME);
-    else stopMusic(phase === 'notte' ? 0.2 : 2);
+    if (!audio.music) stopMusic(0.2);
+    else if (phase === 'notte') void startMusic('inquietante', MUSIC_VOLUME);
+    else if (phase && phase !== 'fine') void startMusic('giorno', MUSIC_VOLUME * DAY_LEVEL);
+    else void startMusic('attesa', MUSIC_VOLUME * LOBBY_LEVEL);
   }, [phase, audio.music]);
 
   useEffect(() => enableSounds(audio.sounds), [audio.sounds]);
@@ -329,7 +430,7 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs) {
     else if (phase === 'mattina') void playSound('gallo', 0.8);
     else if (phase === 'fine') void playSound(g.winner === 'lupi' ? 'ululato' : 'gallo');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, step, g?.night]);
+  }, [phase, step, g?.night, g?.id]);
 
   useEffect(() => {
     if (!g || !auto || !audio.voice) {
@@ -584,6 +685,9 @@ function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset
 
   return (
     <div className={`screen play table phase-${g.phase}`}>
+      {g.restarted && g.night === 1 && g.phase === 'notte' && (
+        <p className="restart-note">La partita è ricominciata: hai una carta nuova.</p>
+      )}
       <Fallen view={view} />
       <aside className="t-card">
         {ghost && (
@@ -640,11 +744,14 @@ function MyCard({ view }: { view: RoomView }) {
             <p className="small">{ROLES[shown].power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
             {view.me.notes.length > 0 && (
+              <>
+              <p className="small notes-title">I tuoi appunti</p>
               <ul className="notes small">
                 {view.me.notes.map((n, i) => (
                   <li key={i}>{n}</li>
                 ))}
               </ul>
+              </>
             )}
           </div>
         </div>

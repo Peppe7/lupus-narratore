@@ -46,6 +46,10 @@ export type ClientMsg =
   | { t: 'next' }
   | { t: 'timer'; action: 'start' | 'pause' | 'reset' | 'add' }
   | { t: 'lobby' }
+  /** Codice di chi ha creato l'app: lo controlla il server (worker). */
+  | { t: 'owner'; key: string }
+  /** Ricomincia una partita in corso: subito con nuove carte, o dalla sala d'attesa. Solo per chi ha creato l'app. */
+  | { t: 'restart'; to: 'carte' | 'sala' }
   | { t: 'ping' };
 
 export interface MemberView {
@@ -123,6 +127,10 @@ export interface TimerState {
 }
 
 export interface PublicGame {
+  /** Cambia a ogni distribuzione delle carte. */
+  id: string;
+  /** Le carte sono state ridistribuite interrompendo la partita di prima. */
+  restarted: boolean;
   night: number;
   phase: GameState['phase'];
   nightStep: NightStep;
@@ -153,6 +161,8 @@ export interface Me {
   pid?: string;
   name: string;
   host: boolean;
+  /** Può ricominciare la partita in corso (chi ha creato l'app, con il narratore automatico). */
+  canRestart: boolean;
   narrator: boolean;
   /** Ruolo (assente per il narratore e prima dell'inizio). */
   role?: Role;

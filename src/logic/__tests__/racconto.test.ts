@@ -24,7 +24,7 @@ function fullGame(): GameState {
 describe('frasi a sorpresa', () => {
   it('spente: restano le frasi classiche', () => {
     let s = newGame();
-    expect(nightIntroLine(s, false)).toBe('Buonanotte villaggio. Chiudete gli occhi e tamburellate piano.');
+    expect(nightIntroLine(s, false)).toBe('Buonanotte villaggio. Chiudete gli occhi.');
     s = playNight(s, { wolves: kill('p6'), protect: 'p5' });
     expect(morningLinesFlavored(s, false)).toEqual(morningLines(s));
   });
@@ -35,7 +35,7 @@ describe('frasi a sorpresa', () => {
     expect(a).toEqual(morningLinesFlavored(s, true));
     expect(a[0]).toContain('Anna');
     expect(a[1]).toBe('Il villaggio ha fiutato qualcosa.');
-    expect(nightIntroLine(s, true)).toMatch(/tamburellate/i);
+    expect(nightIntroLine(s, true)).toMatch(/occhi/i);
   });
 
   it('ogni partita ha il suo villaggio, sempre lo stesso', () => {

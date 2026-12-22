@@ -5,7 +5,8 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMsg, ServerMsg } from '../src/online/protocol';
-import { handle, newRoom, nextWake, setOnline, sync, tick, viewFor, type Room } from '../src/online/room';
+import { isOwnerKey } from '../src/online/owner';
+import { handle, newRoom, nextWake, setOnline, setOwner, sync, tick, viewFor, type Room } from '../src/online/room';
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
@@ -68,6 +69,12 @@ export class RoomDO extends DurableObject<Env> {
     }
     const room = await this.load('');
     const att = (ws.deserializeAttachment() as Attachment | null) ?? { memberId: null };
+    if (msg.t === 'owner') {
+      if (!att.memberId || !(await isOwnerKey(msg.key))) return;
+      await this.save(setOwner(await this.load(''), att.memberId));
+      this.broadcast({});
+      return;
+    }
     const out = handle(room, att.memberId, msg, Date.now(), rand);
     if (out.memberId && out.memberId !== att.memberId) {
       ws.serializeAttachment({ memberId: out.memberId } satisfies Attachment);

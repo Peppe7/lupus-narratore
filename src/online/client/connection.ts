@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ownerKey } from './owner';
 import type { ClientMsg, RoomView, ServerMsg } from '../protocol';
 
 /**
@@ -71,6 +72,8 @@ export function useRoom(code: string, name: string): RoomConn {
         retry = 0;
         setStatus('online');
         ws.send(JSON.stringify({ t: 'join', name, token: deviceToken() } satisfies ClientMsg));
+        const key = ownerKey();
+        if (key) ws.send(JSON.stringify({ t: 'owner', key } satisfies ClientMsg));
         ping = window.setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ t: 'ping' })), 25_000);
       };
       ws.onmessage = (e) => {

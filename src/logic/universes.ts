@@ -95,10 +95,10 @@ const grecia: Universe = {
   places: ['Licosura', 'Argo', 'Micene', 'Tebe', 'Corinto', 'Tirinto', 'Tegea', 'Mantinea'],
   lines: {
     night: [
-      'Il carro di Elio è tramontato su {borgo}. Chiudete gli occhi e tamburellate piano.',
-      'Nyx stende il suo velo su {borgo}. Occhi chiusi, e tamburellate piano.',
-      'Le fiaccole del tempio si spengono. Chiudete gli occhi e tamburellate piano.',
-      'Selene guarda dall’alto, e non è la sola. Chiudete gli occhi e tamburellate piano.',
+      'Il carro di Elio è tramontato su {borgo}. Chiudete gli occhi.',
+      'Nyx stende il suo velo su {borgo}. Occhi chiusi.',
+      'Le fiaccole del tempio si spengono. Chiudete gli occhi.',
+      'Selene guarda dall’alto, e non è la sola. Chiudete gli occhi.',
     ],
     death: [
       'Aurora si alza su {borgo}. Stanotte ci ha lasciato {x}.',
@@ -176,10 +176,10 @@ const fiaba: Universe = {
   places: ['Boscoscuro', 'Rovospino', 'Pandizenzero', 'Selvadoro', 'Mezzaluna', 'Trecciadoro', 'Vallefatata'],
   lines: {
     night: [
-      'C’era una volta, a {borgo}, una notte molto buia. Chiudete gli occhi e tamburellate piano.',
-      'Le lucciole si spengono su {borgo}. Occhi chiusi, e tamburellate piano.',
-      'Mezzanotte: ogni incantesimo si scioglie. Chiudete gli occhi e tamburellate piano.',
-      'Non lasciate il sentiero e non aprite a nessuno. Chiudete gli occhi e tamburellate piano.',
+      'C’era una volta, a {borgo}, una notte molto buia. Chiudete gli occhi.',
+      'Le lucciole si spengono su {borgo}. Occhi chiusi.',
+      'Mezzanotte: ogni incantesimo si scioglie. Chiudete gli occhi.',
+      'Non lasciate il sentiero e non aprite a nessuno. Chiudete gli occhi.',
     ],
     death: [
       'Il sole torna su {borgo}. Stanotte ci ha lasciato {x}.',
@@ -257,10 +257,10 @@ const pirati: Universe = {
   places: ['Vedova Nera', 'Santa Tempesta', 'Lama di Luna', 'Sirena Storta', 'Fortuna Maledetta', 'Stella del Kraken'],
   lines: {
     night: [
-      'Cala il buio sulla {borgo}. Tutti in branda: chiudete gli occhi e tamburellate piano.',
-      'Spegnete le lanterne, la {borgo} dorme. Occhi chiusi, e tamburellate piano.',
-      'Il mare è nero e qualcuno affila il coltello. Chiudete gli occhi e tamburellate piano.',
-      'Otto rintocchi di campana. Chiudete gli occhi e tamburellate piano, come pioggia sul ponte.',
+      'Cala il buio sulla {borgo}. Tutti in branda: chiudete gli occhi.',
+      'Spegnete le lanterne, la {borgo} dorme. Occhi chiusi.',
+      'Il mare è nero e qualcuno affila il coltello. Chiudete gli occhi.',
+      'Otto rintocchi di campana. Chiudete gli occhi.',
     ],
     death: [
       'Alba sulla {borgo}. Stanotte ci ha lasciato {x}.',
@@ -338,10 +338,10 @@ const giganti: Universe = {
   places: ['Roccagelida', 'Pietraguardia', 'Forte Ventoso', 'Cimanera', 'Altogelo', 'Ponte del Tuono'],
   lines: {
     night: [
-      'La bufera chiude i passi di {borgo}. Chiudete gli occhi e tamburellate piano.',
-      'I fuochi di {borgo} si abbassano. Occhi chiusi, e tamburellate piano.',
-      'La montagna trema, o forse respira. Chiudete gli occhi e tamburellate piano.',
-      'Sprangate i portoni di {borgo}. Chiudete gli occhi e tamburellate piano: ogni passo si sente.',
+      'La bufera chiude i passi di {borgo}. Chiudete gli occhi.',
+      'I fuochi di {borgo} si abbassano. Occhi chiusi.',
+      'La montagna trema, o forse respira. Chiudete gli occhi.',
+      'Sprangate i portoni di {borgo}. Chiudete gli occhi: ogni passo si sente.',
     ],
     death: [
       'Il corno suona l’alba su {borgo}. Stanotte ci ha lasciato {x}.',

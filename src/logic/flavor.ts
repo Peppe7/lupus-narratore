@@ -35,13 +35,13 @@ function fill(template: string, vars: Record<string, string>): string {
 }
 
 const NIGHT_INTRO = [
-  'Buonanotte villaggio. Chiudete gli occhi e tamburellate piano.',
-  'Cala la notte su {borgo}. Chiudete gli occhi e tamburellate piano.',
-  'Le candele si spengono una dopo l’altra… Occhi chiusi, e tamburellate piano.',
-  'Il gufo ha cantato: tutti a nanna. Chiudete gli occhi e tamburellate piano.',
-  'La luna è alta e qualcuno ha fame. Chiudete gli occhi e tamburellate piano.',
-  'Sbarrate le porte e chiudete gli occhi. Tamburellate piano: il bosco ascolta.',
-  'Buonanotte {borgo}. Sogni d’oro… se ci riuscite. Occhi chiusi e tamburellate piano.',
+  'Buonanotte villaggio. Chiudete gli occhi.',
+  'Cala la notte su {borgo}. Chiudete gli occhi.',
+  'Le candele si spengono una dopo l’altra… Occhi chiusi.',
+  'Il gufo ha cantato: tutti a nanna. Chiudete gli occhi.',
+  'La luna è alta e qualcuno ha fame. Chiudete gli occhi.',
+  'Sbarrate le porte e chiudete gli occhi: il bosco ascolta.',
+  'Buonanotte {borgo}. Sogni d’oro… se ci riuscite. Occhi chiusi.',
 ];
 
 const MORNING_DEATH = [

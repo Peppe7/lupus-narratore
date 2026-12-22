@@ -8,6 +8,7 @@ import '@fontsource/inter/latin-700.css';
 import '../styles.css';
 import '../online/client/online.css';
 import { NARRATOR_PATH, ONLINE_PATH } from '../links';
+import { takeOwnerLink } from '../online/client/owner';
 import { registerServiceWorker } from '../pwa';
 import { unlockAudio } from '../ui/sounds';
 import { installViewportFix } from '../ui/viewport';
@@ -20,8 +21,9 @@ import { Landing } from './Landing';
 const Narrator = lazy(() => import('../App'));
 const Online = lazy(() => import('../online/client/OnlineApp').then((m) => ({ default: m.OnlineApp })));
 
+const owner = takeOwnerLink();
 const path = location.pathname.replace(/\/+$/, '');
-const page = new URLSearchParams(location.search).has('s') || path === ONLINE_PATH ? <Online /> : path === NARRATOR_PATH ? <Narrator /> : <Landing />;
+const page = new URLSearchParams(location.search).has('s') || path === ONLINE_PATH ? <Online /> : path === NARRATOR_PATH ? <Narrator /> : <Landing owner={owner} />;
 
 installViewportFix();
 // iOS sblocca l'audio solo dentro un tocco.
@@ -34,3 +36,5 @@ createRoot(document.getElementById('root')!).render(
 );
 
 registerServiceWorker();
+// Registrazioni di prima, che non servono più.
+if ('caches' in window) void caches.delete('voce').catch(() => undefined);

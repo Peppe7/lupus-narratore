@@ -36,7 +36,7 @@ export function SettingsScreen({
   onAbandon,
 }: Props) {
   const [name, setName] = useState('');
-  const [preview, setPreview] = useState(isMusicPlaying());
+  const [preview, setPreview] = useState(isMusicPlaying(settings.musicTrack));
   const togglePreview = () => {
     if (preview) {
       stopMusic(1);
@@ -131,12 +131,13 @@ export function SettingsScreen({
       </section>
 
       <section className="card-panel">
-        <h2>Musica della notte</h2>
+        <h2>Musica</h2>
         <label className="switch">
           <input type="checkbox" checked={settings.music} onChange={(e) => onChange({ ...settings, music: e.target.checked })} />
-          <span>Musica inquietante con i grilli per tutta la notte, sfuma all’alba</span>
+          <span>Musica di sottofondo: inquietante di notte, tranquilla di giorno e prima della partita</span>
         </label>
-        <div className="radio-list" role="radiogroup" aria-label="Brano">
+        <p className="muted small">Brano della notte</p>
+        <div className="radio-list" role="radiogroup" aria-label="Brano della notte">
           {(Object.keys(MUSIC_TRACKS) as MusicTrack[]).map((t) => (
             <label key={t} className={`radio${settings.musicTrack === t ? ' sel' : ''}`}>
               <input

@@ -47,6 +47,7 @@ import {
   validateAction,
   victimError,
   wakeTitle,
+  SUSPECT_ROLES,
 } from '../logic';
 import { calledRole, sayLines } from './narration';
 import type { GameAction, GameState, Player, Role } from '../logic';
@@ -70,6 +71,8 @@ export interface Member {
   online: boolean;
   /** Giocatore di prova: sceglie da solo, a caso. */
   bot?: boolean;
+  /** Ha creato l'app: il suo codice è stato verificato. */
+  owner?: boolean;
 }
 
 type CoinPower = 'doppioVoto' | 'scudo' | 'rimanda';
@@ -106,6 +109,8 @@ export interface Room {
   scheduled: { at: number; key: string } | null;
   /** Prossima mossa dei giocatori di prova. */
   botMove?: { at: number; key: string } | null;
+  /** La partita in corso è cominciata interrompendone un'altra. */
+  restarted?: boolean;
 }
 
 export type Rand = () => number;
@@ -237,19 +242,49 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può iniziare.');
       return start(room, now, rand);
     case 'lobby':
-      if (!host) return fail('Solo chi ha creato la stanza può farlo.');
-      room.stage = 'lobby';
-      room.game = null;
-      room.seat = {};
-      room.notes = {};
-      room.timer = null;
-      room.scheduled = null;
-      room.botMove = null;
-      room.pending = emptyPending('');
+      if (!host || (room.game && room.game.phase !== 'fine')) return fail('Solo chi ha creato la stanza può farlo, a partita finita.');
+      backToLobby(room);
       return { room };
+    case 'restart': {
+      if (!canRestart(room, me)) return fail('Non puoi ricominciare questa partita.');
+      backToLobby(room);
+      if (msg.to === 'sala') return { room };
+      const out = start(room, now, rand);
+      if (out.error) return fail(out.error);
+      out.room.restarted = true;
+      return out;
+    }
+    case 'owner':
+      return { room: room0 }; // lo gestisce il worker, che può verificare il codice
     default:
       return play(room, room0, memberId, msg, now, rand);
   }
+}
+
+function backToLobby(room: Room) {
+  room.stage = 'lobby';
+  room.game = null;
+  room.seat = {};
+  room.notes = {};
+  room.timer = null;
+  room.scheduled = null;
+  room.botMove = null;
+  room.pending = emptyPending('');
+  room.restarted = false;
+}
+
+/** Partita in corso, narratore automatico, e a chiederlo è chi ha creato l'app. */
+function canRestart(room: Room, m: Member): boolean {
+  return !!m.owner && room.config.mode === 'auto' && room.stage === 'gioco' && !!room.game && room.game.phase !== 'fine';
+}
+
+/** Il codice è stato verificato: da ora questa persona può ricominciare le partite in questa stanza. */
+export function setOwner(room0: Room, memberId: string): Room {
+  if (room0.members.find((m) => m.id === memberId)?.owner !== undefined) return room0;
+  const room = clone(room0);
+  const m = room.members.find((x) => x.id === memberId);
+  if (m) m.owner = true;
+  return room;
 }
 
 function join(room: Room, rawName: string, token: string): Outcome {
@@ -557,7 +592,14 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     if (g.phase === 'notte' && g.nightStep === 'sospetti') {
       const order = g.draft.suspectOrder.slice(g.draft.suspectIndex);
       if (order.length && order.every((id) => id in pend.suspects)) {
-        for (const id of order) apply(room, { type: 'SUSPECT', target: pend.suspects[id] ?? null });
+        for (const id of order) {
+          const target = pend.suspects[id] ?? null;
+          apply(room, { type: 'SUSPECT', target });
+          // Chi ha un sospetto che vale per le monete lo ritrova fra i suoi appunti.
+          const role = playerById(g, id)?.role;
+          if (role && SUSPECT_ROLES.includes(role))
+            note(room, id, `Notte ${g.night}: ${target ? `il tuo sospetto era ${nameOf(g, target)}` : 'non hai indicato nessuno come sospetto'}.`);
+        }
         continue;
       }
     }
@@ -1020,6 +1062,8 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     });
     const nextErr = validateAction(g, { type: 'NEXT' });
     game = {
+      id: g.id,
+      restarted: !!room.restarted,
       night: g.night,
       phase: g.phase,
       nightStep: g.nightStep,
@@ -1050,6 +1094,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       pid: p?.id,
       name: m.name,
       host: room.hostId === m.id,
+      canRestart: canRestart(room, m),
       narrator,
       role: p?.role,
       wolf: meWolf,

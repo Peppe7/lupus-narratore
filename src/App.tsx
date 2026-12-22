@@ -11,7 +11,7 @@ import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from '
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
 import { useWakeLock } from './ui/hooks';
-import { enableSounds, startMusic, stopMusic, unlockAudio } from './ui/sounds';
+import { enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, unlockAudio } from './ui/sounds';
 import { Game } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RolesScreen, RulesScreen, SummaryScreen } from './ui/screens/Info';
@@ -82,22 +82,30 @@ export default function App() {
 
   useEffect(() => enableSounds(settings.sounds && !settings.muted), [settings.sounds, settings.muted]);
 
-  // Musica notturna: suona per tutta la notte e sfuma all'alba.
-  const night = inGame && game?.phase === 'notte';
+  // Musica: quella scelta di notte, una più tranquilla di giorno e fuori dalla partita.
+  const scene = !inGame || !game || game.phase === 'fine' ? 'attesa' : game.phase === 'notte' ? 'notte' : 'giorno';
+  const musicOn = settings.music && !settings.muted;
+  const musicWasOn = useRef(false);
   useEffect(() => {
-    if (settings.music && !settings.muted && night) void startMusic(settings.musicTrack, settings.musicVolume);
-    else if (view !== 'impostazioni') stopMusic(night ? 0.5 : 3);
-  }, [settings.music, settings.muted, settings.musicTrack, night, view, settings.musicVolume]);
+    const inSettings = view === 'impostazioni';
+    const v = settings.musicVolume;
+    if (musicOn) {
+      // Nelle opzioni si può ascoltare il brano della notte: non lo si copre con quello d'attesa.
+      if (scene === 'notte') void startMusic(settings.musicTrack, v);
+      else if (!inSettings) void startMusic(scene, v * (scene === 'giorno' ? DAY_LEVEL : LOBBY_LEVEL));
+    } else if (!inSettings || musicWasOn.current) stopMusic(0.5);
+    musicWasOn.current = musicOn;
+  }, [musicOn, settings.musicTrack, scene, view, settings.musicVolume]);
 
   // Voce del narratore: legge la frase di ogni passo, una volta sola.
   const voiceOn = IN_SITE && settings.voice && !settings.muted && inGame;
   const names = game?.players.map((p) => p.name) ?? [];
   const say = useCallback(
     (lines: string[]) => {
-      if (voiceOn) void speak(lines, names, settings.musicVolume);
+      if (voiceOn) void speak(lines, names);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [voiceOn, names.join('|'), settings.musicVolume],
+    [voiceOn, names.join('|')],
   );
   const lines = game && inGame ? tableLines(game, settings.flavor) : [];
   const linesKey = lines.length ? `${game!.night}|${game!.phase}|${game!.nightStep}|${lines.join(' ')}` : '';

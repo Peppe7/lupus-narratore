@@ -891,3 +891,35 @@
     padding: 10px 12px;
   }
 }
+
+/* Ricomincia (solo per chi ha creato l'app) */
+.restart-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(4, 6, 18, 0.72);
+}
+.restart-sheet {
+  display: grid;
+  gap: 12px;
+  width: min(420px, 100%);
+}
+.restart-sheet h2,
+.restart-sheet p {
+  margin: 0;
+}
+.restart-note {
+  grid-column: 1 / -1;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #ffd27a 14%, var(--panel));
+  border: 1px solid rgba(255, 210, 122, 0.5);
+}
+.notes-title {
+  margin: 10px 0 0;
+  font-weight: 700;
+}

@@ -4,7 +4,7 @@
 2. python3 scripts/generate-voce.py /percorso/testi.json /percorso/kokoro-multi-lang-v1_0
 
 Modello: Kokoro-82M (Apache 2.0), voce italiana «im_nicola», nella versione ONNX di sherpa-onnx.
-Servono: espeak-ng, ffmpeg; pip: onnxruntime numpy scipy phonemizer-fork espeakng-loader misaki.
+Servono: espeak-ng, ffmpeg; pip: onnx onnxruntime numpy scipy phonemizer-fork espeakng-loader misaki.
 Per aggiungere un nome basta scriverlo in scripts/voce-nomi.txt e rilanciare: i file già fatti restano.
 """
 import glob
@@ -16,7 +16,9 @@ from pathlib import Path
 
 import espeakng_loader
 import numpy as np
+import onnx
 import onnxruntime as ort
+from onnx import TensorProto, helper, numpy_helper
 from scipy.signal import resample_poly
 
 espeakng_loader.get_library_path = lambda: glob.glob('/usr/lib/*/libespeak-ng.so.1')[0]
@@ -28,7 +30,6 @@ OUT = ROOT / 'online/voce'
 LIST = ROOT / 'src/online/client/voce.json'
 RATE = 24000
 SPEAKER = 36  # im_nicola
-SPEED = 0.94  # il resto della lentezza viene dall'abbassamento del tono
 DEEPER = (100, 89)  # due semitoni sotto, come un nastro rallentato: più grave e più cupa
 
 # Pronunce che il fonetizzatore sbaglia: testo scritto come va letto.
@@ -44,7 +45,36 @@ for line in (modello / 'tokens.txt').read_text(encoding='utf8').splitlines():
 styles = np.fromfile(modello / 'voices.bin', dtype=np.float32).reshape(-1, 510, 1, 256)[SPEAKER]
 opts = ort.SessionOptions()
 opts.intra_op_num_threads = 1
-session = ort.InferenceSession(str(modello / 'model.onnx'), opts, providers=['CPUExecutionProvider'])
+
+
+def expressive_model() -> str:
+    """Copia del modello con due ingressi in più: quanto allargare la melodia (f0_gain) e attorno a che nota (f0_center)."""
+    out = modello / 'model-espressivo.onnx'
+    if out.exists():
+        return str(out)
+    m = onnx.load(modello / 'model.onnx')
+    g, f0 = m.graph, '/If_output_0'  # il tono come arriva al decodificatore: più a monte passa da un sottografo
+    for n in g.node:
+        for i, x in enumerate(n.input):
+            if x == f0:
+                n.input[i] = 'f0_new'
+    at = next(i for i, n in enumerate(g.node) if f0 in n.output)
+    steps = [
+        ('Sub', [f0, 'f0_center'], 'f0_a'), ('Mul', ['f0_a', 'f0_gain'], 'f0_b'), ('Add', ['f0_b', 'f0_center'], 'f0_c'),
+        ('Clip', ['f0_c', 'f0_min', 'f0_max'], 'f0_d'),
+        # Dove non c'è voce (consonanti sorde, pause) il valore resta quello del modello.
+        ('Greater', [f0, 'f0_min'], 'f0_on'), ('Where', ['f0_on', 'f0_d', f0], 'f0_new'),
+    ]
+    for j, (op, ins, res) in enumerate(steps):
+        g.node.insert(at + 1 + j, helper.make_node(op, ins, [res]))
+    for name, v in (('f0_min', 45), ('f0_max', 260)):
+        g.initializer.append(numpy_helper.from_array(np.array(v, np.float32), name))
+    g.input.extend(helper.make_tensor_value_info(n, TensorProto.FLOAT, [1]) for n in ('f0_center', 'f0_gain'))
+    onnx.save(m, str(out))
+    return str(out)
+
+
+session = ort.InferenceSession(expressive_model(), opts, providers=['CPUExecutionProvider'])
 
 
 def clip_id(text: str) -> str:
@@ -52,6 +82,28 @@ def clip_id(text: str) -> str:
     for c in text:
         h = ((h ^ ord(c)) * 0x01000193) & 0xFFFFFFFF
     return f'{h:08x}'
+
+
+CENTER = 100  # nota media di questa voce (Hz)
+
+
+def delivery(key: str) -> tuple[float, float, float]:
+    """Come dirla: velocità, ampiezza della melodia, nota media. Cambia col tipo di frase e un poco da una all'altra."""
+    h = int(clip_id(key), 16)
+    a, b, c = ((h >> s & 255) / 255 * 2 - 1 for s in (0, 8, 16))  # da -1 a 1, sempre uguali per lo stesso testo
+    if key.startswith('nome:'):
+        speed, gain = 0.92, 1.4
+    elif key.endswith('?'):
+        speed, gain = 0.95, 1.95  # domanda: sale di più
+    elif key.endswith('!'):
+        speed, gain = 1.0, 2.0
+    elif key.endswith('…'):
+        speed, gain = 0.86, 1.7  # sospesa, prima di un nome
+    elif key.endswith(':'):
+        speed, gain = 0.9, 1.7
+    else:
+        speed, gain = 0.92, 1.75
+    return speed + 0.03 * a, gain + 0.15 * b, CENTER * (1 + 0.04 * c)
 
 
 def spoken(key: str) -> str:
@@ -73,10 +125,13 @@ FRAME = 600  # campioni per ogni unità di durata del modello
 def record(job: tuple[str, str]):
     key, phonemes = job
     ids = [vocab[c] for c in phonemes if c in vocab]
+    speed, gain, center = delivery(key)
     audio, frames = session.run(None, {
         'tokens': np.array([[0, *ids, 0]], np.int64),
         'style': styles[min(len(ids), 509)],
-        'speed': np.array([SPEED], np.float32),
+        'speed': np.array([speed], np.float32),
+        'f0_gain': np.array([gain], np.float32),
+        'f0_center': np.array([center], np.float32),
     })[:2]
     audio, frames = audio.reshape(-1), np.asarray(frames).reshape(-1)
     if phonemes.startswith(LEAD_PH):

@@ -50,10 +50,11 @@ export default defineConfig({
         // La voce sono oltre mille file: si conservano man mano che servono, non tutti subito.
         globIgnores: ['voce/**'],
         runtimeCaching: [
+          // Se si rifanno le registrazioni va cambiato questo nome (e tolto il vecchio in src/site/main.tsx), o i telefoni tengono le vecchie.
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/voce/'),
             handler: 'CacheFirst',
-            options: { cacheName: 'voce', cacheableResponse: { statuses: [200] } },
+            options: { cacheName: 'voce-2', cacheableResponse: { statuses: [200] } },
           },
         ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,

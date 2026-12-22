@@ -125,8 +125,7 @@ export function RulesScreen() {
 
       <h2>La notte</h2>
       <p>
-        Il narratore dice «Buonanotte villaggio, chiudete gli occhi e tamburellate piano»: il tamburellare copre i
-        rumori di chi si muove. Poi chiama tutti i vivi, in ordine casuale, a indicare un sospettato. Lo fanno tutti
+        Il narratore dice «Buonanotte villaggio, chiudete gli occhi». Poi chiama tutti i vivi, in ordine casuale, a indicare un sospettato. Lo fanno tutti
         per non tradire il proprio ruolo, ma contano soltanto le indicazioni di cittadini, medium, gufo e puttana.
       </p>
       <p>
