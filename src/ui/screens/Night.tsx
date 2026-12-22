@@ -38,6 +38,7 @@ import {
   roleCall,
   wakeCall,
   wakeTitle,
+  SUSPECT_ROLES,
 } from '../../logic';
 import {
   BracciaIcon,
@@ -273,7 +274,7 @@ function Suspects({ g, dispatch }: StepProps) {
   const caller = currentSuspectCaller(g)!;
   const [blocked, setBlocked] = useBlocked();
   const others = alivePlayers(g).filter((p) => p.id !== caller.id);
-  const counts = caller.role === 'cittadino';
+  const counts = SUSPECT_ROLES.includes(caller.role);
   const i = g.draft.suspectIndex;
   const n = g.draft.suspectOrder.length;
   return (

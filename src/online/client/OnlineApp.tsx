@@ -892,7 +892,7 @@ function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task,
   if (task.done) return <Sleeping view={view} ghost={false} />;
   return (
     <Wake role="cittadino" title="Indica un sospettato">
-      <p className="muted small">Lo fanno tutti, ma contano solo i cittadini. Nessuno vede chi hai indicato.</p>
+      <p className="muted small">Lo fanno tutti, ma contano solo cittadini, medium, gufo e puttana. Nessuno vede chi hai indicato.</p>
       <Grid view={view} choices={task.choices} selected={[]} onPick={(id) => send({ t: 'suspect', target: id })} />
       <button className="btn ghost wide" onClick={() => send({ t: 'suspect', target: null })}>
         Nessuno

@@ -26,6 +26,9 @@ export const ROLE_ORDER: Role[] = [
   'cittadino',
 ];
 
+/** Ruoli del villaggio il cui sospetto vale per le monete: nessuno di loro sa chi sono i lupi vivi. */
+export const SUSPECT_ROLES: readonly Role[] = ['cittadino', 'medium', 'gufo', 'puttana'];
+
 export const ROLES: Record<Role, RoleInfo> = {
   lupo: {
     role: 'lupo',
@@ -96,7 +99,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     limits: ['Comincia dalla seconda notte.', 'Vale solo per chi esce al voto, non per chi muore di notte.'],
     special: [
       'Il lupetto trasformato e il mitomane diventato lupo risultano lupi; l’indemoniato no.',
-      'Il suo voto nei sospetti non conta per le monete.',
+      'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
   gufo: {
@@ -113,7 +116,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     special: [
       'Al mattino il narratore annuncia chi ha indicato il gufo, senza dire chi è il gufo.',
       'Dopo il primo voto vanno al ballottaggio il più votato e l’indicato dal gufo. Se il più votato è proprio lui, esce subito.',
-      'Il suo voto nei sospetti non conta per le monete.',
+      'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
   puttana: {
@@ -132,7 +135,7 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Chi torna in vita riprende il suo ruolo; al mattino il narratore annuncia solo il nome.',
       'Se muore la stessa notte, la risurrezione vale lo stesso.',
       'Finché può ancora usare il potere, i morti non devono scoprire i ruoli degli altri.',
-      'Il suo voto nei sospetti non conta per le monete.',
+      'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
   criceto: {
@@ -189,9 +192,9 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Cittadini',
     team: 'villaggio',
     power:
-      'Ogni notte indica un sospettato. Se il più indicato dai cittadini è un lupo, il villaggio guadagna una moneta.',
+      'Ogni notte indica un sospettato. Se il più indicato è un lupo, il villaggio guadagna una moneta.',
     limits: [
-      'Contano solo i voti dei cittadini semplici vivi all’inizio della notte.',
+      'Contano solo i voti di cittadini, medium, gufo e puttana vivi all’inizio della notte.',
       'Le monete sono al massimo 2.',
     ],
     special: [

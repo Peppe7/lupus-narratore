@@ -63,7 +63,7 @@ export function RulesScreen() {
         giorno il villaggio discute e vota per eliminare chi ritiene un lupo. Il narratore non gioca: conduce la
         partita, chiama i ruoli e custodisce i segreti. I ruoli vengono distribuiti a carte coperte: il narratore li
         scopre nella prima notte, quando ogni ruolo apre gli occhi, e li segna nell’app. I sospetti della prima notte
-        vengono contati alla fine della notte, quando si sa chi è cittadino.
+        vengono contati alla fine della notte, quando si conoscono i ruoli.
       </p>
 
       <h2>I giocatori e i ruoli</h2>
@@ -127,7 +127,7 @@ export function RulesScreen() {
       <p>
         Il narratore dice «Buonanotte villaggio, chiudete gli occhi e tamburellate piano»: il tamburellare copre i
         rumori di chi si muove. Poi chiama tutti i vivi, in ordine casuale, a indicare un sospettato. Lo fanno tutti
-        per non tradire il proprio ruolo, ma contano soltanto le indicazioni dei cittadini semplici.
+        per non tradire il proprio ruolo, ma contano soltanto le indicazioni di cittadini, medium, gufo e puttana.
       </p>
       <p>
         Poi si svegliano i lupi e scelgono una vittima, che non può essere un altro lupo. In alternativa, una sola
@@ -155,7 +155,7 @@ export function RulesScreen() {
         branco; in tutti gli altri casi muore.
       </p>
       <p>
-        Poi si contano i sospetti dei cittadini semplici vivi all’inizio della notte, anche di chi è morto proprio
+        Poi si contano i sospetti di cittadini, medium, gufo e puttana vivi all’inizio della notte, anche di chi è morto proprio
         quella notte. Se il più indicato è uno solo ed è un lupo, il villaggio guadagna una moneta (al massimo due).
         Se c’è parità al primo posto il villaggio è diviso e non guadagna nulla. Se il più indicato è innocente (e il
         lupetto trasformato quella stessa notte conta come innocente) o nessuno ha indicato, non si dice niente.

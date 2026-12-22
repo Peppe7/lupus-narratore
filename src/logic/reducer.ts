@@ -274,7 +274,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           'notte',
           s.discovering
             ? 'Sospetti raccolti: si contano a fine notte, quando i ruoli sono noti.'
-            : `Sospetti dei cittadini: ${parts.length ? parts.join(', ') : 'nessuno'}.`,
+            : `Sospetti validi: ${parts.length ? parts.join(', ') : 'nessuno'}.`,
         );
         s = setStep(s, 'lupi');
       }
@@ -486,7 +486,7 @@ function identify(state: GameState, role: SpecialRole, ids: string[]): GameState
     const parts = Object.entries(tallySuspicions(s))
       .sort((a, b) => b[1] - a[1])
       .map(([id, v]) => `${nameOf(s, id)} ${v}`);
-    s = addLog(s, 'notte', `Sospetti dei cittadini: ${parts.length ? parts.join(', ') : 'nessuno'}.`);
+    s = addLog(s, 'notte', `Sospetti validi: ${parts.length ? parts.join(', ') : 'nessuno'}.`);
   }
   // Nella prima notte questi ruoli si svegliano solo per farsi riconoscere: si passa subito oltre.
   if (role === 'criceto' || role === 'indemoniato' || role === 'medium' || role === 'puttana')
@@ -656,13 +656,13 @@ export function resolveNight(state: GameState): GameState {
       outcome = 'fiutato';
       if (s.coins >= MAX_COINS) {
         capped = true;
-        s = addLog(s, 'notte', `I cittadini fiutano ${nameOf(s, top[0])}, ma le monete sono già al massimo.`, {
+        s = addLog(s, 'notte', `Il villaggio fiuta ${nameOf(s, top[0])}, ma le monete sono già al massimo.`, {
           k: 'fiutato',
           who: nameOf(s, top[0]),
         });
       } else {
         s = { ...s, coins: s.coins + 1 };
-        s = addLog(s, 'notte', `I cittadini fiutano ${nameOf(s, top[0])}: +1 moneta (${s.coins}).`, {
+        s = addLog(s, 'notte', `Il villaggio fiuta ${nameOf(s, top[0])}: +1 moneta (${s.coins}).`, {
           k: 'fiutato',
           who: nameOf(s, top[0]),
         });

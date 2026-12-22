@@ -1,6 +1,6 @@
 import { universeOf, type UniverseId } from './universes';
 import { shuffle } from './rng';
-import { ROLE_ORDER } from './roles';
+import { ROLE_ORDER, SUSPECT_ROLES } from './roles';
 import type { ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer, SilenceMode } from './types';
 
 export const MIN_PLAYERS = 10;
@@ -24,22 +24,23 @@ function suggestedWolves(n: number): number {
   return n >= 14 ? 3 : 2;
 }
 
-/** Cittadini minimi: servono per i sospetti e le monete. */
-export const MIN_CITIZENS = 2;
+/** Voti validi minimi per i sospetti e le monete (vedi SUSPECT_ROLES). */
+export const MIN_SUSPECTS = 2;
 
 /**
  * Lupi massimi: devono essere meno di tutti gli altri (o vincerebbero subito)
- * e devono restare almeno 2 cittadini.
+ * e devono restare almeno un cittadino e 2 voti validi per i sospetti.
  */
 export function maxWolves(n: number, extras: readonly ExtraRole[] = []): number {
   // Lupetto e mitomane possono passare con i lupi già nella prima notte: non devono vincere subito.
   const cap = extras.includes('mitomane') ? Math.floor((n - 5) / 2) : Math.floor((n - 1) / 2);
-  return Math.max(1, Math.min(cap, n - 3 - extras.length - MIN_CITIZENS));
+  const citizens = Math.max(1, MIN_SUSPECTS - extras.filter((r) => SUSPECT_ROLES.includes(r)).length);
+  return Math.max(1, Math.min(cap, n - 3 - extras.length - citizens));
 }
 
 /** Quanti ruoli facoltativi ci stanno: servono un lupo, i tre ruoli fissi e i cittadini minimi. */
 export function maxExtras(n: number): number {
-  return Math.max(0, Math.min(EXTRA_ROLES.length, n - 1 - 3 - MIN_CITIZENS));
+  return Math.max(0, Math.min(EXTRA_ROLES.length, n - 1 - 3 - MIN_SUSPECTS));
 }
 
 export function extrasError(n: number, extras: readonly ExtraRole[]): string | null {

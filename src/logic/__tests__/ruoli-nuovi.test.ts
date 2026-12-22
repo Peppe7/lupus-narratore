@@ -15,6 +15,7 @@ import {
   reviveStillPossible,
   revivesLeft,
   seerAnswer,
+  tallySuspicions,
   toRecord,
   validateAction,
   validateSetup,
@@ -68,6 +69,10 @@ describe('composizione con i nuovi ruoli', () => {
     expect(maxExtras(15)).toBe(6);
     const five: ExtraRole[] = [...EXTRAS, 'gufo'];
     expect(validateSetup(Array.from({ length: 10 }, (_, i) => ({ name: `G${i}`, role: null })), { rolesLater: true, extras: five }).join()).toMatch(/al massimo 4/);
+    // In 12 con 3 lupi e cinque ruoli resta un cittadino, ma i voti validi per i sospetti sono 4.
+    expect(maxWolves(12, five)).toBe(3);
+    expect(maxWolves(12, ['criceto', 'indemoniato'])).toBe(5);
+    expect(maxWolves(10, ['criceto', 'indemoniato', 'mitomane'])).toBe(2);
     for (let n = 10; n <= 15; n++) {
       // Lupetto e mitomane trasformati la prima notte non bastano a far vincere subito i lupi.
       const w = maxWolves(n, ['mitomane']);
@@ -136,6 +141,14 @@ describe('indemoniato', () => {
     const rec = toRecord({ ...few, winner: 'lupi', phase: 'fine' }, '');
     expect(rec.players[7].team).toBe('lupi');
     expect(buildStory(rec).cast.join()).toContain('Indemoniato: G8');
+  });
+});
+
+describe('sospetti', () => {
+  it('contano cittadini, medium e puttana; non gli altri ruoli', () => {
+    const accuse = Object.fromEntries(ROLES_IN.map((r, i) => [`p${i + 1}`, ['medium', 'puttana'].includes(r) ? 'p1' : r === 'cittadino' ? null : 'p10']));
+    const s = playUntilTenente(game(), { suspicions: accuse, wolves: { kind: 'uccidi', target: 'p10' } });
+    expect(tallySuspicions(s)).toEqual({ p1: 2 });
   });
 });
 

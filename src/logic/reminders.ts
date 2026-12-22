@@ -7,6 +7,7 @@ import {
   nameOf,
   mediumAnswer,
   mythoMustCopy,
+  playerById,
   playersWithRole,
   reviveStillPossible,
   revivesLeft,
@@ -16,6 +17,7 @@ import {
   rolesToIdentify,
   silenceAvailability,
 } from './rules';
+import { SUSPECT_ROLES } from './roles';
 import type { GameState, Role } from './types';
 
 /** Il criceto mannaro è in gioco e vivo (o ancora coperto)? */
@@ -79,12 +81,15 @@ export function reminders(state: GameState): string[] {
         if (state.coinsHeld) push('Monete rimandate: restano 2, stanotte non se ne aggiungono.');
         break;
       case 'sospetti': {
-        push('Chiama tutti i vivi, ma per le monete contano solo i cittadini semplici.');
+        push('Chiama tutti i vivi, ma per le monete contano solo cittadini, medium, gufo e puttana.');
         if (state.discovering) {
-          push('Non sai ancora chi è cittadino: segna il sospettato di tutti, l’app conterà solo i cittadini a fine notte.');
+          push('Non conosci ancora i ruoli: segna il sospettato di tutti, l’app conterà solo i voti validi a fine notte.');
         } else {
-          const citt = state.draft.aliveAtStart.filter((id) => state.players.find((p) => p.id === id)?.role === 'cittadino');
-          push(`Cittadini semplici vivi che contano: ${citt.length}.`);
+          const valid = state.draft.aliveAtStart.filter((id) => {
+            const role = playerById(state, id)?.role;
+            return !!role && SUSPECT_ROLES.includes(role);
+          });
+          push(`Voti validi stanotte: ${valid.length}.`);
         }
         if (state.coins >= 2) push('Monete già al massimo (2): un lupo fiutato non ne aggiunge.');
         break;

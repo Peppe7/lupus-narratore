@@ -208,7 +208,7 @@ function SecretNight({ g }: { g: GameState }) {
         {m.revived && <li>Riportato in vita dalla puttana: {nameOf(g, m.revived)}</li>}
         {m.owl && <li>Indicato dal gufo: {nameOf(g, m.owl)}</li>}
         <li>
-          Sospetti dei cittadini: {tally.length ? tally.map(([id, v]) => `${nameOf(g, id)} ${v}`).join(', ') : 'nessuno'}
+          Sospetti validi: {tally.length ? tally.map(([id, v]) => `${nameOf(g, id)} ${v}`).join(', ') : 'nessuno'}
         </li>
         <li>
           Monete: {m.coinsBefore} → {m.coinsAfter}

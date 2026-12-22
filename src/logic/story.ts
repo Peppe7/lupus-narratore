@@ -61,7 +61,7 @@ const LINES: Record<string, readonly string[]> = {
   visioneTraccia: ['Il veggente scrutò {x} e vide zanne… ma erano solo le impronte false dei lupi.'],
   visioneNo: ['Il veggente scrutò {x}: nessuna zanna in vista.', 'La sfera del veggente su {x} restò limpida.'],
   fiutato: [
-    'I cittadini fiutarono {x} e il villaggio guadagnò una moneta.',
+    'Il villaggio fiutò {x} e guadagnò una moneta.',
     'Tanti nasi puntati su {x}: il fiuto del villaggio non sbagliava.',
   ],
   diviso: ['I sospetti volarono in tutte le direzioni: il villaggio era diviso.'],

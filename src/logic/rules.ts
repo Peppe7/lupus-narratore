@@ -1,3 +1,4 @@
+import { SUSPECT_ROLES } from './roles';
 import { compositionFor, normalizeExtras } from './setup';
 import type { ExtraRole, GameState, MythoRole, NightStep, Player, Role, SpecialRole, Team } from './types';
 
@@ -252,12 +253,12 @@ export function lupettoSignal(state: GameState): LupettoSignal {
   return lupettoWillTransform(state) ? 'si' : 'no';
 }
 
-/** Conteggio dei sospetti: solo cittadini semplici vivi all'inizio della notte. */
+/** Conteggio dei sospetti: solo chi ha un voto valido ed era in vita all'inizio della notte. */
 export function tallySuspicions(state: GameState): Record<string, number> {
   const tally: Record<string, number> = {};
   for (const voter of state.draft.aliveAtStart) {
     const p = playerById(state, voter);
-    if (!p || p.role !== 'cittadino') continue;
+    if (!p || !p.role || !SUSPECT_ROLES.includes(p.role)) continue;
     const target = state.draft.suspicions[voter];
     if (!target) continue;
     tally[target] = (tally[target] ?? 0) + 1;
