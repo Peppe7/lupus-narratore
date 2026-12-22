@@ -41,7 +41,7 @@ def clip_id(text: str) -> str:
 
 def spoken(key: str) -> str:
     if key.startswith('nome:'):
-        return key.removeprefix('nome:').title() + '.'
+        return SAY_AS.get(key, key.removeprefix('nome:').title()) + '.'
     s = key
     for a, b in SAY_AS.items():
         s = s.replace(a, b)
@@ -63,7 +63,7 @@ def load(tts_dir: str, asr_dir: str):
 
 
 def letters(s: str) -> str:
-    return re.sub(r'[^a-zàèéìòù0-9]', '', s.lower().replace('é', 'è'))
+    return re.sub(r'[^a-z0-9]', '', s.lower().translate(str.maketrans('àèéìòóù', 'aeeioou')))
 
 
 def say(text: str, seed: int) -> np.ndarray:
@@ -117,7 +117,7 @@ def attempts(key: str, text: str):
     text = text.replace('’', "'")
     k = text.replace('chi', 'ki').replace('Chi', 'Ki')
     if key.startswith('nome:'):
-        return [(text, False), (text, True), (text, False)]
+        return [(text, n % 2 == 1) for n in range(TRIES)]
     lead = len(text) < SHORT
     return [(k if n % 2 else text, lead) for n in range(TRIES)]
 

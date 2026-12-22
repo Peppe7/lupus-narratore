@@ -70,7 +70,7 @@ const MORNING_NONE = [
   'Buongiorno villaggio. Stanotte non ci ha lasciato nessuno.',
   'Buongiorno villaggio! Contatevi pure: stanotte non ci ha lasciato nessuno.',
   'Il gallo canta e rispondono tutti all’appello: stanotte non ci ha lasciato nessuno.',
-  'Notte tranquilla… o forse no? Comunque stanotte non ci ha lasciato nessuno.',
+  'È stata una notte tranquilla, o quasi. Stanotte non ci ha lasciato nessuno.',
   'Tutti vivi, tutti qui, tutti sospettosi. Stanotte non ci ha lasciato nessuno.',
   'Nessuna sedia vuota stamattina: stanotte non ci ha lasciato nessuno.',
   'Avevo già preparato il discorso funebre, e invece niente: stanotte non ci ha lasciato nessuno.',
@@ -90,16 +90,16 @@ const ELIMINATED = [
 ];
 
 const NOBODY = [
-  'Oggi non esce nessuno.',
-  'Oggi il villaggio perdona tutti… per ora. Non esce nessuno.',
+  'Oggi restano tutti.',
+  'Oggi il villaggio perdona tutti… per ora. Restano tutti.',
   'Nessuno lascia il villaggio oggi. Chissà se i lupi ringraziano.',
-  'Tante parole e nessuna condanna. Oggi non esce nessuno, e qualcuno tira un sospiro di sollievo.',
+  'Tante parole e nessuna condanna. Oggi restano tutti, e qualcuno tira un sospiro di sollievo.',
 ];
 
 const NOBODY_TIE = [
-  'Parità anche al ballottaggio: oggi non esce nessuno.',
-  'Il villaggio non si mette d’accordo: parità anche al ballottaggio, oggi non esce nessuno.',
-  'Due fazioni, nessun vincitore: parità anche al ballottaggio, oggi non esce nessuno.',
+  'Parità anche al ballottaggio: oggi restano tutti.',
+  'Il villaggio non si mette d’accordo: parità anche al ballottaggio, oggi restano tutti.',
+  'Due fazioni, nessun vincitore: parità anche al ballottaggio, oggi restano tutti.',
 ];
 
 const WIN_WOLVES = [
