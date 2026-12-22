@@ -53,8 +53,12 @@ export const CAST: Record<Role, CastMember> = {
   veggente: { name: 'Veggente', the: 'il veggente', who: 'Nella sfera vede chi nasconde le zanne.' },
   lupetto: { name: 'Lupetto', the: 'il lupetto', who: 'Sta con il villaggio, finché non lo mordono.' },
   tenente: { name: 'Tenente', the: 'il tenente', who: 'Monta la guardia davanti a una porta diversa ogni notte.' },
+  medium: { name: 'Medium', the: 'il medium', who: 'Parla con chi è uscito di scena, e ne conosce il segreto.' },
   gufo: { name: 'Gufo', the: 'il gufo', who: 'Quando fissa qualcuno, il villaggio se ne accorge.' },
+  puttana: { name: 'Puttana', the: 'la puttana', who: 'Conosce tutti in paese, anche la strada per tornare dai morti.' },
   criceto: { name: 'Criceto mannaro', the: 'il criceto mannaro', who: 'Piccolo, morbido e più duro delle zanne.' },
+  indemoniato: { name: 'Indemoniato', the: 'l’indemoniato', who: 'Umano fuori, ma dentro ulula per i lupi.' },
+  mitomane: { name: 'Mitomane', the: 'il mitomane', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
   cittadino: { name: 'Cittadino', the: 'un cittadino', who: 'Nessun potere, ma un ottimo fiuto.' },
 };
 
@@ -427,7 +431,11 @@ const CALLED: Record<Role, { the: string; call: string }> = {
   veggente: { the: 'il veggente', call: 'veggente' },
   lupetto: { the: 'il lupetto', call: 'lupetto' },
   tenente: { the: 'il tenente', call: 'tenente' },
+  medium: { the: 'il medium', call: 'medium' },
   gufo: { the: 'il gufo', call: 'gufo' },
+  puttana: { the: 'la puttana', call: 'puttana' },
+  indemoniato: { the: 'l’indemoniato', call: 'indemoniato' },
+  mitomane: { the: 'il mitomane', call: 'mitomane' },
   criceto: { the: 'il criceto mannaro', call: 'criceto mannaro' },
   cittadino: { the: 'i cittadini', call: 'cittadini' },
 };
@@ -445,6 +453,7 @@ const QUESTION: Partial<Record<Role, string>> = {
   lupetto: '.',
   veggente: ', di chi vuoi sapere?',
   gufo: ', chi vuoi mandare al ballottaggio?',
+  puttana: ', chi vuoi riportare in vita?',
 };
 
 /** La chiamata notturna del narratore per un ruolo. */

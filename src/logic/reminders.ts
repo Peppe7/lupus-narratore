@@ -5,12 +5,18 @@ import {
   isLupettoTransformed,
   lupettoWillTransform,
   nameOf,
+  mediumAnswer,
+  mythoMustCopy,
   playersWithRole,
+  reviveStillPossible,
+  revivesLeft,
   roleAlive,
   roleCount,
   roleInGame,
   rolesToIdentify,
   silenceAvailability,
+  visionsLeft,
+  type SeerKind,
 } from './rules';
 import type { GameState, Role } from './types';
 
@@ -23,7 +29,7 @@ function hamsterAround(state: GameState): boolean {
 
 function deadRoleLine(state: GameState, role: Role, label: string): string | null {
   const ps = playersWithRole(state, role);
-  if (ps.length && ps.every((p) => !p.alive)) return `${label} è morto: chiama comunque, aspetta qualche secondo, poi chiudi.`;
+  if (ps.length && ps.every((p) => !p.alive)) return `${label} è ${role === 'puttana' ? 'morta' : 'morto'}: chiama comunque, aspetta qualche secondo, poi chiudi.`;
   return null;
 }
 
@@ -45,8 +51,9 @@ export function falseTrailLine(state: GameState): string {
   return state.used.falsaTraccia ? 'Falsa traccia già usata.' : 'Falsa traccia ancora disponibile (una volta a partita).';
 }
 
-export function doubleVisionLine(state: GameState): string {
-  return state.used.doppiaVisione ? 'Doppia visione già usata.' : 'Doppia visione ancora disponibile.';
+export function visionsLine(state: GameState, who: SeerKind = 'veggente'): string {
+  const n = visionsLeft(state, who);
+  return n ? `Visioni rimaste: ${n}. Può anche tenersele.` : 'Visioni finite: chiama comunque, aspetta qualche secondo, poi chiudi.';
 }
 
 /** Riquadro "Ricorda": regole valide in questo momento, calcolate dallo stato. */
@@ -66,6 +73,8 @@ export function reminders(state: GameState): string[] {
       );
       if (rolesToIdentify(state).length === 1) push('Dopo questo ruolo, tutti quelli rimasti sono cittadini.');
       if (unknown === 'criceto') push('Il criceto mannaro non ha poteri di notte: si sveglia solo adesso per farsi riconoscere.');
+      if (unknown === 'indemoniato') push('L’indemoniato non ha poteri e non conosce i lupi: si sveglia solo adesso per farsi riconoscere.');
+      if (unknown === 'medium' || unknown === 'puttana') push('Il suo potere comincia dalla seconda notte.');
       return r;
     }
     switch (state.nightStep) {
@@ -73,6 +82,7 @@ export function reminders(state: GameState): string[] {
         push('Chiama ogni ruolo anche se è morto, per non rivelarlo.');
         if (isLupettoTransformed(state)) push('Il lupetto è trasformato: stanotte si sveglia con i lupi.');
         if (state.shield) push(`Scudo attivo su ${nameOf(state, state.shield)} per questa notte.`);
+        if (reviveStillPossible(state)) push('C’è la puttana: chi muore può tornare, quindi non svelare i ruoli a chi è fuori.');
         if (state.coinsHeld) push('Monete rimandate: restano 2, stanotte non se ne aggiungono.');
         break;
       case 'sospetti': {
@@ -117,7 +127,7 @@ export function reminders(state: GameState): string[] {
       case 'veggente':
         push(deadRoleLine(state, 'veggente', 'Il veggente'));
         if (roleAlive(state, 'veggente')) {
-          push(doubleVisionLine(state));
+          push(visionsLine(state));
           if (state.draft.falseTrail)
             push(`Falsa traccia stanotte su ${nameOf(state, state.draft.falseTrail)}: se interrogato risulta SÌ.`);
           if (lupettoWillTransform(state)) push('Il lupetto si trasforma stanotte: per il veggente risulta ancora NO.');
@@ -130,6 +140,29 @@ export function reminders(state: GameState): string[] {
         if (roleAlive(state, 'gufo')) {
           push('Non può indicare se stesso. Domattina annuncerai il nome, senza dire chi è il gufo.');
           push('L’indicato va al ballottaggio insieme al più votato del primo voto.');
+        }
+        break;
+      case 'medium': {
+        push(deadRoleLine(state, 'medium', 'Il medium'));
+        const m = mediumAnswer(state);
+        if (roleAlive(state, 'medium'))
+          push(m ? `${nameOf(state, m.id)} ${m.wolf ? 'era un lupo: fai SÌ.' : 'non era un lupo: fai NO.'}` : 'Ieri non è uscito nessuno al voto: nessun segno.');
+        break;
+      }
+      case 'puttana':
+        push(deadRoleLine(state, 'puttana', 'La puttana'));
+        if (roleAlive(state, 'puttana')) {
+          const n = revivesLeft(state);
+          push(n ? `Risurrezioni rimaste: ${n}. Può anche non usarle.` : 'Risurrezioni finite: chiama comunque, aspetta qualche secondo, poi chiudi.');
+          push('Domattina annuncerai solo il nome di chi torna.');
+        }
+        break;
+      case 'mitomane':
+        push(deadRoleLine(state, 'mitomane', 'Il mitomane'));
+        if (roleAlive(state, 'mitomane')) {
+          if (mythoMustCopy(state)) push('Se imita un lupo diventa lupo, se imita il veggente diventa veggente; altrimenti non cambia niente.');
+          else if (state.mythoman === 'veggente') push(visionsLine(state, 'mitomane'));
+          else if (state.night > 1) push('Stanotte non ha niente da fare: chiama e chiudi per copertura.');
         }
         break;
       case 'giro':
@@ -174,6 +207,7 @@ export function morningLines(state: GameState): string[] {
         ? `Buongiorno villaggio. Stanotte ci ha lasciato ${deaths[0]}.`
         : 'Buongiorno villaggio. Stanotte non ci ha lasciato nessuno.',
   ];
+  if (m.revived) lines.push(`Un miracolo: ${nameOf(state, m.revived)} è di nuovo tra noi.`);
   if (m.outcome === 'fiutato') lines.push('Il villaggio ha fiutato qualcosa.');
   else if (m.outcome === 'diviso') lines.push('Il villaggio è diviso.');
   else if (m.outcome === 'sparite') lines.push('Le monete sono sparite.');

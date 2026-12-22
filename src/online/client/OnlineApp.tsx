@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CAST,
   FOE,
@@ -8,6 +9,7 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
+  maxExtras,
   maxWolves,
   suggestedComposition,
   toRecord,
@@ -21,24 +23,21 @@ import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { enableSounds, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
+import { EXTRA_TEXT } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
+import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
+import { Entry } from '../../ui/Entry';
+import { Guide } from '../../ui/Guide';
+import { putRecord } from '../../ui/storage';
 import { Backdrop } from './Backdrop';
 import { MUSIC_VOLUME, speak, stopVoice } from './voice';
-import { NARRATOR_URL } from '../../links';
 import { createRoomCode, GUEST, guestKey, openGuest, pageUrl, saveName, savedName, useRoom } from './connection';
 
 type Send = (msg: ClientMsg) => void;
 
 /* ====================== Preferenze audio del telefono ====================== */
 
-interface AudioPrefs {
-  music: boolean;
-  sounds: boolean;
-  voice: boolean;
-  /** Tutto spento con un tocco, senza perdere le scelte qui sopra. */
-  muted: boolean;
-}
 // L'interruttore del silenzioso vale anche qui, e la chiamata su Discord non si interrompe.
 setAudioSession('ambient');
 const KEY_AUDIO = guestKey('lupus.online.audio');
@@ -62,10 +61,13 @@ function codeFromUrl(): string | null {
   return s && /^[A-Za-z0-9]{4,8}$/.test(s) ? s.toUpperCase() : null;
 }
 
+const KEY_ROOM = guestKey('lupus.online.stanza');
+
 export function OnlineApp() {
   const [code, setCode] = useState<string | null>(codeFromUrl);
   const [name, setName] = useState(savedName);
-  const [entered, setEntered] = useState(false);
+  // Dopo un ricaricamento (es. aggiornamento del sito) si rientra da soli nella stessa stanza.
+  const [entered, setEntered] = useState(() => !!code && sessionStorage.getItem(KEY_ROOM) === code);
 
   const enter = (c: string, n: string) => {
     unlockAudio();
@@ -79,6 +81,7 @@ export function OnlineApp() {
     setName(n);
     setCode(c);
     history.replaceState(null, '', pageUrl(c));
+    sessionStorage.setItem(KEY_ROOM, c);
     setEntered(true);
   };
 
@@ -90,6 +93,7 @@ export function OnlineApp() {
       code={code}
       name={name}
       onLeave={() => {
+        sessionStorage.removeItem(KEY_ROOM);
         setEntered(false);
         setCode(null);
         history.replaceState(null, '', pageUrl(null));
@@ -116,7 +120,7 @@ function Shell({
         {top ?? (
           <header className="topbar">
             <span className="topbar-title">
-              <MoonIcon size={20} /> Lupus online
+              <MoonIcon size={20} /> Lupus
             </span>
           </header>
         )}
@@ -132,6 +136,7 @@ function Home({ code, name, onEnter }: { code: string | null; name: string; onEn
   const [n, setN] = useState(name);
   const [c, setC] = useState(code ?? '');
   const [busy, setBusy] = useState(false);
+  const [guide, setGuide] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const cleanName = n.trim().replace(/\s+/g, ' ');
   const cleanCode = c.trim().toUpperCase();
@@ -149,32 +154,7 @@ function Home({ code, name, onEnter }: { code: string | null; name: string; onEn
   };
 
   return (
-    <div className="screen online-home">
-      <div className="online-hero">
-        <div className="hero-phone">
-          <RoleScene role="lupo" width={120} />
-        </div>
-        <div className="hero-fan" aria-hidden="true">
-          <RoleCard role="veggente" width={210} />
-          <RoleCard role="lupo" width={230} />
-          <RoleCard role="tenente" width={210} />
-        </div>
-        <h1 className="title">Lupi e villaggio, online</h1>
-        <p className="muted">Ognuno gioca dal suo telefono o dal computer. Voce e risate restano su Discord.</p>
-      </div>
-      <div className="home-form">
-        {!code && (
-          <nav className="versions" aria-label="Versione">
-            <span className="version on" aria-current="page">
-              <strong>Online</strong>
-              <span className="small">Ognuno dal suo schermo, a distanza</span>
-            </span>
-            <a className="version" href={NARRATOR_URL}>
-              <strong>Assistente narratore</strong>
-              <span className="small">Siete insieme: un solo telefono, a chi narra</span>
-            </a>
-          </nav>
-        )}
+    <Entry title="Gioco online" text="Ognuno gioca dal suo telefono o dal computer. Voce e risate restano su Discord.">
         <label className="field">
           <span>Il tuo nome</span>
           <input value={n} onChange={(e) => setN(e.target.value)} maxLength={24} autoComplete="nickname" placeholder="Come ti chiamano" />
@@ -210,8 +190,16 @@ function Home({ code, name, onEnter }: { code: string | null; name: string; onEn
           </>
         )}
         {err && <p className="blocked-inline">{err}</p>}
-      </div>
-    </div>
+        <div className="home-links">
+          <button className="btn ghost" onClick={() => setGuide(true)}>
+            Ruoli e regole
+          </button>
+          <a className="btn ghost" href="/">
+            Cambia modalità
+          </a>
+        </div>
+        {guide && createPortal(<Guide onClose={() => setGuide(false)} />, document.querySelector('.app')!)}
+    </Entry>
   );
 }
 
@@ -286,12 +274,12 @@ function RoomBar({
   setAudio: (a: AudioPrefs) => void;
 }) {
   const g = view.game;
-  const [open, setOpen] = useState(false);
+  const [guide, setGuide] = useState(false);
   const label = !g ? `Stanza ${view.code}` : g.phase === 'fine' ? 'Fine' : g.phase === 'notte' ? `Notte ${g.night}` : `Giorno ${g.night}`;
-  const toggle = (k: keyof AudioPrefs) => {
+  const change = (patch: Partial<AudioPrefs>) => {
     // Sblocca l'audio solo quando si accende qualcosa.
-    if (audio[k] === (k === 'muted')) unlockAudio();
-    setAudio({ ...audio, [k]: !audio[k] });
+    if (patch.muted === false || patch.music || patch.sounds || patch.voice) unlockAudio();
+    setAudio({ ...audio, ...patch });
   };
   return (
     <header className="topbar">
@@ -308,52 +296,12 @@ function RoomBar({
       )}
       <span className="spacer" />
       <span className={`net net-${status}`} title={status} />
-      <button
-        className={`icon-btn mute${audio.muted ? ' off' : ''}`}
-        aria-pressed={audio.muted}
-        aria-label={audio.muted ? 'Riattiva l’audio' : 'Silenzia tutto'}
-        onClick={() => toggle('muted')}
-      >
-        <SpeakerIcon muted={audio.muted} />
+      <button className="icon-btn" aria-label="Ruoli e regole" onClick={() => setGuide(true)}>
+        ?
       </button>
-      <button className="icon-btn" aria-label="Scegli i suoni" onClick={() => setOpen(!open)}>
-        ♪
-      </button>
-      {open && (
-        <div className="audio-menu card-panel">
-          <label>
-            <input type="checkbox" checked={audio.music} onChange={() => toggle('music')} /> Musica di notte
-          </label>
-          <label>
-            <input type="checkbox" checked={audio.sounds} onChange={() => toggle('sounds')} /> Versi e campana
-          </label>
-          <label>
-            <input type="checkbox" checked={audio.voice} onChange={() => toggle('voice')} /> Voce del narratore automatico
-          </label>
-          {audio.muted && <p className="muted small">Ora è tutto silenziato: tocca l’altoparlante per riattivare.</p>}
-          <p className="muted small">Su iPhone conta anche l’interruttore laterale del silenzioso.</p>
-        </div>
-      )}
+      <AudioMenu prefs={audio} onChange={change} note="Su iPhone conta anche l’interruttore laterale del silenzioso." />
+      {guide && createPortal(<Guide onClose={() => setGuide(false)} />, document.querySelector('.app')!)}
     </header>
-  );
-}
-
-function SpeakerIcon({ muted }: { muted: boolean }) {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
-      {muted ? <path d="M16 9.5l5 5m0-5l-5 5" /> : <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />}
-    </svg>
   );
 }
 
@@ -549,6 +497,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           </div>
         </div>
         <p className="muted small">Suggeriti {suggested}. Veggente, lupetto e tenente sono sempre uno; gli altri cittadini.</p>
+        <h2>Ruoli in più</h2>
 
         <div className="extra-grid">
           {EXTRA_ROLES.map((r) => {
@@ -558,7 +507,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
                 key={r}
                 className={`extra-card role-${r}${on ? ' on' : ''}`}
                 aria-pressed={on}
-                disabled={!host}
+                disabled={!host || (!on && config.extras.length >= maxExtras(n))}
                 onClick={() =>
                   send({
                     t: 'config',
@@ -571,7 +520,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
                 <RoleScene role={r} width={40} />
                 <span>
                   <strong>{CAST[r].name}</strong>
-                  <span className="extra-state">{on ? '✓ In partita' : 'Non in partita'}</span>
+                  <span className="extra-state">{on ? '✓ In partita' : EXTRA_TEXT[r]}</span>
                 </span>
               </button>
             );
@@ -637,13 +586,19 @@ function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset
     <div className={`screen play table phase-${g.phase}`}>
       <Fallen view={view} />
       <aside className="t-card">
-        {ghost && <p className="ghost-banner">Sei un fantasma: vedi tutto, ma non puoi parlare né fare segni ai vivi.</p>}
+        {ghost && (
+          <p className="ghost-banner">
+            {me.seesAll
+              ? 'Sei un fantasma: vedi tutto, ma non puoi parlare né fare segni ai vivi.'
+              : 'Sei un fantasma, ma la puttana può ancora riportarti in vita: finché può farlo, i ruoli degli altri restano segreti anche per te.'}
+          </p>
+        )}
         {me.silenced && (
           <p className="silenced-banner">
             <SilenceIcon size={18} /> Oggi sei zittito: non parlare su Discord (puoi votare).
           </p>
         )}
-        {!ghost && <MyCard view={view} />}
+        {!(ghost && me.seesAll) && <MyCard view={view} />}
       </aside>
       <div className="t-main">
         {g.phase === 'notte' ? (
@@ -656,7 +611,7 @@ function GameScreen({ view, send, offset }: { view: RoomView; send: Send; offset
           <DayArea view={view} send={send} offset={offset} />
         )}
       </div>
-      <aside className="t-players">{ghost ? <SeeAll view={view} /> : <Roster view={view} />}</aside>
+      <aside className="t-players">{ghost && me.seesAll ? <SeeAll view={view} /> : <Roster view={view} />}</aside>
     </div>
   );
 }
@@ -666,7 +621,8 @@ function MyCard({ view }: { view: RoomView }) {
   const [open, setOpen] = useState(false);
   const role = view.me.role;
   if (!role) return null;
-  const shown: Role = view.me.wolf && role === 'lupetto' ? 'lupo' : role;
+  const became = view.me.became;
+  const shown: Role = became ?? role;
   const pack = view.game!.players.filter((p) => p.wolf && p.id !== myPid(view));
   return (
     <section className={`mycard card-panel${open ? ' open' : ''}`}>
@@ -679,7 +635,7 @@ function MyCard({ view }: { view: RoomView }) {
           <RoleCard role={shown} width={130} />
           <div>
             <p className="mycard-role">
-              Sei {role === 'lupetto' && view.me.wolf ? `${CAST.lupetto.the}, ormai ${FOE}` : role === 'lupo' ? FOE : CAST[role].the}
+              Sei {became ? `${CAST[role].the}, ormai ${became === 'lupo' ? FOE : 'veggente'}` : role === 'lupo' ? FOE : CAST[role].the}
             </p>
             <p className="small">{ROLES[shown].power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
@@ -706,8 +662,12 @@ const STEP_LABEL: Record<NightStep, string> = {
   tenente: 'Tenente',
   lupetto: 'Lupetto',
   veggente: 'Veggente',
+  medium: 'Medium',
   gufo: 'Gufo',
+  puttana: 'Puttana',
   criceto: 'Criceto',
+  indemoniato: 'Indemoniato',
+  mitomane: 'Mitomane',
   giro: 'Giro',
 };
 
@@ -853,6 +813,76 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
       );
     case 'see':
       return <SeeTask view={view} task={task} send={send} />;
+    case 'medium':
+      return (
+        <Wake role="medium" title={`Tocca a te, ${roleCall('medium')}`}>
+          {task.answer ? (
+            <>
+              <div className={`thumb-card flip ${task.answer.wolf ? 'yes' : 'no'}`}>
+                <p className="sig-name">{nameIn(view, task.answer.id)}</p>
+                <p className="thumb-word">{task.answer.wolf ? 'SÌ' : 'NO'}</p>
+                <p className="small">{task.answer.wolf ? `era ${FOE}` : `non era ${FOE}`}</p>
+              </div>
+              {!task.acked ? (
+                <button className="btn primary wide" onClick={() => send({ t: 'ack' })}>
+                  Ho capito, torno a dormire
+                </button>
+              ) : (
+                <p className="muted">Torna a dormire.</p>
+              )}
+            </>
+          ) : (
+            <p>Ieri non è uscito nessuno al voto: gli spiriti tacciono. Torna a dormire.</p>
+          )}
+        </Wake>
+      );
+    case 'revive':
+      return task.left && task.choices.length ? (
+        <PickOne
+          view={view}
+          role="puttana"
+          title={`Tocca a te, ${roleCall('puttana')}`}
+          text={`Chi vuoi riportare in vita? ${task.left === 1 ? 'Ti resta una sola risurrezione.' : `Te ne restano ${task.left} in tutta la partita.`}`}
+          choices={task.choices}
+          onConfirm={(id) => send({ t: 'revive', target: id })}
+          onNone={() => send({ t: 'revive', target: null })}
+        />
+      ) : (
+        <Wake role="puttana" title={`Tocca a te, ${roleCall('puttana')}`}>
+          <p>{task.left ? 'Non c’è ancora nessuno da riportare in vita.' : 'Hai già usato tutte le risurrezioni.'} Torna a dormire.</p>
+        </Wake>
+      );
+    case 'copy':
+      return task.result ? (
+        <Wake role="mitomane" title={`Hai imitato ${nameIn(view, task.result.id)}`}>
+          <div className={`thumb-big ${task.result.becomes ? 'yes' : 'no'}`}>
+            {task.result.becomes === 'lupo' ? 'LUPO' : task.result.becomes ? 'VEGGENTE' : 'NIENTE'}
+          </div>
+          <p>
+            {task.result.becomes === 'lupo'
+              ? `Era ${FOE}: ora lo sei anche tu. Da domani notte ti svegli con il branco.`
+              : task.result.becomes
+                ? 'Era il veggente: da domani notte hai 2 visioni tutte tue.'
+                : 'Non cambia niente: resti con il villaggio, senza poteri.'}
+          </p>
+          {!task.acked ? (
+            <button className="btn primary wide" onClick={() => send({ t: 'ack' })}>
+              Ho capito, torno a dormire
+            </button>
+          ) : (
+            <p className="muted">Torna a dormire.</p>
+          )}
+        </Wake>
+      ) : (
+        <PickOne
+          view={view}
+          role="mitomane"
+          title={`Tocca a te, ${roleCall('mitomane')}`}
+          text="Chi vuoi imitare? Se è un lupo diventi lupo, se è il veggente diventi veggente. Scegli solo stanotte."
+          choices={task.choices}
+          onConfirm={(id) => send({ t: 'copy', target: id })}
+        />
+      );
     default:
       return null;
   }
@@ -967,12 +997,11 @@ function PickOne({
 }
 
 function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'see' }>; send: Send }) {
-  const [double, setDouble] = useState(false);
-  const [sel, setSel] = useState<string[]>([]);
-  const max = double ? 2 : 1;
+  const [sel, setSel] = useState<string | null>(null);
+  const title = `Tocca a te, ${roleCall(task.role)}`;
   if (task.result) {
     return (
-      <Wake role="veggente" title="Ecco la risposta">
+      <Wake role={task.role} title="Ecco la risposta">
         <div className="seer-results">
           {task.result.map((r) => (
             <div key={r.id} className={`thumb-card flip ${r.yes ? 'yes' : 'no'}`}>
@@ -992,29 +1021,23 @@ function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k
       </Wake>
     );
   }
+  if (!task.left)
+    return (
+      <Wake role={task.role} title={title}>
+        <p>Hai già usato le tue visioni: il narratore ti chiama lo stesso per non farlo capire. Torna a dormire.</p>
+      </Wake>
+    );
   return (
-    <Wake role="veggente" title={`Tocca a te, ${roleCall('veggente')}`}>
-      <p>Di chi vuoi sapere se è {FOE}?</p>
-      {task.double.ok && (
-        <button
-          className={`chip-toggle${double ? ' sel' : ''}`}
-          aria-pressed={double}
-          onClick={() => {
-            setDouble(!double);
-            setSel(sel.slice(0, 1));
-          }}
-        >
-          Doppia visione {double ? 'attiva' : '(una volta a partita)'}
-        </button>
-      )}
-      <Grid
-        view={view}
-        choices={task.choices}
-        selected={sel}
-        onPick={(id) => setSel(sel.includes(id) ? sel.filter((x) => x !== id) : max === 1 ? [id] : [...sel, id].slice(-2))}
-      />
+    <Wake role={task.role} title={title}>
+      <p>
+        Di chi vuoi sapere se è {FOE}? {task.left === 1 ? 'È la tua ultima visione.' : `Hai ${task.left} visioni in tutta la partita.`}
+      </p>
+      <Grid view={view} choices={task.choices} selected={[sel]} onPick={(id) => setSel(sel === id ? null : id)} />
       <div className="actionbar">
-        <button className="btn primary" disabled={sel.length !== max} onClick={() => send({ t: 'see', targets: sel })}>
+        <button className="btn ghost" onClick={() => send({ t: 'see', targets: [] })}>
+          Non stanotte
+        </button>
+        <button className="btn primary" disabled={!sel} onClick={() => sel && send({ t: 'see', targets: [sel] })}>
           Mostrami la risposta
         </button>
       </div>
@@ -1062,7 +1085,6 @@ function DayArea({ view, send, offset }: { view: RoomView; send: Send; offset: n
       {task?.k === 'discuss' && (
         <button className={`btn wide ${task.ready ? 'sel' : ''}`} onClick={() => send({ t: 'readyToVote' })}>
           {task.ready ? 'Sei pronto a votare ✓' : 'Sono pronto a votare'}
-          {view.config.mode === 'auto' && ` (${task.readyCount}/${task.needed})`}
         </button>
       )}
       {task?.k === 'vote' && <VoteTask view={view} task={task} send={send} />}
@@ -1228,7 +1250,7 @@ function SeeAll({ view }: { view: RoomView }) {
           <li key={p.id} className={p.alive ? '' : 'dead'}>
             <span className="rl-name">{p.name}</span>
             <span className="rl-role">
-              {p.role ? (p.wolf && p.role === 'lupetto' ? `${CAST.lupetto.name} (lupo)` : CAST[p.role].name) : '?'}
+              {p.role ? `${CAST[p.role].name}${p.became ? ` (${p.became})` : ''}` : '?'}
             </span>
             <span className="rl-state">{p.alive ? 'vivo' : 'morto'}</span>
           </li>
@@ -1328,7 +1350,15 @@ function nextLabel(view: RoomView): string {
 function Victory({ view, send }: { view: RoomView; send: Send }) {
   const g = view.game!;
   const [story, setStory] = useState(false);
-  const record = useMemo(() => (view.full ? toRecord(view.full, new Date().toISOString()) : null), [view.full]);
+  const gameId = view.full?.id;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const record = useMemo(() => (view.full ? toRecord(view.full, new Date().toISOString()) : null), [gameId, g.winner]);
+  // La partita finita va nello storico di questo dispositivo, lo stesso dell'assistente (non le prove con i giocatori finti).
+  const real = !!record && !GUEST && !view.members.some((m) => m.bot);
+  useEffect(() => {
+    if (real) void putRecord(record).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [real, record?.id]);
   const cls = g.winner === 'lupi' ? 'v-wolves' : g.winner === 'criceto' ? 'v-hamster' : 'v-village';
   return (
     <div className="screen">

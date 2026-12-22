@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameState, Player } from '../logic';
-import { aliveCounts, isWolf } from '../logic';
+import { aliveCounts, isWolf, visionsLeft } from '../logic';
 import {
   BracciaIcon,
   CoinIcon,
@@ -53,14 +53,15 @@ export function Coins({ count, vanish, size = 26 }: { count: number; vanish: boo
 
 /* ---------- Barra superiore ---------- */
 
-export function TopBar({ game, onCover }: { game: GameState | null; onCover: () => void }) {
+export function TopBar({ game, onCover, children }: { game: GameState | null; onCover: () => void; children?: ReactNode }) {
   if (!game) {
     return (
       <header className="topbar">
         <span className="topbar-title">
-          <MoonIcon size={20} /> Narratore
+          <MoonIcon size={20} /> Lupus
         </span>
         <span className="spacer" />
+        {children}
         <button className="icon-btn" onClick={onCover} aria-label="Copri schermo">
           <EyeOffIcon size={24} />
         </button>
@@ -74,10 +75,10 @@ export function TopBar({ game, onCover }: { game: GameState | null; onCover: () 
   const once: [boolean, ReactNode, string][] = [
     [game.used.braccia, <BracciaIcon size={18} />, 'Braccia incrociate'],
     [game.used.falsaTraccia, <PawIcon size={18} />, 'Falsa traccia'],
-    [game.used.doppiaVisione, <DoubleEyeIcon size={18} />, 'Doppia visione'],
+    [!visionsLeft(game), <DoubleEyeIcon size={18} />, `Visioni del veggente (${visionsLeft(game)} rimaste)`],
   ];
   return (
-    <header className="topbar">
+    <header className="topbar in-game">
       <span className="topbar-title">
         {isNight ? <MoonIcon size={20} /> : <SunIcon size={20} />}
         {label}
@@ -100,6 +101,8 @@ export function TopBar({ game, onCover }: { game: GameState | null; onCover: () 
           </span>
         ))}
       </span>
+      <span className="spacer" />
+      {children}
       <button className="icon-btn" onClick={onCover} aria-label="Copri schermo">
         <EyeOffIcon size={24} />
       </button>

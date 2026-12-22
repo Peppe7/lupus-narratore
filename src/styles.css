@@ -1074,6 +1074,10 @@ h3 {
   --r-tenente: #8fd3ff;
   --r-gufo: #b5d98a;
   --r-criceto: #ff9ccf;
+  --r-medium: #7fe3e0;
+  --r-puttana: #ff8fa3;
+  --r-indemoniato: #ff9166;
+  --r-mitomane: #f0c987;
   --r-cittadino: #e9c46a;
 }
 .assign-screen .role-lupo {
@@ -1096,6 +1100,18 @@ h3 {
 }
 .assign-screen .role-criceto {
   --rc: var(--r-criceto);
+}
+.assign-screen .role-medium {
+  --rc: var(--r-medium);
+}
+.assign-screen .role-puttana {
+  --rc: var(--r-puttana);
+}
+.assign-screen .role-indemoniato {
+  --rc: var(--r-indemoniato);
+}
+.assign-screen .role-mitomane {
+  --rc: var(--r-mitomane);
 }
 
 .role-palette {
@@ -1793,6 +1809,18 @@ h3 {
 }
 .stage.accent-criceto {
   --role: #ff9ccf;
+}
+.stage.accent-medium {
+  --role: #7fe3e0;
+}
+.stage.accent-puttana {
+  --role: #ff8fa3;
+}
+.stage.accent-indemoniato {
+  --role: #ff9166;
+}
+.stage.accent-mitomane {
+  --role: #f0c987;
 }
 .stage.accent-villaggio {
   --role: #cfd8f4;
@@ -2526,6 +2554,18 @@ h3 {
 }
 .extra-card.role-criceto {
   --xc: #ff9ccf;
+}
+.extra-card.role-medium {
+  --xc: #7fe3e0;
+}
+.extra-card.role-puttana {
+  --xc: #ff8fa3;
+}
+.extra-card.role-indemoniato {
+  --xc: #ff9166;
+}
+.extra-card.role-mitomane {
+  --xc: #f0c987;
 }
 .extra-card strong {
   display: block;

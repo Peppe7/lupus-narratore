@@ -9,6 +9,7 @@ const base = process.env.BASE_PATH ?? '/lupus-narratore/';
 export default defineConfig(() => ({
   base,
   define: {
+    __SITE__: 'false',
     __APP_VERSION__: JSON.stringify((process.env.GITHUB_SHA ?? 'locale').slice(0, 7)),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
   },

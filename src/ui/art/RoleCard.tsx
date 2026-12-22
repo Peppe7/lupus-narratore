@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import type { Role, Universe, UniverseId } from '../../logic';
 import { CAST, ROLES, universeOf } from '../../logic';
 import { RoleIcon } from './icons';
+import { IndemoniatoScene, MediumScene, MitomaneScene, PuttanaScene } from './extraScenes';
 import { cardPhoto } from './photos';
 import { useUniverse } from './universe';
 
@@ -17,6 +18,10 @@ const LOOK: Record<Role, Look> = {
   tenente: { band: '#1f6b4f', sky: ['#5f9e86', '#173b30'] },
   gufo: { band: '#4a5a2a', sky: ['#2c4a52', '#0d1c24'] },
   criceto: { band: '#a0346e', sky: ['#5b2a5e', '#1e0d24'] },
+  medium: { band: '#256d73', sky: ['#1f4a55', '#0a161d'] },
+  puttana: { band: '#8f1a2c', sky: ['#6d2238', '#1f0912'] },
+  indemoniato: { band: '#8a2a10', sky: ['#7a2412', '#1b0608'] },
+  mitomane: { band: '#1f6674', sky: ['#e9b872', '#8a4a30'] },
   cittadino: { band: '#7a4e2a', sky: ['#f6c98a', '#b8673f'] },
 };
 
@@ -253,6 +258,10 @@ const ART: Record<Role, (p: { uid: string }) => ReactNode> = {
   tenente: Tenente,
   gufo: Gufo,
   criceto: Criceto,
+  medium: MediumScene,
+  puttana: PuttanaScene,
+  indemoniato: IndemoniatoScene,
+  mitomane: MitomaneScene,
   cittadino: Cittadino,
 };
 
@@ -288,7 +297,7 @@ function Emblem({ role, uid, w, h, universe }: { role: Role; uid: string; w: num
 }
 
 function teamLabel(role: Role): string {
-  if (role === 'lupetto') return 'villaggio, poi forse lupo';
+  if (role === 'lupetto' || role === 'mitomane') return 'villaggio, poi forse lupo';
   const team = ROLES[role].team;
   return team === 'lupi' ? 'squadra dei lupi' : team === 'criceto' ? 'gioca da solo' : 'squadra del villaggio';
 }

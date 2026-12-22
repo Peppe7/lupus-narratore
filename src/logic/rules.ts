@@ -1,5 +1,5 @@
 import { compositionFor, normalizeExtras } from './setup';
-import type { ExtraRole, GameState, NightStep, Player, Role, SpecialRole, Team } from './types';
+import type { ExtraRole, GameState, MythoRole, NightStep, Player, Role, SpecialRole, Team } from './types';
 
 export function playerById(state: GameState, id: string | null | undefined): Player | undefined {
   if (!id) return undefined;
@@ -21,11 +21,22 @@ export function isLupettoTransformed(state: GameState): boolean {
 /** È un lupo adesso? Il lupetto lo è solo dopo la trasformazione (che avviene alla risoluzione della notte). */
 export function isWolf(state: GameState, p: Player | undefined): boolean {
   if (!p) return false;
-  return p.role === 'lupo' || (p.role === 'lupetto' && isLupettoTransformed(state));
+  return (
+    p.role === 'lupo' ||
+    (p.role === 'lupetto' && isLupettoTransformed(state)) ||
+    (p.role === 'mitomane' && state.mythoman === 'lupo')
+  );
+}
+
+/** Come si chiama adesso il ruolo di un giocatore: "Mitomane (lupo)". */
+export function becameOf(state: GameState, p: Player): MythoRole | null {
+  if (p.role === 'lupetto') return isLupettoTransformed(state) ? 'lupo' : null;
+  return p.role === 'mitomane' ? state.mythoman ?? null : null;
 }
 
 export function teamOf(state: GameState, p: Player): Team {
-  if (isWolf(state, p)) return 'lupi';
+  // L'indemoniato non è un lupo, ma vince con loro.
+  if (isWolf(state, p) || p.role === 'indemoniato') return 'lupi';
   return p.role === 'criceto' ? 'criceto' : 'villaggio';
 }
 
@@ -108,9 +119,65 @@ export function falseTrailAvailability(state: GameState): Availability {
   return { ok: true };
 }
 
-export function doubleVisionAvailability(state: GameState): Availability {
-  if (state.used.doppiaVisione) return { ok: false, reason: 'La doppia visione è già stata usata.' };
-  return { ok: true };
+/** Visioni del veggente in tutta la partita (e, se lo diventa, del mitomane). */
+export const MAX_VISIONS = 2;
+/** Persone che la puttana può riportare in vita in tutta la partita. */
+export const MAX_REVIVES = 2;
+
+export type SeerKind = 'veggente' | 'mitomane';
+
+export function visionsLeft(state: GameState, who: SeerKind = 'veggente'): number {
+  return Math.max(0, MAX_VISIONS - ((who === 'veggente' ? state.visions : state.mythoVisions) ?? 0));
+}
+
+/** Chi può interrogare nel passo attuale della notte. */
+export function seerOfStep(state: GameState): SeerKind | null {
+  if (state.phase !== 'notte') return null;
+  if (state.nightStep === 'veggente') return 'veggente';
+  return state.nightStep === 'mitomane' && state.mythoman === 'veggente' ? 'mitomane' : null;
+}
+
+export function seerResult(state: GameState, who: SeerKind) {
+  return (who === 'veggente' ? state.draft.seer : state.draft.mythoSeer) ?? null;
+}
+
+export function revivesLeft(state: GameState): number {
+  return Math.max(0, MAX_REVIVES - (state.revives ?? 0));
+}
+
+/** La puttana può ancora riportare in vita qualcuno? Finché può, i morti non devono scoprire i ruoli. */
+export function reviveStillPossible(state: GameState): boolean {
+  if (state.phase === 'fine' || !roleInGame(state, 'puttana') || !revivesLeft(state)) return false;
+  return !!state.discovering || roleAlive(state, 'puttana');
+}
+
+export function reviveTargetError(state: GameState, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  return p.alive ? `${p.name} è già in gioco.` : null;
+}
+
+export function deadPlayers(state: GameState): Player[] {
+  return state.players.filter((p) => !p.alive);
+}
+
+export function copyTargetError(state: GameState, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (!p.alive) return `${p.name} è già morto.`;
+  if (p.role === 'mitomane') return 'Il mitomane non può imitare se stesso.';
+  return null;
+}
+
+/** Il mitomane deve ancora scegliere chi imitare (solo nella prima notte)? */
+export function mythoMustCopy(state: GameState): boolean {
+  return state.night === 1 && roleAlive(state, 'mitomane') && !state.draft.copy;
+}
+
+/** Cosa dice il narratore al medium: chi è uscito al voto e se era un lupo (null = nessuno). */
+export function mediumAnswer(state: GameState): { id: string; wolf: boolean } | null {
+  const p = playerById(state, state.lastVoted);
+  return p ? { id: p.id, wolf: isWolf(state, p) } : null;
 }
 
 /** Motivo per cui un giocatore non può essere vittima dei lupi (null = valido). */
@@ -155,11 +222,11 @@ export function owlTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
-export function seerTargetError(state: GameState, id: string): string | null {
+export function seerTargetError(state: GameState, id: string, who: SeerKind = 'veggente'): string | null {
   const p = playerById(state, id);
   if (!p) return 'Giocatore sconosciuto.';
   if (!p.alive) return `${p.name} è già morto.`;
-  if (p.role === 'veggente') return 'Il veggente non può interrogare se stesso.';
+  if (p.role === who) return `Il ${who} non può interrogare se stesso.`;
   return null;
 }
 
@@ -248,29 +315,59 @@ export const ROLE_STEP: Record<SpecialRole, NightStep> = {
   tenente: 'tenente',
   lupetto: 'lupetto',
   veggente: 'veggente',
+  medium: 'medium',
   gufo: 'gufo',
+  puttana: 'puttana',
   criceto: 'criceto',
+  indemoniato: 'indemoniato',
+  // Per ultimo: imita ruoli che a questo punto sono già noti.
+  mitomane: 'mitomane',
 };
 
 /** Ordine dei passi della notte. */
-const STEP_ORDER: NightStep[] = ['intro', 'sospetti', 'lupi', 'tenente', 'lupetto', 'veggente', 'gufo', 'criceto', 'giro'];
+const STEP_ORDER: NightStep[] = [
+  'intro',
+  'sospetti',
+  'lupi',
+  'tenente',
+  'lupetto',
+  'veggente',
+  'medium',
+  'gufo',
+  'puttana',
+  'criceto',
+  'indemoniato',
+  'mitomane',
+  'giro',
+];
 
 /**
- * Passi di questa notte: il gufo solo se è in partita; il criceto mannaro non ha poteri
- * e si sveglia solo nella prima notte a carte coperte, per farsi riconoscere.
+ * Passi di questa notte. I ruoli facoltativi solo se sono in partita; criceto mannaro e indemoniato
+ * si svegliano solo nella prima notte a carte coperte, per farsi riconoscere; medium e puttana
+ * non hanno niente da fare finché non c'è un morto, quindi cominciano dalla seconda.
  */
 export function nightSteps(state: GameState): NightStep[] {
   return STEP_ORDER.filter((s) => {
-    if (s === 'gufo') return roleInGame(state, 'gufo');
-    if (s === 'criceto') return roleInGame(state, 'criceto') && !!state.discovering;
-    return true;
+    switch (s) {
+      case 'gufo':
+      case 'mitomane':
+        return roleInGame(state, s);
+      case 'criceto':
+      case 'indemoniato':
+        return roleInGame(state, s) && !!state.discovering;
+      case 'medium':
+      case 'puttana':
+        return roleInGame(state, s) && (state.night > 1 || !!state.discovering);
+      default:
+        return true;
+    }
   });
 }
 
 /** Passo successivo della notte. */
 export function stepAfter(state: GameState, step: NightStep): NightStep {
   const steps = nightSteps(state);
-  return steps[steps.indexOf(step) + 1] ?? 'giro';
+  return steps.find((s) => STEP_ORDER.indexOf(s) > STEP_ORDER.indexOf(step)) ?? 'giro';
 }
 
 /** Quanti giocatori hanno questo ruolo, secondo la composizione della partita. */

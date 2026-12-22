@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { GameAction, GameState } from '../../logic';
+import type { ExtraRole, GameAction, GameState } from '../../logic';
 import { validateAction } from '../../logic';
 
 export type Dispatch = (a: GameAction | { type: 'UNDO' }) => void;
@@ -40,10 +40,22 @@ export function Todo({ children }: { children: ReactNode }) {
 /** Preferenze che servono dentro la partita. */
 export interface Prefs {
   flavor: boolean;
+  /** Fa leggere una frase alla voce del narratore, se è accesa. */
+  say: (lines: string[]) => void;
   timerMinutes: number;
   setTimerMinutes: (n: number) => void;
 }
 
-export const PrefsContext = createContext<Prefs>({ flavor: true, timerMinutes: 3, setTimerMinutes: () => {} });
+export const PrefsContext = createContext<Prefs>({ flavor: true, say: () => {}, timerMinutes: 3, setTimerMinutes: () => {} });
 
 export const usePrefs = () => useContext(PrefsContext);
+
+/** Cosa fa ogni ruolo facoltativo, in poche parole. */
+export const EXTRA_TEXT: Record<ExtraRole, string> = {
+  gufo: 'Manda qualcuno al ballottaggio',
+  criceto: 'Gioca da solo, i lupi non lo uccidono',
+  medium: 'Sa se chi esce al voto era un lupo',
+  puttana: 'Riporta in vita, 2 volte a partita',
+  indemoniato: 'Umano, ma vince con i lupi',
+  mitomane: 'La prima notte imita qualcuno',
+};

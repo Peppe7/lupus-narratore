@@ -80,6 +80,12 @@ const LINES: Record<string, readonly string[]> = {
     'I lupi azzannarono {x}… e si ruppero i denti: era il criceto mannaro.',
     'Assalto a {x}, ma la pelliccia del criceto mannaro era più dura delle zanne.',
   ],
+  spiritiSi: ['Il medium chiese agli spiriti di {x}, e gli spiriti ulularono.'],
+  spiritiNo: ['Il medium chiese agli spiriti di {x}: nessun lupo, solo un gran rancore.'],
+  risorto: ['La puttana bussò alla porta dell’aldilà e ne uscì {x}.', 'Contro ogni previsione, {x} tornò a respirare.'],
+  imitaLupo: ['{x}, il mitomane, volle essere come {y}. E {y} era un lupo.'],
+  imitaVeggente: ['{x}, il mitomane, volle essere come {y}, e cominciò ad avere visioni.'],
+  imitaNiente: ['{x}, il mitomane, scelse di imitare {y}: una scelta senza conseguenze.'],
   smascherato: ['Lo sguardo del veggente cadde su {x}: il criceto mannaro, scoperto, non vide l’alba.'],
   quieta: ['Una notte senza storia: si sentiva solo russare.', 'Notte calma. Troppo calma.'],
 };
@@ -89,7 +95,11 @@ const ROLE_REVEAL: Record<Role, string> = {
   lupetto: 'Era il lupetto.',
   veggente: 'Peccato: era il veggente.',
   tenente: 'Peccato: era il tenente.',
+  medium: 'Peccato: era il medium.',
   gufo: 'Era il gufo.',
+  puttana: 'Era la puttana.',
+  indemoniato: 'Era l’indemoniato: tifava per i lupi.',
+  mitomane: 'Era il mitomane.',
   criceto: 'Era il criceto mannaro!',
   cittadino: 'Era un semplice cittadino.',
 };
@@ -109,7 +119,10 @@ export function buildStory(r: GameRecord): Story {
     return fill(list[(hashString(`${r.id}|${key}`) + k) % list.length], { borgo, ...v });
   };
   const player = (name: string) => r.players.find((p) => p.name === name);
-  const isWolfName = (name: string) => player(name)?.team === 'lupi';
+  const isWolfName = (name: string) => {
+    const p = player(name);
+    return p?.team === 'lupi' && p.role !== 'indemoniato';
+  };
 
   const describe = (ev: StoryEvent): string[] => {
     switch (ev.k) {
@@ -137,7 +150,7 @@ export function buildStory(r: GameRecord): Story {
         return [say(ev.power, { x: ev.who ?? '' })];
       case 'eliminato': {
         const p = player(ev.who);
-        const text = p ? (p.role === 'lupetto' && p.team === 'lupi' ? 'Era il lupetto, ormai diventato lupo.' : reveal(p.role)) : '';
+        const text = p ? ((p.role === 'lupetto' || p.role === 'mitomane') && p.team === 'lupi' ? `Era il ${p.role}, ormai diventato lupo.` : reveal(p.role)) : '';
         return [`${say('eliminato', { x: ev.who })} ${text}`.trim()];
       }
       case 'salvi':
@@ -148,6 +161,12 @@ export function buildStory(r: GameRecord): Story {
         return [say('pelliccia', { x: ev.who })];
       case 'smascherato':
         return [say('smascherato', { x: ev.who })];
+      case 'spiriti':
+        return [say(ev.yes ? 'spiritiSi' : 'spiritiNo', { x: ev.who })];
+      case 'risorto':
+        return [say('risorto', { x: ev.who })];
+      case 'imitazione':
+        return [say(ev.becomes === 'lupo' ? 'imitaLupo' : ev.becomes ? 'imitaVeggente' : 'imitaNiente', { x: ev.who, y: ev.target })];
       case 'vittoria':
         return [];
       default:
@@ -199,7 +218,11 @@ export function buildStory(r: GameRecord): Story {
       ['lupetto', 'Lupetto'],
       ['veggente', 'Veggente'],
       ['tenente', 'Tenente'],
+      ['medium', 'Medium'],
       ['gufo', 'Gufo'],
+      ['puttana', 'Puttana'],
+      ['indemoniato', 'Indemoniato'],
+      ['mitomane', 'Mitomane'],
       ['criceto', 'Criceto mannaro'],
       ['cittadino', 'Cittadini'],
     ] as [Role, string][]

@@ -1,4 +1,11 @@
-# Lupus · Narratore
+# Lupus
+
+Un solo sito con due modi di giocare, stessa grafica, stessi ruoli e stesse regole:
+**https://lupus-online.giuseppe-federica.workers.dev** → «Siamo insieme» (`/narratore`, assistente) o
+«Siamo lontani» (`/online`, gioco a stanze). Codice d'ingresso: `src/site/main.tsx`. La copia dell'assistente su
+GitHub Pages resta attiva e rimanda al sito unico.
+
+## Assistente del narratore
 
 Progressive Web App per iPhone che assiste il **narratore** di una variante di lupi e villaggio.
 La usa solo il narratore, su un unico telefono, durante la partita dal vivo: i ruoli si distribuiscono
@@ -8,7 +15,8 @@ in segreto e nell’app si annota chi ha quale ruolo.
   I sospetti della prima notte si contano a fine notte, quando i ruoli sono noti. Chi preferisce può assegnare i
   ruoli prima di cominciare.
 - **Composizione a scelta**: numero di lupi deciso dal narratore; veggente, lupetto e tenente sempre uno; ruoli
-  facoltativi **gufo** (manda qualcuno al ballottaggio) e **criceto mannaro** (gioca da solo, i lupi non lo uccidono).
+  facoltativi **medium**, **gufo**, **puttana** (riporta in vita, 2 volte a partita), **criceto mannaro**,
+  **indemoniato** e **mitomane**. Il veggente ha 2 visioni a partita.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.

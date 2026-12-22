@@ -1,8 +1,8 @@
 import type { UniverseId } from './universes';
 
-export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'gufo' | 'criceto' | 'cittadino';
+export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'medium' | 'gufo' | 'puttana' | 'criceto' | 'indemoniato' | 'mitomane' | 'cittadino';
 /** Ruoli facoltativi: il narratore sceglie se metterli in partita. */
-export type ExtraRole = 'gufo' | 'criceto';
+export type ExtraRole = 'medium' | 'gufo' | 'puttana' | 'criceto' | 'indemoniato' | 'mitomane';
 /** Il criceto mannaro gioca da solo. */
 export type Team = 'lupi' | 'villaggio' | 'criceto';
 export type SilenceMode = 'dispari' | 'ogni' | 'max2';
@@ -21,7 +21,7 @@ export interface Player {
 /** Ruoli che si svegliano di notte e si scoprono nella prima notte. */
 export type SpecialRole = Exclude<Role, 'cittadino'>;
 
-export type NightStep = 'intro' | 'sospetti' | 'lupi' | 'tenente' | 'lupetto' | 'veggente' | 'gufo' | 'criceto' | 'giro';
+export type NightStep = 'intro' | 'sospetti' | 'lupi' | Exclude<SpecialRole, 'lupo'> | 'giro';
 
 export type WolfChoice = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
 
@@ -44,7 +44,16 @@ export interface NightDraft {
   seer: SeerResult | null;
   /** Chi indica il gufo stanotte (andrà al ballottaggio domani). */
   owl?: string | null;
+  /** Chi viene riportato in vita stanotte dalla puttana. */
+  revive?: string | null;
+  /** Chi ha imitato il mitomane (prima notte) e cosa diventa. */
+  copy?: { target: string; becomes: MythoRole | null } | null;
+  /** Visione del mitomane diventato veggente. */
+  mythoSeer?: SeerResult | null;
 }
+
+/** Cosa può diventare il mitomane. */
+export type MythoRole = 'lupo' | 'veggente';
 
 export type CoinOutcome = 'fiutato' | 'diviso' | 'sparite' | 'nessuno';
 
@@ -63,6 +72,8 @@ export interface MorningState {
   seerDead?: string | null;
   /** Chi ha indicato il gufo (vivo): oggi va comunque al ballottaggio. */
   owl?: string | null;
+  /** Chi è tornato in vita stanotte. */
+  revived?: string | null;
   /** Vittima scelta dai lupi e suo destino (informazione segreta). */
   victim: { id: string; fate: VictimFate } | null;
   outcome: CoinOutcome;
@@ -104,6 +115,9 @@ export type StoryEvent =
   | { k: 'gufo'; who: string }
   | { k: 'pelliccia'; who: string }
   | { k: 'smascherato'; who: string }
+  | { k: 'spiriti'; who: string; yes: boolean }
+  | { k: 'risorto'; who: string }
+  | { k: 'imitazione'; who: string; target: string; becomes: MythoRole | null }
   | { k: 'vittoria'; team: Team };
 
 export interface LogEntry {
@@ -116,7 +130,8 @@ export interface LogEntry {
 export interface PowerCounts {
   braccia: number;
   falsaTraccia: number;
-  doppiaVisione: number;
+  visioni: number;
+  risurrezioni: number;
   silenzi: number;
   doppioVoto: number;
   scudo: number;
@@ -146,7 +161,16 @@ export interface GameState {
   lastProtected: string | null;
   silencedEver: string[];
   silenceCount: number;
-  used: { braccia: boolean; falsaTraccia: boolean; doppiaVisione: boolean };
+  used: { braccia: boolean; falsaTraccia: boolean };
+  /** Visioni già usate dal veggente e dal mitomane diventato veggente. */
+  visions?: number;
+  mythoVisions?: number;
+  /** Risurrezioni già avvenute. */
+  revives?: number;
+  /** Cosa è diventato il mitomane (dopo la prima notte). */
+  mythoman?: MythoRole | null;
+  /** Chi è stato eliminato al voto il giorno prima: lo chiede il medium. */
+  lastVoted?: string | null;
   silencedToday: string | null;
   doubleVote: string | null;
   /** Indicato dal gufo: oggi va comunque al ballottaggio. */
@@ -165,7 +189,10 @@ export type GameAction =
   | { type: 'IDENTIFY'; role: SpecialRole; ids: string[] }
   | { type: 'WOLVES'; choice: WolfChoice; silence?: string | null; falseTrail?: string | null }
   | { type: 'PROTECT'; target: string }
+  /** Un nome, oppure nessuno per tenersi la visione. */
   | { type: 'SEE'; targets: string[] }
+  | { type: 'REVIVE'; target: string | null }
+  | { type: 'COPY'; target: string }
   | { type: 'OWL'; target: string | null }
   | { type: 'COINS'; decision: CoinDecision }
   | { type: 'DAY_VOTES'; votes: Record<string, string | null> }

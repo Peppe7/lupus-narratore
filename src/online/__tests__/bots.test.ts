@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { reviveStillPossible, type ExtraRole } from '../../logic';
 import type { ClientMsg } from '../protocol';
 import { handle, newRoom, nextWake, playingMembers, sync, tick, viewFor, type Room } from '../room';
 
@@ -36,13 +37,15 @@ describe('giocatori di prova', () => {
     expect(bots(t.room)).toBe(0);
   });
 
-  for (const mode of ['auto', 'umano'] as const) {
-    it(`due persone e i bot arrivano alla fine (narratore ${mode})`, () => {
+  const SETS: ExtraRole[][] = [['gufo', 'criceto'], ['medium', 'puttana', 'indemoniato', 'mitomane']];
+  for (const [mode, extras] of (['auto', 'umano'] as const).flatMap((m) => SETS.map((x) => [m, x] as const))) {
+    it(`due persone e i bot arrivano alla fine (narratore ${mode}, ${extras.join(' ')})`, () => {
+      const used = new Set<string>();
       for (let seed = 1; seed <= 40; seed++) {
         const { t, send, join } = table(seed);
         const a = join('Anna');
         const b = join('Bea');
-        send(a, { t: 'config', config: { mode, extras: ['gufo', 'criceto'] } });
+        send(a, { t: 'config', config: { mode, extras } });
         if (mode === 'umano') send(a, { t: 'narrator', id: a });
         send(a, { t: 'bots', fill: true });
         expect(send(a, { t: 'start' }).error).toBeUndefined();
@@ -52,6 +55,9 @@ describe('giocatori di prova', () => {
           for (const id of [a, b]) {
             const v = viewFor(t.room, id, t.now);
             const k = v.task;
+            // Finché la puttana può riportare qualcuno, chi è fuori non vede i ruoli degli altri.
+            if (!v.me.narrator && !v.me.wolf && v.me.alive === false && v.game!.phase !== 'fine')
+              expect(v.game!.players.some((x) => x.id !== v.me.pid && x.role)).toBe(!reviveStillPossible(t.room.game!));
             const pick = (c: { id: string; reason: string | null }[]) => c.find((x) => !x.reason)!.id;
             if (v.game!.canNext) send(id, { t: 'next' });
             else if (k?.k === 'suspect' && !k.done) send(id, { t: 'suspect', target: null });
@@ -60,7 +66,10 @@ describe('giocatori di prova', () => {
               else if (!k.ready[v.me.pid!]) send(id, { t: 'wolfReady', ready: true });
             } else if (k?.k === 'protect') send(id, { t: 'protect', target: pick(k.choices) });
             else if (k?.k === 'owl') send(id, { t: 'owl', target: null });
-            else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: [pick(k.choices)] });
+            else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: k.left ? [pick(k.choices)] : [] });
+            else if (k?.k === 'medium' && k.answer && !k.acked) send(id, { t: 'ack' });
+            else if (k?.k === 'revive' && k.left && k.choices.length) send(id, { t: 'revive', target: pick(k.choices) });
+            else if (k?.k === 'copy' && !(k.result && k.acked)) send(id, k.result ? { t: 'ack' } : { t: 'copy', target: pick(k.choices) });
             else if (k?.k === 'lupetto' && !k.acked) send(id, { t: 'ack' });
             else if (k?.k === 'coinPower' && !k.mine) send(id, { t: 'coinPower', power: 'rimanda' });
             else if (k?.k === 'coinTarget' && !k.mine) send(id, { t: 'coinTarget', target: pick(k.choices) });
@@ -73,7 +82,9 @@ describe('giocatori di prova', () => {
             t.room = tick(t.room, t.now, t.rand);
           }
         }
+        for (const x of ['imita', 'interroga', 'medium scopre', 'torna in vita']) if (t.room.game!.log.some((l) => l.text.includes(x))) used.add(x);
       }
+      if (extras.includes('medium')) expect([...used].sort()).toEqual(['imita', 'interroga', 'medium scopre', 'torna in vita']);
     });
   }
 

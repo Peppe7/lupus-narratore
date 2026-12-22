@@ -95,7 +95,7 @@ describe('numero di lupi a scelta', () => {
   it('limiti: almeno 1 lupo e meno lupi di tutti gli altri', () => {
     expect(maxWolves(10)).toBe(4);
     expect(maxWolves(15)).toBe(7);
-    expect(compositionFor(10, 3)).toEqual({ lupo: 3, veggente: 1, lupetto: 1, tenente: 1, gufo: 0, criceto: 0, cittadino: 4 });
+    expect(compositionFor(10, 3)).toEqual({ lupo: 3, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, puttana: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 4 });
     expect(validateSetup(names, { rolesLater: true, wolves: 3 })).toEqual([]);
     expect(validateSetup(names, { rolesLater: true, wolves: 5 }).join(' ')).toMatch(/da 1 a 4/);
     expect(validateSetup(names, { rolesLater: true, wolves: 0 }).join(' ')).toMatch(/da 1 a 4/);

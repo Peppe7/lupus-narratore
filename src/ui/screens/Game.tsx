@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { CoinDecision, GameHistory, GameState, Player } from '../../logic';
+import type { CoinDecision, GameHistory, GameState, Role, Player } from '../../logic';
 import {
   CAST,
   WIN,
@@ -205,6 +205,7 @@ function SecretNight({ g }: { g: GameState }) {
           {m.victim ? `${nameOf(g, m.victim.id)} — ${fate[m.victim.fate]}` : 'nessuna (braccia incrociate)'}
         </li>
         {m.seerDead && <li>Criceto mannaro scoperto dal veggente: {nameOf(g, m.seerDead)} lascia il villaggio.</li>}
+        {m.revived && <li>Riportato in vita dalla puttana: {nameOf(g, m.revived)}</li>}
         {m.owl && <li>Indicato dal gufo: {nameOf(g, m.owl)}</li>}
         <li>
           Sospetti dei cittadini: {tally.length ? tally.map(([id, v]) => `${nameOf(g, id)} ${v}`).join(', ') : 'nessuno'}
@@ -461,6 +462,7 @@ export function RoleList({ g }: { g: GameState }) {
           <span className="rl-role">
             {p.hidden ? 'da scoprire' : CAST[p.role].name}
             {p.role === 'lupetto' && g.lupettoTransformedNight !== null ? ` (lupo dalla notte ${g.lupettoTransformedNight})` : ''}
+            {p.role === 'mitomane' && g.mythoman ? ` (${g.mythoman})` : ''}
           </span>
           <span className="rl-state">
             {p.alive ? 'vivo' : p.death ? `morto (${p.death.phase} ${p.death.n})` : 'morto'}
@@ -471,8 +473,8 @@ export function RoleList({ g }: { g: GameState }) {
   );
 }
 
-const RANK = { lupo: 0, lupetto: 1, veggente: 2, tenente: 3, gufo: 4, criceto: 5, cittadino: 6 } as const;
+const RANK: Role[] = ['lupo', 'lupetto', 'indemoniato', 'mitomane', 'veggente', 'tenente', 'medium', 'puttana', 'gufo', 'criceto', 'cittadino'];
 function roleRank(p: Player) {
-  return p.hidden ? 7 : RANK[p.role];
+  return p.hidden ? RANK.length : RANK.indexOf(p.role);
 }
 

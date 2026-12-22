@@ -3,13 +3,16 @@ import {
   bracciaAvailability,
   checkWinner,
   currentSuspectCaller,
+  copyTargetError,
   dayCandidates,
-  doubleVisionAvailability,
+  deadPlayers,
   falseTrailAvailability,
   falseTrailTargetError,
   identifyRole,
   identifyTargetError,
   isWolf,
+  mediumAnswer,
+  mythoMustCopy,
   nameOf,
   needsCoinDecision,
   needsIdentify,
@@ -17,10 +20,14 @@ import {
   playerById,
   protectTargetError,
   ROLE_STEP,
+  reviveTargetError,
+  revivesLeft,
   roleAlive,
   roleCount,
   rolesToIdentify,
   seerAnswer,
+  seerOfStep,
+  seerResult,
   seerTargetError,
   silenceAvailability,
   silenceTargetError,
@@ -29,6 +36,7 @@ import {
   tallySuspicions,
   topOf,
   victimError,
+  visionsLeft,
 } from './rules';
 import { ROLES } from './roles';
 import { makeDraft } from './setup';
@@ -38,6 +46,7 @@ import type {
   GameState,
   LogEntry,
   MorningState,
+  MythoRole,
   NightStep,
   SpecialRole,
   StoryEvent,
@@ -117,23 +126,32 @@ export function validateAction(state: GameState, action: GameAction): string | n
     }
 
     case 'SEE': {
-      if (state.phase !== 'notte' || state.nightStep !== 'veggente') return 'Non è il turno del veggente.';
+      const who = seerOfStep(state);
+      if (!who) return 'Non è il turno del veggente.';
       if (needsIdentify(state, 'veggente')) return 'Prima indica chi è il veggente.';
-      if (!roleAlive(state, 'veggente')) return 'Il veggente è morto: chiama e chiudi senza scegliere.';
-      if (state.draft.seer) return 'Il veggente ha già avuto la sua risposta stanotte.';
+      if (!roleAlive(state, who)) return `Il ${who} è morto: chiama e chiudi senza scegliere.`;
+      if (seerResult(state, who)) return `Il ${who} ha già avuto la sua risposta stanotte.`;
       const t = action.targets;
-      if (t.length < 1) return 'Indica almeno un nome.';
-      if (t.length > 2) return 'Al massimo due nomi, con la doppia visione.';
-      if (t.length === 2) {
-        const a = doubleVisionAvailability(state);
-        if (!a.ok) return a.reason!;
-        if (t[0] === t[1]) return 'Con la doppia visione servono due nomi diversi.';
-      }
-      for (const id of t) {
-        const e = seerTargetError(state, id);
-        if (e) return e;
-      }
-      return null;
+      if (t.length > 1) return 'Una sola persona per notte.';
+      if (!t.length) return null;
+      if (!visionsLeft(state, who)) return `Il ${who} ha già usato tutte le sue visioni.`;
+      return seerTargetError(state, t[0], who);
+    }
+
+    case 'REVIVE': {
+      if (state.phase !== 'notte' || state.nightStep !== 'puttana') return 'Non è il turno della puttana.';
+      if (needsIdentify(state, 'puttana')) return 'Prima indica chi è la puttana.';
+      if (!roleAlive(state, 'puttana')) return 'La puttana è morta: chiama e chiudi senza scegliere.';
+      if (action.target === null) return null;
+      if (!revivesLeft(state)) return 'La puttana ha già usato tutte le risurrezioni.';
+      return reviveTargetError(state, action.target);
+    }
+
+    case 'COPY': {
+      if (state.phase !== 'notte' || state.nightStep !== 'mitomane') return 'Non è il turno del mitomane.';
+      if (needsIdentify(state, 'mitomane')) return 'Prima indica chi è il mitomane.';
+      if (!mythoMustCopy(state)) return 'Il mitomane ha già scelto.';
+      return copyTargetError(state, action.target);
     }
 
     case 'OWL': {
@@ -197,10 +215,21 @@ function validateNext(state: GameState): string | null {
       case 'tenente':
         return roleAlive(state, 'tenente') ? 'Scegli chi protegge il tenente.' : null;
       case 'veggente':
-        return roleAlive(state, 'veggente') && !state.draft.seer ? 'Scegli chi interroga il veggente.' : null;
+        return roleAlive(state, 'veggente') && visionsLeft(state) && !state.draft.seer ? 'Scegli chi interroga il veggente (o nessuno).' : null;
       case 'gufo':
         return roleAlive(state, 'gufo') ? 'Scegli chi indica il gufo (o nessuno).' : null;
+      case 'puttana':
+        return roleAlive(state, 'puttana') && revivesLeft(state) && deadPlayers(state).length
+          ? 'Scegli chi riporta in vita la puttana (o nessuno).'
+          : null;
+      case 'mitomane':
+        if (mythoMustCopy(state)) return 'Scegli chi imita il mitomane.';
+        return seerOfStep(state) && roleAlive(state, 'mitomane') && visionsLeft(state, 'mitomane') && !state.draft.mythoSeer
+          ? 'Scegli chi interroga il mitomane (o nessuno).'
+          : null;
+      case 'medium':
       case 'criceto':
+      case 'indemoniato':
         return null;
     }
   }
@@ -287,25 +316,48 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'SEE': {
-      const results: Record<string, boolean> = {};
-      for (const id of action.targets) results[id] = seerAnswer(state, id);
-      const double = action.targets.length === 2;
-      let s: GameState = {
-        ...state,
-        draft: { ...state.draft, seer: { targets: action.targets, results } },
-      };
-      if (double) {
-        s = {
-          ...s,
-          used: { ...s.used, doppiaVisione: true },
-          powers: { ...s.powers, doppiaVisione: s.powers.doppiaVisione + 1 },
-        };
+      const who = seerOfStep(state)!;
+      const [target] = action.targets;
+      if (!target) {
+        const s = addLog(state, 'notte', `Il ${who} non usa la visione.`);
+        return setStep(s, stepAfter(s, state.nightStep));
       }
-      const txt = action.targets.map((id) => `${nameOf(s, id)}: ${results[id] ? 'SÌ' : 'NO'}`).join('; ');
-      return addLog(s, 'notte', `${double ? 'Doppia visione' : 'Il veggente interroga'} — ${txt}.`, {
-        k: 'visione',
-        seen: action.targets.map((id) => ({ who: nameOf(s, id), yes: results[id] })),
-      });
+      const yes = seerAnswer(state, target);
+      const seen = { targets: [target], results: { [target]: yes } };
+      const s: GameState = {
+        ...state,
+        draft: { ...state.draft, ...(who === 'veggente' ? { seer: seen } : { mythoSeer: seen }) },
+        ...(who === 'veggente' ? { visions: (state.visions ?? 0) + 1 } : { mythoVisions: (state.mythoVisions ?? 0) + 1 }),
+        powers: { ...state.powers, visioni: (state.powers.visioni ?? 0) + 1 },
+      };
+      const left = visionsLeft(s, who);
+      return addLog(
+        s,
+        'notte',
+        `Il ${who} interroga — ${nameOf(s, target)}: ${yes ? 'SÌ' : 'NO'} (${left === 1 ? 'resta 1 visione' : `restano ${left} visioni`}).`,
+        { k: 'visione', seen: [{ who: nameOf(s, target), yes }] },
+      );
+    }
+
+    case 'REVIVE': {
+      const s = addLog(
+        { ...state, draft: { ...state.draft, revive: action.target } },
+        'notte',
+        action.target ? `La puttana riporta in vita ${nameOf(state, action.target)}.` : 'La puttana non riporta in vita nessuno.',
+      );
+      return setStep(s, stepAfter(s, 'puttana'));
+    }
+
+    case 'COPY': {
+      const t = playerById(state, action.target)!;
+      const becomes: MythoRole | null = isWolf(state, t) ? 'lupo' : t.role === 'veggente' ? 'veggente' : null;
+      const who = state.players.find((p) => p.role === 'mitomane')!.name;
+      return addLog(
+        { ...state, draft: { ...state.draft, copy: { target: t.id, becomes } } },
+        'notte',
+        `Il mitomane imita ${t.name}: ${becomes ? `da domani è ${becomes}` : 'resta un semplice abitante'}.`,
+        { k: 'imitazione', who, target: t.name, becomes },
+      );
     }
 
     case 'OWL': {
@@ -413,7 +465,11 @@ export const IDENTIFY_WHO: Record<SpecialRole, string> = {
   tenente: 'chi è il tenente',
   lupetto: 'chi è il lupetto',
   veggente: 'chi è il veggente',
+  medium: 'chi è il medium',
   gufo: 'chi è il gufo',
+  puttana: 'chi è la puttana',
+  indemoniato: 'chi è l’indemoniato',
+  mitomane: 'chi è il mitomane',
   criceto: 'chi è il criceto mannaro',
 };
 
@@ -440,8 +496,9 @@ function identify(state: GameState, role: SpecialRole, ids: string[]): GameState
       .map(([id, v]) => `${nameOf(s, id)} ${v}`);
     s = addLog(s, 'notte', `Sospetti dei cittadini: ${parts.length ? parts.join(', ') : 'nessuno'}.`);
   }
-  // Il criceto mannaro si sveglia solo per farsi riconoscere: si passa subito oltre.
-  if (role === 'criceto') s = setStep(s, stepAfter(state, 'criceto'));
+  // Nella prima notte questi ruoli si svegliano solo per farsi riconoscere: si passa subito oltre.
+  if (role === 'criceto' || role === 'indemoniato' || role === 'medium' || role === 'puttana')
+    s = setStep(s, stepAfter(s, ROLE_STEP[role]));
   return s;
 }
 
@@ -477,13 +534,30 @@ function applyNext(state: GameState): GameState {
         return setStep(state, 'veggente');
       case 'veggente':
         return setStep(
-          state.draft.seer ? state : addLog(state, 'notte', 'Veggente morto: chiamato per copertura.'),
+          state.draft.seer
+            ? state
+            : addLog(state, 'notte', roleAlive(state, 'veggente') ? 'Veggente senza più visioni: chiamato per copertura.' : 'Veggente morto: chiamato per copertura.'),
           stepAfter(state, 'veggente'),
         );
       case 'gufo':
         return setStep(addLog(state, 'notte', 'Gufo morto: chiamato per copertura.'), stepAfter(state, 'gufo'));
+      case 'medium': {
+        const m = mediumAnswer(state);
+        const s =
+          m && roleAlive(state, 'medium')
+            ? addLog(state, 'notte', `Il medium scopre che ${nameOf(state, m.id)} ${m.wolf ? 'era un lupo' : 'non era un lupo'}.`, {
+                k: 'spiriti',
+                who: nameOf(state, m.id),
+                yes: m.wolf,
+              })
+            : state;
+        return setStep(s, stepAfter(s, 'medium'));
+      }
+      case 'puttana':
       case 'criceto':
-        return setStep(state, stepAfter(state, 'criceto'));
+      case 'indemoniato':
+      case 'mitomane':
+        return setStep(state, stepAfter(state, state.nightStep));
       case 'giro':
         return resolveNight(state);
       default:
@@ -517,6 +591,7 @@ function startNextNight(state: GameState): GameState {
     doubleVote: null,
     owlToday: null,
     morning: null,
+    lastVoted: state.day?.eliminated ?? null,
     day: null,
   };
 }
@@ -605,7 +680,9 @@ export function resolveNight(state: GameState): GameState {
 
   // Il criceto mannaro interrogato dal veggente muore.
   let seerDead: string | null = null;
-  const hamster = d.seer?.targets.map((id) => playerById(s, id)).find((p) => p?.role === 'criceto' && p.alive);
+  const hamster = [...(d.seer?.targets ?? []), ...(d.mythoSeer?.targets ?? [])]
+    .map((id) => playerById(s, id))
+    .find((p) => p?.role === 'criceto' && p.alive);
   if (hamster) {
     seerDead = hamster.id;
     s = {
@@ -614,6 +691,25 @@ export function resolveNight(state: GameState): GameState {
     };
     s = addLog(s, 'notte', `Il veggente ha guardato ${hamster.name}, il criceto mannaro: muore.`, { k: 'smascherato', who: hamster.name });
   }
+
+  // Chi torna in vita era già fuori prima di stanotte: la risurrezione vale anche se la puttana muore adesso.
+  const back = playerById(s, d.revive);
+  if (back) {
+    s = {
+      ...s,
+      revives: (s.revives ?? 0) + 1,
+      powers: { ...s.powers, risurrezioni: (s.powers.risurrezioni ?? 0) + 1 },
+      players: s.players.map((p) => {
+        if (p.id !== back.id) return p;
+        const { death: _death, ...rest } = p;
+        return { ...rest, alive: true };
+      }),
+    };
+    s = addLog(s, 'notte', `${back.name} torna in vita.`, { k: 'risorto', who: back.name });
+  }
+
+  // Il mitomane prende il ruolo imitato.
+  if (d.copy) s = { ...s, mythoman: d.copy.becomes };
 
   // Silenzio e protezione.
   if (d.silence) {
@@ -638,6 +734,7 @@ export function resolveNight(state: GameState): GameState {
     dead,
     seerDead,
     owl: owlAlive,
+    revived: back?.id ?? null,
     victim,
     outcome,
     suspicionTally: tally,

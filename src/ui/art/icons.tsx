@@ -111,6 +111,53 @@ export function CricetoIcon(p: P) {
   );
 }
 
+/** Candela con uno spirito: il medium. */
+export function MediumIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path fill="currentColor" d="M12 56 V28 Q12 6 32 6 Q52 6 52 28 V56 L45 49 L38.5 57 L32 49 L25.5 57 L19 49 Z" />
+      <ellipse cx="24" cy="27" rx="4.5" ry="6" fill="var(--icon-cut, #0b1430)" />
+      <ellipse cx="40" cy="27" rx="4.5" ry="6" fill="var(--icon-cut, #0b1430)" />
+      <ellipse cx="32" cy="40" rx="4" ry="3" fill="var(--icon-cut, #0b1430)" />
+    </Svg>
+  );
+}
+
+/** Rosa: la puttana. */
+export function PuttanaIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <circle cx="32" cy="22" r="17" fill="currentColor" />
+      <path d="M32 13 Q42 14 40 24 Q36 32 27 28 Q22 22 28 18 Q34 17 34 22" fill="none" stroke="var(--icon-cut, #0b1430)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M32 38 V60" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+      <path d="M32 54 Q32 42 48 42 Q47 54 32 54 Z M32 50 Q30 41 17 43 Q20 52 32 50 Z" fill="currentColor" />
+    </Svg>
+  );
+}
+
+/** Volto con le corna: l'indemoniato. */
+export function IndemoniatoIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path fill="currentColor" d="M10 4 Q12 18 22 20 Q32 14 42 20 Q52 18 54 4 Q62 20 50 30 Q52 54 32 61 Q12 54 14 30 Q2 20 10 4 Z" />
+      <path d="M20 31 L30 36 L21 39 Z M44 31 L34 36 L43 39 Z" fill="var(--icon-cut, #0b1430)" />
+      <path d="M22 46 Q32 54 42 46 L38 47 L36 51 L33 48 L31 48 L28 51 L26 47 Z" fill="var(--icon-cut, #0b1430)" />
+    </Svg>
+  );
+}
+
+/** Due maschere sovrapposte: il mitomane. */
+export function MitomaneIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path fill="currentColor" opacity=".55" d="M30 20 Q46 14 61 20 Q63 46 47 57 Q36 50 32 38 Z" />
+      <path fill="currentColor" d="M3 9 Q20 2 38 9 Q41 38 21 49 Q1 38 3 9 Z" />
+      <path d="M10 21 Q15 17 18 22 M24 22 Q28 17 32 21" stroke="var(--icon-cut, #0b1430)" strokeWidth="3.4" fill="none" strokeLinecap="round" />
+      <path d="M12 31 Q21 41 31 31 Q21 35 12 31 Z" fill="var(--icon-cut, #0b1430)" />
+    </Svg>
+  );
+}
+
 export function RoleIcon({ role, ...p }: P & { role: Role }) {
   switch (role) {
     case 'lupo':
@@ -125,6 +172,14 @@ export function RoleIcon({ role, ...p }: P & { role: Role }) {
       return <GufoIcon {...p} />;
     case 'criceto':
       return <CricetoIcon {...p} />;
+    case 'medium':
+      return <MediumIcon {...p} />;
+    case 'puttana':
+      return <PuttanaIcon {...p} />;
+    case 'indemoniato':
+      return <IndemoniatoIcon {...p} />;
+    case 'mitomane':
+      return <MitomaneIcon {...p} />;
     case 'cittadino':
       return <CittadinoIcon {...p} />;
   }

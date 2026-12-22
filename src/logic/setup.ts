@@ -1,5 +1,6 @@
 import { universeOf, type UniverseId } from './universes';
 import { shuffle } from './rng';
+import { ROLE_ORDER } from './roles';
 import type { ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer, SilenceMode } from './types';
 
 export const MIN_PLAYERS = 10;
@@ -7,7 +8,7 @@ export const MAX_PLAYERS = 15;
 
 export type Composition = Record<Role, number>;
 
-export const EXTRA_ROLES: ExtraRole[] = ['gufo', 'criceto'];
+export const EXTRA_ROLES: ExtraRole[] = ['medium', 'gufo', 'puttana', 'criceto', 'indemoniato', 'mitomane'];
 
 /** Ruoli facoltativi validi, senza doppioni e nell'ordine standard. */
 export function normalizeExtras(extras?: readonly string[] | null): ExtraRole[] {
@@ -31,23 +32,34 @@ export const MIN_CITIZENS = 2;
  * e devono restare almeno 2 cittadini.
  */
 export function maxWolves(n: number, extras: readonly ExtraRole[] = []): number {
-  return Math.max(1, Math.min(Math.floor((n - 1) / 2), n - 3 - extras.length - MIN_CITIZENS));
+  // Lupetto e mitomane possono passare con i lupi già nella prima notte: non devono vincere subito.
+  const cap = extras.includes('mitomane') ? Math.floor((n - 5) / 2) : Math.floor((n - 1) / 2);
+  return Math.max(1, Math.min(cap, n - 3 - extras.length - MIN_CITIZENS));
+}
+
+/** Quanti ruoli facoltativi ci stanno: servono un lupo, i tre ruoli fissi e i cittadini minimi. */
+export function maxExtras(n: number): number {
+  return Math.max(0, Math.min(EXTRA_ROLES.length, n - 1 - 3 - MIN_CITIZENS));
+}
+
+export function extrasError(n: number, extras: readonly ExtraRole[]): string | null {
+  const max = maxExtras(n);
+  return n >= MIN_PLAYERS && extras.length > max ? `Con ${n} giocatori i ruoli facoltativi possono essere al massimo ${max}.` : null;
 }
 
 /**
  * Composizione della partita: i lupi li sceglie il narratore (predefinito: quelli suggeriti);
- * veggente, lupetto e tenente sono sempre uno ciascuno; gufo e criceto mannaro uno se scelti;
+ * veggente, lupetto e tenente sono sempre uno ciascuno; ogni ruolo facoltativo uno se scelto;
  * tutti gli altri sono cittadini.
  */
 export function compositionFor(n: number, wolves?: number | null, extras: readonly ExtraRole[] = []): Composition {
   const lupo = wolves ?? Math.min(suggestedWolves(n), maxWolves(n, extras));
-  const gufo = extras.includes('gufo') ? 1 : 0;
-  const criceto = extras.includes('criceto') ? 1 : 0;
-  return { lupo, veggente: 1, lupetto: 1, tenente: 1, gufo, criceto, cittadino: n - lupo - 3 - gufo - criceto };
+  const one = Object.fromEntries(EXTRA_ROLES.map((r) => [r, extras.includes(r) ? 1 : 0])) as Record<ExtraRole, number>;
+  return { lupo, veggente: 1, lupetto: 1, tenente: 1, ...one, cittadino: n - lupo - 3 - normalizeExtras(extras).length };
 }
 
 export function countRoles(roles: (Role | null)[]): Composition {
-  const c: Composition = { lupo: 0, veggente: 0, lupetto: 0, tenente: 0, gufo: 0, criceto: 0, cittadino: 0 };
+  const c = Object.fromEntries(ROLE_ORDER.map((r) => [r, 0])) as Composition;
   for (const r of roles) if (r) c[r]++;
   return c;
 }
@@ -70,6 +82,8 @@ export function validateSetup(
   }
   const wolves = opts.wolves ?? null;
   const extras = normalizeExtras(opts.extras);
+  const tooMany = n <= MAX_PLAYERS ? extrasError(n, extras) : null;
+  if (tooMany) errors.push(tooMany);
   const max = maxWolves(n, extras);
   if (wolves !== null && n >= MIN_PLAYERS && n <= MAX_PLAYERS && (!Number.isInteger(wolves) || wolves < 1 || wolves > max))
     errors.push(`Con ${n} giocatori${extras.length ? ' e questi ruoli' : ''} i lupi possono essere da 1 a ${max}.`);
@@ -84,8 +98,12 @@ export function validateSetup(
       veggente: 'veggente',
       lupetto: 'lupetto',
       tenente: 'tenente',
+      medium: 'medium',
       gufo: 'gufi',
+      puttana: 'puttane',
       criceto: 'criceti mannari',
+      indemoniato: 'indemoniati',
+      mitomane: 'mitomani',
       cittadino: 'cittadini',
     };
     for (const r of Object.keys(want) as Role[]) {
@@ -114,6 +132,9 @@ export function makeDraft(players: Player[], seed: number): [NightDraft, number]
       protect: null,
       seer: null,
       owl: null,
+      revive: null,
+      copy: null,
+      mythoSeer: null,
     },
     nextSeed,
   ];
@@ -171,7 +192,7 @@ export function createGame(opts: CreateGameOptions): GameState {
     lastProtected: null,
     silencedEver: [],
     silenceCount: 0,
-    used: { braccia: false, falsaTraccia: false, doppiaVisione: false },
+    used: { braccia: false, falsaTraccia: false },
     silencedToday: null,
     doubleVote: null,
     owlToday: null,
@@ -183,7 +204,8 @@ export function createGame(opts: CreateGameOptions): GameState {
     powers: {
       braccia: 0,
       falsaTraccia: 0,
-      doppiaVisione: 0,
+      visioni: 0,
+      risurrezioni: 0,
       silenzi: 0,
       doppioVoto: 0,
       scudo: 0,

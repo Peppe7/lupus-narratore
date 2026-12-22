@@ -5,14 +5,18 @@ import { hashString } from '../logic';
  * scripts/generate-voce.py) e ricomposte al momento, perché i nomi cambiano a ogni partita.
  */
 
-/** Un pezzo da pronunciare: `text` è la chiave della registrazione, `gap` la pausa che segue (secondi). */
+/**
+ * Un pezzo da pronunciare: `text` è la chiave della registrazione, `gap` la pausa che segue (secondi).
+ * Con `say` è un nome non registrato, scritto da chi gioca: lo legge la voce del telefono.
+ */
 export interface Clip {
   text: string;
+  say?: string;
   gap: number;
 }
 
 const SLOT = '{x}';
-/** Al posto di un nome che non è stato registrato. */
+/** Al posto di un nome non registrato, dove il telefono non sa leggere. */
 export const SOMEONE = 'qualcuno.';
 
 export const clipId = (text: string): string => hashString(text).toString(16).padStart(8, '0');
@@ -24,11 +28,23 @@ const clean = (s: string) =>
     .trim()
     .toLocaleLowerCase('it');
 
-/** Un nome come viene registrato: "Peppe R. (bot)" → "nome:peppe". */
-export function nameKeys(name: string): string[] {
-  const base = clean(name.replace(/\(.*?\)/g, '').replace(/[^\p{L}\p{N}' ’-]/gu, ' ')).replace(/\s+/g, ' ');
-  const first = base.split(' ')[0];
-  return [...new Set([base, first])].filter((k) => k && !/^\d+$/.test(k)).map((k) => `nome:${k}`);
+/** Un nome come va letto: senza "(bot)", emoji e segni. */
+export const spokenName = (name: string): string =>
+  name
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/[^\p{L}\p{N}' ’-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** I pezzi per dire un nome: le registrazioni se ci sono tutte le parole, altrimenti si legge quello che è scritto. */
+export function nameClips(name: string, has: (text: string) => boolean): Clip[] {
+  const say = spokenName(name);
+  const key = (s: string) => `nome:${s.toLocaleLowerCase('it')}`;
+  if (!say) return [{ text: SOMEONE, gap: 0.4 }];
+  if (has(key(say))) return [{ text: key(say), gap: 0.4 }];
+  const words = say.split(' ').map(key);
+  if (words.every(has)) return words.map((text, i) => ({ text, gap: i < words.length - 1 ? 0.02 : 0.4 }));
+  return [{ text: SOMEONE, say, gap: 0.3 }];
 }
 
 /**
@@ -73,8 +89,7 @@ export function clipsFor(line: string, names: string[], has: (text: string) => b
       out.push(c);
       continue;
     }
-    const key = nameKeys(found.shift() ?? '').find(has);
-    out.push({ text: key ?? SOMEONE, gap: 0.4 });
+    out.push(...nameClips(found.shift() ?? '', has));
   }
   return out;
 }

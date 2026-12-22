@@ -1,11 +1,14 @@
-import { ONLINE_URL } from './links';
+import { IN_SITE, SITE_URL } from './links';
+import { Backdrop } from './online/client/Backdrop';
+import { speak, stopVoice } from './online/client/voice';
+import { tableLines } from './online/narration';
+import { AudioMenu } from './ui/AudioMenu';
+import { Entry } from './ui/Entry';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
 import { createGame, historyReducer, initHistory, normalizeExtras, toRecord, universeOf } from './logic';
 import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
-import { RoleCard } from './ui/art/RoleCard';
 import { UniverseContext } from './ui/art/universe';
-import { Sky } from './ui/art/Scene';
 import { Cover, TopBar } from './ui/components';
 import { useWakeLock } from './ui/hooks';
 import { enableSounds, startMusic, stopMusic, unlockAudio } from './ui/sounds';
@@ -77,14 +80,32 @@ export default function App() {
   const active = !!game && game.phase !== 'fine';
   const wake = useWakeLock(active && settings.wakeLock && inGame);
 
-  useEffect(() => enableSounds(settings.sounds), [settings.sounds]);
+  useEffect(() => enableSounds(settings.sounds && !settings.muted), [settings.sounds, settings.muted]);
 
   // Musica notturna: suona per tutta la notte e sfuma all'alba.
   const night = inGame && game?.phase === 'notte';
   useEffect(() => {
-    if (settings.music && night) void startMusic(settings.musicTrack, settings.musicVolume);
+    if (settings.music && !settings.muted && night) void startMusic(settings.musicTrack, settings.musicVolume);
     else if (view !== 'impostazioni') stopMusic(night ? 0.5 : 3);
-  }, [settings.music, settings.musicTrack, night, view, settings.musicVolume]);
+  }, [settings.music, settings.muted, settings.musicTrack, night, view, settings.musicVolume]);
+
+  // Voce del narratore: legge la frase di ogni passo, una volta sola.
+  const voiceOn = IN_SITE && settings.voice && !settings.muted && inGame;
+  const names = game?.players.map((p) => p.name) ?? [];
+  const say = useCallback(
+    (lines: string[]) => {
+      if (voiceOn) void speak(lines, names, settings.musicVolume);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [voiceOn, names.join('|'), settings.musicVolume],
+  );
+  const lines = game && inGame ? tableLines(game, settings.flavor) : [];
+  const linesKey = lines.length ? `${game!.night}|${game!.phase}|${game!.nightStep}|${lines.join(' ')}` : '';
+  useEffect(() => {
+    if (!voiceOn) stopVoice();
+    else if (linesKey) say(lines);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linesKey, voiceOn]);
 
   // Salva nello storico la partita conclusa; se si annulla la fine, la toglie.
   const finished = game?.phase === 'fine';
@@ -209,6 +230,12 @@ export default function App() {
     case 'storico':
       screen = (
         <HistoryScreen
+          onRoster={(names) =>
+            setRoster((r) => {
+              const known = new Set(r.map((x) => x.toLocaleLowerCase('it')));
+              return [...r, ...names.filter((x) => !known.has(x.toLocaleLowerCase('it')))].sort((a, b) => a.localeCompare(b, 'it'));
+            })
+          }
           onApplySilence={(m) => {
             setSettings((s) => ({ ...s, silenceMode: m }));
             setView('impostazioni');
@@ -237,6 +264,7 @@ export default function App() {
           <PrefsContext.Provider
             value={{
               flavor: settings.flavor,
+              say,
               timerMinutes: settings.timerMinutes,
               setTimerMinutes: (n) => setSettings((s) => ({ ...s, timerMinutes: n })),
             }}
@@ -244,7 +272,7 @@ export default function App() {
             <Game
               history={history}
               dispatch={dispatch}
-              sounds={settings.sounds}
+              sounds={settings.sounds && !settings.muted}
               onHome={() => setInGame(false)}
               onNewGame={startNew}
             />
@@ -274,9 +302,18 @@ export default function App() {
 
   return (
     <UniverseContext.Provider value={universe}>
-      <div className={`app theme-${sky}`} data-universe={universe}>
-        <Sky mode={sky} />
-        <TopBar game={inGame || view === 'riepilogo' ? game : null} onCover={() => setCovered(true)} />
+      <div className={`app online assistant theme-${sky}`} data-universe={universe}>
+        <Backdrop mode={sky} />
+        <TopBar game={inGame || view === 'riepilogo' ? game : null} onCover={() => setCovered(true)}>
+          <AudioMenu
+            prefs={settings}
+            voice={IN_SITE}
+            onChange={(patch) => {
+              if (patch.muted === false || patch.music || patch.sounds || patch.voice) unlockAudio();
+              setSettings((s) => ({ ...s, ...patch }));
+            }}
+          />
+        </TopBar>
         <main ref={mainRef} className="main" aria-hidden={covered}>
           {screen}
         </main>
@@ -318,17 +355,16 @@ function Home({
   onRules: () => void;
 }) {
   return (
-    <div className="screen home">
-      <div className="home-hero">
-        <div className="home-fan" aria-hidden="true">
-          <RoleCard role="veggente" width={100} />
-          <RoleCard role="lupo" width={100} />
-          <RoleCard role="tenente" width={100} />
-        </div>
-        <h1 className="home-title">Lupus</h1>
-        <p className="home-sub">L’assistente del narratore</p>
-      </div>
-      <div className="home-actions">
+    <Entry title="Assistente narratore" text="Un solo telefono, a chi narra: guida la notte passo per passo, anche senza rete.">
+      <div className="stack">
+        {!IN_SITE && (
+          <a className="version" href={SITE_URL}>
+            <strong>L’app ha una nuova casa</strong>
+            <span className="small">
+              Assistente e gioco online ora stanno in un solo sito. Per portarti lo storico: Storico → esporta, poi importa di là.
+            </span>
+          </a>
+        )}
         {canResume && (
           <button className="btn primary big" onClick={onResume}>
             Riprendi partita
@@ -342,14 +378,17 @@ function Home({
             Rivedi l’ultima partita
           </button>
         )}
+      </div>
+      <div className="home-links">
         <button className="btn ghost" onClick={onRules}>
           Leggi le regole
         </button>
-        <a className="version" href={ONLINE_URL}>
-          <strong>Siete lontani? Gioca online</strong>
-          <span className="small">Ognuno dal suo schermo, anche senza narratore</span>
-        </a>
+        {IN_SITE && (
+          <a className="btn ghost" href="/">
+            Cambia modalità
+          </a>
+        )}
       </div>
-    </div>
+    </Entry>
   );
 }

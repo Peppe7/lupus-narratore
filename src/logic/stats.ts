@@ -59,7 +59,8 @@ export const BALANCE_THRESHOLD = 0.7;
 const POWER_KEYS: PowerKey[] = [
   'braccia',
   'falsaTraccia',
-  'doppiaVisione',
+  'visioni',
+  'risurrezioni',
   'silenzi',
   'doppioVoto',
   'scudo',
@@ -70,7 +71,8 @@ const POWER_KEYS: PowerKey[] = [
 export const POWER_LABELS: Record<PowerKey, string> = {
   braccia: 'Braccia incrociate',
   falsaTraccia: 'Falsa traccia',
-  doppiaVisione: 'Doppia visione',
+  visioni: 'Visioni del veggente',
+  risurrezioni: 'Risurrezioni',
   silenzi: 'Silenzio',
   doppioVoto: 'Doppio voto',
   scudo: 'Scudo',
@@ -179,7 +181,8 @@ export function emptyPowers(): PowerCounts {
   return {
     braccia: 0,
     falsaTraccia: 0,
-    doppiaVisione: 0,
+    visioni: 0,
+    risurrezioni: 0,
     silenzi: 0,
     doppioVoto: 0,
     scudo: 0,

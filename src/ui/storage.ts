@@ -10,6 +10,10 @@ export interface Settings {
   silenceMode: SilenceMode;
   /** Versi reali: gufo, ululato, gallo. */
   sounds: boolean;
+  /** Voce che legge le frasi del narratore. */
+  voice: boolean;
+  /** Tutto spento con un tocco, senza perdere le scelte. */
+  muted: boolean;
   /** Musica notturna di sottofondo con i grilli. */
   music: boolean;
   musicTrack: MusicTrack;
@@ -30,6 +34,8 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   silenceMode: 'dispari',
   sounds: false,
+  voice: false,
+  muted: false,
   music: false,
   musicTrack: 'inquietante',
   musicVolume: 0.7,

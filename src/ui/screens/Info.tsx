@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { GameState, LogEntry } from '../../logic';
-import { CAST, ROLES, ROLE_ORDER, nameOf, suggestedComposition } from '../../logic';
+import { CAST, ROLES, ROLE_ORDER, nameOf, revivesLeft, roleInGame, visionsLeft, suggestedComposition } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
 import { UniversePicker, useUniverse } from '../art/universe';
 import { RoleList } from './Game';
@@ -76,8 +76,30 @@ export function RulesScreen() {
 
       <h2>Ruoli facoltativi</h2>
       <p>
-        Prima di distribuire le carte si possono aggiungere il gufo e il criceto mannaro; ognuno prende il posto di
-        un cittadino. Il gufo gioca con il villaggio: ogni notte, dopo il veggente, indica una persona che il giorno
+        Prima di distribuire le carte si possono aggiungere medium, gufo, puttana, criceto mannaro, indemoniato e
+        mitomane; ognuno prende il posto di un cittadino. Con 10 giocatori se ne possono scegliere al massimo quattro,
+        da 12 in su anche tutti.
+      </p>
+      <p>
+        Il medium gioca con il villaggio: dalla seconda notte scopre se chi è uscito al voto il giorno prima era un
+        lupo. Il lupetto trasformato e il mitomane diventato lupo risultano lupi, l’indemoniato no.
+      </p>
+      <p>
+        La puttana gioca con il villaggio: due volte a partita, dalla seconda notte, può riportare in vita una persona
+        che la sera era già fuori, al massimo una per notte e mai se stessa. Chi torna riprende il suo ruolo; al
+        mattino si annuncia solo il nome. Per questo, finché può ancora farlo, chi è fuori non deve scoprire i ruoli
+        degli altri.
+      </p>
+      <p>
+        L’indemoniato è un umano che vince con i lupi, senza sapere chi sono. Per veggente e medium non è un lupo e nel
+        conto dei vivi vale come un abitante qualsiasi.
+      </p>
+      <p>
+        Il mitomane nella prima notte sceglie chi imitare. Se è un lupo diventa lupo e dalla notte dopo si sveglia con
+        il branco; se è il veggente diventa veggente, con due visioni sue; altrimenti resta un abitante senza poteri.
+      </p>
+      <p>
+        Il gufo gioca con il villaggio: ogni notte, dopo il veggente, indica una persona che il giorno
         dopo va comunque al ballottaggio insieme al più votato (se il più votato è proprio quella persona, esce
         subito). Il narratore lo annuncia al mattino senza dire chi è il gufo.
       </p>
@@ -118,7 +140,8 @@ export function RulesScreen() {
       <p>
         Il tenente protegge una persona, anche se stesso, ma mai la stessa della notte precedente. Il lupetto viene
         chiamato ogni notte e il narratore gli fa SÌ se è appena stato trasformato o se è già lupo, NO altrimenti. Il
-        veggente indica un nome e riceve SÌ o NO; una volta a partita può indicarne due (doppia visione). Infine il
+        veggente ha due visioni in tutta la partita, al massimo una per notte: quando vuole usarne una indica un nome e
+        riceve SÌ o NO. Finite le visioni viene chiamato lo stesso. Infine il
         narratore fa il giro del tavolo e tocca sulla spalla chi è stato zittito.
       </p>
       <p>
@@ -208,7 +231,9 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
         <li>Scudo: {g.shield ? nameOf(g, g.shield) : 'nessuno'}</li>
         <li>Braccia incrociate: {g.used.braccia ? 'usate' : 'disponibili'}</li>
         <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>
-        <li>Doppia visione: {g.used.doppiaVisione ? 'usata' : 'disponibile'}</li>
+        <li>Visioni del veggente rimaste: {visionsLeft(g)}</li>
+        {g.mythoman === 'veggente' && <li>Visioni del mitomane rimaste: {visionsLeft(g, 'mitomane')}</li>}
+        {roleInGame(g, 'puttana') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
         <li>
           Silenzio: {{ dispari: 'notti dispari', ogni: 'ogni notte', max2: 'massimo 2 volte' }[g.settings.silenceMode]} (usato{' '}
           {g.silenceCount} volte)

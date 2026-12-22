@@ -265,6 +265,18 @@
 .wake.accent-gufo {
   --role: #b5d98a;
 }
+.wake.accent-medium {
+  --role: #7fe3e0;
+}
+.wake.accent-puttana {
+  --role: #ff8fa3;
+}
+.wake.accent-indemoniato {
+  --role: #ff9166;
+}
+.wake.accent-mitomane {
+  --role: #f0c987;
+}
 .wake-head {
   display: flex;
   align-items: center;
@@ -724,5 +736,158 @@
   .play .t-players {
     position: static;
     grid-column: 1;
+  }
+}
+
+/* ---------------- Sito unico: scelta iniziale, guida, assistente ---------------- */
+
+.choice-title {
+  margin: 0 0 12px;
+  text-align: center;
+}
+.choices {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+.choice .rolescene {
+  flex: none;
+  border-radius: 14px;
+}
+.choice > span {
+  display: grid;
+  gap: 2px;
+}
+.choice strong {
+  font-family: var(--font-title);
+  font-size: 1.15rem;
+}
+.choice-name {
+  color: var(--primary);
+  font-weight: 700;
+}
+.choice .small {
+  color: var(--muted);
+}
+.choice:active {
+  border-color: var(--primary);
+}
+.home-links {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.home-links > * {
+  flex: 1;
+  text-align: center;
+  text-decoration: none;
+}
+.guide {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background: var(--icon-cut);
+}
+.guide-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(10px + var(--safe-top)) 14px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.guide-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 14px calc(24px + var(--safe-bottom));
+}
+.guide-body > .screen {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+@media (max-width: 959px) {
+  /* Nella barra piccola restano giorno, monete e vivi: le mosse una tantum sono nei «Segreti». */
+  .assistant .once {
+    display: none;
+  }
+}
+@media (hover: hover) {
+  .choice:hover {
+    border-color: var(--primary);
+  }
+}
+@media (min-width: 960px) {
+  .assistant .bottomnav {
+    justify-content: center;
+  }
+  .assistant .bottomnav button {
+    flex: 0 1 130px;
+  }
+}
+
+/* In partita e nelle schermate di testo il paesaggio si attenua: le finestre accese disturbano la lettura. */
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: rgba(5, 9, 25, 0.6);
+  transition: opacity 0.6s;
+}
+.theme-giorno .backdrop::after {
+  background: rgba(255, 244, 222, 0.55);
+}
+.app:not(:has(.online-home)) .backdrop::after {
+  opacity: 1;
+}
+.online a.btn,
+.online .btn.ghost {
+  color: var(--text);
+}
+.home-form .btn.ghost {
+  background: var(--panel);
+}
+
+@media (max-width: 959px) {
+  /* Con una partita aperta la barra è piena: resta solo «silenzia», il resto è nelle Opzioni. */
+  .assistant .topbar.in-game {
+    gap: 6px;
+  }
+  .assistant .topbar.in-game [aria-label='Scegli i suoni'] {
+    display: none;
+  }
+  .assistant .topbar.in-game .icon-btn {
+    min-width: 40px;
+  }
+  .online-hero .hero-phone .rolescene {
+    width: 92px;
+    height: auto;
+  }
+  .online-hero h1 {
+    margin: 8px 0 4px;
+  }
+  .online-hero p {
+    margin: 0 0 14px;
+  }
+  .choice {
+    padding: 10px 12px;
   }
 }

@@ -2,10 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameRecord } from '../../logic';
 import { CAST, WIN, POWER_LABELS, computeStats, parseBackup, type PowerKey } from '../../logic';
 import { ScrollIcon } from '../art/icons';
-import { clearRecords, deleteRecord, listRecords, putRecords } from '../storage';
+import { clearRecords, deleteRecord, listRecords, loadRoster, putRecords } from '../storage';
 import { StorySheet } from './Story';
 
-export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2' | 'ogni') => void }) {
+export function HistoryScreen({
+  onApplySilence,
+  onRoster,
+}: {
+  onApplySilence: (mode: 'max2' | 'ogni') => void;
+  /** Nomi della rubrica trovati nel backup importato. */
+  onRoster: (names: string[]) => void;
+}) {
   const [records, setRecords] = useState<GameRecord[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -26,7 +33,7 @@ export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2
   const stats = useMemo(() => computeStats(records ?? []), [records]);
 
   const exportJSON = async () => {
-    const data = { app: 'lupus-narratore', version: 1, exportedAt: new Date().toISOString(), games: records ?? [] };
+    const data = { app: 'lupus-narratore', version: 1, exportedAt: new Date().toISOString(), games: records ?? [], roster: loadRoster() };
     const text = JSON.stringify(data, null, 2);
     const name = `lupus-storico-${new Date().toISOString().slice(0, 10)}.json`;
     const file = new File([text], name, { type: 'application/json' });
@@ -50,7 +57,9 @@ export function HistoryScreen({ onApplySilence }: { onApplySilence: (mode: 'max2
 
   const importJSON = async (f: File) => {
     try {
-      const parsed = parseBackup(JSON.parse(await f.text()));
+      const json = JSON.parse(await f.text()) as { roster?: unknown };
+      const parsed = parseBackup(json);
+      if (Array.isArray(json.roster)) onRoster(json.roster.filter((x): x is string => typeof x === 'string' && x.length <= 24));
       await putRecords(parsed);
       await reload();
       setMsg(`Importate ${parsed.length} partite (quelle già presenti vengono aggiornate).`);

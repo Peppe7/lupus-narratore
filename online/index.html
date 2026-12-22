@@ -4,19 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#070b1c" />
-    <meta name="description" content="Lupi e villaggio online: ognuno gioca dal suo telefono, la voce resta su Discord." />
+    <meta name="description" content="Lupi e villaggio: assistente per il narratore e gioco online." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Lupus online" />
+    <meta name="apple-mobile-web-app-title" content="Lupus" />
     <meta name="format-detection" content="telephone=no" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <title>Lupus · Online</title>
+    <title>Lupus</title>
+    <script>
+      // App aggiunta alla Home: va segnata prima del primo disegno (vedi html.standalone in styles.css).
+      if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches)
+        document.documentElement.classList.add('standalone');
+    </script>
   </head>
   <body>
     <div id="root"></div>
     <noscript>Serve JavaScript per giocare.</noscript>
-    <script type="module" src="../src/online/client/main.tsx"></script>
+    <script type="module" src="../src/site/main.tsx"></script>
   </body>
 </html>

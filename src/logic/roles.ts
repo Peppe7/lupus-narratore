@@ -12,7 +12,19 @@ export interface RoleInfo {
   optional?: boolean;
 }
 
-export const ROLE_ORDER: Role[] = ['lupo', 'veggente', 'lupetto', 'tenente', 'gufo', 'criceto', 'cittadino'];
+export const ROLE_ORDER: Role[] = [
+  'lupo',
+  'veggente',
+  'lupetto',
+  'tenente',
+  'medium',
+  'gufo',
+  'puttana',
+  'criceto',
+  'indemoniato',
+  'mitomane',
+  'cittadino',
+];
 
 export const ROLES: Record<Role, RoleInfo> = {
   lupo: {
@@ -38,9 +50,10 @@ export const ROLES: Record<Role, RoleInfo> = {
     name: 'Veggente',
     plural: 'Veggenti',
     team: 'villaggio',
-    power: 'Ogni notte indica un giocatore e il narratore risponde SÌ (lupo) o NO.',
+    power: 'Due volte a partita, di notte, indica un giocatore e il narratore risponde SÌ (lupo) o NO.',
     limits: [
-      'Doppia visione: una volta a partita può indicare due giocatori nella stessa notte.',
+      'Ha 2 visioni in tutta la partita, al massimo una per notte: può anche tenersele.',
+      'Finite le visioni il narratore lo chiama comunque, per non farlo capire.',
       'Non può interrogare se stesso.',
     ],
     special: [
@@ -74,6 +87,19 @@ export const ROLES: Record<Role, RoleInfo> = {
     limits: ['Può proteggere anche se stesso.', 'Mai la stessa persona per due notti di fila.'],
     special: ['Se protegge il lupetto attaccato, il lupetto non si trasforma.'],
   },
+  medium: {
+    role: 'medium',
+    name: 'Medium',
+    plural: 'Medium',
+    team: 'villaggio',
+    optional: true,
+    power: 'Ogni notte scopre se la persona eliminata al voto il giorno prima era un lupo.',
+    limits: ['Comincia dalla seconda notte.', 'Vale solo per chi esce al voto, non per chi muore di notte.'],
+    special: [
+      'Il lupetto trasformato e il mitomane diventato lupo risultano lupi; l’indemoniato no.',
+      'Il suo voto nei sospetti non conta per le monete.',
+    ],
+  },
   gufo: {
     role: 'gufo',
     name: 'Gufo',
@@ -88,6 +114,25 @@ export const ROLES: Record<Role, RoleInfo> = {
     special: [
       'Al mattino il narratore annuncia chi ha indicato il gufo, senza dire chi è il gufo.',
       'Dopo il primo voto vanno al ballottaggio il più votato e l’indicato dal gufo. Se il più votato è proprio lui, esce subito.',
+      'Il suo voto nei sospetti non conta per le monete.',
+    ],
+  },
+  puttana: {
+    role: 'puttana',
+    name: 'Puttana',
+    plural: 'Puttane',
+    team: 'villaggio',
+    optional: true,
+    power: 'Due volte a partita, di notte, riporta in vita una persona morta.',
+    limits: [
+      'Una sola persona per notte; può anche non usare il potere.',
+      'Comincia dalla seconda notte e sceglie tra chi era già fuori la sera.',
+      'Non può riportare in vita se stessa.',
+    ],
+    special: [
+      'Chi torna in vita riprende il suo ruolo; al mattino il narratore annuncia solo il nome.',
+      'Se muore la stessa notte, la risurrezione vale lo stesso.',
+      'Finché può ancora usare il potere, i morti non devono scoprire i ruoli degli altri.',
       'Il suo voto nei sospetti non conta per le monete.',
     ],
   },
@@ -106,6 +151,36 @@ export const ROLES: Record<Role, RoleInfo> = {
     special: [
       'Di notte non si sveglia; con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.',
       'Per lupi e villaggio conta come un non lupo.',
+      'Il suo voto nei sospetti non conta per le monete.',
+    ],
+  },
+  indemoniato: {
+    role: 'indemoniato',
+    name: 'Indemoniato',
+    plural: 'Indemoniati',
+    team: 'lupi',
+    optional: true,
+    power: 'È un umano, ma vince se vincono i lupi.',
+    limits: ['Non sa chi sono i lupi, e loro non sanno chi è.', 'Di notte non ha poteri e i lupi possono sbranarlo.'],
+    special: [
+      'Per veggente e medium non è un lupo.',
+      'Nel conto dei vivi vale come un non lupo: se cadono tutti i lupi, perde.',
+      'Con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.',
+      'Il suo voto nei sospetti non conta per le monete.',
+    ],
+  },
+  mitomane: {
+    role: 'mitomane',
+    name: 'Mitomane',
+    plural: 'Mitomani',
+    team: 'villaggio',
+    optional: true,
+    power: 'La prima notte sceglie chi imitare: se è un lupo diventa lupo, se è il veggente diventa veggente.',
+    limits: ['Sceglie una volta sola, nella prima notte.', 'Se imita chiunque altro resta un abitante senza poteri.'],
+    special: [
+      'Diventato lupo, dalla seconda notte si sveglia con il branco.',
+      'Diventato veggente, ha 2 visioni tutte sue. Il veggente non lo sa.',
+      'Il narratore lo chiama tutte le notti, qualunque cosa sia diventato.',
       'Il suo voto nei sospetti non conta per le monete.',
     ],
   },

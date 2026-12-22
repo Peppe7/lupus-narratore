@@ -10,12 +10,15 @@ import {
   ROLE_ORDER,
   compositionFor,
   countRoles,
+  extrasError,
+  maxExtras,
   maxWolves,
   suggestedComposition,
   validateSetup,
 } from '../../logic';
 import { RoleIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
+import { EXTRA_TEXT } from './shared';
 import { UniversePicker, useUniverse } from '../art/universe';
 
 interface Props {
@@ -41,11 +44,6 @@ function shortName(r: Role, plural = false): string {
 }
 
 const TEST_NAMES = Array.from({ length: MIN_PLAYERS }, (_, i) => `Prova ${i + 1}`);
-
-const EXTRA_TEXT: Record<ExtraRole, string> = {
-  gufo: 'Manda qualcuno al ballottaggio',
-  criceto: 'Gioca da solo, i lupi non lo uccidono',
-};
 
 export function Setup({
   roster,
@@ -171,6 +169,7 @@ export function Setup({
 
   if (stage === 'modo') {
     const want = compositionFor(n, wolves, extras);
+    const tooMany = extrasError(n, extras);
     const shown = ROLE_ORDER.filter((r) => want[r] > 0);
     const toggleExtra = (r: ExtraRole) =>
       onExtrasChange(extras.includes(r) ? extras.filter((x) => x !== r) : EXTRA_ROLES.filter((x) => x === r || extras.includes(x)));
@@ -219,6 +218,7 @@ export function Setup({
                   key={r}
                   className={`extra-card role-${r}${on ? ' on' : ''}`}
                   aria-pressed={on}
+                  disabled={!on && extras.length >= maxExtras(n)}
                   onClick={() => toggleExtra(r)}
                 >
                   <RoleScene role={r} width={44} />
@@ -230,7 +230,8 @@ export function Setup({
               );
             })}
           </div>
-          <p className="muted small">Ogni ruolo in più prende il posto di un cittadino. Le regole sono nella scheda Ruoli.</p>
+          {tooMany && <p className="blocked-inline">{tooMany}</p>}
+          <p className="muted small">Ogni ruolo in più prende il posto di un cittadino: con {n} giocatori al massimo {maxExtras(n)}. Le regole sono nella scheda Ruoli.</p>
         </section>
         <p className="muted">Carte da distribuire ({n} giocatori):</p>
         <ul className={`deal-list${u.id === 'classico' ? '' : ' long'}`} style={{ '--cols': shown.length } as CSSProperties}>

@@ -55,7 +55,7 @@ function night(state: GameState, plan: Plan): GameState {
 
 describe('ruoli facoltativi: composizione', () => {
   it('ogni ruolo in più prende il posto di un cittadino e restano almeno 2 cittadini', () => {
-    expect(compositionFor(10, 2, EXTRAS)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, gufo: 1, criceto: 1, cittadino: 3 });
+    expect(compositionFor(10, 2, EXTRAS)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 1, puttana: 0, criceto: 1, indemoniato: 0, mitomane: 0, cittadino: 3 });
     expect(compositionFor(10, null, ['gufo']).cittadino).toBe(4);
     expect(maxWolves(10, EXTRAS)).toBe(3);
     expect(maxWolves(10)).toBe(4);

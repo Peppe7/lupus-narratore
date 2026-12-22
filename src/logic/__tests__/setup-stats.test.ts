@@ -7,9 +7,9 @@ import { ROSTER, act, killOff, newGame, playNight } from './helpers';
 
 describe('preparazione', () => {
   it('composizione suggerita', () => {
-    expect(suggestedComposition(10)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, gufo: 0, criceto: 0, cittadino: 5 });
-    expect(suggestedComposition(13)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, gufo: 0, criceto: 0, cittadino: 8 });
-    expect(suggestedComposition(14)).toEqual({ lupo: 3, veggente: 1, lupetto: 1, tenente: 1, gufo: 0, criceto: 0, cittadino: 8 });
+    expect(suggestedComposition(10)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, puttana: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 5 });
+    expect(suggestedComposition(13)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, puttana: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 8 });
+    expect(suggestedComposition(14)).toEqual({ lupo: 3, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, puttana: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 8 });
     expect(suggestedComposition(15).cittadino).toBe(9);
   });
 
@@ -47,7 +47,7 @@ function rec(winner: 'lupi' | 'villaggio', nights: number, wolfNames = ['Lupo1',
     winner,
     nights,
     log: [],
-    powers: { braccia: 1, falsaTraccia: 0, doppiaVisione: 0, silenzi: 2, doppioVoto: 0, scudo: 0, rimanda: 0, protezioniRiuscite: 0 },
+    powers: { braccia: 1, falsaTraccia: 0, visioni: 0, risurrezioni: 0, silenzi: 2, doppioVoto: 0, scudo: 0, rimanda: 0, protezioniRiuscite: 0 },
     silenceMode: 'dispari',
   };
 }

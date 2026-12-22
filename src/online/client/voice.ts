@@ -8,7 +8,7 @@ const url = (text: string) => `${import.meta.env.BASE_URL}voce/${clipId(text)}.m
 
 /** Volume della musica notturna, e quanto scende mentre parla il narratore. */
 export const MUSIC_VOLUME = 0.6;
-const MUSIC_UNDER_VOICE = 0.28;
+const MUSIC_UNDER_VOICE = 0.45;
 const PAUSE_BETWEEN_LINES = 0.5;
 
 interface Bus {
@@ -54,6 +54,7 @@ function voiceBus(a: AudioContext): Bus {
 let turn = 0;
 let current: { gain: GainNode; sources: AudioBufferSourceNode[]; end: number } | null = null;
 let musicBack: number | undefined;
+let musicVolume = MUSIC_VOLUME;
 
 /** Interrompe la voce con una breve dissolvenza. */
 export function stopVoice() {
@@ -66,33 +67,60 @@ export function stopVoice() {
   gain.gain.setTargetAtTime(0, a.currentTime, 0.12);
   for (const s of sources) s.stop(a.currentTime + 0.7);
   window.clearTimeout(musicBack);
-  setMusicVolume(MUSIC_VOLUME);
+  setMusicVolume(musicVolume);
 }
 
-/** Ripiego per una frase non registrata: la voce del telefono, più lenta e grave. */
-function speakWithPhone(text: string) {
+/** Voce maschile italiana del telefono, se c'è; altrimenti una qualsiasi italiana. */
+function phoneVoice(): SpeechSynthesisVoice | undefined {
+  const it = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('it'));
+  return it.find((v) => /luca|cosimo|diego|giuseppe|rocko|reed/i.test(v.name)) ?? it[0];
+}
+
+/** Legge con la voce del telefono, più lenta e grave. Falso se non riesce a partire. */
+function speakWithPhone(text: string): Promise<boolean> {
   const synth = window.speechSynthesis;
-  if (!synth) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'it-IT';
-  const voice = synth.getVoices().find((v) => v.lang.startsWith('it'));
-  if (voice) u.voice = voice;
-  u.rate = 0.85;
-  u.pitch = 0.6;
-  synth.speak(u);
+  if (!synth) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'it-IT';
+    const voice = phoneVoice();
+    if (voice) u.voice = voice;
+    u.rate = 0.85;
+    u.pitch = 0.6;
+    let started = false;
+    const done = (ok: boolean) => {
+      window.clearTimeout(noStart);
+      window.clearTimeout(noEnd);
+      resolve(ok);
+    };
+    // Alcuni telefoni non avvisano mai: non si resta in attesa per sempre.
+    const noStart = window.setTimeout(() => {
+      if (started) return;
+      synth.cancel();
+      done(false);
+    }, 1500);
+    const noEnd = window.setTimeout(() => done(started), 1500 + text.length * 250);
+    u.onstart = () => (started = true);
+    u.onend = () => done(true);
+    u.onerror = () => done(started);
+    synth.speak(u);
+  });
 }
 
-/** Il narratore legge le frasi; `names` sono i nomi al tavolo. */
-export async function speak(lines: string[], names: string[]) {
+const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+
+/** Il narratore legge le frasi; `names` sono i nomi al tavolo, `volume` quello della musica sotto. */
+export async function speak(lines: string[], names: string[], volume = MUSIC_VOLUME) {
   const a = audioContext();
   const mine = ++turn;
+  musicVolume = volume;
   const text = lines.filter(Boolean);
   const clips: Clip[] = [];
   for (const line of text) {
     const c = clipsFor(line, names, has);
     if (!c) {
       stopVoice();
-      text.forEach(speakWithPhone);
+      text.forEach((t) => void speakWithPhone(t));
       return;
     }
     clips.push(...c);
@@ -103,7 +131,7 @@ export async function speak(lines: string[], names: string[]) {
   try {
     buffers = await Promise.all(clips.map((c) => loadAudio(url(c.text))));
   } catch {
-    if (mine === turn) text.forEach(speakWithPhone);
+    if (mine === turn) text.forEach((t) => void speakWithPhone(t));
     return;
   }
   if (mine !== turn) return;
@@ -121,16 +149,34 @@ export async function speak(lines: string[], names: string[]) {
   }
   const gain = a.createGain();
   gain.connect(voiceBus(a).input);
-  const sources = buffers.map((buf, i) => {
+  const sources: AudioBufferSourceNode[] = [];
+  current = { gain, sources, end: at };
+  const play = (i: number) => {
     const s = a.createBufferSource();
-    s.buffer = buf;
+    s.buffer = buffers[i];
     s.connect(gain);
     s.start(at);
-    at += buf.duration + clips[i].gap;
-    return s;
-  });
-  current = { gain, sources, end: at };
-  setMusicVolume(MUSIC_UNDER_VOICE);
+    sources.push(s);
+    at += buffers[i].duration + clips[i].gap;
+    current!.end = at;
+  };
+  setMusicVolume(volume * MUSIC_UNDER_VOICE);
   window.clearTimeout(musicBack);
-  musicBack = window.setTimeout(() => setMusicVolume(MUSIC_VOLUME), (at - a.currentTime) * 1000);
+  for (let i = 0; i < clips.length; i++) {
+    const { say, gap } = clips[i];
+    if (!say) {
+      play(i);
+      continue;
+    }
+    // Un nome mai registrato: si aspetta la fine del pezzo prima e lo legge il telefono.
+    await wait((at - a.currentTime) * 1000);
+    if (mine !== turn) return;
+    const ok = await speakWithPhone(say);
+    if (mine !== turn) return;
+    at = a.currentTime + 0.05;
+    if (ok) at += gap;
+    else play(i);
+    current.end = at;
+  }
+  musicBack = window.setTimeout(() => setMusicVolume(volume), (at - a.currentTime) * 1000);
 }

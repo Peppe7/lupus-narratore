@@ -1,4 +1,4 @@
-import type { ExtraRole, GameState, NightStep, Role, Team, UniverseId } from '../logic';
+import type { ExtraRole, GameState, MythoRole, NightStep, Role, Team, UniverseId } from '../logic';
 
 /** Come si conduce la partita online. */
 export type NarratorMode = 'umano' | 'auto';
@@ -34,7 +34,10 @@ export type ClientMsg =
   | { t: 'wolfDraft'; draft: WolfDraft }
   | { t: 'wolfReady'; ready: boolean }
   | { t: 'protect'; target: string }
+  /** Nessun nome = si tiene la visione. */
   | { t: 'see'; targets: string[] }
+  | { t: 'revive'; target: string | null }
+  | { t: 'copy'; target: string }
   | { t: 'owl'; target: string | null }
   | { t: 'ack' }
   | { t: 'coinPower'; power: 'doppioVoto' | 'scudo' | 'rimanda' }
@@ -64,6 +67,8 @@ export interface PlayerPublic {
   role?: Role;
   /** Il lupetto trasformato appare come lupo ai compagni. */
   wolf?: boolean;
+  /** Cosa è diventato (lupetto, mitomane). */
+  became?: MythoRole | null;
 }
 
 export interface Choice {
@@ -93,7 +98,18 @@ export type Task =
     }
   | { k: 'protect'; choices: Choice[] }
   | { k: 'lupetto'; signal: 'si' | 'no'; acked: boolean }
-  | { k: 'see'; choices: Choice[]; double: Availability; result: { id: string; yes: boolean }[] | null; acked: boolean }
+  /** `role`: il veggente, o il mitomane che lo è diventato. `left` = visioni rimaste. */
+  | {
+      k: 'see';
+      role: 'veggente' | 'mitomane';
+      choices: Choice[];
+      left: number;
+      result: { id: string; yes: boolean }[] | null;
+      acked: boolean;
+    }
+  | { k: 'medium'; answer: { id: string; wolf: boolean } | null; acked: boolean }
+  | { k: 'revive'; choices: Choice[]; left: number }
+  | { k: 'copy'; choices: Choice[]; result: { id: string; becomes: MythoRole | null } | null; acked: boolean }
   | { k: 'owl'; choices: Choice[] }
   | { k: 'coinPower'; mine: string | null; votes: number; voters: number }
   | { k: 'coinTarget'; power: 'doppioVoto' | 'scudo'; choices: Choice[]; mine: string | null; votes: number; voters: number }
@@ -144,7 +160,9 @@ export interface Me {
   role?: Role;
   wolf?: boolean;
   alive?: boolean;
-  /** Morto o narratore: vede tutto. */
+  /** Lupetto o mitomane: cosa è diventato. */
+  became?: MythoRole | null;
+  /** Narratore, o morto che non può più tornare in vita: vede tutto. */
   seesAll: boolean;
   /** Promemoria privati (visioni del veggente, scelte fatte…). */
   notes: string[];

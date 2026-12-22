@@ -1,3 +1,6 @@
-/** Le due versioni del gioco, ognuna con il rimando all'altra. */
-export const NARRATOR_URL = 'https://peppe7.github.io/lupus-narratore/';
-export const ONLINE_URL = 'https://lupus-online.giuseppe-federica.workers.dev/';
+/** Indirizzi del sito unico (Cloudflare). */
+export const SITE_URL = 'https://lupus-online.giuseppe-federica.workers.dev/';
+export const NARRATOR_PATH = '/narratore';
+export const ONLINE_PATH = '/online';
+/** Vero nel sito unico; falso nella vecchia copia dell'assistente su GitHub Pages. */
+export const IN_SITE = __SITE__;

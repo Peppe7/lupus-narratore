@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SilenceMode } from '../../logic';
 import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
 import type { Settings } from '../storage';
+import { IN_SITE } from '../../links';
 import { ringBell } from '../timer';
 import { viewportInfo } from '../viewport';
 
@@ -93,6 +94,12 @@ export function SettingsScreen({
           <input type="checkbox" checked={settings.flavor} onChange={(e) => onChange({ ...settings, flavor: e.target.checked })} />
           <span>Frasi a sorpresa: varianti divertenti per la notte, il mattino, il voto e la vittoria</span>
         </label>
+        {IN_SITE && (
+          <label className="switch">
+            <input type="checkbox" checked={settings.voice} onChange={(e) => onChange({ ...settings, voice: e.target.checked })} />
+            <span>Voce del narratore: l’app legge le frasi ad alta voce al posto tuo, e tu pensi solo a toccare i nomi</span>
+          </label>
+        )}
         <p className="hint">Le frasi delle monete («Il villaggio ha fiutato qualcosa», ecc.) restano sempre le stesse: sono un segnale di gioco.</p>
         <div className="stepper-row">
           <span>Timer della discussione</span>
