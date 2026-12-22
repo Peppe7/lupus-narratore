@@ -50,10 +50,9 @@ export const ROLES: Record<Role, RoleInfo> = {
     name: 'Veggente',
     plural: 'Veggenti',
     team: 'villaggio',
-    power: 'Due volte a partita, di notte, indica un giocatore e il narratore risponde SÌ (lupo) o NO.',
+    power: 'Ogni notte indica un giocatore e il narratore risponde SÌ (lupo) o NO.',
     limits: [
-      'Ha 2 visioni in tutta la partita, al massimo una per notte: può anche tenersele.',
-      'Finite le visioni il narratore lo chiama comunque, per non farlo capire.',
+      'Una sola persona per notte.',
       'Non può interrogare se stesso.',
     ],
     special: [
@@ -179,7 +178,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     limits: ['Sceglie una volta sola, nella prima notte.', 'Se imita chiunque altro resta un abitante senza poteri.'],
     special: [
       'Diventato lupo, dalla seconda notte si sveglia con il branco.',
-      'Diventato veggente, ha 2 visioni tutte sue. Il veggente non lo sa.',
+      'Diventato veggente, dalla seconda notte interroga una persona a notte. Il veggente non lo sa.',
       'Il narratore lo chiama tutte le notti, qualunque cosa sia diventato.',
       'Il suo voto nei sospetti non conta per le monete.',
     ],

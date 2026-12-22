@@ -18,7 +18,6 @@ import {
   toRecord,
   validateAction,
   validateSetup,
-  visionsLeft,
   type ExtraRole,
   type GameState,
   type Role,
@@ -40,16 +39,18 @@ interface Plan {
   copy?: string;
   mythoSee?: string;
 }
+/** Il primo vivo che non è né chi guarda né il criceto (che morirebbe). */
+const firstOther = (s: GameState, r: Role) => alivePlayers(s).find((p) => p.role !== r && p.role !== 'criceto')!.id;
 /** Una notte intera fino al mattino. */
 function night(state: GameState, plan: Plan): GameState {
   let s = playUntilTenente(state, { wolves: { kind: 'uccidi', target: plan.kill } });
   while (s.phase === 'notte') {
     const alive = (r: Role) => s.players.some((p) => p.role === r && p.alive);
     if (s.nightStep === 'tenente' && alive('tenente')) s = act(s, { type: 'PROTECT', target: plan.protect ?? alivePlayers(s).find((p) => p.id !== s.lastProtected && p.id !== plan.kill)!.id });
-    else if (s.nightStep === 'veggente' && alive('veggente') && visionsLeft(s) && !s.draft.seer) s = act(s, { type: 'SEE', targets: plan.see ? [plan.see] : [] });
+    else if (s.nightStep === 'veggente' && alive('veggente') && !s.draft.seer) s = act(s, { type: 'SEE', targets: [plan.see ?? firstOther(s, 'veggente')] });
     else if (s.nightStep === 'puttana' && validateAction(s, { type: 'NEXT' })) s = act(s, { type: 'REVIVE', target: plan.revive ?? null });
     else if (s.nightStep === 'mitomane' && s.night === 1 && !s.draft.copy) s = act(s, { type: 'COPY', target: plan.copy ?? 'p10' });
-    else if (s.nightStep === 'mitomane' && validateAction(s, { type: 'NEXT' })) s = act(s, { type: 'SEE', targets: plan.mythoSee ? [plan.mythoSee] : [] });
+    else if (s.nightStep === 'mitomane' && validateAction(s, { type: 'NEXT' })) s = act(s, { type: 'SEE', targets: [plan.mythoSee ?? firstOther(s, 'mitomane')] });
     else s = act(s, { type: 'NEXT' });
   }
   return s;
@@ -107,7 +108,7 @@ describe('puttana', () => {
     expect(reviveStillPossible(s)).toBe(false);
     s = day(s, null);
     s = playUntilTenente(s, { wolves: { kind: 'uccidi', target: 'p11' } });
-    while (s.nightStep !== 'puttana') s = s.nightStep === 'tenente' ? act(s, { type: 'PROTECT', target: 'p5' }) : s.nightStep === 'veggente' ? act(s, { type: 'SEE', targets: [] }) : act(s, { type: 'NEXT' });
+    while (s.nightStep !== 'puttana') s = s.nightStep === 'tenente' ? act(s, { type: 'PROTECT', target: 'p5' }) : s.nightStep === 'veggente' ? act(act(s, { type: 'SEE', targets: ['p1'] }), { type: 'NEXT' }) : act(s, { type: 'NEXT' });
     expect(validateAction(s, { type: 'REVIVE', target: 'p12' })).toMatch(/tutte le risurrezioni/);
     expect(validateAction(s, { type: 'NEXT' })).toBeNull();
   });
@@ -149,18 +150,19 @@ describe('mitomane', () => {
     while (s.nightStep === 'sospetti') s = act(s, { type: 'SUSPECT', target: null });
     expect(validateAction(s, { type: 'WOLVES', choice: { kind: 'uccidi', target: 'p9' } })).toMatch(/lupo/);
   });
-  it('se imita il veggente ha 2 visioni sue', () => {
+  it('se imita il veggente interroga anche lui ogni notte', () => {
     let s = day(night(game(), { kill: 'p10', copy: 'p3', see: 'p11' }), null);
     s = night(s, { kill: 'p11', mythoSee: 'p2' });
     expect(s.draft.mythoSeer!.results.p2).toBe(true);
-    expect([visionsLeft(s), visionsLeft(s, 'mitomane')]).toEqual([1, 1]);
+    s = night(day(s, null), { kill: 'p12', mythoSee: 'p4' });
+    expect(s.draft.mythoSeer!.results.p4).toBe(false);
     expect(isWolf(s, s.players[8])).toBe(false);
   });
   it('altrimenti resta un abitante; non può imitare se stesso', () => {
     const s = night(game(), { kill: 'p10', copy: 'p4' });
     expect(s.mythoman).toBeNull();
     let t = playUntilTenente(game(), { wolves: { kind: 'uccidi', target: 'p10' } });
-    while (t.nightStep !== 'mitomane') t = t.nightStep === 'tenente' ? act(t, { type: 'PROTECT', target: 'p5' }) : t.nightStep === 'veggente' ? act(t, { type: 'SEE', targets: [] }) : act(t, { type: 'NEXT' });
+    while (t.nightStep !== 'mitomane') t = t.nightStep === 'tenente' ? act(t, { type: 'PROTECT', target: 'p5' }) : t.nightStep === 'veggente' ? act(act(t, { type: 'SEE', targets: ['p1'] }), { type: 'NEXT' }) : act(t, { type: 'NEXT' });
     expect(validateAction(t, { type: 'COPY', target: 'p9' })).toMatch(/se stesso/);
     expect(validateAction(t, { type: 'NEXT' })).toMatch(/mitomane/);
   });
@@ -175,7 +177,8 @@ describe('carte coperte', () => {
     s = act(s, { type: 'WOLVES', choice: { kind: 'uccidi', target: 'p10' } });
     s = act(act(s, { type: 'IDENTIFY', role: 'tenente', ids: ['p5'] }), { type: 'PROTECT', target: 'p5' });
     s = act(act(s, { type: 'IDENTIFY', role: 'lupetto', ids: ['p4'] }), { type: 'NEXT' });
-    s = act(act(s, { type: 'IDENTIFY', role: 'veggente', ids: ['p3'] }), { type: 'SEE', targets: [] });
+    s = act(act(s, { type: 'IDENTIFY', role: 'veggente', ids: ['p3'] }), { type: 'SEE', targets: ['p1'] });
+    s = act(s, { type: 'NEXT' });
     for (const [role, id] of [['medium', 'p6'], ['puttana', 'p7'], ['indemoniato', 'p8']] as const) {
       expect(s.nightStep).toBe(role);
       s = act(s, { type: 'IDENTIFY', role, ids: [id] });

@@ -15,8 +15,6 @@ import {
   roleInGame,
   rolesToIdentify,
   silenceAvailability,
-  visionsLeft,
-  type SeerKind,
 } from './rules';
 import type { GameState, Role } from './types';
 
@@ -49,11 +47,6 @@ export function bracciaLine(state: GameState): string {
 
 export function falseTrailLine(state: GameState): string {
   return state.used.falsaTraccia ? 'Falsa traccia già usata.' : 'Falsa traccia ancora disponibile (una volta a partita).';
-}
-
-export function visionsLine(state: GameState, who: SeerKind = 'veggente'): string {
-  const n = visionsLeft(state, who);
-  return n ? `Visioni rimaste: ${n}. Può anche tenersele.` : 'Visioni finite: chiama comunque, aspetta qualche secondo, poi chiudi.';
 }
 
 /** Riquadro "Ricorda": regole valide in questo momento, calcolate dallo stato. */
@@ -127,7 +120,6 @@ export function reminders(state: GameState): string[] {
       case 'veggente':
         push(deadRoleLine(state, 'veggente', 'Il veggente'));
         if (roleAlive(state, 'veggente')) {
-          push(visionsLine(state));
           if (state.draft.falseTrail)
             push(`Falsa traccia stanotte su ${nameOf(state, state.draft.falseTrail)}: se interrogato risulta SÌ.`);
           if (lupettoWillTransform(state)) push('Il lupetto si trasforma stanotte: per il veggente risulta ancora NO.');
@@ -161,7 +153,7 @@ export function reminders(state: GameState): string[] {
         push(deadRoleLine(state, 'mitomane', 'Il mitomane'));
         if (roleAlive(state, 'mitomane')) {
           if (mythoMustCopy(state)) push('Se imita un lupo diventa lupo, se imita il veggente diventa veggente; altrimenti non cambia niente.');
-          else if (state.mythoman === 'veggente') push(visionsLine(state, 'mitomane'));
+          else if (state.mythoman === 'veggente') push('È diventato veggente: ogni notte indica una persona e riceve SÌ o NO.');
           else if (state.night > 1) push('Stanotte non ha niente da fare: chiama e chiudi per copertura.');
         }
         break;

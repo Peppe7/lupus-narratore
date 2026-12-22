@@ -1,6 +1,6 @@
 import { createGame, makeDraft } from '../setup';
 import { gameReducer, validateAction } from '../reducer';
-import { currentSuspectCaller, roleAlive, visionsLeft } from '../rules';
+import { currentSuspectCaller, roleAlive } from '../rules';
 import type { GameAction, GameState, Role, SilenceMode, WolfChoice } from '../types';
 
 /**
@@ -56,7 +56,7 @@ export function playNight(state: GameState, plan: NightPlan): GameState {
   let s = playUntilTenente(state, plan);
   s = plan.protect ? act(s, { type: 'PROTECT', target: plan.protect }) : act(s, { type: 'NEXT' });
   s = act(s, { type: 'NEXT' }); // lupetto
-  if (roleAlive(s, 'veggente') && visionsLeft(s)) {
+  if (roleAlive(s, 'veggente')) {
     const fallback = s.players.find((p) => p.alive && p.role !== 'veggente')!.id;
     s = act(s, { type: 'SEE', targets: plan.see ?? [fallback] });
   }

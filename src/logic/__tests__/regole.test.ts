@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gameReducer, validateAction } from '../reducer';
-import { lupettoSignal, seerAnswer, visionsLeft } from '../rules';
+import { lupettoSignal, seerAnswer } from '../rules';
 import { historyReducer, initHistory } from '../history';
 import { morningLines, reminders } from '../reminders';
 import type { GameState } from '../types';
@@ -108,23 +108,22 @@ describe('falsa traccia e visioni', () => {
     expect(validateAction(s, { type: 'WOLVES', choice: kill('p6'), falseTrail: 'p4' })).toBeNull();
   });
 
-  it('il veggente ha 2 visioni in tutta la partita e una sola per notte', () => {
+  it('il veggente guarda una sola persona ogni notte, senza limite di notti', () => {
     let s = playUntilTenente(newGame(), { wolves: kill('p6'), falseTrail: 'p7' });
     s = act(act(s, { type: 'PROTECT', target: 'p6' }), { type: 'NEXT' });
     expect(validateAction(s, { type: 'SEE', targets: ['p7', 'p1'] })).toMatch(/una sola/i);
     expect(validateAction(s, { type: 'SEE', targets: ['p3'] })).toMatch(/se stesso/);
-    // Rinunciare non consuma niente.
-    expect(visionsLeft(act(s, { type: 'SEE', targets: [] }))).toBe(2);
+    expect(validateAction(s, { type: 'SEE', targets: [] })).toMatch(/un nome/);
+    expect(validateAction(s, { type: 'NEXT' })).toMatch(/veggente/);
     s = act(s, { type: 'SEE', targets: ['p7'] });
     expect(s.draft.seer!.results.p7).toBe(true);
-    expect(visionsLeft(s)).toBe(1);
+    expect(validateAction(s, { type: 'SEE', targets: ['p8'] })).toMatch(/già avuto/);
     s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
     s = skipDay(playNight(skipDay(s), { wolves: kill('p7'), protect: 'p7', see: ['p8'] }));
     s = playUntilTenente(s, { wolves: kill('p8') });
     s = act(act(s, { type: 'PROTECT', target: 'p8' }), { type: 'NEXT' });
-    expect(s.nightStep).toBe('veggente');
-    expect(validateAction(s, { type: 'SEE', targets: ['p9'] })).toMatch(/tutte le sue visioni/);
-    expect(validateAction(s, { type: 'NEXT' })).toBeNull();
+    expect(s.night).toBe(3);
+    expect(validateAction(s, { type: 'SEE', targets: ['p1'] })).toBeNull();
   });
 });
 

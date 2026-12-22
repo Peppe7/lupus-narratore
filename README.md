@@ -16,7 +16,7 @@ in segreto e nell’app si annota chi ha quale ruolo.
   ruoli prima di cominciare.
 - **Composizione a scelta**: numero di lupi deciso dal narratore; veggente, lupetto e tenente sempre uno; ruoli
   facoltativi **medium**, **gufo**, **puttana** (riporta in vita, 2 volte a partita), **criceto mannaro**,
-  **indemoniato** e **mitomane**. Il veggente ha 2 visioni a partita.
+  **indemoniato** e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.

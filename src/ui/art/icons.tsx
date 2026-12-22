@@ -239,19 +239,6 @@ export function PawIcon(p: P) {
   );
 }
 
-export function DoubleEyeIcon(p: P) {
-  return (
-    <Svg {...p}>
-      <g stroke="currentColor" strokeWidth="3.5" fill="none">
-        <path d="M3 26 Q18 10 33 26 Q18 42 3 26 Z" />
-        <path d="M31 38 Q46 22 61 38 Q46 54 31 38 Z" />
-      </g>
-      <circle cx="18" cy="26" r="5.5" fill="currentColor" />
-      <circle cx="46" cy="38" r="5.5" fill="currentColor" />
-    </Svg>
-  );
-}
-
 /** Labbra chiuse con un dito davanti: "zitto!". */
 export function SilenceIcon(p: P) {
   return (

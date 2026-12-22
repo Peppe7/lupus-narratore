@@ -862,7 +862,7 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
             {task.result.becomes === 'lupo'
               ? `Era ${FOE}: ora lo sei anche tu. Da domani notte ti svegli con il branco.`
               : task.result.becomes
-                ? 'Era il veggente: da domani notte hai 2 visioni tutte tue.'
+                ? 'Era il veggente: da domani notte guardi anche tu una persona a notte.'
                 : 'Non cambia niente: resti con il villaggio, senza poteri.'}
           </p>
           {!task.acked ? (
@@ -1021,22 +1021,11 @@ function SeeTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k
       </Wake>
     );
   }
-  if (!task.left)
-    return (
-      <Wake role={task.role} title={title}>
-        <p>Hai già usato le tue visioni: il narratore ti chiama lo stesso per non farlo capire. Torna a dormire.</p>
-      </Wake>
-    );
   return (
     <Wake role={task.role} title={title}>
-      <p>
-        Di chi vuoi sapere se è {FOE}? {task.left === 1 ? 'È la tua ultima visione.' : `Hai ${task.left} visioni in tutta la partita.`}
-      </p>
+      <p>Di chi vuoi sapere se è {FOE}?</p>
       <Grid view={view} choices={task.choices} selected={[sel]} onPick={(id) => setSel(sel === id ? null : id)} />
       <div className="actionbar">
-        <button className="btn ghost" onClick={() => send({ t: 'see', targets: [] })}>
-          Non stanotte
-        </button>
         <button className="btn primary" disabled={!sel} onClick={() => sel && send({ t: 'see', targets: [sel] })}>
           Mostrami la risposta
         </button>

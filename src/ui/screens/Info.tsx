@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { GameState, LogEntry } from '../../logic';
-import { CAST, ROLES, ROLE_ORDER, nameOf, revivesLeft, roleInGame, visionsLeft, suggestedComposition } from '../../logic';
+import { CAST, ROLES, ROLE_ORDER, nameOf, revivesLeft, roleInGame, suggestedComposition } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
 import { UniversePicker, useUniverse } from '../art/universe';
 import { RoleList } from './Game';
@@ -96,7 +96,7 @@ export function RulesScreen() {
       </p>
       <p>
         Il mitomane nella prima notte sceglie chi imitare. Se è un lupo diventa lupo e dalla notte dopo si sveglia con
-        il branco; se è il veggente diventa veggente, con due visioni sue; altrimenti resta un abitante senza poteri.
+        il branco; se è il veggente diventa veggente e dalla notte dopo interroga una persona a notte; altrimenti resta un abitante senza poteri.
       </p>
       <p>
         Il gufo gioca con il villaggio: ogni notte, dopo il veggente, indica una persona che il giorno
@@ -140,9 +140,7 @@ export function RulesScreen() {
       <p>
         Il tenente protegge una persona, anche se stesso, ma mai la stessa della notte precedente. Il lupetto viene
         chiamato ogni notte e il narratore gli fa SÌ se è appena stato trasformato o se è già lupo, NO altrimenti. Il
-        veggente ha due visioni in tutta la partita, al massimo una per notte: quando vuole usarne una indica un nome e
-        riceve SÌ o NO. Finite le visioni viene chiamato lo stesso. Infine il
-        narratore fa il giro del tavolo e tocca sulla spalla chi è stato zittito.
+        veggente indica un nome ogni notte e riceve SÌ o NO. Infine il narratore fa il giro del tavolo e tocca sulla spalla chi è stato zittito.
       </p>
       <p>
         I ruoli morti vanno chiamati comunque: il narratore li chiama, aspetta qualche secondo e chiude, così nessuno
@@ -231,8 +229,6 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
         <li>Scudo: {g.shield ? nameOf(g, g.shield) : 'nessuno'}</li>
         <li>Braccia incrociate: {g.used.braccia ? 'usate' : 'disponibili'}</li>
         <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>
-        <li>Visioni del veggente rimaste: {visionsLeft(g)}</li>
-        {g.mythoman === 'veggente' && <li>Visioni del mitomane rimaste: {visionsLeft(g, 'mitomane')}</li>}
         {roleInGame(g, 'puttana') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
         <li>
           Silenzio: {{ dispari: 'notti dispari', ogni: 'ogni notte', max2: 'massimo 2 volte' }[g.settings.silenceMode]} (usato{' '}

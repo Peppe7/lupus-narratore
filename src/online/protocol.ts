@@ -34,7 +34,6 @@ export type ClientMsg =
   | { t: 'wolfDraft'; draft: WolfDraft }
   | { t: 'wolfReady'; ready: boolean }
   | { t: 'protect'; target: string }
-  /** Nessun nome = si tiene la visione. */
   | { t: 'see'; targets: string[] }
   | { t: 'revive'; target: string | null }
   | { t: 'copy'; target: string }
@@ -98,12 +97,11 @@ export type Task =
     }
   | { k: 'protect'; choices: Choice[] }
   | { k: 'lupetto'; signal: 'si' | 'no'; acked: boolean }
-  /** `role`: il veggente, o il mitomane che lo è diventato. `left` = visioni rimaste. */
+  /** `role`: il veggente, o il mitomane che lo è diventato. */
   | {
       k: 'see';
       role: 'veggente' | 'mitomane';
       choices: Choice[];
-      left: number;
       result: { id: string; yes: boolean }[] | null;
       acked: boolean;
     }

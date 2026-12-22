@@ -36,7 +36,6 @@ import {
   tallySuspicions,
   topOf,
   victimError,
-  visionsLeft,
 } from './rules';
 import { ROLES } from './roles';
 import { makeDraft } from './setup';
@@ -133,8 +132,7 @@ export function validateAction(state: GameState, action: GameAction): string | n
       if (seerResult(state, who)) return `Il ${who} ha già avuto la sua risposta stanotte.`;
       const t = action.targets;
       if (t.length > 1) return 'Una sola persona per notte.';
-      if (!t.length) return null;
-      if (!visionsLeft(state, who)) return `Il ${who} ha già usato tutte le sue visioni.`;
+      if (!t.length) return 'Indica un nome.';
       return seerTargetError(state, t[0], who);
     }
 
@@ -215,7 +213,7 @@ function validateNext(state: GameState): string | null {
       case 'tenente':
         return roleAlive(state, 'tenente') ? 'Scegli chi protegge il tenente.' : null;
       case 'veggente':
-        return roleAlive(state, 'veggente') && visionsLeft(state) && !state.draft.seer ? 'Scegli chi interroga il veggente (o nessuno).' : null;
+        return roleAlive(state, 'veggente') && !state.draft.seer ? 'Scegli chi interroga il veggente.' : null;
       case 'gufo':
         return roleAlive(state, 'gufo') ? 'Scegli chi indica il gufo (o nessuno).' : null;
       case 'puttana':
@@ -224,8 +222,8 @@ function validateNext(state: GameState): string | null {
           : null;
       case 'mitomane':
         if (mythoMustCopy(state)) return 'Scegli chi imita il mitomane.';
-        return seerOfStep(state) && roleAlive(state, 'mitomane') && visionsLeft(state, 'mitomane') && !state.draft.mythoSeer
-          ? 'Scegli chi interroga il mitomane (o nessuno).'
+        return seerOfStep(state) && roleAlive(state, 'mitomane') && !state.draft.mythoSeer
+          ? 'Scegli chi interroga il mitomane.'
           : null;
       case 'medium':
       case 'criceto':
@@ -318,23 +316,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'SEE': {
       const who = seerOfStep(state)!;
       const [target] = action.targets;
-      if (!target) {
-        const s = addLog(state, 'notte', `Il ${who} non usa la visione.`);
-        return setStep(s, stepAfter(s, state.nightStep));
-      }
       const yes = seerAnswer(state, target);
       const seen = { targets: [target], results: { [target]: yes } };
       const s: GameState = {
         ...state,
         draft: { ...state.draft, ...(who === 'veggente' ? { seer: seen } : { mythoSeer: seen }) },
-        ...(who === 'veggente' ? { visions: (state.visions ?? 0) + 1 } : { mythoVisions: (state.mythoVisions ?? 0) + 1 }),
         powers: { ...state.powers, visioni: (state.powers.visioni ?? 0) + 1 },
       };
-      const left = visionsLeft(s, who);
       return addLog(
         s,
         'notte',
-        `Il ${who} interroga — ${nameOf(s, target)}: ${yes ? 'SÌ' : 'NO'} (${left === 1 ? 'resta 1 visione' : `restano ${left} visioni`}).`,
+        `Il ${who} interroga — ${nameOf(s, target)}: ${yes ? 'SÌ' : 'NO'}.`,
         { k: 'visione', seen: [{ who: nameOf(s, target), yes }] },
       );
     }
@@ -536,7 +528,7 @@ function applyNext(state: GameState): GameState {
         return setStep(
           state.draft.seer
             ? state
-            : addLog(state, 'notte', roleAlive(state, 'veggente') ? 'Veggente senza più visioni: chiamato per copertura.' : 'Veggente morto: chiamato per copertura.'),
+            : addLog(state, 'notte', 'Veggente morto: chiamato per copertura.'),
           stepAfter(state, 'veggente'),
         );
       case 'gufo':

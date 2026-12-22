@@ -162,9 +162,6 @@ export interface GameState {
   silencedEver: string[];
   silenceCount: number;
   used: { braccia: boolean; falsaTraccia: boolean };
-  /** Visioni già usate dal veggente e dal mitomane diventato veggente. */
-  visions?: number;
-  mythoVisions?: number;
   /** Risurrezioni già avvenute. */
   revives?: number;
   /** Cosa è diventato il mitomane (dopo la prima notte). */
@@ -189,7 +186,7 @@ export type GameAction =
   | { type: 'IDENTIFY'; role: SpecialRole; ids: string[] }
   | { type: 'WOLVES'; choice: WolfChoice; silence?: string | null; falseTrail?: string | null }
   | { type: 'PROTECT'; target: string }
-  /** Un nome, oppure nessuno per tenersi la visione. */
+  /** Un solo nome per notte. */
   | { type: 'SEE'; targets: string[] }
   | { type: 'REVIVE'; target: string | null }
   | { type: 'COPY'; target: string }

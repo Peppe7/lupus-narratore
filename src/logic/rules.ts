@@ -119,16 +119,10 @@ export function falseTrailAvailability(state: GameState): Availability {
   return { ok: true };
 }
 
-/** Visioni del veggente in tutta la partita (e, se lo diventa, del mitomane). */
-export const MAX_VISIONS = 2;
 /** Persone che la puttana può riportare in vita in tutta la partita. */
 export const MAX_REVIVES = 2;
 
 export type SeerKind = 'veggente' | 'mitomane';
-
-export function visionsLeft(state: GameState, who: SeerKind = 'veggente'): number {
-  return Math.max(0, MAX_VISIONS - ((who === 'veggente' ? state.visions : state.mythoVisions) ?? 0));
-}
 
 /** Chi può interrogare nel passo attuale della notte. */
 export function seerOfStep(state: GameState): SeerKind | null {

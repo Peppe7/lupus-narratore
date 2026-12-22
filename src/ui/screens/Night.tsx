@@ -34,7 +34,6 @@ import {
   silenceAvailability,
   silenceTargetError,
   victimError,
-  visionsLeft,
   type SeerKind,
   roleCall,
   wakeCall,
@@ -570,9 +569,8 @@ function Seer({ g, dispatch, who = 'veggente' }: StepProps & { who?: SeerKind })
   const [blocked, setBlocked] = useBlocked();
   const [sel, setSel] = useState<string | null>(null);
   const alive = roleAlive(g, who);
-  const left = visionsLeft(g, who);
   const res = seerResult(g, who);
-  const choosing = alive && !res && left > 0;
+  const choosing = alive && !res;
 
   return (
     <Stage
@@ -580,14 +578,7 @@ function Seer({ g, dispatch, who = 'veggente' }: StepProps & { who?: SeerKind })
       accent={who}
       sub={res ? 'risposta' : 'scelta'}
       art={<RoleScene role={who} width={92} dim={!alive} />}
-      who={
-        <>
-          {wakeTitle(who)}
-          {alive && (
-            <span className="who-names">{left === 1 ? 'Resta 1 visione' : left ? `Restano ${left} visioni` : 'Visioni finite'}</span>
-          )}
-        </>
-      }
+      who={wakeTitle(who)}
     >
       {res ? (
         <>
@@ -612,13 +603,11 @@ function Seer({ g, dispatch, who = 'veggente' }: StepProps & { who?: SeerKind })
           <Say>{wakeCall(who)}</Say>
           {!alive ? (
             <DeadCall role={who} />
-          ) : !left ? (
-            <DeadCall role={who} why="Ha finito le visioni, ma va chiamato lo stesso per non farlo capire." />
           ) : (
             <>
               <Todo>
                 {who === 'mitomane' && 'È diventato veggente. '}
-                Se vuole usare una visione indica una persona: tocca il nome, poi «Mostra la risposta». Se scuote la testa, tocca «Se la tiene».
+                Indica una persona: tocca il nome, poi «Mostra la risposta».
               </Todo>
               <PlayerGrid
                 g={g}
@@ -636,14 +625,9 @@ function Seer({ g, dispatch, who = 'veggente' }: StepProps & { who?: SeerKind })
       <Remind items={reminders(g)} />
       <ActionBar>
         {choosing ? (
-          <>
-            <button className="btn ghost" onClick={() => dispatch({ type: 'SEE', targets: [] })}>
-              Se la tiene
-            </button>
-            <button className="btn primary" disabled={!sel} onClick={() => sel && dispatch({ type: 'SEE', targets: [sel] })}>
-              Mostra la risposta
-            </button>
-          </>
+          <button className="btn primary" disabled={!sel} onClick={() => sel && dispatch({ type: 'SEE', targets: [sel] })}>
+            Mostra la risposta
+          </button>
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Fatto: avanti" />
         )}
@@ -785,7 +769,7 @@ function Mythoman({ g, dispatch }: StepProps) {
             {copy.becomes === 'lupo'
               ? 'Ha imitato un lupo: mostragli la carta del lupo. Da domani notte si sveglia con il branco.'
               : copy.becomes
-                ? 'Ha imitato il veggente: mostragli la carta del veggente. Da domani notte ha 2 visioni sue.'
+                ? 'Ha imitato il veggente: mostragli la carta del veggente. Da domani notte interroga anche lui una persona a notte.'
                 : 'Fagli NO con la testa: resta un abitante senza poteri.'}{' '}
             Poi di’ «Buonanotte {roleCall('mitomane')}.»
           </Todo>

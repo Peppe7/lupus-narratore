@@ -46,7 +46,6 @@ import {
   universeOf,
   validateAction,
   victimError,
-  visionsLeft,
   wakeTitle,
 } from '../logic';
 import { calledRole, sayLines } from './narration';
@@ -420,7 +419,6 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       if (!who || p.role !== who) return fail('Non è il tuo turno.');
       const err = apply(room, { type: 'SEE', targets: msg.targets });
       if (err) return fail(err);
-      if (!msg.targets.length) break;
       const res = seerResult(room.game!, who)!;
       for (const id of res.targets)
         note(room, p.id, `Notte ${g.night}: ${nameOf(g, id)} → ${res.results[id] ? 'SÌ, è un lupo' : 'NO, non è un lupo'}.`);
@@ -448,7 +446,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       note(
         room,
         p.id,
-        `Notte ${g.night}: hai imitato ${nameOf(g, msg.target)}. ${becomes === 'lupo' ? 'Era un lupo: lo sei anche tu.' : becomes ? 'Era il veggente: hai 2 visioni.' : 'Non cambia niente.'}`,
+        `Notte ${g.night}: hai imitato ${nameOf(g, msg.target)}. ${becomes === 'lupo' ? 'Era un lupo: lo sei anche tu.' : becomes ? 'Era il veggente: lo sei anche tu.' : 'Non cambia niente.'}`,
       );
       break;
     }
@@ -664,7 +662,7 @@ function autoDelay(room: Room, g: GameState, rand: Rand): { ms: number; variant:
       }
       case 'veggente': {
         if (g.draft.seer) return reading('veggente');
-        return roleAlive(g, 'veggente') && visionsLeft(g) ? null : cover();
+        return roleAlive(g, 'veggente') ? null : cover();
       }
       case 'medium':
         return roleAlive(g, 'medium') && mediumAnswer(g) ? reading('medium') : cover();
@@ -673,7 +671,7 @@ function autoDelay(room: Room, g: GameState, rand: Rand): { ms: number; variant:
       case 'mitomane': {
         if (mythoMustCopy(g)) return null;
         if (g.draft.copy || g.draft.mythoSeer) return reading('mitomane');
-        return seerOfStep(g) && roleAlive(g, 'mitomane') && visionsLeft(g, 'mitomane') ? null : cover();
+        return seerOfStep(g) && roleAlive(g, 'mitomane') ? null : cover();
       }
       case 'gufo':
         return roleAlive(g, 'gufo') ? null : cover();
@@ -747,10 +745,8 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       return task.acked ? null : { t: 'ack' };
     case 'see': {
       if (task.result) return task.acked ? null : { t: 'ack' };
-      if (!task.left) return null;
-      // Ogni tanto si tiene la visione.
-      const target = rand() < 0.65 ? any(task.choices) : null;
-      return { t: 'see', targets: target ? [target] : [] };
+      const target = any(task.choices);
+      return target ? { t: 'see', targets: [target] } : null;
     }
     case 'medium':
       return task.acked ? null : { t: 'ack' };
@@ -845,7 +841,6 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
       k: 'see',
       role,
       choices: choicesOf(g, alive, (id) => seerTargetError(g, id, role)),
-      left: visionsLeft(g, role),
       result: res ? res.targets.map((id) => ({ id, yes: res.results[id] })) : null,
       acked: !!pend.acks[p.id],
     };
@@ -965,7 +960,7 @@ function waitingText(room: Room, g: GameState, seesAll: boolean): string | null 
       if (g.nightStep === 'lupetto') {
         const sig = lupettoSignal(g);
         if (sig === 'si' || sig === 'no') return pend.acks[who.id] ? `Il lupetto ha visto il suo ${sig === 'si' ? 'SÌ' : 'NO'}.` : 'Il lupetto sta guardando il telefono…';
-      } else if (!g.draft.seer) return visionsLeft(g) ? 'Il veggente sta scegliendo…' : 'Il veggente ha finito le visioni.';
+      } else if (!g.draft.seer) return 'Il veggente sta scegliendo…';
       else return pend.acks[who.id] ? 'Il veggente ha visto la risposta.' : 'Il veggente sta guardando la risposta…';
     }
   }

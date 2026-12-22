@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameState, Player } from '../logic';
-import { aliveCounts, isWolf, visionsLeft } from '../logic';
+import { aliveCounts, isWolf } from '../logic';
 import {
   BracciaIcon,
   CoinIcon,
   CoinSlot,
-  DoubleEyeIcon,
   EyeOffIcon,
   MoonIcon,
   PawIcon,
@@ -75,7 +74,6 @@ export function TopBar({ game, onCover, children }: { game: GameState | null; on
   const once: [boolean, ReactNode, string][] = [
     [game.used.braccia, <BracciaIcon size={18} />, 'Braccia incrociate'],
     [game.used.falsaTraccia, <PawIcon size={18} />, 'Falsa traccia'],
-    [!visionsLeft(game), <DoubleEyeIcon size={18} />, `Visioni del veggente (${visionsLeft(game)} rimaste)`],
   ];
   return (
     <header className="topbar in-game">

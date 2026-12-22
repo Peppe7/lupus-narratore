@@ -66,7 +66,7 @@ describe('giocatori di prova', () => {
               else if (!k.ready[v.me.pid!]) send(id, { t: 'wolfReady', ready: true });
             } else if (k?.k === 'protect') send(id, { t: 'protect', target: pick(k.choices) });
             else if (k?.k === 'owl') send(id, { t: 'owl', target: null });
-            else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: k.left ? [pick(k.choices)] : [] });
+            else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: [pick(k.choices)] });
             else if (k?.k === 'medium' && k.answer && !k.acked) send(id, { t: 'ack' });
             else if (k?.k === 'revive' && k.left && k.choices.length) send(id, { t: 'revive', target: pick(k.choices) });
             else if (k?.k === 'copy' && !(k.result && k.acked)) send(id, k.result ? { t: 'ack' } : { t: 'copy', target: pick(k.choices) });
