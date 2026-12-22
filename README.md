@@ -140,8 +140,8 @@ Regole, universi e carte sono gli stessi; ogni ingresso rimanda all'altro (`src/
 
 ## Gioco online (con gli amici su Discord)
 
-**Voce del narratore.** Le frasi sono registrate in `online/voce` con Supertonic 3 (licenza MIT, voce 9), intere,
-tagliate solo attorno ai nomi, e ricomposte nel telefono con un riverbero (`src/online/client/voice.ts`). Se cambi
+**Voce del narratore.** Le frasi sono registrate in `online/voce` con Kokoro-82M (Apache 2.0, voce `im_nicola`, pronuncia
+italiana di espeak-ng), intere, tagliate solo attorno ai nomi, e ricomposte nel telefono con un riverbero (`src/online/client/voice.ts`). Se cambi
 una frase, il test `voce` segnala le registrazioni mancanti: si rifanno con `scripts/generate-voce.py`. I nomi
 stanno in `scripts/voce-nomi.txt`; quelli che mancano li legge la voce del telefono.
 
