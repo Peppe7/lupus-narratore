@@ -3,6 +3,7 @@ import { NARRATOR_PATH, ONLINE_PATH } from '../links';
 import { RoleScene } from '../ui/art/RoleCard';
 import { MoonIcon } from '../ui/art/icons';
 import { UniverseContext } from '../ui/art/universe';
+import { lastRoom } from '../online/client/connection';
 import { Backdrop } from '../online/client/Backdrop';
 import { Entry } from '../ui/Entry';
 import { Guide } from '../ui/Guide';
@@ -10,6 +11,7 @@ import { Guide } from '../ui/Guide';
 /** Prima pagina: come giocate? */
 export function Landing({ owner }: { owner: boolean }) {
   const [guide, setGuide] = useState(false);
+  const room = lastRoom();
   return (
     <UniverseContext.Provider value="classico">
       <div className="app online theme-notte" data-universe="classico">
@@ -22,6 +24,11 @@ export function Landing({ owner }: { owner: boolean }) {
         <main className="main">
           <Entry title="Lupi e villaggio" text="Stesse regole, stessi ruoli, stessi universi: cambia solo dove siete.">
             {owner && <p className="muted small">Dispositivo riconosciuto: qui puoi ricominciare le partite online in corso con il narratore automatico (pulsante ↻).</p>}
+            {room && (
+              <a className="btn primary big wide return-room" href={`/?s=${room}`}>
+                Torna nella stanza {room}
+              </a>
+            )}
             <h2 className="choice-title">Come giocate?</h2>
             <nav className="choices" aria-label="Come giocate">
               <a className="choice" href={NARRATOR_PATH}>

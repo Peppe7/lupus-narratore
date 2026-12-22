@@ -68,30 +68,104 @@ export function enableSounds(on: boolean) {
 }
 const buffers = new Map<string, Promise<AudioBuffer>>();
 
-export function audioContext(): AudioContext | null {
-  if (ctx) return ctx;
+/** L'audio online non si ferma quando si passa a un'altra app o scheda. */
+let background = false;
+export const keepInBackground = () => {
+  background = true;
+};
+const hiddenNow = () => !background && document.visibilityState === 'hidden';
+
+const backListeners = new Set<() => void>();
+/** Avvisa quando l'audio riparte dopo essere stato fermo. Restituisce la funzione per smettere. */
+export function onAudioBack(fn: () => void): () => void {
+  backListeners.add(fn);
+  return () => void backListeners.delete(fn);
+}
+
+/** Si è fermato (chiamata, app in secondo piano, blocco schermo) e va fatto ripartire. */
+let broken = false;
+/** Il telefono non lo fa più ripartire: al prossimo tocco se ne crea uno nuovo. */
+let dead = false;
+
+function newContext(): AudioContext | null {
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
   applySession();
-  ctx = new AC();
+  const a = new AC();
+  broken = a.state !== 'running';
+  a.onstatechange = () => {
+    if (a !== ctx) return;
+    if (a.state !== 'running') broken = true;
+    else recovered();
+  };
+  return a;
+}
+
+function recovered() {
+  dead = false;
+  if (!broken) return;
+  broken = false;
+  for (const fn of backListeners) fn();
+}
+
+let checking = 0;
+/** Tornando in primo piano: riprova, e controlla che l'audio scorra davvero (su iPhone a volte dice di sì ma è muto). */
+function wakeAudio() {
+  const a = ctx;
+  if (!a || document.visibilityState === 'hidden') return;
+  if (a.state !== 'running') void a.resume().catch(() => undefined);
+  const from = a.currentTime;
+  window.clearTimeout(checking);
+  checking = window.setTimeout(() => {
+    if (a !== ctx || document.visibilityState === 'hidden') return;
+    if (a.state === 'running' && a.currentTime > from) recovered();
+    else broken = dead = true;
+  }, 900);
+}
+
+/** Butta l'audio bloccato e riparte da uno nuovo, con la stessa musica. */
+function replaceContext() {
+  const old = ctx;
+  const was = music?.track;
+  music = null;
+  generation++;
+  playing.clear();
+  ctx = newContext();
+  broken = true;
+  dead = false;
+  void old?.close().catch(() => undefined);
+  if (was) void startMusic(was, level);
+}
+
+export function audioContext(): AudioContext | null {
+  if (ctx) return ctx;
+  ctx = newContext();
+  if (!ctx) return null;
   document.addEventListener('visibilitychange', () => {
-    if (!ctx) return;
-    if (document.visibilityState === 'hidden') void ctx.suspend();
-    else if (music) void ctx.resume();
+    if (document.visibilityState === 'visible') wakeAudio();
+    else if (!background) void ctx?.suspend();
   });
+  window.addEventListener('pageshow', wakeAudio);
+  // iOS fa ripartire l'audio solo dentro un tocco: ogni tocco è buono, non solo il primo.
+  const touch = () => {
+    if (dead || (ctx && ctx.state !== 'running')) unlockAudio();
+  };
+  for (const ev of ['pointerup', 'touchend', 'keydown']) window.addEventListener(ev, touch, { capture: true, passive: true });
   return ctx;
 }
 
-/** iOS sblocca l'audio solo dentro un gesto dell'utente: va chiamata al primo tocco. */
+/** iOS sblocca l'audio solo dentro un gesto dell'utente. */
 export function unlockAudio() {
+  if (dead) replaceContext();
   const a = audioContext();
   if (!a) return;
-  if (a.state !== 'running') void a.resume();
+  if (a.state !== 'running') void a.resume().catch(() => undefined);
   const b = a.createBuffer(1, 1, 22050);
   const s = a.createBufferSource();
   s.buffer = b;
   s.connect(a.destination);
   s.start(0);
+  wakeAudio();
 }
 
 /** Scarica e decodifica un file audio (una volta sola). */
@@ -132,7 +206,7 @@ export async function playSound(name: SoundName, volume = 1, preview = false) {
   try {
     const buf = await loadAudio(BASE + `${name}.m4a`);
     // Spenti nel frattempo, o app in secondo piano: il suono non deve partire più tardi.
-    if (mine !== soundsTurn || document.visibilityState === 'hidden') return;
+    if (mine !== soundsTurn || a !== ctx || hiddenNow()) return;
     if (a.state !== 'running') void a.resume();
     const src = a.createBufferSource();
     const g = a.createGain();
@@ -191,7 +265,7 @@ export async function startMusic(track: Ambience, volume = 0.7) {
   try {
     const night = track in MUSIC_TRACKS;
     const [buf, crickets] = await Promise.all([loadAudio(BASE + trackFile(track)), night ? loadAudio(BASE + 'grilli.m4a') : null]);
-    if (gen !== generation) return; // nel frattempo è stata fermata o cambiata
+    if (gen !== generation || a !== ctx) return; // nel frattempo è stata fermata o cambiata
     if (a.state !== 'running') void a.resume();
     const gain = a.createGain();
     gain.gain.setValueAtTime(0.0001, a.currentTime);

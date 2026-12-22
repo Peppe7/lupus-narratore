@@ -61,6 +61,10 @@ export function stopVoice() {
   window.speechSynthesis?.cancel();
   const a = audioContext();
   if (!current || !a) return;
+  if (current.gain.context !== a) {
+    current = null; // audio rifatto da capo: la frase di prima non c'è più
+    return;
+  }
   const { gain, sources } = current;
   current = null;
   gain.gain.setTargetAtTime(0, a.currentTime, 0.12);
@@ -132,11 +136,12 @@ export async function speak(lines: string[], names: string[]) {
     if (mine === turn) text.forEach((t) => void speakWithPhone(t));
     return;
   }
-  if (mine !== turn) return;
+  if (mine !== turn || a !== audioContext()) return;
   if (a.state !== 'running') await a.resume().catch(() => {});
   if (mine !== turn) return;
   // Se la frase di prima sta finendo la si lascia finire, altrimenti sfuma.
   let at = a.currentTime + 0.1;
+  if (current && current.gain.context !== a) current = null;
   if (current) {
     const left = current.end - a.currentTime;
     if (left > 2.5) {

@@ -38,6 +38,21 @@ export function deviceToken(): string {
 export const savedName = () => localStorage.getItem(KEY_NAME) ?? (GUEST ? `Giocatore ${GUEST.split('-')[0]}` : '');
 export const saveName = (n: string) => localStorage.setItem(KEY_NAME, n);
 
+/* L'ultima stanza resta sul telefono: chiudendo l'app per sbaglio si torna in partita con un tocco. */
+const KEY_ROOM = guestKey('lupus.online.ultima');
+const ROOM_HOURS = 12;
+
+export function lastRoom(): string | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(KEY_ROOM) ?? 'null') as { code: string; at: number } | null;
+    return r && Date.now() - r.at < ROOM_HOURS * 3600_000 ? r.code : null;
+  } catch {
+    return null;
+  }
+}
+export const rememberRoom = (code: string) => localStorage.setItem(KEY_ROOM, JSON.stringify({ code, at: Date.now() }));
+export const forgetRoom = () => localStorage.removeItem(KEY_ROOM);
+
 export type Status = 'connessione' | 'online' | 'offline';
 
 export interface RoomConn {
@@ -45,6 +60,9 @@ export interface RoomConn {
   status: Status;
   /** Errore prima di entrare (nome già usato, partita iniziata…). */
   joinError: string | null;
+  /** Il nome è già nella stanza: chi entra può dire «sono io» e riprendersi il posto. */
+  canReturn: boolean;
+  takeSeat: () => void;
   /** Differenza fra l'orologio del server e il nostro. */
   offset: number;
   send: (msg: ClientMsg) => void;
@@ -54,6 +72,7 @@ export function useRoom(code: string, name: string): RoomConn {
   const [view, setView] = useState<RoomView | null>(null);
   const [status, setStatus] = useState<Status>('connessione');
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [canReturn, setCanReturn] = useState(false);
   const [offset, setOffset] = useState(0);
   const wsRef = useRef<WebSocket | null>(null);
 
@@ -62,13 +81,23 @@ export function useRoom(code: string, name: string): RoomConn {
     let retry = 0;
     let ping: number | undefined;
     let timer: number | undefined;
+    let proof: number | undefined;
+    let hiddenAt = 0;
 
     const connect = () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(proof);
+      window.clearInterval(ping);
+      // La connessione di prima, se c'è, non deve più dire la sua.
+      const old = wsRef.current;
+      wsRef.current = null;
+      old?.close();
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const ws = new WebSocket(`${proto}://${location.host}/api/stanza/${code}`);
       wsRef.current = ws;
       setStatus('connessione');
       ws.onopen = () => {
+        if (ws !== wsRef.current) return ws.close();
         retry = 0;
         setStatus('online');
         ws.send(JSON.stringify({ t: 'join', name, token: deviceToken() } satisfies ClientMsg));
@@ -77,36 +106,57 @@ export function useRoom(code: string, name: string): RoomConn {
         ping = window.setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ t: 'ping' })), 25_000);
       };
       ws.onmessage = (e) => {
+        if (ws !== wsRef.current) return;
+        window.clearTimeout(proof);
         const msg = JSON.parse(String(e.data)) as ServerMsg;
         if (msg.t === 'view') {
           setJoinError(null);
+          setCanReturn(false);
           setOffset(msg.view.serverNow - Date.now());
           setView(msg.view);
-        } else if (msg.t === 'error') setJoinError(msg.message);
+        } else if (msg.t === 'error') {
+          setJoinError(msg.message);
+          setCanReturn(!!msg.back);
+        } else if (msg.t === 'check') ws.send(JSON.stringify({ t: 'ping' }));
       };
       ws.onclose = () => {
+        if (closed || ws !== wsRef.current) return;
         window.clearInterval(ping);
-        if (closed) return;
         setStatus('offline');
         retry = Math.min(retry + 1, 6);
         timer = window.setTimeout(connect, 500 * 2 ** retry);
       };
     };
     connect();
-    // Tornando sull'app (telefono sbloccato) si riconnette subito.
+    // Tornando sull'app: il telefono può aver chiuso la connessione senza dirlo, anche se sembra ancora aperta.
+    const back = () => {
+      if (closed || document.visibilityState !== 'visible') return;
+      const ws = wsRef.current;
+      const away = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      if (ws?.readyState === 0 && away < 5000) return;
+      if (ws?.readyState !== 1 || away > 15_000) return connect();
+      ws.send(JSON.stringify({ t: 'ping' }));
+      window.clearTimeout(proof);
+      proof = window.setTimeout(connect, 2500);
+    };
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && wsRef.current?.readyState !== 1 && !closed) {
-        window.clearTimeout(timer);
-        connect();
-      }
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else back();
     };
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', back);
+    window.addEventListener('online', back);
     return () => {
       closed = true;
       window.clearTimeout(timer);
+      window.clearTimeout(proof);
       window.clearInterval(ping);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', back);
+      window.removeEventListener('online', back);
       wsRef.current?.close();
+      wsRef.current = null;
     };
   }, [code, name]);
 
@@ -115,7 +165,14 @@ export function useRoom(code: string, name: string): RoomConn {
     if (ws?.readyState === 1) ws.send(JSON.stringify(msg));
   }, []);
 
-  return { view, status, joinError, offset, send };
+  const takeSeat = useCallback(() => {
+    setJoinError(null);
+    send({ t: 'join', name, token: deviceToken(), back: true });
+    const key = ownerKey();
+    if (key) send({ t: 'owner', key });
+  }, [send, name]);
+
+  return { view, status, joinError, canReturn, takeSeat, offset, send };
 }
 
 export async function createRoomCode(): Promise<string> {

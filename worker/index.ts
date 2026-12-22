@@ -29,6 +29,8 @@ interface Attachment {
 
 export class RoomDO extends DurableObject<Env> {
   private room: Room | null = null;
+  /** Ultimo segno di vita di ogni connessione. */
+  private seen = new WeakMap<WebSocket, number>();
 
   private async load(code: string): Promise<Room> {
     if (!this.room) this.room = (await this.ctx.storage.get<Room>('room')) ?? newRoom(code);
@@ -57,6 +59,7 @@ export class RoomDO extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
     if (typeof data !== 'string' || data.length > 4000) return;
+    this.seen.set(ws, Date.now());
     let msg: ClientMsg;
     try {
       msg = JSON.parse(data) as ClientMsg;
@@ -75,17 +78,39 @@ export class RoomDO extends DurableObject<Env> {
       this.broadcast({});
       return;
     }
-    const out = handle(room, att.memberId, msg, Date.now(), rand);
+    let out = handle(room, att.memberId, msg, Date.now(), rand);
+    if (out.busy && (await this.release(out.busy))) out = handle(await this.load(''), att.memberId, msg, Date.now(), rand);
     if (out.memberId && out.memberId !== att.memberId) {
       ws.serializeAttachment({ memberId: out.memberId } satisfies Attachment);
       att.memberId = out.memberId;
     }
     if (out.room !== room) await this.save(out.room);
     if (out.error && !att.memberId) {
-      ws.send(JSON.stringify({ t: 'error', message: out.error } satisfies ServerMsg));
+      ws.send(JSON.stringify({ t: 'error', message: out.error, back: out.back } satisfies ServerMsg));
       return;
     }
     this.broadcast(att.memberId ? { [att.memberId]: out.error ?? null } : {});
+  }
+
+  /** Un telefono chiuso di colpo può sembrare ancora collegato: gli si chiede un cenno, e se tace si libera il posto. */
+  private async release(memberId: string): Promise<boolean> {
+    const mine = () => this.ctx.getWebSockets().filter((s) => (s.deserializeAttachment() as Attachment | null)?.memberId === memberId);
+    const asked = Date.now();
+    for (const s of mine()) {
+      try {
+        s.send(JSON.stringify({ t: 'check' } satisfies ServerMsg));
+      } catch {
+        /* connessione chiusa */
+      }
+    }
+    await new Promise((r) => setTimeout(r, 2500));
+    if (mine().some((s) => (this.seen.get(s) ?? 0) >= asked)) return false;
+    for (const s of mine()) {
+      s.serializeAttachment({ memberId: null } satisfies Attachment);
+      s.close(4000, 'altro dispositivo');
+    }
+    await this.save(setOnline(await this.load(''), memberId, false));
+    return true;
   }
 
   async webSocketClose(ws: WebSocket) {

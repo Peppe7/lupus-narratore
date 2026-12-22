@@ -3,7 +3,11 @@ const KEY = 'lupus.creatore';
 
 export const looksLikeOwnerKey = (s: string) => /^CAPO(-[A-Z2-9]{4}){4}$/i.test(s.trim());
 export const ownerKey = () => localStorage.getItem(KEY);
-export const saveOwnerKey = (key: string) => localStorage.setItem(KEY, key.trim().toUpperCase());
+export function saveOwnerKey(key: string) {
+  localStorage.setItem(KEY, key.trim().toUpperCase());
+  // Chiede al telefono di non cancellarlo quando fa pulizia.
+  void navigator.storage?.persist?.().catch(() => undefined);
+}
 
 /** Link personale «/?capo=CODICE»: salva il codice e lo toglie dall'indirizzo. Vero se c'era. */
 export function takeOwnerLink(): boolean {

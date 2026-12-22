@@ -22,7 +22,8 @@ export interface WolfDraft {
 
 /** Messaggi dal telefono al server. */
 export type ClientMsg =
-  | { t: 'join'; name: string; token: string }
+  /** `back`: «sono io», per riprendersi il posto da un altro dispositivo. */
+  | { t: 'join'; name: string; token: string; back?: boolean }
   | { t: 'config'; config: Partial<RoomConfig> }
   | { t: 'narrator'; id: string | null }
   | { t: 'kick'; id: string }
@@ -198,7 +199,9 @@ export interface RoomView {
   reminders: string[];
   /** Registro segreto (narratore e morti). */
   log: LogEntry[];
+  /** Qualcuno è rientrato da un altro dispositivo: lo sanno tutti. */
+  notice: { text: string; at: number } | null;
   error: string | null;
 }
 
-export type ServerMsg = { t: 'view'; view: RoomView } | { t: 'error'; message: string } | { t: 'pong' };
+export type ServerMsg = { t: 'view'; view: RoomView } | { t: 'error'; message: string; back?: boolean } | { t: 'pong' } | { t: 'check' };

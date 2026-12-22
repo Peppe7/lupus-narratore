@@ -23,7 +23,7 @@ import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
-import { DAY_LEVEL, LOBBY_LEVEL, enableSounds, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
+import { DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { EXTRA_TEXT } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
@@ -35,7 +35,7 @@ import { putRecord } from '../../ui/storage';
 import { Backdrop } from './Backdrop';
 import { MUSIC_VOLUME, speak, stopVoice } from './voice';
 import { looksLikeOwnerKey, saveOwnerKey } from './owner';
-import { createRoomCode, GUEST, guestKey, openGuest, pageUrl, saveName, savedName, useRoom } from './connection';
+import { createRoomCode, forgetRoom, GUEST, guestKey, lastRoom, openGuest, rememberRoom, pageUrl, saveName, savedName, useRoom } from './connection';
 
 type Send = (msg: ClientMsg) => void;
 
@@ -43,6 +43,8 @@ type Send = (msg: ClientMsg) => void;
 
 // L'interruttore del silenzioso vale anche qui, e la chiamata su Discord non si interrompe.
 setAudioSession('ambient');
+// Passando a Discord il narratore continua, dove il telefono lo permette.
+keepInBackground();
 const KEY_AUDIO = guestKey('lupus.online.audio');
 // Le schede in più partono mute: suona e parla solo la prima.
 const AUDIO_ON: AudioPrefs = { music: !GUEST, sounds: !GUEST, voice: !GUEST, muted: false };
@@ -64,15 +66,13 @@ function codeFromUrl(): string | null {
   return s && /^[A-Za-z0-9]{4,8}$/.test(s) ? s.toUpperCase() : null;
 }
 
-const KEY_ROOM = guestKey('lupus.online.stanza');
-
 export function OnlineApp() {
   const [code, setCode] = useState<string | null>(codeFromUrl);
   const [name, setName] = useState(savedName);
   // Dopo un ricaricamento (es. aggiornamento del sito) si rientra da soli nella stessa stanza.
   const [audio, setAudio] = useState(loadAudio);
   useEffect(() => localStorage.setItem(KEY_AUDIO, JSON.stringify(audio)), [audio]);
-  const [entered, setEntered] = useState(() => !!code && sessionStorage.getItem(KEY_ROOM) === code);
+  const [entered, setEntered] = useState(() => !!code && lastRoom() === code);
 
   const enter = (c: string, n: string) => {
     unlockAudio();
@@ -86,7 +86,7 @@ export function OnlineApp() {
     setName(n);
     setCode(c);
     history.replaceState(null, '', pageUrl(c));
-    sessionStorage.setItem(KEY_ROOM, c);
+    rememberRoom(c);
     setEntered(true);
   };
 
@@ -115,7 +115,7 @@ export function OnlineApp() {
       audio={audio}
       setAudio={setAudio}
       onLeave={() => {
-        sessionStorage.removeItem(KEY_ROOM);
+        forgetRoom();
         setEntered(false);
         setCode(null);
         history.replaceState(null, '', pageUrl(null));
@@ -174,6 +174,7 @@ function Home({
   const [err, setErr] = useState<string | null>(null);
   const cleanName = n.trim().replace(/\s+/g, ' ');
   const cleanCode = c.trim().toUpperCase();
+  const last = code ? null : lastRoom();
 
   const create = async () => {
     setBusy(true);
@@ -204,7 +205,12 @@ function Home({
           </>
         ) : (
           <>
-            <button className="btn primary big wide" disabled={!cleanName || busy} onClick={create}>
+            {last && (
+              <button className="btn primary big wide" disabled={!cleanName} onClick={() => onEnter(last, cleanName)}>
+                Torna nella stanza {last}
+              </button>
+            )}
+            <button className={`btn big wide${last ? '' : ' primary'}`} disabled={!cleanName || busy} onClick={create}>
               Crea una stanza
             </button>
             <div className="or">oppure</div>
@@ -268,14 +274,23 @@ function Room({
 }) {
   const conn = useRoom(code, name);
   const { view, status, joinError, send } = conn;
+  // Finché si gioca la stanza resta fresca nella memoria del telefono.
+  useEffect(() => {
+    if (view) rememberRoom(code);
+  }, [code, view]);
   useGameAudio(view, audio);
 
-  if (joinError && !view) {
+  if (joinError) {
     return (
       <Shell sky="notte">
         <div className="screen">
-          <h1 className="title">Non riesci a entrare</h1>
+          <h1 className="title">{conn.canReturn ? 'Eri già al tavolo?' : 'Non riesci a entrare'}</h1>
           <p className="blocked-inline">{joinError}</p>
+          {conn.canReturn && (
+            <button className="btn primary wide" onClick={conn.takeSeat}>
+              Sono {name}: riprendo il mio posto
+            </button>
+          )}
           <button className="btn wide" onClick={onLeave}>
             Torna indietro
           </button>
@@ -311,6 +326,7 @@ function Room({
       top={<RoomBar view={view} send={send} status={status} audio={audio} setAudio={setAudio} />}
     >
       {view.error && <p className="blocked-inline toast">{view.error}</p>}
+      <Notice view={view} />
       {view.stage === 'lobby' || !g ? (
         <Lobby view={view} send={send} onLeave={onLeave} />
       ) : (
@@ -318,6 +334,24 @@ function Room({
       )}
     </Shell>
   );
+}
+
+/** Avviso per tutti, che sparisce da solo. */
+function Notice({ view }: { view: RoomView }) {
+  const at = view.notice?.at ?? 0;
+  const [gone, setGone] = useState(0);
+  const left = at + 10_000 - view.serverNow;
+  useEffect(() => {
+    if (left <= 0) return;
+    const t = window.setTimeout(() => setGone(at), left);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at]);
+  return view.notice && left > 0 && gone !== at ? (
+    <p className="notice toast" role="status">
+      {view.notice.text}
+    </p>
+  ) : null;
 }
 
 function OnlineAudio({ audio, setAudio }: { audio: AudioPrefs; setAudio: (a: AudioPrefs) => void }) {
@@ -415,6 +449,16 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs) {
   const sayKey = g ? `${g.id}|${g.night}|${g.phase}|${g.nightStep}|${g.day?.step}|${g.day?.round}|${g.say.join(' ')}` : '';
   const auto = view?.config.mode === 'auto';
   const prev = useRef<string>('');
+  // L'audio è ripartito dopo una pausa del telefono: si ripete la frase di adesso, che nessuno ha sentito.
+  const [back, setBack] = useState(0);
+  useEffect(
+    () =>
+      onAudioBack(() => {
+        prev.current = '';
+        setBack((n) => n + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!audio.music) stopMusic(0.2);
@@ -446,7 +490,7 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs) {
       g.players.map((p) => p.name),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sayKey, auto, audio.voice]);
+  }, [sayKey, auto, audio.voice, back]);
 }
 
 /* ====================== Sala d'attesa ====================== */

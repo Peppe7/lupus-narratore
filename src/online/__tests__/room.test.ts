@@ -3,7 +3,7 @@ import { SUSPECT_ROLES, awakeWolves, chronicle, isWolf, type GameState } from '.
 import { sayLines } from '../narration';
 import type { ClientMsg } from '../protocol';
 import { isOwnerKey } from '../owner';
-import { handle, newRoom, setOwner, tick, viewFor } from '../room';
+import { handle, newRoom, setOwner, tick, setOnline, viewFor } from '../room';
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -102,7 +102,7 @@ describe('stanza online', () => {
   it('sala d’attesa: il primo è l’host, nomi unici, servono 10 giocatori', () => {
     const t = new Table();
     t.ok(null, { t: 'join', name: 'Anna', token: 'token-a-xxxx' });
-    expect(t.send(null, { t: 'join', name: 'anna', token: 'token-b-xxxx' })).toMatch(/già qualcuno/);
+    expect(t.send(null, { t: 'join', name: 'anna', token: 'token-b-xxxx' })).toMatch(/c’è già Anna/);
     expect(t.room.hostId).toBe(t.ids[0]);
     t.ok(t.ids[0], { t: 'config', config: { mode: 'auto' } });
     expect(t.send(t.ids[0], { t: 'start' })).toMatch(/almeno 10/);
@@ -294,5 +294,23 @@ describe('appunti e riavvio', () => {
     expect(says('tenente').at(-1)).toBe('Buongiorno tenente, chi vuoi proteggere?');
     expect(says('giro')[0]).toBe('Buonanotte veggente.');
     expect(sayLines(g('giro'), false)).toEqual(['Buonanotte veggente.']);
+  });
+
+  it('da un altro dispositivo ci si riprende il posto con lo stesso nome, solo se è libero', () => {
+    const t = setup('auto');
+    const id = t.ids[3];
+    const name = t.room.members.find((m) => m.id === id)!.name;
+    const role = viewFor(t.room, id, t.now).me.role;
+    const join = (msg: object) => handle(t.room, null, { t: 'join', name, token: 'token-nuovo-xx', ...msg }, t.now, Math.random);
+    expect(join({})).toMatchObject({ back: true });
+    // Risulta collegato: nessuno può prendergli il posto.
+    expect(join({ back: true })).toMatchObject({ back: true, busy: id });
+    t.room = setOnline(t.room, id, false);
+    const out = join({ back: true });
+    expect(out.memberId).toBe(id);
+    expect(viewFor(out.room, id, t.now).me.role).toBe(role);
+    expect(viewFor(out.room, t.ids[0], t.now).notice!.text).toContain(name);
+    // Un nome mai visto non entra a partita cominciata.
+    expect(handle(t.room, null, { t: 'join', name: 'Intruso', token: 'token-intruso', back: true }, t.now, Math.random).error).toMatch(/già cominciata/);
   });
 });

@@ -932,3 +932,21 @@
   margin: 0;
   padding: 0;
 }
+
+.notice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #e8c36a;
+  color: #22160a;
+  font-weight: 600;
+}
+
+.return-room.btn {
+  display: grid;
+  place-items: center;
+  margin-bottom: 20px;
+  color: #22160a;
+  text-decoration: none;
+  text-shadow: none;
+}

@@ -110,6 +110,8 @@ export interface Room {
   scheduled: { at: number; key: string } | null;
   /** Prossima mossa dei giocatori di prova. */
   botMove?: { at: number; key: string } | null;
+  /** Ultimo avviso per tutti. */
+  notice?: { text: string; at: number };
   /** La partita in corso è cominciata interrompendone un'altra. */
   restarted?: boolean;
 }
@@ -190,6 +192,10 @@ export interface Outcome {
   room: Room;
   /** Errore da mostrare solo a chi ha mandato il messaggio. */
   error?: string;
+  /** Può riprendersi il posto dicendo «sono io». */
+  back?: boolean;
+  /** Il posto che chiede risulta ancora collegato: chi gestisce la rete controlla se è vero. */
+  busy?: string;
   /** Nuovo membro (per legare la connessione). */
   memberId?: string;
 }
@@ -199,7 +205,7 @@ const clone = <T>(x: T): T => structuredClone(x);
 export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now: number, rand: Rand): Outcome {
   const room = clone(room0);
   if (msg.t === 'ping') return { room: room0 };
-  if (msg.t === 'join') return join(room, msg.name, msg.token);
+  if (msg.t === 'join') return join(room, msg.name, msg.token, !!msg.back, now);
   if (!memberId) return { room: room0, error: 'Prima entra nella stanza.' };
   const me = room.members.find((m) => m.id === memberId);
   if (!me) return { room: room0, error: 'Non sei in questa stanza.' };
@@ -289,7 +295,7 @@ export function setOwner(room0: Room, memberId: string): Room {
   return room;
 }
 
-function join(room: Room, rawName: string, token: string): Outcome {
+function join(room: Room, rawName: string, token: string, back: boolean, now: number): Outcome {
   const name = rawName.trim().replace(/\s+/g, ' ').slice(0, 24);
   if (!token || token.length < 8) return { room, error: 'Codice di accesso non valido.' };
   const known = room.members.find((m) => m.token === token);
@@ -299,9 +305,21 @@ function join(room: Room, rawName: string, token: string): Outcome {
     return { room, memberId: known.id };
   }
   if (!name) return { room, error: 'Scrivi il tuo nome.' };
-  if (room.stage !== 'lobby') return { room, error: 'La partita è già cominciata: aspetta la prossima.' };
+  // Stesso nome da un altro dispositivo (su iPhone anche l'app in Home e Safari sono due dispositivi diversi).
+  const same = room.members.find((m) => sameName(m.name, name));
+  if (same && !same.bot) {
+    if (!back) return { room, error: `Nella stanza c’è già ${same.name}. Se sei tu, riprendi il tuo posto.`, back: true };
+    if (same.online) return { room, error: `${same.name} sta giocando adesso da un altro dispositivo: chiudi lì il gioco e riprova.`, back: true, busy: same.id };
+    same.token = token;
+    same.online = true;
+    // Il permesso di ricominciare si verifica da capo, con il codice di questo dispositivo.
+    delete same.owner;
+    room.notice = { text: `${same.name} è di nuovo in gioco, da un altro dispositivo.`, at: now };
+    return { room, memberId: same.id };
+  }
+  if (room.stage !== 'lobby') return { room, error: 'La partita è già cominciata. Se stavi giocando, torna indietro e scrivi lo stesso nome di prima.' };
   if (room.members.length >= MAX_MEMBERS) return { room, error: 'La stanza è piena.' };
-  if (room.members.some((m) => sameName(m.name, name))) return { room, error: `C’è già qualcuno che si chiama ${name}.` };
+  if (same) return { room, error: `C’è già qualcuno che si chiama ${name}.` };
   const member: Member = { id: freeId(room), name, token, online: true };
   room.members.push(member);
   if (!room.hostId) room.hostId = member.id;
@@ -1124,6 +1142,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     full: seesAll && g ? g : null,
     reminders: narrator && g && !ended ? reminders(g) : [],
     log: seesAll && g ? g.log : [],
+    notice: room.notice ?? null,
     error,
   };
 }
