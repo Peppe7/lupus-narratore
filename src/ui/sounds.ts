@@ -3,8 +3,6 @@
  * Tutto passa dalla Web Audio API: i file sono precaricati dal service worker e funzionano offline.
  */
 
-import type { UniverseId } from '../logic';
-
 const BASE = `${import.meta.env.BASE_URL}sounds/`;
 
 export type SoundName = 'gufo' | 'ululato' | 'gallo' | 'campana';
@@ -16,31 +14,9 @@ export const MUSIC_TRACKS: Record<MusicTrack, { label: string; file: string }> =
   insistente: { label: 'Tensione', file: 'notte-insistente.m4a' },
 };
 
-/** Brano della notte: quello dell'universo in cui si gioca, oppure sempre lo stesso. */
-export type NightMusic = 'universo' | MusicTrack;
-type Theme = `${Exclude<UniverseId, 'classico'>}-${'notte' | 'giorno'}`;
-
 /** Musica fuori dalla notte: di giorno e nell'attesa (ingresso, sala, fine partita). */
-export type Ambience = MusicTrack | 'giorno' | 'attesa' | Theme;
-const isTheme = (t: Ambience): t is Theme => t.includes('-');
-const trackFile = (t: Ambience) => (isTheme(t) ? `universi/${t}.m4a` : t === 'giorno' || t === 'attesa' ? `${t}.m4a` : MUSIC_TRACKS[t].file);
-
-export const nightTrack = (universe: UniverseId, choice: NightMusic = 'universo'): Ambience =>
-  choice !== 'universo' ? choice : universe === 'classico' ? 'inquietante' : `${universe}-notte`;
-export const dayTrack = (universe: UniverseId): Ambience => (universe === 'classico' ? 'giorno' : `${universe}-giorno`);
-
-/** I brani degli universi si scaricano solo quando servono: li mette da parte prima della partita, anche per giocare offline. */
-export function fetchThemes(universe: UniverseId) {
-  for (const t of [nightTrack(universe), dayTrack(universe)]) if (isTheme(t)) void fetch(BASE + trackFile(t)).catch(() => undefined);
-}
-
-/** Offline un brano mai scaricato lascia il posto a quello del villaggio. */
-const loadTrack = (t: Ambience) =>
-  loadAudio(BASE + trackFile(t)).catch((e: unknown) => {
-    if (!isTheme(t)) throw e;
-    return loadAudio(BASE + trackFile(t.endsWith('-notte') ? 'inquietante' : 'giorno'));
-  });
-
+export type Ambience = MusicTrack | 'giorno' | 'attesa';
+const trackFile = (t: Ambience) => (t === 'giorno' || t === 'attesa' ? `${t}.m4a` : MUSIC_TRACKS[t].file);
 /** Fuori dalla notte la musica resta più bassa: si parla. */
 export const DAY_LEVEL = 0.4;
 export const LOBBY_LEVEL = 0.55;
@@ -55,14 +31,6 @@ export const AUDIO_CREDITS: { what: string; author: string; source: string }[] =
   { what: 'Musica «Orrore nel buio» (Ambient Horror Track 01)', author: 'Cleyton Kauffman', source: 'opengameart.org (CC0)' },
   { what: 'Musica «Tensione» (Insistent)', author: 'yd', source: 'opengameart.org (CC0)' },
   { what: 'Musica del giorno (Medieval: Exploration, Harvest Season)', author: 'RandomMind', source: 'opengameart.org (CC0)' },
-  { what: 'Harry Potter, notte (Fantasy: Rising Moon)', author: 'RandomMind', source: 'opengameart.org/content/fantasy-rising-moon (CC0)' },
-  { what: 'Harry Potter, giorno (Magic Town)', author: 'controllerhead', source: 'opengameart.org/content/magic-town (CC0)' },
-  { what: 'Mitologia greca, notte (Sirens in Darkness)', author: 'cynicmusic', source: 'opengameart.org/content/sirens-in-darkness (CC0)' },
-  { what: 'Mitologia greca, giorno (Greek instruments)', author: 'Spring Spring', source: 'opengameart.org/content/experimenting-with-greek-instrument-samples (CC0)' },
-  { what: 'Pirati, notte (Deep Sea)', author: 'Umplix', source: 'opengameart.org/content/deep-sea (CC0)' },
-  { what: 'Pirati, giorno (Pirate’s Orchestra)', author: 'Dizzy Crow', source: 'opengameart.org/content/pirates-orchestra-208 (CC0)' },
-  { what: 'Giganti, notte (Mevalian Winter)', author: 'Tsorthan Grove', source: 'opengameart.org/content/mevalian-winter (CC0)' },
-  { what: 'Giganti, giorno (Vikings at Shore)', author: 'Eldritch Grim', source: 'opengameart.org/content/viking-tales (CC0)' },
   { what: 'Musica d’attesa (Medieval: The Old Tower Inn, The Bard’s Tale)', author: 'RandomMind', source: 'opengameart.org (CC0)' },
 ];
 
@@ -290,7 +258,7 @@ function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: 
   return src;
 }
 
-/** Avvia un brano in dissolvenza (nelle notti del villaggio con i grilli sotto). Idempotente. */
+/** Avvia un brano in dissolvenza (di notte con i grilli sotto). Idempotente. */
 export async function startMusic(track: Ambience, volume = 0.7) {
   level = volume;
   const a = audioContext();
@@ -304,7 +272,7 @@ export async function startMusic(track: Ambience, volume = 0.7) {
   const gen = ++generation;
   try {
     const night = track in MUSIC_TRACKS;
-    const [buf, crickets] = await Promise.all([loadTrack(track), night ? loadAudio(BASE + 'grilli.m4a') : null]);
+    const [buf, crickets] = await Promise.all([loadAudio(BASE + trackFile(track)), night ? loadAudio(BASE + 'grilli.m4a') : null]);
     if (gen !== generation || a !== ctx) return; // nel frattempo è stata fermata o cambiata
     if (a.state !== 'running') void a.resume();
     const gain = a.createGain();

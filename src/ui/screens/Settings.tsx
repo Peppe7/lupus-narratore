@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, nightTrack, unlockAudio, playSound, startMusic, stopMusic, type NightMusic } from '../sounds';
-import { useUniverse } from '../art/universe';
+import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, unlockAudio, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
 import type { Settings } from '../storage';
 import { LA_PORTA } from '../../online/narration';
 import { speak, stopVoice } from '../../online/client/voice';
@@ -48,15 +47,13 @@ export function SettingsScreen({
     };
   }, [listening, settings.muted, gameInProgress]);
 
-  const u = useUniverse();
-  const track = nightTrack(u.id, settings.nightMusic);
-  const [preview, setPreview] = useState(isMusicPlaying(track));
+  const [preview, setPreview] = useState(isMusicPlaying(settings.musicTrack));
   const togglePreview = () => {
     if (preview) {
       stopMusic(1);
       setPreview(false);
     } else {
-      void startMusic(track, settings.musicVolume);
+      void startMusic(settings.musicTrack, settings.musicVolume);
       setPreview(true);
     }
   };
@@ -131,23 +128,23 @@ export function SettingsScreen({
         <h2>Musica</h2>
         <label className="switch">
           <input type="checkbox" checked={settings.music} onChange={(e) => onChange({ ...settings, music: e.target.checked })} />
-          <span>Musica di sottofondo: di notte, di giorno e prima della partita</span>
+          <span>Musica di sottofondo: inquietante di notte, tranquilla di giorno e prima della partita</span>
         </label>
         <p className="muted small">Brano della notte</p>
         <div className="radio-list" role="radiogroup" aria-label="Brano della notte">
-          {(['universo', ...Object.keys(MUSIC_TRACKS)] as NightMusic[]).map((t) => (
-            <label key={t} className={`radio${settings.nightMusic === t ? ' sel' : ''}`}>
+          {(Object.keys(MUSIC_TRACKS) as MusicTrack[]).map((t) => (
+            <label key={t} className={`radio${settings.musicTrack === t ? ' sel' : ''}`}>
               <input
                 type="radio"
                 name="track"
-                checked={settings.nightMusic === t}
+                checked={settings.musicTrack === t}
                 onChange={() => {
-                  onChange({ ...settings, nightMusic: t });
-                  if (preview) void startMusic(nightTrack(u.id, t), settings.musicVolume);
+                  onChange({ ...settings, musicTrack: t });
+                  if (preview) void startMusic(t, settings.musicVolume);
                 }}
               />
               <span>
-                <strong>{t === 'universo' ? `Dell’universo (ora ${u.name})` : MUSIC_TRACKS[t].label}</strong>
+                <strong>{MUSIC_TRACKS[t].label}</strong>
               </span>
             </label>
           ))}
@@ -163,7 +160,7 @@ export function SettingsScreen({
             onChange={(e) => {
               const v = Number(e.target.value);
               onChange({ ...settings, musicVolume: v });
-              if (preview) void startMusic(track, v);
+              if (preview) void startMusic(settings.musicTrack, v);
             }}
           />
         </label>

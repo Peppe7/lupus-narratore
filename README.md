@@ -115,24 +115,12 @@ Illustrazioni e icone sono originali (SVG disegnati a mano). I font Cinzel e Int
 | `public/sounds/notte-inquietante.m4a` | «Creepy Ambient Loop» | epb9000 | opengameart.org/content/creepy-ambient-loop |
 | `public/sounds/notte-orrore.m4a` | «Ambient Horror Track 01» | Cleyton Kauffman | opengameart.org/content/ambient-horror-track-01 |
 | `public/sounds/notte-insistente.m4a` | «Insistent: background loop» | yd | opengameart.org/content/insistent-background-loop |
-| `public/sounds/universi/harrypotter-notte.m4a` | «Fantasy: Rising Moon» | RandomMind | opengameart.org/content/fantasy-rising-moon |
-| `public/sounds/universi/harrypotter-giorno.m4a` | «Magic Town» | controllerhead | opengameart.org/content/magic-town |
-| `public/sounds/universi/grecia-notte.m4a` | «Sirens in Darkness» | cynicmusic | opengameart.org/content/sirens-in-darkness |
-| `public/sounds/universi/grecia-giorno.m4a` | «Greek instruments» | Spring Spring | opengameart.org/content/experimenting-with-greek-instrument-samples |
-| `public/sounds/universi/pirati-notte.m4a` | «Deep Sea» | Umplix | opengameart.org/content/deep-sea |
-| `public/sounds/universi/pirati-giorno.m4a` | «Pirate’s Orchestra» | Dizzy Crow | opengameart.org/content/pirates-orchestra-208 |
-| `public/sounds/universi/giganti-notte.m4a` | «Mevalian Winter» | Tsorthan Grove | opengameart.org/content/mevalian-winter |
-| `public/sounds/universi/giganti-giorno.m4a` | «Vikings at Shore» | Eldritch Grim | opengameart.org/content/viking-tales |
 | `public/sounds/campana.m4a` | «Church Bell» (rintocco del timer) | Ulrich Metzner (tagliato da qubodup) | opengameart.org/content/church-bell |
 
 Tutti i file sono CC0 (dominio pubblico) tranne `campana.m4a`, distribuito con licenza
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (© 2008-2010 Ulrich Metzner).
 I versi provengono dalla raccolta CC0 del pacchetto [AntumMT/mod-sounds](https://github.com/AntumMT/mod-sounds).
 Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità con iPhone.
-
-Ogni universo ha un brano di notte e uno di giorno (`public/sounds/universi/<universo>-<notte|giorno>.m4a`); il Villaggio
-usa quelli generali. Nelle Opzioni si può fissare un solo brano della notte. I brani degli universi non sono precaricati:
-si scaricano con la musica accesa, quando si sceglie l'universo, e restano in cache. Se mancano, suona quello del Villaggio.
 
 ## Universi
 

@@ -1,5 +1,5 @@
 import type { ExtraRole, GameHistory, GameRecord, SetupPlayer, UniverseId } from '../logic';
-import type { NightMusic } from './sounds';
+import type { MusicTrack } from './sounds';
 
 const KEY_GAME = 'lupus.partita.v1';
 const KEY_ROSTER = 'lupus.rubrica.v1';
@@ -15,7 +15,7 @@ export interface Settings {
   muted: boolean;
   /** Musica di sottofondo (di notte con i grilli). */
   music: boolean;
-  nightMusic: NightMusic;
+  musicTrack: MusicTrack;
   musicVolume: number;
   wakeLock: boolean;
   /** Varianti divertenti delle frasi da leggere. */
@@ -35,7 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: false,
   muted: false,
   music: false,
-  nightMusic: 'universo',
+  musicTrack: 'inquietante',
   musicVolume: 0.7,
   wakeLock: true,
   flavor: true,
@@ -77,9 +77,7 @@ export function loadRoster(): string[] {
 export const saveRoster = (r: string[]) => writeJSON(KEY_ROSTER, r);
 
 export function loadSettings(): Settings {
-  // Prima dei brani per universo si salvava `musicTrack`, con «inquietante» come valore iniziale.
-  const { musicTrack, ...saved } = readJSON<Partial<Settings> & { musicTrack?: NightMusic }>(KEY_SETTINGS) ?? {};
-  return { ...DEFAULT_SETTINGS, ...(musicTrack && musicTrack !== 'inquietante' ? { nightMusic: musicTrack } : {}), ...saved };
+  return { ...DEFAULT_SETTINGS, ...(readJSON<Partial<Settings>>(KEY_SETTINGS) ?? {}) };
 }
 export const saveSettings = (s: Settings) => writeJSON(KEY_SETTINGS, s);
 

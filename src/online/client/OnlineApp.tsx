@@ -23,7 +23,7 @@ import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
-import { DAY_LEVEL, LOBBY_LEVEL, dayTrack, enableSounds, fetchThemes, keepInBackground, nightTrack, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
+import { DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { EXTRA_TEXT } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
@@ -486,16 +486,12 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number):
     [],
   );
 
-  const universe = universeOf(view?.config.universe).id;
-  useEffect(() => {
-    if (audio.music) fetchThemes(universe);
-  }, [audio.music, universe]);
   useEffect(() => {
     if (!audio.music) stopMusic(0.2);
-    else if (phase === 'notte') void startMusic(nightTrack(universe), MUSIC_VOLUME);
-    else if (phase && phase !== 'fine') void startMusic(dayTrack(universe), MUSIC_VOLUME * DAY_LEVEL);
+    else if (phase === 'notte') void startMusic('inquietante', MUSIC_VOLUME);
+    else if (phase && phase !== 'fine') void startMusic('giorno', MUSIC_VOLUME * DAY_LEVEL);
     else void startMusic('attesa', MUSIC_VOLUME * LOBBY_LEVEL);
-  }, [phase, audio.music, universe]);
+  }, [phase, audio.music]);
 
   useEffect(() => enableSounds(audio.sounds), [audio.sounds]);
 
