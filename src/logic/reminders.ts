@@ -28,7 +28,7 @@ function hamsterAround(state: GameState): boolean {
 
 function deadRoleLine(state: GameState, role: Role, label: string): string | null {
   const ps = playersWithRole(state, role);
-  if (ps.length && ps.every((p) => !p.alive)) return `${label} è ${role === 'puttana' ? 'morta' : 'morto'}: chiama comunque, aspetta qualche secondo, poi chiudi.`;
+  if (ps.length && ps.every((p) => !p.alive)) return `${label} è ${role === 'guaritrice' ? 'morta' : 'morto'}: chiama comunque, aspetta qualche secondo, poi chiudi.`;
   return null;
 }
 
@@ -60,7 +60,7 @@ export function reminders(state: GameState): string[] {
       if (rolesToIdentify(state).length === 1) push('Dopo questo ruolo, tutti quelli rimasti sono cittadini.');
       if (unknown === 'criceto') push('Il criceto mannaro non ha poteri di notte: si sveglia solo adesso per farsi riconoscere.');
       if (unknown === 'indemoniato') push('L’indemoniato non ha poteri e non conosce i lupi: si sveglia solo adesso per farsi riconoscere.');
-      if (unknown === 'medium' || unknown === 'puttana') push('Il suo potere comincia dalla seconda notte.');
+      if (unknown === 'medium' || unknown === 'guaritrice') push('Il suo potere comincia dalla seconda notte.');
       return r;
     }
     switch (state.nightStep) {
@@ -68,11 +68,11 @@ export function reminders(state: GameState): string[] {
         push('Chiama ogni ruolo anche se è morto, per non rivelarlo.');
         if (isLupettoTransformed(state)) push('Il lupetto è trasformato: stanotte si sveglia con i lupi.');
         if (state.shield) push(`Scudo attivo su ${nameOf(state, state.shield)} per questa notte.`);
-        if (reviveStillPossible(state)) push('C’è la puttana: chi muore può tornare, quindi non svelare i ruoli a chi è fuori.');
+        if (reviveStillPossible(state)) push('C’è la guaritrice: chi muore può tornare, quindi non svelare i ruoli a chi è fuori.');
         if (state.coinsHeld) push('Monete rimandate: restano 2, stanotte non se ne aggiungono.');
         break;
       case 'sospetti': {
-        push('Chiama tutti i vivi, ma per le monete contano solo cittadini, medium, gufo e puttana.');
+        push('Chiama tutti i vivi, ma per le monete contano solo cittadini, medium, gufo e guaritrice.');
         if (state.discovering) {
           push('Non conosci ancora i ruoli: segna il sospettato di tutti, l’app conterà solo i voti validi a fine notte.');
         } else {
@@ -136,9 +136,9 @@ export function reminders(state: GameState): string[] {
           push(m ? `${nameOf(state, m.id)} ${m.wolf ? 'era un lupo: fai SÌ.' : 'non era un lupo: fai NO.'}` : 'Ieri non è uscito nessuno al voto: nessun segno.');
         break;
       }
-      case 'puttana':
-        push(deadRoleLine(state, 'puttana', 'La puttana'));
-        if (roleAlive(state, 'puttana')) {
+      case 'guaritrice':
+        push(deadRoleLine(state, 'guaritrice', 'La guaritrice'));
+        if (roleAlive(state, 'guaritrice')) {
           const n = revivesLeft(state);
           push(n ? `Risurrezioni rimaste: ${n}. Può anche non usarle.` : 'Risurrezioni finite: chiama comunque, aspetta qualche secondo, poi chiudi.');
           push('Domattina annuncerai solo il nome di chi torna.');

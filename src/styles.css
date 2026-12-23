@@ -1089,7 +1089,7 @@ h3 {
   --r-gufo: #b5d98a;
   --r-criceto: #ff9ccf;
   --r-medium: #7fe3e0;
-  --r-puttana: #ff8fa3;
+  --r-guaritrice: #ff8fa3;
   --r-indemoniato: #ff9166;
   --r-mitomane: #f0c987;
   --r-cittadino: #e9c46a;
@@ -1118,8 +1118,8 @@ h3 {
 .assign-screen .role-medium {
   --rc: var(--r-medium);
 }
-.assign-screen .role-puttana {
-  --rc: var(--r-puttana);
+.assign-screen .role-guaritrice {
+  --rc: var(--r-guaritrice);
 }
 .assign-screen .role-indemoniato {
   --rc: var(--r-indemoniato);
@@ -1810,7 +1810,7 @@ h3 {
 .stage.accent-medium {
   --role: #7fe3e0;
 }
-.stage.accent-puttana {
+.stage.accent-guaritrice {
   --role: #ff8fa3;
 }
 .stage.accent-indemoniato {
@@ -2554,7 +2554,7 @@ h3 {
 .extra-card.role-medium {
   --xc: #7fe3e0;
 }
-.extra-card.role-puttana {
+.extra-card.role-guaritrice {
   --xc: #ff8fa3;
 }
 .extra-card.role-indemoniato {

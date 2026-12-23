@@ -132,11 +132,11 @@ export function validateAction(state: GameState, action: GameAction): string | n
     }
 
     case 'REVIVE': {
-      if (state.phase !== 'notte' || state.nightStep !== 'puttana') return 'Non è il turno della puttana.';
-      if (needsIdentify(state, 'puttana')) return 'Prima indica chi è la puttana.';
-      if (!roleAlive(state, 'puttana')) return 'La puttana è morta: chiama e chiudi senza scegliere.';
+      if (state.phase !== 'notte' || state.nightStep !== 'guaritrice') return 'Non è il turno della guaritrice.';
+      if (needsIdentify(state, 'guaritrice')) return 'Prima indica chi è la guaritrice.';
+      if (!roleAlive(state, 'guaritrice')) return 'La guaritrice è morta: chiama e chiudi senza scegliere.';
       if (action.target === null) return null;
-      if (!revivesLeft(state)) return 'La puttana ha già usato tutte le risurrezioni.';
+      if (!revivesLeft(state)) return 'La guaritrice ha già usato tutte le risurrezioni.';
       return reviveTargetError(state, action.target);
     }
 
@@ -211,9 +211,9 @@ function validateNext(state: GameState): string | null {
         return roleAlive(state, 'veggente') && !state.draft.seer ? 'Scegli chi interroga il veggente.' : null;
       case 'gufo':
         return roleAlive(state, 'gufo') ? 'Scegli chi indica il gufo (o nessuno).' : null;
-      case 'puttana':
-        return roleAlive(state, 'puttana') && revivesLeft(state) && deadPlayers(state).length
-          ? 'Scegli chi riporta in vita la puttana (o nessuno).'
+      case 'guaritrice':
+        return roleAlive(state, 'guaritrice') && revivesLeft(state) && deadPlayers(state).length
+          ? 'Scegli chi riporta in vita la guaritrice (o nessuno).'
           : null;
       case 'mitomane':
         if (mythoMustCopy(state)) return 'Scegli chi imita il mitomane.';
@@ -354,9 +354,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const s = addLog(
         { ...state, draft: { ...state.draft, revive: action.target } },
         'notte',
-        action.target ? `La puttana riporta in vita ${nameOf(state, action.target)}.` : 'La puttana non riporta in vita nessuno.',
+        action.target ? `La guaritrice riporta in vita ${nameOf(state, action.target)}.` : 'La guaritrice non riporta in vita nessuno.',
       );
-      return setStep(s, stepAfter(s, 'puttana'));
+      return setStep(s, stepAfter(s, 'guaritrice'));
     }
 
     case 'COPY': {
@@ -470,7 +470,7 @@ export const IDENTIFY_WHO: Record<SpecialRole, string> = {
   veggente: 'chi è il veggente',
   medium: 'chi è il medium',
   gufo: 'chi è il gufo',
-  puttana: 'chi è la puttana',
+  guaritrice: 'chi è la guaritrice',
   indemoniato: 'chi è l’indemoniato',
   mitomane: 'chi è il mitomane',
   criceto: 'chi è il criceto mannaro',
@@ -499,7 +499,7 @@ function identify(state: GameState, role: SpecialRole, ids: string[]): GameState
     s = addLog(s, 'notte', `Sospetti validi: ${parts.length ? parts.join(', ') : 'nessuno'}.`, undefined, suspectVotes(s));
   }
   // Nella prima notte questi ruoli si svegliano solo per farsi riconoscere: si passa subito oltre.
-  if (role === 'criceto' || role === 'indemoniato' || role === 'medium' || role === 'puttana')
+  if (role === 'criceto' || role === 'indemoniato' || role === 'medium' || role === 'guaritrice')
     s = setStep(s, stepAfter(s, ROLE_STEP[role]));
   return s;
 }
@@ -555,7 +555,7 @@ function applyNext(state: GameState): GameState {
             : state;
         return setStep(s, stepAfter(s, 'medium'));
       }
-      case 'puttana':
+      case 'guaritrice':
       case 'criceto':
       case 'indemoniato':
       case 'mitomane':
@@ -693,7 +693,7 @@ export function resolveNight(state: GameState): GameState {
     s = addLog(s, 'notte', `Il veggente ha guardato ${hamster.name}, il criceto mannaro: muore.`, { k: 'smascherato', who: hamster.name });
   }
 
-  // Chi torna in vita era già fuori prima di stanotte: la risurrezione vale anche se la puttana muore adesso.
+  // Chi torna in vita era già fuori prima di stanotte: la risurrezione vale anche se la guaritrice muore adesso.
   const back = playerById(s, d.revive);
   if (back) {
     s = {

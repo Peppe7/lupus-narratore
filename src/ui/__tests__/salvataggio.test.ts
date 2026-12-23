@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameHistory, GameRecord, GameState } from '../../logic';
-import { clearRecords, deleteRecord, listRecords, loadGame, reopenFinished, saveFinished, saveGame } from '../storage';
+import { parseBackup, type GameHistory, type GameRecord, type GameState } from '../../logic';
+import { clearRecords, deleteRecord, listRecords, loadGame, loadSettings, putRecord, reopenFinished, saveFinished, saveGame } from '../storage';
 
 /** Memoria del telefono con uno spazio massimo, come quella vera. */
 function phone(limit = Infinity) {
@@ -69,5 +69,26 @@ describe('storico', () => {
     expect(await listRecords()).toEqual([]);
     await saveFinished(record('a', '2026-01-01T23:00:00.000Z'));
     expect(await listRecords()).toHaveLength(1);
+  });
+});
+
+describe('dati salvati prima del cambio di nome della guaritrice', () => {
+  const players = [{ id: 'p1', name: 'Ada', role: 'puttana', team: 'villaggio', alive: true }];
+
+  it('partita in corso: ruolo, fase e registro', () => {
+    const present = { version: 1, nightStep: 'puttana', players, log: [{ text: 'La puttana riporta in vita Bea.' }], revived: undefined };
+    localStorage.setItem('lupus.partita.v1', JSON.stringify({ past: [present], present }));
+    const h = loadGame()!;
+    for (const g of [h.present, h.past[0]])
+      expect(g).toMatchObject({ version: 1, nightStep: 'guaritrice', players: [{ name: 'Ada', role: 'guaritrice', alive: true }], log: [{ text: 'La guaritrice riporta in vita Bea.' }] });
+  });
+
+  it('ruoli scelti, storico e backup importato', async () => {
+    localStorage.setItem('lupus.impostazioni.v1', JSON.stringify({ extras: ['gufo', 'puttana'], timerMinutes: 5 }));
+    expect(loadSettings()).toMatchObject({ extras: ['gufo', 'guaritrice'], timerMinutes: 5 });
+    const old = { ...record('a', '2026-01-01T21:00:00.000Z'), winner: 'villaggio', nights: 2, players, composition: { puttana: 1 } } as unknown as GameRecord;
+    await putRecord(old);
+    expect((await listRecords())[0]).toMatchObject({ players: [{ role: 'guaritrice' }], composition: { guaritrice: 1 } });
+    expect(parseBackup({ games: [old] })[0].players[0].role).toBe('guaritrice');
   });
 });

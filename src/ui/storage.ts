@@ -1,4 +1,4 @@
-import type { ExtraRole, GameHistory, GameRecord, SetupPlayer, UniverseId } from '../logic';
+import { renameRoles, type ExtraRole, type GameHistory, type GameRecord, type SetupPlayer, type UniverseId } from '../logic';
 import type { MusicTrack } from './sounds';
 
 const KEY_GAME = 'lupus.partita.v1';
@@ -52,7 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
 function readJSON<T>(key: string): T | null {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
+    return raw ? renameRoles(JSON.parse(raw) as T) : null;
   } catch {
     return null;
   }
@@ -130,7 +130,7 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 
 export async function listRecords(): Promise<GameRecord[]> {
   const all = (await tx<GameRecord[]>('readonly', (s) => s.getAll())) ?? [];
-  return all.sort((a, b) => (b.endedAt || b.date).localeCompare(a.endedAt || a.date));
+  return renameRoles(all).sort((a, b) => (b.endedAt || b.date).localeCompare(a.endedAt || a.date));
 }
 
 export const putRecord = (r: GameRecord) => tx('readwrite', (s) => s.put(r));

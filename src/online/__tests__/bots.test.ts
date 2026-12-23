@@ -37,7 +37,7 @@ describe('giocatori di prova', () => {
     expect(bots(t.room)).toBe(0);
   });
 
-  const SETS: ExtraRole[][] = [['gufo'], ['criceto'], ['medium', 'puttana', 'indemoniato', 'mitomane']];
+  const SETS: ExtraRole[][] = [['gufo'], ['criceto'], ['medium', 'guaritrice', 'indemoniato', 'mitomane']];
   for (const [mode, extras] of (['auto', 'umano'] as const).flatMap((m) => SETS.map((x) => [m, x] as const))) {
     it(`due persone e i bot arrivano alla fine (narratore ${mode}, ${extras.join(' ')})`, { timeout: 30_000 }, () => {
       const used = new Set<string>();
@@ -57,7 +57,7 @@ describe('giocatori di prova', () => {
           for (const id of [a, b, ...more]) {
             const v = viewFor(t.room, id, t.now);
             const k = v.task;
-            // Finché la puttana può riportare qualcuno, chi è fuori non vede i ruoli degli altri.
+            // Finché la guaritrice può riportare qualcuno, chi è fuori non vede i ruoli degli altri.
             if (!v.me.narrator && !v.me.wolf && v.me.alive === false && v.game!.phase !== 'fine')
               expect(v.game!.players.some((x) => x.id !== v.me.pid && x.role)).toBe(!reviveStillPossible(t.room.game!));
             const pick = (c: { id: string; reason: string | null }[]) => c.find((x) => !x.reason)!.id;

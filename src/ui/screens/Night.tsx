@@ -67,7 +67,7 @@ const STEPS: { step: NightStep; label: string; icon: ReactNode }[] = [
   { step: 'veggente', label: 'Veggente', icon: <SeerIcon size={18} /> },
   { step: 'medium', label: 'Medium', icon: <RoleIcon role="medium" size={18} /> },
   { step: 'gufo', label: 'Gufo', icon: <GufoIcon size={18} /> },
-  { step: 'puttana', label: 'Puttana', icon: <RoleIcon role="puttana" size={18} /> },
+  { step: 'guaritrice', label: 'Guaritrice', icon: <RoleIcon role="guaritrice" size={18} /> },
   { step: 'criceto', label: 'Criceto', icon: <CricetoIcon size={18} /> },
   { step: 'indemoniato', label: 'Indemoniato', icon: <RoleIcon role="indemoniato" size={18} /> },
   { step: 'mitomane', label: 'Mitomane', icon: <RoleIcon role="mitomane" size={18} /> },
@@ -139,7 +139,7 @@ function DeadCall({ role, closing = `Buonanotte ${roleCall(role)}.`, why }: { ro
         <circle cx="22" cy="22" r="19" className="ring-fill" />
       </svg>
       <p>
-        {why ?? `${capital(CAST[role].the)} è ${role === 'puttana' ? 'morta, ma va chiamata' : 'morto, ma va chiamato'} lo stesso per non farlo capire.`}{' '}
+        {why ?? `${capital(CAST[role].the)} è ${role === 'guaritrice' ? 'morta, ma va chiamata' : 'morto, ma va chiamato'} lo stesso per non farlo capire.`}{' '}
         {done ? (
           <strong>Ora di’ «{closing}»</strong>
         ) : (
@@ -174,7 +174,7 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       return <Resting g={g} dispatch={dispatch} role="indemoniato" />;
     case 'medium':
       return <Medium g={g} dispatch={dispatch} />;
-    case 'puttana':
+    case 'guaritrice':
       return <Revive g={g} dispatch={dispatch} />;
     case 'mitomane':
       return <Mythoman g={g} dispatch={dispatch} />;
@@ -254,7 +254,7 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
       <Todo>
         Guarda chi apre gli occhi e tocca {want > 1 ? `i ${want} nomi` : 'il suo nome'}.
         {rolesToIdentify(g).length === 1 && ' Tutti quelli che restano saranno cittadini.'}
-        {['criceto', 'indemoniato', 'medium', 'puttana'].includes(role) && ` Poi di’ «Buonanotte ${roleCall(role)}.»`}
+        {['criceto', 'indemoniato', 'medium', 'guaritrice'].includes(role) && ` Poi di’ «Buonanotte ${roleCall(role)}.»`}
         <span className="count-chip yes">
           {sel.length}/{want} {want > 1 ? 'indicati' : 'indicato'}
         </span>
@@ -647,28 +647,28 @@ function Medium({ g, dispatch }: StepProps) {
   );
 }
 
-/* ---------------- Puttana ---------------- */
+/* ---------------- Guaritrice ---------------- */
 
 function Revive({ g, dispatch }: StepProps) {
   const [blocked, setBlocked] = useBlocked();
   const [target, setTarget] = useState<string | null>(null);
-  const alive = roleAlive(g, 'puttana');
+  const alive = roleAlive(g, 'guaritrice');
   const left = revivesLeft(g);
   const dead = deadPlayers(g);
   const can = alive && left > 0 && dead.length > 0;
   return (
     <Stage
       g={g}
-      accent="puttana"
-      art={<RoleScene role="puttana" width={92} dim={!alive} />}
+      accent="guaritrice"
+      art={<RoleScene role="guaritrice" width={92} dim={!alive} />}
       who={
         <>
-          {wakeTitle('puttana')}
+          {wakeTitle('guaritrice')}
           {alive && <span className="who-names">{left === 1 ? 'Resta 1 risurrezione' : `Restano ${left} risurrezioni`}</span>}
         </>
       }
     >
-      <Call g={g}>{wakeCall('puttana')}</Call>
+      <Call g={g}>{wakeCall('guaritrice')}</Call>
       {can ? (
         <>
           <Todo>Indica tra chi è già fuori la persona da riportare in vita: tocca il nome e conferma, oppure «Nessuno».</Todo>
@@ -684,7 +684,7 @@ function Revive({ g, dispatch }: StepProps) {
         </>
       ) : (
         <DeadCall
-          role="puttana"
+          role="guaritrice"
           why={!alive ? undefined : left ? 'Non c’è ancora nessuno da riportare in vita, ma va chiamata lo stesso.' : 'Ha finito le risurrezioni, ma va chiamata lo stesso per non farlo capire.'}
         />
       )}

@@ -12,3 +12,4 @@ export * from './flavor';
 export * from './story';
 export * from './chronicle';
 export * from './names';
+export * from './renamed';

@@ -57,7 +57,7 @@ export const CAST: Record<Role, CastMember> = {
   tenente: { name: 'Tenente', the: 'il tenente', who: 'Monta la guardia davanti a una porta diversa ogni notte.' },
   medium: { name: 'Medium', the: 'il medium', who: 'Parla con chi è uscito di scena, e ne conosce il segreto.' },
   gufo: { name: 'Gufo', the: 'il gufo', who: 'Quando fissa qualcuno, il villaggio se ne accorge.' },
-  puttana: { name: 'Puttana', the: 'la puttana', who: 'Conosce tutti in paese, anche la strada per tornare dai morti.' },
+  guaritrice: { name: 'Guaritrice', the: 'la guaritrice', who: 'Conosce tutti in paese, anche la strada per tornare dai morti.' },
   criceto: { name: 'Criceto mannaro', the: 'il criceto mannaro', who: 'Piccolo, morbido e più duro delle zanne.' },
   indemoniato: { name: 'Indemoniato', the: 'l’indemoniato', who: 'Umano fuori, ma dentro ulula per i lupi.' },
   mitomane: { name: 'Mitomane', the: 'il mitomane', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
@@ -187,7 +187,7 @@ const harrypotter: Universe = {
     tenente: { name: 'Albus Silente', who: 'Ogni notte alza uno scudo davanti a una porta diversa.' },
     medium: { name: 'Severus Piton', who: 'Parla con chi è uscito di scena, e ne conosce il segreto.' },
     gufo: { name: 'Edvige', who: 'Consegna un nome a notte, e la mattina lo leggono tutti.' },
-    puttana: { name: 'Hermione Granger', who: 'Gira la clessidra, e chi era perduto torna indietro.' },
+    guaritrice: { name: 'Hermione Granger', who: 'Gira la clessidra, e chi era perduto torna indietro.' },
     criceto: { name: 'Peter Minus (Codaliscia)', who: 'Piccolo, ben nascosto e più duro delle zanne.' },
     indemoniato: { name: 'Draco Malfoy', who: 'Siede con gli altri, ma sta dalla parte dei lupi.' },
     mitomane: { name: 'Ron Weasley', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
@@ -464,7 +464,7 @@ const CALLED: Record<Role, { the: string; call: string }> = {
   tenente: { the: 'il tenente', call: 'tenente' },
   medium: { the: 'il medium', call: 'medium' },
   gufo: { the: 'il gufo', call: 'gufo' },
-  puttana: { the: 'la puttana', call: 'puttana' },
+  guaritrice: { the: 'la guaritrice', call: 'guaritrice' },
   indemoniato: { the: 'l’indemoniato', call: 'indemoniato' },
   mitomane: { the: 'il mitomane', call: 'mitomane' },
   criceto: { the: 'il criceto mannaro', call: 'criceto mannaro' },
@@ -484,7 +484,7 @@ const QUESTION: Partial<Record<Role, string>> = {
   lupetto: '.',
   veggente: ', di chi vuoi sapere?',
   gufo: ', chi vuoi mandare al ballottaggio?',
-  puttana: ', chi vuoi riportare in vita?',
+  guaritrice: ', chi vuoi riportare in vita?',
 };
 
 /** La chiamata notturna del narratore per un ruolo. */

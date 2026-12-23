@@ -15,7 +15,7 @@ in segreto e nell’app si annota chi ha quale ruolo.
   I sospetti della prima notte si contano a fine notte, quando i ruoli sono noti. Chi preferisce può assegnare i
   ruoli prima di cominciare.
 - **Composizione a scelta**: numero di lupi deciso dal narratore; veggente, lupetto e tenente sempre uno; ruoli
-  facoltativi **medium**, **gufo**, **puttana** (riporta in vita, 2 volte a partita), **criceto mannaro**,
+  facoltativi **medium**, **gufo**, **guaritrice** (riporta in vita, 2 volte a partita), **criceto mannaro**,
   **indemoniato** e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.

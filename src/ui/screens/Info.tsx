@@ -88,7 +88,7 @@ export function RulesScreen() {
 
       <h2>Ruoli facoltativi</h2>
       <p>
-        Prima di distribuire le carte si possono aggiungere medium, gufo, puttana, criceto mannaro, indemoniato e
+        Prima di distribuire le carte si possono aggiungere medium, gufo, guaritrice, criceto mannaro, indemoniato e
         mitomane; ognuno prende il posto di un cittadino. Con 10 giocatori e 2 lupi puoi sceglierne fino a {c10.cittadino},
         con 10 giocatori e un solo lupo puoi usarli tutti e sei.
       </p>
@@ -97,7 +97,7 @@ export function RulesScreen() {
         lupo. Il lupetto trasformato e il mitomane diventato lupo risultano lupi, l’indemoniato no.
       </p>
       <p>
-        La puttana gioca con il villaggio: due volte a partita, dalla seconda notte, può riportare in vita una persona
+        La guaritrice gioca con il villaggio: due volte a partita, dalla seconda notte, può riportare in vita una persona
         che la sera era già fuori, al massimo una per notte e mai se stessa. Chi torna riprende il suo ruolo; al
         mattino si annuncia solo il nome. Per questo, finché può ancora farlo, chi è fuori non deve scoprire i ruoli
         degli altri.
@@ -139,7 +139,7 @@ export function RulesScreen() {
       <h2>La notte</h2>
       <p>
         Il narratore dice «Buonanotte villaggio, chiudete gli occhi». Poi chiama tutti i vivi, in ordine casuale, a indicare un sospettato. Lo fanno tutti
-        per non tradire il proprio ruolo, ma contano soltanto le indicazioni di cittadini, medium, gufo e puttana.
+        per non tradire il proprio ruolo, ma contano soltanto le indicazioni di cittadini, medium, gufo e guaritrice.
       </p>
       <p>
         Poi si svegliano i lupi e scelgono una vittima, che non può essere un altro lupo. In alternativa, una sola
@@ -165,7 +165,7 @@ export function RulesScreen() {
         branco. Il criceto sopravvive al morso, ma se viene visto dal veggente muore anche con lo scudo o la protezione del tenente. Negli altri casi la vittima muore.
       </p>
       <p>
-        Poi si contano i sospetti di cittadini, medium, gufo e puttana vivi all’inizio della notte, anche di chi è morto proprio
+        Poi si contano i sospetti di cittadini, medium, gufo e guaritrice vivi all’inizio della notte, anche di chi è morto proprio
         quella notte. Se il più indicato è uno solo ed è un lupo, il villaggio guadagna una moneta (al massimo due).
         Se c’è parità al primo posto il villaggio è diviso e non guadagna nulla. Se il più indicato è innocente (e il
         lupetto trasformato quella stessa notte conta come innocente) o nessuno ha indicato, non si dice niente.
@@ -239,7 +239,7 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
         <li>Scudo: {g.shield ? nameOf(g, g.shield) : 'nessuno'}</li>
         <li>Braccia incrociate: {g.used.braccia ? 'usate' : 'disponibili'}</li>
         <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>
-        {roleInGame(g, 'puttana') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
+        {roleInGame(g, 'guaritrice') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
       </ul>
       <h2>Cronaca</h2>
       <Chronicle log={g.log} />

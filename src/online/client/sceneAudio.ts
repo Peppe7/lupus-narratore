@@ -187,7 +187,7 @@ export function startScene(a: AudioContext, out: AudioNode, scene: Scene, at: nu
       for (const dt of [0, .24, .54]) gust(cue + dt, .36, 790, .11, side - side * dt * 3, .09);
       tone(cue + .66, 1.05, 443, 349, .023, -side, .24);
       break;
-    case 'puttana':
+    case 'guaritrice':
       breath(cue, side);
       tone(cue + .23, 2.6, pitch * 3, pitch * 6, .019, -.14, .95);
       bell(cue + 1.13, pitch * 6, -side);

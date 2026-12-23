@@ -49,6 +49,7 @@ READINGS = {
     'Buonanotte criceto mannaro.': (332, 'Buonanotte, criceto mannaro.'),
     'Buonanotte indemoniato.': (333, 'Buonanotte, indemoniato.'),
     'Buongiorno criceto mannaro.': (334, 'Buongiorno, criceto mannaro.'),
+    'Buonanotte guaritrice.': (335, 'Buonanotte, guaritrice.'),
 }
 
 

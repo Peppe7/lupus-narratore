@@ -19,7 +19,7 @@ export const ROLE_ORDER: Role[] = [
   'tenente',
   'medium',
   'gufo',
-  'puttana',
+  'guaritrice',
   'criceto',
   'indemoniato',
   'mitomane',
@@ -27,7 +27,7 @@ export const ROLE_ORDER: Role[] = [
 ];
 
 /** Ruoli del villaggio il cui sospetto vale per le monete: nessuno di loro sa chi sono i lupi vivi. */
-export const SUSPECT_ROLES: readonly Role[] = ['cittadino', 'medium', 'gufo', 'puttana'];
+export const SUSPECT_ROLES: readonly Role[] = ['cittadino', 'medium', 'gufo', 'guaritrice'];
 
 export const ROLES: Record<Role, RoleInfo> = {
   lupo: {
@@ -117,10 +117,10 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
-  puttana: {
-    role: 'puttana',
-    name: 'Puttana',
-    plural: 'Puttane',
+  guaritrice: {
+    role: 'guaritrice',
+    name: 'Guaritrice',
+    plural: 'Guaritrici',
     team: 'villaggio',
     optional: true,
     power: 'Due volte a partita, di notte, riporta in vita una persona morta.',
@@ -192,7 +192,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     power:
       'Ogni notte indica un sospettato. Se il più indicato è un lupo, il villaggio guadagna una moneta.',
     limits: [
-      'Contano solo i voti di cittadini, medium, gufo e puttana vivi all’inizio della notte.',
+      'Contano solo i voti di cittadini, medium, gufo e guaritrice vivi all’inizio della notte.',
       'Le monete sono al massimo 2.',
     ],
     special: [

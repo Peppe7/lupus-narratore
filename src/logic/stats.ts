@@ -1,4 +1,5 @@
 import { universeOf } from './universes';
+import { renameRoles } from './renamed';
 import { teamOf } from './rules';
 import type { GameRecord, GameState, PowerCounts, Team } from './types';
 
@@ -152,7 +153,7 @@ export function computeStats(records: GameRecord[]): Stats {
 
 /** Valida in modo difensivo un file di backup importato. */
 export function parseBackup(json: unknown): GameRecord[] {
-  const list = Array.isArray(json) ? json : (json as { games?: unknown })?.games;
+  const list = renameRoles(Array.isArray(json) ? json : (json as { games?: unknown })?.games);
   if (!Array.isArray(list)) throw new Error('File non valido: manca l’elenco delle partite.');
   return list.map((g, i) => {
     const r = g as Partial<GameRecord>;

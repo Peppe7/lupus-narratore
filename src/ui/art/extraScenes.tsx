@@ -38,7 +38,7 @@ export function MediumScene() {
   );
 }
 
-export function PuttanaScene() {
+export function GuaritriceScene() {
   return (
     <g>
       {/* porta con lanterna */}

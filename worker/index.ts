@@ -5,6 +5,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMsg, ServerMsg } from '../src/online/protocol';
+import { renameRoles } from '../src/logic';
 import { isOwnerKey } from '../src/online/owner';
 import { dropClaim, handle, newRoom, nextWake, setOnline, setOwner, sync, tick, viewFor, type Outcome, type Room } from '../src/online/room';
 
@@ -55,7 +56,7 @@ export class RoomDO extends DurableObject<Env> {
 
   /** Null se la stanza non è mai stata creata, o è stata cancellata. */
   private async load(): Promise<Room | null> {
-    this.room ??= (await this.ctx.storage.get<Room>('room')) ?? null;
+    this.room ??= renameRoles((await this.ctx.storage.get<Room>('room')) ?? null);
     return this.room;
   }
 

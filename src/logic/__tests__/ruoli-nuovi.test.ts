@@ -25,10 +25,10 @@ import {
 } from '..';
 import { act, playUntilTenente } from './helpers';
 
-const EXTRAS: ExtraRole[] = ['medium', 'puttana', 'indemoniato', 'mitomane'];
-/** p1-p2 lupi, p3 veggente, p4 lupetto, p5 tenente, p6 medium, p7 puttana, p8 indemoniato, p9 mitomane, p10-p13 cittadini. */
+const EXTRAS: ExtraRole[] = ['medium', 'guaritrice', 'indemoniato', 'mitomane'];
+/** p1-p2 lupi, p3 veggente, p4 lupetto, p5 tenente, p6 medium, p7 guaritrice, p8 indemoniato, p9 mitomane, p10-p13 cittadini. */
 const ROLES_IN: Role[] = [
-  'lupo', 'lupo', 'veggente', 'lupetto', 'tenente', 'medium', 'puttana', 'indemoniato', 'mitomane', 'cittadino', 'cittadino', 'cittadino', 'cittadino',
+  'lupo', 'lupo', 'veggente', 'lupetto', 'tenente', 'medium', 'guaritrice', 'indemoniato', 'mitomane', 'cittadino', 'cittadino', 'cittadino', 'cittadino',
 ];
 const game = () => createGame({ players: ROLES_IN.map((role, i) => ({ name: `G${i + 1}`, role })), extras: EXTRAS, wolves: 2, seed: 3 });
 
@@ -49,7 +49,7 @@ function night(state: GameState, plan: Plan): GameState {
     const alive = (r: Role) => s.players.some((p) => p.role === r && p.alive);
     if (s.nightStep === 'tenente' && alive('tenente')) s = act(s, { type: 'PROTECT', target: plan.protect ?? alivePlayers(s).find((p) => p.id !== s.lastProtected && p.id !== plan.kill)!.id });
     else if (s.nightStep === 'veggente' && alive('veggente') && !s.draft.seer) s = act(s, { type: 'SEE', targets: [plan.see ?? firstOther(s, 'veggente')] });
-    else if (s.nightStep === 'puttana' && validateAction(s, { type: 'NEXT' })) s = act(s, { type: 'REVIVE', target: plan.revive ?? null });
+    else if (s.nightStep === 'guaritrice' && validateAction(s, { type: 'NEXT' })) s = act(s, { type: 'REVIVE', target: plan.revive ?? null });
     else if (s.nightStep === 'mitomane' && s.night === 1 && !s.draft.copy) s = act(s, { type: 'COPY', target: plan.copy ?? 'p10' });
     else if (s.nightStep === 'mitomane' && validateAction(s, { type: 'NEXT' })) s = act(s, { type: 'SEE', targets: [plan.mythoSee ?? firstOther(s, 'mitomane')] });
     else s = act(s, { type: 'NEXT' });
@@ -64,7 +64,7 @@ function day(state: GameState, out: string | null): GameState {
 
 describe('composizione con i nuovi ruoli', () => {
   it('ogni ruolo prende il posto di un cittadino, entro i limiti', () => {
-    expect(compositionFor(13, 2, EXTRAS)).toMatchObject({ lupo: 2, medium: 1, puttana: 1, indemoniato: 1, mitomane: 1, cittadino: 4 });
+    expect(compositionFor(13, 2, EXTRAS)).toMatchObject({ lupo: 2, medium: 1, guaritrice: 1, indemoniato: 1, mitomane: 1, cittadino: 4 });
     expect(maxExtras(10)).toBe(6);
     expect([10, 11, 12, 13].map((n) => maxExtras(n, 2))).toEqual([5, 6, 6, 6]);
     expect(maxExtras(15)).toBe(6);
@@ -87,7 +87,7 @@ describe('composizione con i nuovi ruoli', () => {
   it('passi della prima notte e delle successive', () => {
     const g = game();
     expect(nightSteps(g)).toEqual(['intro', 'sospetti', 'lupi', 'tenente', 'lupetto', 'veggente', 'mitomane', 'giro']);
-    expect(nightSteps({ ...g, night: 2 })).toEqual(['intro', 'sospetti', 'lupi', 'tenente', 'lupetto', 'veggente', 'medium', 'puttana', 'mitomane', 'giro']);
+    expect(nightSteps({ ...g, night: 2 })).toEqual(['intro', 'sospetti', 'lupi', 'tenente', 'lupetto', 'veggente', 'medium', 'guaritrice', 'mitomane', 'giro']);
   });
 });
 
@@ -103,7 +103,7 @@ describe('medium', () => {
   });
 });
 
-describe('puttana', () => {
+describe('guaritrice', () => {
   it('riporta in vita due persone al massimo, una per notte', () => {
     let s = day(night(game(), { kill: 'p10' }), 'p11');
     s = night(s, { kill: 'p12', revive: 'p10' });
@@ -118,7 +118,7 @@ describe('puttana', () => {
     expect(reviveStillPossible(s)).toBe(false);
     s = day(s, null);
     s = playUntilTenente(s, { wolves: { kind: 'uccidi', target: 'p11' } });
-    while (s.nightStep !== 'puttana') s = s.nightStep === 'tenente' ? act(s, { type: 'PROTECT', target: 'p5' }) : s.nightStep === 'veggente' ? act(act(s, { type: 'SEE', targets: ['p1'] }), { type: 'NEXT' }) : act(s, { type: 'NEXT' });
+    while (s.nightStep !== 'guaritrice') s = s.nightStep === 'tenente' ? act(s, { type: 'PROTECT', target: 'p5' }) : s.nightStep === 'veggente' ? act(act(s, { type: 'SEE', targets: ['p1'] }), { type: 'NEXT' }) : act(s, { type: 'NEXT' });
     expect(validateAction(s, { type: 'REVIVE', target: 'p12' })).toMatch(/tutte le risurrezioni/);
     expect(validateAction(s, { type: 'NEXT' })).toBeNull();
   });
@@ -150,8 +150,8 @@ describe('indemoniato', () => {
 });
 
 describe('sospetti', () => {
-  it('contano cittadini, medium e puttana; non gli altri ruoli', () => {
-    const accuse = Object.fromEntries(ROLES_IN.map((r, i) => [`p${i + 1}`, ['medium', 'puttana'].includes(r) ? 'p1' : r === 'cittadino' ? null : 'p10']));
+  it('contano cittadini, medium e guaritrice; non gli altri ruoli', () => {
+    const accuse = Object.fromEntries(ROLES_IN.map((r, i) => [`p${i + 1}`, ['medium', 'guaritrice'].includes(r) ? 'p1' : r === 'cittadino' ? null : 'p10']));
     const s = playUntilTenente(game(), { suspicions: accuse, wolves: { kind: 'uccidi', target: 'p10' } });
     expect(tallySuspicions(s)).toEqual({ p1: 2 });
   });
@@ -197,7 +197,7 @@ describe('carte coperte', () => {
     s = act(act(s, { type: 'IDENTIFY', role: 'lupetto', ids: ['p4'] }), { type: 'NEXT' });
     s = act(act(s, { type: 'IDENTIFY', role: 'veggente', ids: ['p3'] }), { type: 'SEE', targets: ['p1'] });
     s = act(s, { type: 'NEXT' });
-    for (const [role, id] of [['medium', 'p6'], ['puttana', 'p7'], ['indemoniato', 'p8']] as const) {
+    for (const [role, id] of [['medium', 'p6'], ['guaritrice', 'p7'], ['indemoniato', 'p8']] as const) {
       expect(s.nightStep).toBe(role);
       s = act(s, { type: 'IDENTIFY', role, ids: [id] });
     }

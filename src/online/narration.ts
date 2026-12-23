@@ -63,7 +63,7 @@ const MOOD: Partial<Record<NightStep, readonly string[]>> = {
     'Qualcosa sfiora il tetto. Una piuma scivola sotto la porta.',
     'Due occhi gialli passano da una finestra all’altra.',
   ],
-  puttana: [
+  guaritrice: [
     'Sotto la terra fredda si sente battere un cuore.',
     'Al cancello del cimitero qualcuno aspetta una mano.',
   ],

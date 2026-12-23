@@ -8,7 +8,7 @@ export const MAX_PLAYERS = 15;
 
 export type Composition = Record<Role, number>;
 
-export const EXTRA_ROLES: ExtraRole[] = ['medium', 'gufo', 'puttana', 'criceto', 'indemoniato', 'mitomane'];
+export const EXTRA_ROLES: ExtraRole[] = ['medium', 'gufo', 'guaritrice', 'criceto', 'indemoniato', 'mitomane'];
 
 /** Ruoli facoltativi validi, senza doppioni e nell'ordine standard. */
 export function normalizeExtras(extras?: readonly string[] | null): ExtraRole[] {
@@ -96,7 +96,7 @@ export function validateSetup(
       tenente: 'tenente',
       medium: 'medium',
       gufo: 'gufi',
-      puttana: 'puttane',
+      guaritrice: 'guaritrici',
       criceto: 'criceti mannari',
       indemoniato: 'indemoniati',
       mitomane: 'mitomani',

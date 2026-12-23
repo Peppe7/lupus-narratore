@@ -1,8 +1,8 @@
 import type { UniverseId } from './universes';
 
-export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'medium' | 'gufo' | 'puttana' | 'criceto' | 'indemoniato' | 'mitomane' | 'cittadino';
+export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'medium' | 'gufo' | 'guaritrice' | 'criceto' | 'indemoniato' | 'mitomane' | 'cittadino';
 /** Ruoli facoltativi: il narratore sceglie se metterli in partita. */
-export type ExtraRole = 'medium' | 'gufo' | 'puttana' | 'criceto' | 'indemoniato' | 'mitomane';
+export type ExtraRole = 'medium' | 'gufo' | 'guaritrice' | 'criceto' | 'indemoniato' | 'mitomane';
 /** Il criceto mannaro gioca da solo. */
 export type Team = 'lupi' | 'villaggio' | 'criceto';
 export interface Player {
@@ -41,7 +41,7 @@ export interface NightDraft {
   seer: SeerResult | null;
   /** Chi indica il gufo stanotte (andrà al ballottaggio domani). */
   owl?: string | null;
-  /** Chi viene riportato in vita stanotte dalla puttana. */
+  /** Chi viene riportato in vita stanotte dalla guaritrice. */
   revive?: string | null;
   /** Chi ha imitato il mitomane (prima notte) e cosa diventa. */
   copy?: { target: string; becomes: MythoRole | null } | null;

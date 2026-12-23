@@ -109,7 +109,7 @@ export function falseTrailAvailability(state: GameState): Availability {
   return { ok: true };
 }
 
-/** Persone che la puttana può riportare in vita in tutta la partita. */
+/** Persone che la guaritrice può riportare in vita in tutta la partita. */
 export const MAX_REVIVES = 2;
 
 export type SeerKind = 'veggente' | 'mitomane';
@@ -129,10 +129,10 @@ export function revivesLeft(state: GameState): number {
   return Math.max(0, MAX_REVIVES - (state.revives ?? 0));
 }
 
-/** La puttana può ancora riportare in vita qualcuno? Finché può, i morti non devono scoprire i ruoli. */
+/** La guaritrice può ancora riportare in vita qualcuno? Finché può, i morti non devono scoprire i ruoli. */
 export function reviveStillPossible(state: GameState): boolean {
-  if (state.phase === 'fine' || !roleInGame(state, 'puttana') || !revivesLeft(state)) return false;
-  return !!state.discovering || roleAlive(state, 'puttana');
+  if (state.phase === 'fine' || !roleInGame(state, 'guaritrice') || !revivesLeft(state)) return false;
+  return !!state.discovering || roleAlive(state, 'guaritrice');
 }
 
 export function reviveTargetError(state: GameState, id: string): string | null {
@@ -338,7 +338,7 @@ export const ROLE_STEP: Record<SpecialRole, NightStep> = {
   veggente: 'veggente',
   medium: 'medium',
   gufo: 'gufo',
-  puttana: 'puttana',
+  guaritrice: 'guaritrice',
   criceto: 'criceto',
   indemoniato: 'indemoniato',
   // Per ultimo: imita ruoli che a questo punto sono già noti.
@@ -355,7 +355,7 @@ const STEP_ORDER: NightStep[] = [
   'veggente',
   'medium',
   'gufo',
-  'puttana',
+  'guaritrice',
   'criceto',
   'indemoniato',
   'mitomane',
@@ -364,7 +364,7 @@ const STEP_ORDER: NightStep[] = [
 
 /**
  * Passi di questa notte. I ruoli facoltativi solo se sono in partita; criceto mannaro e indemoniato
- * si svegliano solo nella prima notte a carte coperte, per farsi riconoscere; medium e puttana
+ * si svegliano solo nella prima notte a carte coperte, per farsi riconoscere; medium e guaritrice
  * non hanno niente da fare finché non c'è un morto, quindi cominciano dalla seconda.
  */
 export function nightSteps(state: GameState): NightStep[] {
@@ -377,7 +377,7 @@ export function nightSteps(state: GameState): NightStep[] {
       case 'indemoniato':
         return roleInGame(state, s) && !!state.discovering;
       case 'medium':
-      case 'puttana':
+      case 'guaritrice':
         return roleInGame(state, s) && (state.night > 1 || !!state.discovering);
       default:
         return true;

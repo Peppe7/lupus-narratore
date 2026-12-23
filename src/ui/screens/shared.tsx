@@ -55,7 +55,7 @@ export const EXTRA_TEXT: Record<ExtraRole, string> = {
   gufo: 'Manda qualcuno al ballottaggio',
   criceto: 'Gioca da solo, i lupi non lo uccidono',
   medium: 'Sa se chi esce al voto era un lupo',
-  puttana: 'Riporta in vita, 2 volte a partita',
+  guaritrice: 'Riporta in vita, 2 volte a partita',
   indemoniato: 'Umano, ma vince con i lupi',
   mitomane: 'La prima notte imita qualcuno',
 };

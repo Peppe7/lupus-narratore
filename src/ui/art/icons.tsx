@@ -123,8 +123,8 @@ export function MediumIcon(p: P) {
   );
 }
 
-/** Rosa: la puttana. */
-export function PuttanaIcon(p: P) {
+/** Rosa: la guaritrice. */
+export function GuaritriceIcon(p: P) {
   return (
     <Svg {...p}>
       <circle cx="32" cy="22" r="17" fill="currentColor" />
@@ -174,8 +174,8 @@ export function RoleIcon({ role, ...p }: P & { role: Role }) {
       return <CricetoIcon {...p} />;
     case 'medium':
       return <MediumIcon {...p} />;
-    case 'puttana':
-      return <PuttanaIcon {...p} />;
+    case 'guaritrice':
+      return <GuaritriceIcon {...p} />;
     case 'indemoniato':
       return <IndemoniatoIcon {...p} />;
     case 'mitomane':

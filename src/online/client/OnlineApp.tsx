@@ -956,7 +956,7 @@ function GameScreen({
           <p className="ghost-banner">
             {me.seesAll
               ? 'Sei un fantasma: vedi tutto, ma non puoi parlare né fare segni ai vivi.'
-              : 'Sei un fantasma, ma la puttana può ancora riportarti in vita: finché può farlo, i ruoli degli altri restano segreti anche per te.'}
+              : 'Sei un fantasma, ma la guaritrice può ancora riportarti in vita: finché può farlo, i ruoli degli altri restano segreti anche per te.'}
           </p>
         )}
         {!(ghost && me.seesAll) && <MyCard view={view} />}
@@ -1039,7 +1039,7 @@ const STEP_LABEL: Record<NightStep, string> = {
   veggente: 'Veggente',
   medium: 'Medium',
   gufo: 'Gufo',
-  puttana: 'Puttana',
+  guaritrice: 'Guaritrice',
   criceto: 'Criceto',
   indemoniato: 'Indemoniato',
   mitomane: 'Mitomane',
@@ -1219,15 +1219,15 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
       return task.left && task.choices.length ? (
         <PickOne
           view={view}
-          role="puttana"
-          title={`Tocca a te, ${roleCall('puttana')}`}
+          role="guaritrice"
+          title={`Tocca a te, ${roleCall('guaritrice')}`}
           text={`Chi vuoi riportare in vita? ${task.left === 1 ? 'Ti resta una sola risurrezione.' : `Te ne restano ${task.left} in tutta la partita.`}`}
           choices={task.choices}
           onConfirm={(id) => send({ t: 'revive', target: id })}
           onNone={() => send({ t: 'revive', target: null })}
         />
       ) : (
-        <Wake role="puttana" title={`Tocca a te, ${roleCall('puttana')}`}>
+        <Wake role="guaritrice" title={`Tocca a te, ${roleCall('guaritrice')}`}>
           <p>{task.left ? 'Non c’è ancora nessuno da riportare in vita.' : 'Hai già usato tutte le risurrezioni.'} Torna a dormire.</p>
         </Wake>
       );
@@ -1284,7 +1284,7 @@ function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task,
   if (task.done) return <Sleeping view={view} ghost={false} />;
   return (
     <Wake role="cittadino" title="Indica un sospettato">
-      <p className="muted small">Lo fanno tutti, ma per le monete contano solo cittadini, medium, gufo e puttana. Nessuno vede chi hai indicato.</p>
+      <p className="muted small">Lo fanno tutti, ma per le monete contano solo cittadini, medium, gufo e guaritrice. Nessuno vede chi hai indicato.</p>
       <PastChoices view={view} />
       <Grid view={view} choices={task.choices} selected={[]} onPick={(id) => send({ t: 'suspect', target: id })} />
       <button className="btn ghost wide" onClick={() => send({ t: 'suspect', target: null })}>

@@ -214,7 +214,7 @@ function SecretNight({ g }: { g: GameState }) {
           {m.victim ? `${nameOf(g, m.victim.id)} — ${fate[m.victim.fate]}` : 'nessuna (braccia incrociate)'}
         </li>
         {m.seerDead && <li>Criceto mannaro scoperto dal veggente: {nameOf(g, m.seerDead)} lascia il villaggio.</li>}
-        {m.revived && <li>Riportato in vita dalla puttana: {nameOf(g, m.revived)}</li>}
+        {m.revived && <li>Riportato in vita dalla guaritrice: {nameOf(g, m.revived)}</li>}
         {m.owl && <li>Indicato dal gufo: {nameOf(g, m.owl)}</li>}
         <li>
           Sospetti validi: {tally.length ? tally.map(([id, v]) => `${nameOf(g, id)} ${v}`).join(', ') : 'nessuno'}
@@ -487,7 +487,7 @@ export function RoleList({ g }: { g: GameState }) {
   );
 }
 
-const RANK: Role[] = ['lupo', 'lupetto', 'indemoniato', 'mitomane', 'veggente', 'tenente', 'medium', 'puttana', 'gufo', 'criceto', 'cittadino'];
+const RANK: Role[] = ['lupo', 'lupetto', 'indemoniato', 'mitomane', 'veggente', 'tenente', 'medium', 'guaritrice', 'gufo', 'criceto', 'cittadino'];
 function roleRank(p: Player) {
   return p.hidden ? RANK.length : RANK.indexOf(p.role);
 }
