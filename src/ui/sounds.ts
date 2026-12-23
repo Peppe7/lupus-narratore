@@ -252,7 +252,15 @@ let generation = 0;
 /** Volume scelto, e quanto si abbassa mentre parla il narratore (1 = per niente). */
 let level = 0.7;
 let duck = 1;
-const target = () => level * duck;
+
+// Mix fisso sotto la voce. Il giorno arriva già ridotto da DAY_LEVEL.
+// Le registrazioni di Harry Potter misurano -16,3 e -28 LUFS: al massimo
+// entrambe restano intorno a -23 LUFS, sotto le battute del narratore.
+const fixedMix: Partial<Record<Ambience, number>> = {
+  'harrypotter-giorno': 0.46 / DAY_LEVEL,
+  'harrypotter-notte': 1.65,
+};
+const target = (track: Ambience) => level * (fixedMix[track] ?? duck);
 
 function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: number, elapsed = 0, theme = false): AudioBufferSourceNode {
   const [ls, le] = theme ? [0, Math.min(90, buf.duration)] : loopBounds(buf);
@@ -277,7 +285,7 @@ export async function startMusic(track: Ambience, volume = 0.7, epoch?: number) 
   // Evita riavvii per il rumore della rete, riallinea dopo una sospensione del telefono.
   if (music?.track === track && (epoch == null || Math.abs(a.currentTime - music.started - elapsed()) < 0.25)) {
     music.gain.gain.cancelScheduledValues(a.currentTime);
-    music.gain.gain.setTargetAtTime(target(), a.currentTime, 0.4);
+    music.gain.gain.setTargetAtTime(target(track), a.currentTime, 0.4);
     return;
   }
   stopMusic(1.5);
@@ -289,7 +297,7 @@ export async function startMusic(track: Ambience, volume = 0.7, epoch?: number) 
     if (a.state !== 'running') void a.resume();
     const gain = a.createGain();
     // Una rampa esponenziale non può arrivare a zero: con il volume al minimo si parte muti e si resta muti.
-    const to = target();
+    const to = target(track);
     gain.gain.setValueAtTime(Math.min(to, 0.0001), a.currentTime);
     if (to > 0) gain.gain.exponentialRampToValueAtTime(to, a.currentTime + 2.5);
     gain.connect(a.destination);
@@ -306,9 +314,9 @@ export async function startMusic(track: Ambience, volume = 0.7, epoch?: number) 
 /** Abbassa la musica sotto la voce (1 = la riporta al suo volume). */
 export function duckMusic(factor: number) {
   duck = factor;
-  if (!music || !ctx) return;
+  if (!music || !ctx || fixedMix[music.track] != null) return;
   music.gain.gain.cancelScheduledValues(ctx.currentTime);
-  music.gain.gain.setTargetAtTime(target(), ctx.currentTime, 0.1);
+  music.gain.gain.setTargetAtTime(target(music.track), ctx.currentTime, 0.1);
 }
 
 /** Ferma la musica in dissolvenza (secondi). */
