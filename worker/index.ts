@@ -5,9 +5,8 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMsg, ServerMsg } from '../src/online/protocol';
-import { renameRoles } from '../src/logic';
 import { isOwnerKey } from '../src/online/owner';
-import { dropClaim, handle, newRoom, nextWake, setOnline, setOwner, sync, tick, viewFor, type Outcome, type Room } from '../src/online/room';
+import { dropClaim, handle, MAX_MEMBERS, newRoom, nextWake, setOnline, setOwner, sync, tick, upgradeRoom, viewFor, type Outcome, type Room } from '../src/online/room';
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
@@ -28,8 +27,8 @@ function newCode(): string {
 const DAY = 86_400_000;
 /** Dopo quanto si cancella una stanza che nessuno usa più. */
 const roomLife = (room: Room) => (room.members.length ? 7 : 1) * DAY;
-/** Connessioni aperte per stanza: 16 persone, con qualche scheda in più. */
-const MAX_SOCKETS = 64;
+/** Connessioni aperte per stanza: tutte le persone ammesse, con qualche scheda in più. */
+const MAX_SOCKETS = 2 * MAX_MEMBERS;
 
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
@@ -56,7 +55,10 @@ export class RoomDO extends DurableObject<Env> {
 
   /** Null se la stanza non è mai stata creata, o è stata cancellata. */
   private async load(): Promise<Room | null> {
-    this.room ??= renameRoles((await this.ctx.storage.get<Room>('room')) ?? null);
+    if (!this.room) {
+      const saved = await this.ctx.storage.get<Room>('room');
+      this.room ??= saved ? upgradeRoom(saved) : null;
+    }
     return this.room;
   }
 

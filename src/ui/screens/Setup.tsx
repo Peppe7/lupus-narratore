@@ -4,10 +4,10 @@ import type { ExtraRole, Role, SetupPlayer, UniverseId } from '../../logic';
 import {
   CAST,
   EXTRA_ROLES,
-  MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
   ROLE_ORDER,
+  TEST_PLAYERS,
   cleanName,
   compositionFor,
   countRoles,
@@ -49,7 +49,7 @@ function shortName(r: Role, plural = false): string {
   return plural ? ROLES[r].plural : ROLES[r].name;
 }
 
-const TEST_NAMES = Array.from({ length: MIN_PLAYERS }, (_, i) => `Prova ${i + 1}`);
+const TEST_NAMES = Array.from({ length: TEST_PLAYERS }, (_, i) => `Prova ${i + 1}`);
 
 export function Setup({
   stage,
@@ -68,31 +68,24 @@ export function Setup({
 }: Props) {
   const u = useUniverse();
   const [newName, setNewName] = useState('');
-  const [msg, setMsg] = useState<string | null>(null);
 
   const selectedKeys = new Set(draft.map((p) => p.name.toLocaleLowerCase('it')));
   const n = draft.length;
 
   const toggle = (name: string) => {
-    setMsg(null);
     const key = name.toLocaleLowerCase('it');
     if (selectedKeys.has(key)) onDraftChange(draft.filter((p) => p.name.toLocaleLowerCase('it') !== key));
-    else if (n >= MAX_PLAYERS) setMsg(`Massimo ${MAX_PLAYERS} giocatori.`);
     else onDraftChange([...draft, { name, role: null }]);
   };
 
   const addName = () => {
     const name = cleanName(newName);
-    setMsg(null);
     if (!name) return;
     const key = name.toLocaleLowerCase('it');
     if (!roster.some((r) => r.toLocaleLowerCase('it') === key)) {
       onRosterChange([...roster, name].sort((a, b) => a.localeCompare(b, 'it')));
     }
-    if (!selectedKeys.has(key)) {
-      if (n >= MAX_PLAYERS) setMsg(`Massimo ${MAX_PLAYERS} giocatori.`);
-      else onDraftChange([...draft, { name, role: null }]);
-    }
+    if (!selectedKeys.has(key)) onDraftChange([...draft, { name, role: null }]);
     setNewName('');
   };
 
@@ -101,7 +94,7 @@ export function Setup({
   const guests = draft.map((p) => p.name).filter((x) => !rosterKeys.has(x.toLocaleLowerCase('it')));
   const fillTest = () => {
     const free = TEST_NAMES.filter((x) => !selectedKeys.has(x.toLocaleLowerCase('it')));
-    onDraftChange([...draft, ...free.slice(0, MIN_PLAYERS - n).map((name) => ({ name, role: null }))]);
+    onDraftChange([...draft, ...free.slice(0, TEST_PLAYERS - n).map((name) => ({ name, role: null }))]);
   };
 
   if (stage === 'nomi') {
@@ -109,7 +102,7 @@ export function Setup({
       <div className="screen">
         <h1 className="title">Chi gioca stasera?</h1>
         <p className="muted">
-          Tocca i nomi della rubrica o aggiungine di nuovi. Da {MIN_PLAYERS} a {MAX_PLAYERS} giocatori, narratore escluso.
+          Tocca i nomi della rubrica o aggiungine di nuovi, narratore escluso. Giocate in quanti volete: ne bastano {MIN_PLAYERS}.
         </p>
         <form
           className="add-row"
@@ -132,11 +125,6 @@ export function Setup({
             Aggiungi
           </button>
         </form>
-        {msg && (
-          <p className="blocked-inline" role="alert">
-            {msg}
-          </p>
-        )}
         <div className="chips">
           {[...roster, ...guests].map((name) => (
             <button
@@ -150,7 +138,7 @@ export function Setup({
           ))}
           {!roster.length && !guests.length && <p className="muted">La rubrica è vuota: i nomi che aggiungi verranno salvati qui.</p>}
         </div>
-        {n < MIN_PLAYERS && (
+        {n < TEST_PLAYERS && (
           <button className="btn ghost wide" onClick={fillTest}>
             Solo una prova? Riempi con nomi finti
           </button>
@@ -159,10 +147,10 @@ export function Setup({
           <button className="btn ghost" onClick={onCancel}>
             Annulla
           </button>
-          <span className={`counter${n >= MIN_PLAYERS && n <= MAX_PLAYERS ? ' ok' : ''}`}>{n} giocatori</span>
+          <span className={`counter${n >= MIN_PLAYERS ? ' ok' : ''}`}>{n === 1 ? '1 giocatore' : `${n} giocatori`}</span>
           <button
             className="btn primary"
-            disabled={n < MIN_PLAYERS || n > MAX_PLAYERS}
+            disabled={n < MIN_PLAYERS}
             onClick={() => setStage('modo')}
           >
             Avanti →
@@ -257,6 +245,7 @@ export function Setup({
 
         <button
           className="mode-card recommended"
+          disabled={!!tooMany}
           onClick={() =>
             onStart(
               draft.map((p) => ({ name: p.name, role: null })),
@@ -275,7 +264,7 @@ export function Setup({
           <span className="mode-go">Inizia la partita →</span>
         </button>
 
-        <button className="mode-card" onClick={() => setStage('ruoli')}>
+        <button className="mode-card" disabled={!!tooMany} onClick={() => setStage('ruoli')}>
           <strong>Conosco già i ruoli</strong>
           <span>Li assegni adesso, giocatore per giocatore, prima di cominciare.</span>
           <span className="mode-go">Assegna i ruoli →</span>

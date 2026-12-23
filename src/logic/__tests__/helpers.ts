@@ -22,7 +22,7 @@ export const ROSTER: [string, Role][] = [
 ];
 
 export function newGame(): GameState {
-  return createGame({ players: ROSTER.map(([name, role]) => ({ name, role })), seed: 42 });
+  return createGame({ players: ROSTER.map(([name, role]) => ({ name, role })), extras: ['lupetto'], seed: 42 });
 }
 
 /** Applica un'azione e fallisce se non è valida. */

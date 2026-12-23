@@ -115,6 +115,7 @@ describe('universi', () => {
     expect(universeOf('constructor').id).toBe('classico');
     // Universo rimosso: partite, storico e impostazioni salvate tornano al villaggio.
     expect(universeOf('fiaba').id).toBe('classico');
+    expect(universeOf('giganti').id).toBe('classico');
     const rec = { id: 'a', winner: 'lupi', players: [], nights: 1 };
     expect(parseBackup([{ ...rec, universe: 'boh' }])[0].universe).toBe('classico');
     expect(parseBackup([{ ...rec, universe: 'pirati' }])[0].universe).toBe('pirati');

@@ -8,8 +8,8 @@ if (!Number.isInteger(games) || games < 1 || games > 10000 ||
   throw new Error('Uso: npm run simulate -- [partite per scenario, 1–10000] [seme iniziale, intero a 32 bit]');
 
 const { module: { newRoom, handle, nextWake, tick } } = await runnerImport('./src/online/room.ts', { configFile: false });
-const roles = ['gufo', 'criceto', 'mitomane', 'guaritrice', 'medium', 'indemoniato'];
-const scenarios = [[], ...roles.map((r) => [r]), ['medium', 'guaritrice', 'mitomane', 'indemoniato']];
+const roles = ['lupetto', 'gufo', 'criceto', 'mitomane', 'guaritrice', 'medium', 'indemoniato'];
+const scenarios = [[], ...roles.map((r) => [r]), ['lupetto', 'medium', 'guaritrice', 'mitomane', 'indemoniato']];
 
 function simulate(extras, seed) {
   let s = seed;

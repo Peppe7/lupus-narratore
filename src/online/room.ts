@@ -5,8 +5,8 @@
  */
 import {
   CAST,
-  MAX_PLAYERS,
   MIN_PLAYERS,
+  TEST_PLAYERS,
   ROLE_ORDER,
   alivePlayers,
   awakeWolves,
@@ -40,6 +40,7 @@ import {
   playerById,
   protectTargetError,
   reminders,
+  renameRoles,
   reviveStillPossible,
   reviveTargetError,
   revivesLeft,
@@ -48,9 +49,11 @@ import {
   seerResult,
   seerTargetError,
   universeOf,
+  upgradeGame,
   validateAction,
   victimError,
   wakeTitle,
+  withLupetto,
 } from '../logic';
 import { calledRole, sayLines } from './narration';
 import { clipId, speechPlan } from './voice-text';
@@ -155,7 +158,8 @@ export interface Room {
 
 export type Rand = () => number;
 
-export const MAX_MEMBERS = MAX_PLAYERS + 1;
+/** Non è una regola del gioco: protegge il server da chi riempie una stanza a raffica. */
+export const MAX_MEMBERS = 50;
 
 export function newRoom(code: string): Room {
   return {
@@ -172,6 +176,14 @@ export function newRoom(code: string): Room {
     timer: null,
     scheduled: null,
   };
+}
+
+/** Aggiorna una stanza salvata da una versione precedente del server. */
+export function upgradeRoom(saved: Room): Room {
+  const room = renameRoles(saved);
+  if (room.game?.version !== 1) return room;
+  // Il lupetto resta anche se questo tavolo ricomincia o torna in sala.
+  return { ...room, game: upgradeGame(room.game), config: { ...room.config, extras: withLupetto(room.config.extras) } };
 }
 
 function emptyPending(key: string): Pending {
@@ -215,11 +227,10 @@ export function startBlock(room: Room): string | null {
   const n = playingMembers(room).length;
   if (room.config.mode === 'umano' && !room.narratorId) return 'Scegli chi fa il narratore.';
   if (n < MIN_PLAYERS) return `Servono almeno ${MIN_PLAYERS} giocatori (ora ${n}).`;
-  if (n > MAX_PLAYERS) return `Massimo ${MAX_PLAYERS} giocatori (ora ${n}).`;
   const extras = extrasError(n, room.config.extras);
   if (extras) return extras;
   const max = maxWolves(n, room.config.extras);
-  if (room.config.wolves !== null && room.config.wolves > max) return `Con ${n} giocatori i lupi possono essere al massimo ${max}.`;
+  if (room.config.wolves !== null && room.config.wolves > max) return `Con ${n} giocatori${room.config.extras.length ? ' e questi ruoli' : ''} i lupi possono essere al massimo ${max}.`;
   return null;
 }
 
@@ -500,20 +511,20 @@ function freeId(room: Room): string {
 
 const BOT_NAMES = ['Ada', 'Bruno', 'Clara', 'Diego', 'Emma', 'Furio', 'Greta', 'Igor', 'Livia', 'Marco'];
 
-/** Aggiunge giocatori di prova fino al minimo per cominciare. */
+/** Aggiunge giocatori di prova fino a un tavolo di dieci. */
 function fillBots(room: Room) {
   for (const base of BOT_NAMES) {
-    if (playingMembers(room).length >= MIN_PLAYERS || room.members.length >= MAX_MEMBERS) return;
+    if (playingMembers(room).length >= TEST_PLAYERS || room.members.length >= MAX_MEMBERS) return;
     const name = `${base} (bot)`;
     // Il token vuoto non supera il controllo d'ingresso: nessuno può entrare al suo posto.
     if (!room.members.some((m) => sameName(m.name, name))) room.members.push({ id: freeId(room), name, token: '', online: true, bot: true });
   }
 }
 
-/** Se ci sono giocatori di prova, lascia il posto alle persone vere e tiene il tavolo al minimo. */
+/** Se ci sono giocatori di prova, lascia il posto alle persone vere e tiene il tavolo a dieci. */
 function balanceBots(room: Room) {
   if (!room.members.some((m) => m.bot)) return;
-  while (playingMembers(room).length > MIN_PLAYERS) {
+  while (playingMembers(room).length > TEST_PLAYERS) {
     const i = room.members.findLastIndex((m) => m.bot);
     if (i < 0) return;
     room.members.splice(i, 1);

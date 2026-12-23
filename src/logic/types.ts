@@ -2,7 +2,7 @@ import type { UniverseId } from './universes';
 
 export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'medium' | 'gufo' | 'guaritrice' | 'criceto' | 'indemoniato' | 'mitomane' | 'cittadino';
 /** Ruoli facoltativi: il narratore sceglie se metterli in partita. */
-export type ExtraRole = 'medium' | 'gufo' | 'guaritrice' | 'criceto' | 'indemoniato' | 'mitomane';
+export type ExtraRole = 'lupetto' | 'medium' | 'gufo' | 'guaritrice' | 'criceto' | 'indemoniato' | 'mitomane';
 /** Il criceto mannaro gioca da solo. */
 export type Team = 'lupi' | 'villaggio' | 'criceto';
 export interface Player {
@@ -141,7 +141,8 @@ export interface PowerCounts {
 }
 
 export interface GameState {
-  version: 1;
+  /** 1 = partite di quando il lupetto era sempre in gioco (vedi upgradeGame). */
+  version: 1 | 2;
   id: string;
   startedAt: string;
   endedAt: string | null;

@@ -1015,6 +1015,10 @@ h3 {
 .mode-card:active {
   transform: scale(0.98);
 }
+.mode-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .mode-card strong {
   font-family: var(--font-title);
   font-size: 1.15rem;
@@ -2739,17 +2743,6 @@ h3 {
   --panel: rgba(4, 34, 45, 0.88);
   --panel-2: rgba(12, 62, 78, 0.9);
   --icon-cut: #04202b;
-}
-.app[data-universe='giganti'] .sky-night-layer {
-  background:
-    radial-gradient(120% 60% at 80% 0%, #5c7088 0%, transparent 60%),
-    linear-gradient(180deg, #26323f 0%, #141b23 55%, #080b0f 100%);
-}
-.app[data-universe='giganti'].theme-notte {
-  --primary: #a9dcff;
-  --panel: rgba(24, 33, 43, 0.88);
-  --panel-2: rgba(48, 62, 77, 0.92);
-  --icon-cut: #17202a;
 }
 .app:not([data-universe='classico']) .rp-tile {
   display: flex;

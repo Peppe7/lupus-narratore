@@ -270,7 +270,6 @@ const TINT: Record<Exclude<UniverseId, 'classico'>, { bg: [string, string]; ink:
   grecia: { bg: ['#c2562b', '#3a1409'], ink: '#ffe3b8' },
   harrypotter: { bg: ['#6b1f2a', '#1c0a12'], ink: '#f3d58a' },
   pirati: { bg: ['#1f6f80', '#06212c'], ink: '#ffe2a3' },
-  giganti: { bg: ['#7d8fa3', '#1d2733'], ink: '#f2f8ff' },
 };
 
 /** Stemma del ruolo su fondo colorato, finché manca l'illustrazione della carta. */

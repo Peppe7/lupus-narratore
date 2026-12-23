@@ -1,4 +1,4 @@
-import { renameRoles, type ExtraRole, type GameHistory, type GameRecord, type SetupPlayer, type UniverseId } from '../logic';
+import { renameRoles, upgradeGame, type ExtraRole, type GameHistory, type GameRecord, type SetupPlayer, type UniverseId } from '../logic';
 import type { MusicTrack } from './sounds';
 
 const KEY_GAME = 'lupus.partita.v1';
@@ -71,8 +71,8 @@ function writeJSON(key: string, value: unknown): boolean {
 
 export function loadGame(): GameHistory | null {
   const h = readJSON<GameHistory>(KEY_GAME);
-  if (!h || !h.present || h.present.version !== 1 || !Array.isArray(h.past)) return null;
-  return h;
+  if (!h || !h.present || ![1, 2].includes(h.present.version) || !Array.isArray(h.past)) return null;
+  return { past: h.past.map(upgradeGame), present: upgradeGame(h.present) };
 }
 /** Se lo spazio non basta rinuncia prima alle mosse annullabili: la partita in corso conta di più. */
 export function saveGame(h: GameHistory | null): boolean {

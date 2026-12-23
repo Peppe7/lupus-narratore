@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { awakeWolves, chronicle, isWolf, type GameState } from '../../logic';
+import { awakeWolves, chronicle, isWolf, type ExtraRole, type GameState } from '../../logic';
 import { sayLines } from '../narration';
 import type { ClientMsg, Task } from '../protocol';
 import { isOwnerKey } from '../owner';
-import { handle, newRoom, speechMs, sync, setOwner, tick, setOnline, viewFor } from '../room';
+import { handle, newRoom, playingMembers, speechMs, startBlock, upgradeRoom, sync, setOwner, tick, setOnline, viewFor } from '../room';
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -52,11 +52,11 @@ class Table {
   }
 }
 
-function setup(mode: 'umano' | 'auto', players = 10): Table {
+function setup(mode: 'umano' | 'auto', players = 10, extras: ExtraRole[] = ['lupetto']): Table {
   const t = new Table();
   const n = mode === 'umano' ? players + 1 : players;
-  for (let i = 0; i < n; i++) t.ok(null, { t: 'join', name: NAMES[i], token: `token-${i}-xxxx` });
-  t.ok(t.ids[0], { t: 'config', config: { mode } });
+  for (let i = 0; i < n; i++) t.ok(null, { t: 'join', name: NAMES[i] ?? `Nome ${i}`, token: `token-${i}-xxxx` });
+  t.ok(t.ids[0], { t: 'config', config: { mode, extras } });
   if (mode === 'umano') t.ok(t.ids[0], { t: 'narrator', id: t.ids[0] });
   t.ok(t.ids[0], { t: 'start' });
   return t;
@@ -81,11 +81,13 @@ function playNight(t: Table, victim: string, auto: boolean) {
     if (auto) t.untilLeft('tenente');
   } else if (auto) t.untilLeft('tenente');
   else t.ok(narr, { t: 'next' });
-  expect(t.g.nightStep).toBe('lupetto');
   const lup = t.withRole('lupetto')[0];
-  if (lup.alive && t.g.lupettoTransformedNight === null) t.ok(t.member(lup.id), { t: 'ack' });
-  if (auto) t.untilLeft('lupetto');
-  else t.ok(narr, { t: 'next' });
+  if (lup) {
+    expect(t.g.nightStep).toBe('lupetto');
+    if (lup.alive && t.g.lupettoTransformedNight === null) t.ok(t.member(lup.id), { t: 'ack' });
+    if (auto) t.untilLeft('lupetto');
+    else t.ok(narr, { t: 'next' });
+  }
   expect(t.g.nightStep).toBe('veggente');
   const seer = t.withRole('veggente')[0];
   if (seer.alive) {
@@ -101,13 +103,13 @@ function playNight(t: Table, victim: string, auto: boolean) {
 }
 
 describe('stanza online', () => {
-  it('sala d’attesa: il primo è l’host, nomi unici, servono 10 giocatori', () => {
+  it('sala d’attesa: il primo è l’host, nomi unici, bastano 3 giocatori', () => {
     const t = new Table();
     t.ok(null, { t: 'join', name: 'Anna', token: 'token-a-xxxx' });
     expect(t.send(null, { t: 'join', name: 'anna', token: 'token-b-xxxx' })).toMatch(/c’è già Anna/);
     expect(t.room.hostId).toBe(t.ids[0]);
     t.ok(t.ids[0], { t: 'config', config: { mode: 'auto' } });
-    expect(t.send(t.ids[0], { t: 'start' })).toMatch(/almeno 10/);
+    expect(t.send(t.ids[0], { t: 'start' })).toMatch(/almeno 3/);
     // Rientrare con lo stesso codice non crea un nuovo membro.
     t.ok(null, { t: 'join', name: 'Anna', token: 'token-a-xxxx' });
     expect(t.room.members).toHaveLength(1);
@@ -175,8 +177,43 @@ describe('stanza online', () => {
     expect(chronicle([log])[0].rows[0].text).toBe(log.text);
   });
 
-  it('partita completa con il narratore automatico', () => {
+  it('si gioca in quanti si vuole: finiti i ruoli, il resto sono cittadini', () => {
+    for (const n of [3, 4, 9, 16, 30]) {
+      const t = setup('auto', n, []);
+      expect(t.g.players).toHaveLength(n);
+      expect(t.withRole('lupetto')).toHaveLength(0);
+      expect(t.withRole('cittadino')).toHaveLength(n - 2 - t.withRole('lupo').length);
+    }
+    // I ruoli si scelgono anche mentre si aspettano gli altri: i conti si fanno per iniziare.
+    const t = new Table();
+    for (let i = 0; i < 4; i++) t.ok(null, { t: 'join', name: NAMES[i], token: `token-${i}-xxxx` });
+    t.ok(t.ids[0], { t: 'config', config: { mode: 'auto', extras: ['lupetto', 'gufo'] } });
+    expect(startBlock(t.room)).toMatch(/Con 4 giocatori i ruoli facoltativi possono essere al massimo 1/);
+    t.ok(t.ids[0], { t: 'config', config: { extras: ['lupetto'], wolves: 2 } });
+    expect(startBlock(t.room)).toMatch(/Con 4 giocatori e questi ruoli i lupi possono essere al massimo 1/);
+    t.ok(t.ids[0], { t: 'config', config: { wolves: null } });
+    t.ok(t.ids[0], { t: 'start' });
+    expect(playingMembers(t.room)).toHaveLength(4);
+  });
+
+  it('una partita iniziata quando il lupetto c’era sempre continua ad averlo', () => {
     const t = setup('auto');
+    const old = structuredClone(t.room);
+    old.game!.version = 1;
+    delete old.game!.settings.extras;
+    old.config.extras = [];
+    t.room = upgradeRoom(old);
+    expect(t.g).toMatchObject({ version: 2, settings: { extras: ['lupetto'] } });
+    expect(t.room.config.extras).toEqual(['lupetto']);
+    playNight(t, t.withRole('cittadino')[0].id, true);
+    expect(t.g.phase).toBe('mattina');
+    // Una partita nuova non cambia.
+    const fresh = setup('auto', 10, []).room;
+    expect(upgradeRoom(fresh).game!.settings.extras).toBeUndefined();
+  });
+
+  it.each<ExtraRole[][]>([[['lupetto']], [[]]])('partita completa con il narratore automatico (%s)', (extras) => {
+    const t = setup('auto', 10, extras);
     expect(t.room.narratorId).toBeNull();
     for (let night = 0; night < 10 && t.g.phase !== 'fine'; night++) {
       const victim = t.g.players.find((p) => p.alive && !isWolf(t.g, p) && p.role !== 'lupetto')!;

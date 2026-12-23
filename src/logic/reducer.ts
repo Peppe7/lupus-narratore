@@ -329,7 +329,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         'notte',
         `Il tenente protegge ${nameOf(state, action.target)}.`,
       );
-      return setStep(s, 'lupetto');
+      return setStep(s, stepAfter(s, 'tenente'));
     }
 
     case 'SEE': {
@@ -531,9 +531,7 @@ function applyNext(state: GameState): GameState {
       case 'intro':
         return setStep(state, 'sospetti');
       case 'tenente':
-        return setStep(addLog(state, 'notte', 'Tenente morto: chiamato per copertura.'), 'lupetto');
-      case 'lupetto':
-        return setStep(state, 'veggente');
+        return setStep(addLog(state, 'notte', 'Tenente morto: chiamato per copertura.'), stepAfter(state, 'tenente'));
       case 'veggente':
         return setStep(
           state.draft.seer
@@ -555,6 +553,7 @@ function applyNext(state: GameState): GameState {
             : state;
         return setStep(s, stepAfter(s, 'medium'));
       }
+      case 'lupetto':
       case 'guaritrice':
       case 'criceto':
       case 'indemoniato':

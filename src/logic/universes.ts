@@ -4,7 +4,7 @@ import type { Role, Team } from './types';
  * Universi: cambiano luoghi, illustrazioni e frasi. Ruoli, regole, poteri e frasi-segnale delle
  * monete restano identici in tutti gli universi.
  */
-export type UniverseId = 'classico' | 'grecia' | 'harrypotter' | 'pirati' | 'giganti';
+export type UniverseId = 'classico' | 'grecia' | 'harrypotter' | 'pirati';
 
 export interface CastMember {
   /** Nome sulla carta. */
@@ -359,92 +359,7 @@ const pirati: Universe = {
   },
 };
 
-const giganti: Universe = {
-  id: 'giganti',
-  name: 'Giganti',
-  tagline: 'Una rocca tra le nevi e i lupi alle porte',
-  places: ['Roccagelida', 'Pietraguardia', 'Forte Ventoso', 'Cimanera', 'Altogelo', 'Ponte del Tuono'],
-  lines: {
-    night: [
-      'La bufera chiude i passi di {borgo}. Chiudete gli occhi.',
-      'I fuochi della rocca si abbassano. Occhi chiusi.',
-      'La montagna trema, o forse respira. Chiudete gli occhi.',
-      'Tenete la spada vicina e il vicino lontano. Chiudete gli occhi.',
-      'Sprangate i portoni. Chiudete gli occhi: ogni passo si sente.',
-    ],
-    death: [
-      'Il corno suona l’alba sulla rocca. Stanotte ci ha lasciato {x}.',
-      'Impronte enormi nella neve: stanotte ci ha lasciato {x}.',
-      'Un tetto sfondato e nessuno dentro: stanotte ci ha lasciato {x}.',
-      'Accendete una pira: stanotte ci ha lasciato {x}.',
-      'Le sentinelle non hanno visto niente, e questo è il problema. Stanotte ci ha lasciato {x}.',
-    ],
-    two: [
-      'Il corno suona l’alba sulla rocca. Stanotte ci hanno lasciato {x}.',
-      'Due pire da accendere: stanotte ci hanno lasciato {x}.',
-    ],
-    none: [
-      'Il corno suona l’alba sulla rocca. Stanotte non ci ha lasciato nessuno.',
-      'Solo neve intatta davanti alle porte: stanotte non ci ha lasciato nessuno.',
-      'La rocca ha retto: stanotte non ci ha lasciato nessuno.',
-      'Il freddo ha tenuto a casa anche i mostri. Stanotte non ci ha lasciato nessuno.',
-    ],
-    eliminated: [
-      'La rocca ha eliminato {x}.',
-      'Il portone si apre sulla bufera: fuori {x}.',
-      'Il consiglio della rocca ha deciso: fuori {x}.',
-      'Fuori nevica, e non è una bella serata per camminare. La rocca ha eliminato {x}.',
-      'Scudi battuti a terra, sentenza data: la rocca ha eliminato {x}.',
-    ],
-    nobody: ['Oggi restano tutti.', 'Il portone resta chiuso: oggi restano tutti.'],
-    tie: [
-      'Parità anche al ballottaggio: oggi restano tutti.',
-      'Il consiglio si spezza in due come il ghiaccio: parità, oggi restano tutti.',
-    ],
-    winWolves: ['Della rocca resta una pietraia. E la pietraia ulula.', 'I lupi si prendono la rocca, e i corni tacciono.'],
-    winVillage: ['L’ultimo lupo è sotto la neve: la rocca è salva.', 'Corni e idromele: la terra ha smesso di tremare.'],
-    winSolo: ['Lupi e villaggio a terra: sotto il ponte ride il criceto mannaro.', 'Il pedaggio adesso si paga al criceto mannaro: la rocca è sua.'],
-  },
-  story: {
-    intro: 'Così raccontano i vecchi di {borgo}: erano in {n} dietro le mura, quell’inverno, e qualcuno aveva il cuore di un lupo ({lupi} in tutto).',
-    endings: {
-      lupi: 'I lupi furono tanti quanti gli altri, il portone si aprì e {borgo} crollò. Vincono i lupi.',
-      villaggio: 'L’ultimo lupo sparì nella bufera e su {borgo} smise di nevicare. Vince il villaggio.',
-      criceto: 'Lupi e villaggio si sfinirono a vicenda, e dal ponte di {borgo} uscì qualcun altro. Vince il criceto mannaro.',
-    },
-    revealWolf: 'Il mantello si aprì, e sotto c’erano zanne: un lupo!',
-    lines: {
-      braccia: ['I lupi restarono immobili come montagne: nessuno sbranato, ma le monete della rocca sparirono.'],
-      ucciso: [
-        'Una zampa enorme sfondò la porta di {x}.',
-        '{x} scambiò due occhi gialli per due lanterne. Fu l’ultimo errore.',
-        'Al mattino, dove dormiva {x}, c’era un’impronta profonda un metro.',
-      ],
-      salvatoTenente: ['La zampa dei lupi calò su {x}, ma sotto c’era lo scudo del tenente.', 'Il tenente piantò i piedi davanti alla porta di {x}, e la porta resse.'],
-      salvatoScudo: ['La zampa calò su {x}, ma lo scudo comprato con le monete resse.'],
-      trasformato: ['Il branco chiamò, e {x}, il lupetto, rispose con un ululato.'],
-      zittito: ['Il gelo dei lupi chiuse la gola a {x} per un giorno.', 'Il giorno dopo le parole di {x} erano congelate.'],
-      traccia: ['I lupi lasciarono ciuffi di pelo sulla soglia di {x}.'],
-      visioneLupo: ['Le rune del veggente cadute per {x} pesavano come macigni: un lupo!', 'Il veggente sentì il lupo sotto la pelle di {x}.'],
-      visioneTraccia: ['Le rune del veggente gridarono «lupo» su {x}… ma quel pelo era una messinscena.'],
-      visioneNo: ['Il veggente lanciò le rune per {x}: carne e ossa, nient’altro.', 'Le rune del veggente su {x} caddero leggere.'],
-      fiutato: ['I cittadini misurarono le impronte di {x}: troppo grandi. Una moneta per la rocca.'],
-      diviso: ['Ogni cittadino seguiva impronte diverse: la rocca era divisa.'],
-      doppioVoto: ['La rocca spese le monete: il pugno di {x} sul tavolo valse doppio.'],
-      scudo: ['Con le monete la rocca forgiò uno scudo per {x}.'],
-      rimanda: ['Le monete restarono sotto il ghiaccio.'],
-      eliminato: ['Il portone si aprì sulla bufera, e {x} dovette attraversarlo.', 'Il consiglio batté gli scudi: condanna per {x}.', 'Tutti gli sguardi della sala finirono su {x}.'],
-      salviParita: ['Parità anche al ballottaggio: il portone rimase chiuso.'],
-      salvi: ['Quel giorno la rocca non cacciò nessuno.'],
-      gufo: ['Il gufo girò tre volte sul tetto di {x}.'],
-      pelliccia: ['I lupi azzannarono {x} e si scheggiarono i denti: era il criceto mannaro.'],
-      smascherato: ['Le rune del veggente svelarono {x}: il criceto mannaro non vide l’alba.'],
-      quieta: ['Solo il vento, tutta la notte.', 'La montagna dormì. O fece finta.'],
-    },
-  },
-};
-
-export const UNIVERSES: Record<UniverseId, Universe> = { classico, grecia, harrypotter, pirati, giganti };
+export const UNIVERSES: Record<UniverseId, Universe> = { classico, grecia, harrypotter, pirati };
 export const UNIVERSE_IDS = Object.keys(UNIVERSES) as UniverseId[];
 
 /** Accetta anche valori assenti o sconosciuti (partite e backup vecchi): valgono "classico". */

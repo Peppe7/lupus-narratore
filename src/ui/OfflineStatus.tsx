@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ROLE_ORDER, UNIVERSE_IDS } from '../logic';
 
 /** Il primo download può richiedere qualche secondo anche dopo l'apertura della pagina. */
 export function OfflineStatus() {
@@ -24,7 +25,7 @@ export function OfflineStatus() {
   }, []);
   return (
     <div className="offline-status" role="status">
-      {offline ? 'Sei offline. Puoi giocare al tavolo.' : ready ? '✓ Modalità al tavolo pronta anche offline' : '10–15 giocatori · 5 universi'}
+      {offline ? 'Sei offline. Puoi giocare al tavolo.' : ready ? '✓ Modalità al tavolo pronta anche offline' : `${ROLE_ORDER.length} ruoli · ${UNIVERSE_IDS.length} universi`}
     </div>
   );
 }

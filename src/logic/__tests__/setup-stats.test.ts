@@ -1,24 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { suggestedComposition, validateSetup } from '../setup';
+import { createGame, EXTRA_ROLES, extrasError, maxWolves, suggestedComposition, validateSetup } from '../setup';
 import { computeStats, parseBackup, toRecord } from '../stats';
 import { shuffle } from '../rng';
-import type { GameRecord, Role } from '../types';
+import type { ExtraRole, GameRecord, Role } from '../types';
 import { ROSTER, act, killOff, newGame, playNight } from './helpers';
 
 describe('preparazione', () => {
   it('composizione suggerita', () => {
-    expect(suggestedComposition(10)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, guaritrice: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 5 });
-    expect(suggestedComposition(13)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, guaritrice: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 8 });
-    expect(suggestedComposition(14)).toEqual({ lupo: 3, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, guaritrice: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 8 });
-    expect(suggestedComposition(15).cittadino).toBe(9);
+    expect(suggestedComposition(10)).toEqual({ lupo: 2, veggente: 1, lupetto: 0, tenente: 1, medium: 0, gufo: 0, guaritrice: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 6 });
+    expect([3, 7, 8, 13, 14, 19, 20].map((n) => suggestedComposition(n).lupo)).toEqual([1, 1, 2, 2, 3, 3, 4]);
+    expect(suggestedComposition(15).cittadino).toBe(10);
+  });
+
+  it('nessun minimo e nessun massimo: finiti i ruoli, tutti cittadini', () => {
+    const table = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `G${i}`, role: null }));
+    for (const n of [3, 4, 9, 16, 30]) expect(validateSetup(table(n), { rolesLater: true })).toEqual([]);
+    // Servono solo le persone per un lupo e i due ruoli fissi.
+    expect(validateSetup(table(2), { rolesLater: true }).join(' ')).toMatch(/almeno 3/);
+    expect(suggestedComposition(3)).toMatchObject({ lupo: 1, veggente: 1, tenente: 1, cittadino: 0 });
+    const g = createGame({ players: table(30), discover: true, extras: EXTRA_ROLES });
+    expect(g.players).toHaveLength(30);
+    // In pochi i ruoli facoltativi scelti per un tavolo più grande si segnalano, invece di sparire.
+    expect(extrasError(5, ['lupetto', 'gufo'])).toBeNull();
+    expect(extrasError(5, ['lupetto', 'gufo', 'medium'])).toMatch(/al massimo 2/);
+    expect(maxWolves(3)).toBe(1);
   });
 
   it('verifica la composizione esatta', () => {
     const ok = ROSTER.map(([name, role]) => ({ name, role }));
-    expect(validateSetup(ok)).toEqual([]);
+    const extras: ExtraRole[] = ['lupetto'];
+    expect(validateSetup(ok, { extras })).toEqual([]);
+    // Senza sceglierlo, il lupetto non può avere una carta.
+    expect(validateSetup(ok).join(' ')).toMatch(/servono 0 lupetti/);
     const wrong = ok.map((p) => (p.name === 'Anna' ? { ...p, role: 'lupo' as Role } : p));
-    expect(validateSetup(wrong).join(' ')).toMatch(/servono 2 lupi/);
-    expect(validateSetup(ok.slice(0, 9)).join(' ')).toMatch(/almeno 10/);
+    expect(validateSetup(wrong, { extras }).join(' ')).toMatch(/servono 2 lupi/);
     const dup = ok.map((p) => (p.name === 'Anna' ? { ...p, name: 'marco' } : p));
     expect(validateSetup(dup).join(' ')).toMatch(/ripetuto/);
     const missing = ok.map((p) => (p.name === 'Anna' ? { ...p, role: null } : p));

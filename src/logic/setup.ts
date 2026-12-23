@@ -3,39 +3,45 @@ import { shuffle } from './rng';
 import { ROLE_ORDER } from './roles';
 import type { ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer } from './types';
 
-export const MIN_PLAYERS = 10;
-export const MAX_PLAYERS = 15;
+/** Ruoli sempre in partita, uno ciascuno, oltre ai lupi. */
+const FIXED_ROLES: readonly Role[] = ['veggente', 'tenente'];
+/** Non c'è un minimo di gioco: con meno persone non ci starebbero un lupo e i ruoli fissi. */
+export const MIN_PLAYERS = FIXED_ROLES.length + 1;
+/** Grandezza del tavolo nelle partite di prova: con un lupo ci stanno tutti i ruoli. */
+export const TEST_PLAYERS = 10;
 
 export type Composition = Record<Role, number>;
 
-export const EXTRA_ROLES: ExtraRole[] = ['medium', 'gufo', 'guaritrice', 'criceto', 'indemoniato', 'mitomane'];
+export const EXTRA_ROLES: ExtraRole[] = ['lupetto', 'medium', 'gufo', 'guaritrice', 'criceto', 'indemoniato', 'mitomane'];
 
 /** Ruoli facoltativi validi, senza doppioni e nell'ordine standard. */
 export function normalizeExtras(extras?: readonly string[] | null): ExtraRole[] {
   return EXTRA_ROLES.filter((r) => extras?.includes(r));
 }
 
-/** Composizione suggerita: 2 lupi fino a 13 giocatori, 3 lupi con 14–15. */
+/** Composizione suggerita, senza ruoli facoltativi. */
 export function suggestedComposition(n: number): Composition {
   return compositionFor(n, null, []);
 }
 
+/** Un lupo fino a 7 giocatori, poi uno in più ogni sei: 2 da 8, 3 da 14, 4 da 20. */
 function suggestedWolves(n: number): number {
-  return n >= 14 ? 3 : 2;
+  return Math.max(1, 1 + Math.floor((n - 2) / 6));
 }
 
 /**
- * Lupi massimi: devono essere meno di tutti gli altri (o vincerebbero subito)
- * anche se il lupetto (e il mitomane) passa con loro già nella prima notte.
+ * Lupi massimi: devono essere meno di tutti gli altri (o vincerebbero subito) anche dopo la prima notte,
+ * in cui esce una persona oppure il lupetto passa con loro, e può passarci anche il mitomane.
+ * Uno è sempre ammesso: con pochissimi giocatori la partita può finire alla prima alba.
  */
 export function maxWolves(n: number, extras: readonly ExtraRole[] = []): number {
-  const cap = extras.includes('mitomane') ? Math.floor((n - 5) / 2) : Math.floor((n - 3) / 2);
-  return Math.max(1, Math.min(cap, n - 3 - extras.length));
+  const swing = (extras.includes('lupetto') ? 2 : 1) + (extras.includes('mitomane') ? 2 : 0);
+  return Math.max(1, Math.min(Math.floor((n - 1 - swing) / 2), n - FIXED_ROLES.length - extras.length));
 }
 
-/** Quanti ruoli facoltativi ci stanno: servono i lupi e i tre ruoli fissi, anche senza semplici cittadini. */
+/** Quanti ruoli facoltativi ci stanno: servono i lupi e i ruoli fissi, anche senza semplici cittadini. */
 export function maxExtras(n: number, wolves = 1): number {
-  return Math.max(0, Math.min(EXTRA_ROLES.length, n - wolves - 3));
+  return Math.max(0, Math.min(EXTRA_ROLES.length, n - wolves - FIXED_ROLES.length));
 }
 
 export function extrasError(n: number, extras: readonly ExtraRole[]): string | null {
@@ -45,13 +51,13 @@ export function extrasError(n: number, extras: readonly ExtraRole[]): string | n
 
 /**
  * Composizione della partita: i lupi li sceglie il narratore (predefinito: quelli suggeriti);
- * veggente, lupetto e tenente sono sempre uno ciascuno; ogni ruolo facoltativo uno se scelto;
- * tutti gli altri sono cittadini.
+ * veggente e tenente sono sempre uno ciascuno; ogni ruolo facoltativo uno se scelto;
+ * finiti i ruoli, tutti gli altri sono cittadini.
  */
 export function compositionFor(n: number, wolves?: number | null, extras: readonly ExtraRole[] = []): Composition {
   const lupo = wolves ?? Math.min(suggestedWolves(n), maxWolves(n, extras));
   const one = Object.fromEntries(EXTRA_ROLES.map((r) => [r, extras.includes(r) ? 1 : 0])) as Record<ExtraRole, number>;
-  return { lupo, veggente: 1, lupetto: 1, tenente: 1, ...one, cittadino: n - lupo - 3 - normalizeExtras(extras).length };
+  return { lupo, veggente: 1, tenente: 1, ...one, cittadino: n - lupo - FIXED_ROLES.length - normalizeExtras(extras).length };
 }
 
 export function countRoles(roles: (Role | null)[]): Composition {
@@ -68,7 +74,6 @@ export function validateSetup(
   const errors: string[] = [];
   const n = players.length;
   if (n < MIN_PLAYERS) errors.push(`Servono almeno ${MIN_PLAYERS} giocatori (ora ${n}).`);
-  if (n > MAX_PLAYERS) errors.push(`Massimo ${MAX_PLAYERS} giocatori (ora ${n}).`);
   const seen = new Set<string>();
   for (const p of players) {
     const key = p.name.trim().toLocaleLowerCase('it');
@@ -78,21 +83,21 @@ export function validateSetup(
   }
   const wolves = opts.wolves ?? null;
   const extras = normalizeExtras(opts.extras);
-  const tooMany = n <= MAX_PLAYERS ? extrasError(n, extras) : null;
+  const tooMany = extrasError(n, extras);
   if (tooMany) errors.push(tooMany);
   const max = maxWolves(n, extras);
-  if (wolves !== null && n >= MIN_PLAYERS && n <= MAX_PLAYERS && (!Number.isInteger(wolves) || wolves < 1 || wolves > max))
+  if (wolves !== null && n >= MIN_PLAYERS && (!Number.isInteger(wolves) || wolves < 1 || wolves > max))
     errors.push(`Con ${n} giocatori${extras.length ? ' e questi ruoli' : ''} i lupi possono essere da 1 a ${max}.`);
   if (opts.rolesLater) return errors;
   const missing = players.filter((p) => !p.role).map((p) => p.name.trim());
   if (missing.length) errors.push(`Ruolo da assegnare: ${missing.join(', ')}.`);
-  if (n >= MIN_PLAYERS && n <= MAX_PLAYERS) {
+  if (n >= MIN_PLAYERS) {
     const want = compositionFor(n, wolves, extras);
     const have = countRoles(players.map((p) => p.role));
     const labels: Record<Role, string> = {
       lupo: 'lupi',
       veggente: 'veggente',
-      lupetto: 'lupetto',
+      lupetto: 'lupetti',
       tenente: 'tenente',
       medium: 'medium',
       gufo: 'gufi',
@@ -163,7 +168,7 @@ export function createGame(opts: CreateGameOptions): GameState {
   const seed = (opts.seed ?? 1) >>> 0;
   const [draft, nextSeed] = makeDraft(players, seed);
   return {
-    version: 1,
+    version: 2,
     id: opts.id ?? `g-${seed.toString(36)}`,
     startedAt: opts.now ?? new Date(0).toISOString(),
     endedAt: null,
