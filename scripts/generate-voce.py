@@ -24,23 +24,23 @@ LIST = ROOT / 'src/online/client/voce.json'
 DURATIONS = ROOT / 'src/online/durations.json'
 RATE = 24000
 # Ritmo della voce M5: più basso è più lento. I nomi, detti da soli, sono già distesi.
-SPEED, NAME_SPEED = .94, 1.035
+SPEED, NAME_SPEED = 1.0, 1.035
 # Il respiro che ogni segno chiede, in secondi: lo stesso di PAUSES in src/online/voice-text.ts.
 PAUSES = {',': .32, ';': .45, ':': .45, '.': .6, '!': .6, '?': .7, '…': .75}
 NUMBERS = 'zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici'.split()
 # Dove il modello sbaglia l'accento lo si scrive qui: l'acuto (parlátene) funziona più spesso del grave.
 PRON = json.loads((ROOT / 'scripts/voce-pronunce.json').read_text(encoding='utf8'))
-# Il seme di partenza di chi, con quello ricavato dal testo, viene ancora con un accento fuori posto.
+# Il seme di chi, con quello ricavato dal testo, viene ancora con un accento fuori posto; [seme, ritmo] se serve più calma.
 SEEDS = json.loads((ROOT / 'scripts/voce-semi.json').read_text(encoding='utf8'))
 
 # Le tre interpretazioni del prologo «La porta».
 PROLOGUE = {
-    'Chiudete gli occhi. In questo villaggio c’è una regola che nessuno osa infrangere.': (33, .95),
-    'Se qualcuno bussa alla vostra porta dopo il tramonto, non chiedete mai chi è.': (34, .94),
-    'Perché a un lupo basta sentirvi parlare una volta sola, per rubarvi la voce.': (38, .95),
+    'Chiudete gli occhi. In questo villaggio c’è una regola che nessuno osa infrangere.': (33, 1.0),
+    'Se qualcuno bussa alla vostra porta dopo il tramonto, non chiedete mai chi è.': (34, .99),
+    'Perché a un lupo basta sentirvi parlare una volta sola, per rubarvi la voce.': (38, 1.0),
 }
 
-# Una virgola o un accento nella sola lettura evitano finali mangiati e accenti spostati.
+# Una virgola, un accento o i puntini nella sola lettura evitano finali mangiati, accenti spostati e pause saltate.
 READINGS = {
     'Buongiorno lupetto.': (321, 'Buongiorno, lupétto.'),
     'Buonanotte lupetto.': (322, 'Buonanotte, lupétto.'),
@@ -59,6 +59,26 @@ READINGS = {
     'Buonanotte guaritrice.': (335, 'Buonanotte, guaritrice.'),
     'L’agorà ha parlato: fuori…': (337, 'L’agorá ha parlato... Fuori.'),
     'un giro sull’asse, e buon bagno.': (80375, 'Un giro sull’asse... E buon bagno.'),
+    'Chi parla troppo è sospetto, e chi tace pure. Discutete, poi si vota.': (91929, 'Chi parla troppo è sospetto... e chi tace pure. Discutete... poi si vota.'),
+    'Buongiorno veggente, di chi vuoi sapere?': (84999, 'Buongiórno veggente... di chi vuoi sapére?'),
+    'Il villaggio ha deciso: fuori…': (33345, 'Il villaggio ha deciso... fuori.'),
+    'Due fazioni, nessun vincitore: parità anche al ballottaggio, oggi restano tutti.': (36335, 'Due fazioni... nessun vincitore... parità anche al ballottaggio... oggi restano tutti.'),
+    'Selene guarda dall’alto, e non è la sola. Chiudete gli occhi.': (64378, 'Selene guarda dall’alto... e non è la sola. Chiudéte gli occhi.'),
+    'L’assemblea ha parlato: fuori…': (24030, 'L’assemblea ha parlato... fuori.'),
+    'Zeus sorride: i lupi sono finiti.': (85751, 'Zèus sorrìde... i lupi sono finiti.'),
+    'Vino e corone d’alloro: la città è salva.': (18477, 'Vino e corone d’alloro... La città è salva.'),
+    'Le ultime luci di Azkaban si spengono da sole. Chiudete gli occhi.': (19872, 'Le últime luci di ásscaban si spengono da sole. Chiudéte gli occhi.'),
+    'Il castello ha eliminato…': (6909, 'Il castello ha eliminato.'),
+    'Il consiglio dei maghi ha deciso: fuori…': (9692, 'Il consiglio dei mághi ha deciso... fuori.'),
+    'Spegnete le lanterne: si dorme. Occhi chiusi.': (9350, 'Spegnete le lanterne... si dorme. Occhi chiusi.'),
+    'Otto rintocchi di campana. Chiudete gli occhi.': (31434, 'Otto rintocchi di campana. Chiudéte gli occhi.'),
+    'Un tonfo in acqua, poi più niente: stanotte ci ha lasciato…': (95648, 'Un tonfo in acqua... poi più niente... stanotte ci ha lasciato.'),
+    'Giù il cappello, marinai: stanotte ci ha lasciato…': (97015, 'Giù il cappello... Marinai... Stanotte ci ha lasciato.'),
+    'Una razione di rum in più per tutti, purtroppo. Stanotte ci ha lasciato…': (83566, 'Una razione di rum in più per tutti... purtroppo. Stanotte ci ha lasciato.'),
+    'Nessun tonfo, nessun urlo, solo qualcuno che russa. Stanotte non ci ha lasciato nessuno.': (32484, 'Nessun tonfo... nessun urlo... solo qualcuno che russa. Stanotte non ci ha lasciato nessuno.'),
+    'La legge del mare è chiara: fuori bordo…': (70721, 'La legge del mare è chiara... fuori bordo.'),
+    'Il timoniere aveva altri sospetti, ma se li tiene. L’equipaggio ha eliminato…': (8568, 'Il timoniere avéva altri sospetti... ma se li tiene. L’equipaggio ha eliminato.'),
+    'La nave cambia rotta, e il tesoro cambia mani.': (43655, 'La nave cambia rotta... e il tesoro cambia mani.'),
 }
 
 
@@ -84,11 +104,16 @@ def record(tts, style, key, attempt=0):
     name = key.startswith('nome:')
     seed, speed = PROLOGUE.get(key, (int(clip_id(key), 16), NAME_SPEED if name else SPEED))
     seed = SEEDS.get(key, seed)
+    if isinstance(seed, list):
+        seed, speed = seed
     steps = 14 if key in PROLOGUE else 8 if name else 12
     text = spoken(key)
     if key in READINGS:
         seed, text = READINGS[key]
-        steps, speed = 13, .93
+        steps, speed = 13, .98
+    if attempt:
+        # Con i puntini il modello si ferma anche dove tirerebbe dritto.
+        text = re.sub(r'(?<=\w)[,;:](?=\s)', '...', text)
     np.random.seed((seed + attempt) % 2**32)
     wav, _ = tts.synthesize(text, voice_style=style, lang='it', total_steps=steps, speed=speed)
     return wav.flatten()
