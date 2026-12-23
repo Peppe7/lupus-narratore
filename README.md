@@ -157,6 +157,8 @@ in stereo e conserva in cache le battute già ascoltate. Per un nome sconosciuto
 non disponibile offline interviene la sintesi vocale del dispositivo, se disponibile.
 
 Le battute e i nomi di `scripts/voce-nomi.txt` si rigenerano come indicato in `scripts/generate-voce.py`.
+Se una parola esce con l’accento sbagliato, scrivila accentata in `scripts/voce-pronunce.json`; se non basta, scegli un
+altro seme per quella battuta in `scripts/voce-semi.json`. Elimina l’audio e rilancia lo script: rifà solo quelli mancanti.
 Il test `voce` controlla la copertura. Pubblica insieme gli audio in `online/voce`, il catalogo in
 `src/online/client/voce.json` e i tempi in `src/online/durations.json`. Quando sostituisci file esistenti,
 aggiorna la versione della cache in `vite.voice.ts`, `src/online/client/voice.ts` e `src/site/main.tsx`.

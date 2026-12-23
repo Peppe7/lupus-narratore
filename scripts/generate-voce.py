@@ -24,7 +24,10 @@ LIST = ROOT / 'src/online/client/voce.json'
 DURATIONS = ROOT / 'src/online/durations.json'
 RATE = 24000
 NUMBERS = 'zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici'.split()
+# Dove il modello sbaglia l'accento lo si scrive qui: l'acuto (parlátene) funziona più spesso del grave.
 PRON = json.loads((ROOT / 'scripts/voce-pronunce.json').read_text(encoding='utf8'))
+# Il seme di partenza di chi, con quello ricavato dal testo, viene ancora con un accento fuori posto.
+SEEDS = json.loads((ROOT / 'scripts/voce-semi.json').read_text(encoding='utf8'))
 
 # Le tre interpretazioni del prologo «La porta».
 PROLOGUE = {
@@ -67,13 +70,14 @@ def spoken(key):
         text = re.sub(rf'\b{re.escape(word)}\b', fix, text, flags=re.I)
     if key in PROLOGUE:
         text = text.replace('’', "'").replace('sola, per', 'sola... per')
-    text = text[0].upper() + text[1:]
+    text = re.sub(r'(^|\w[.?!] +)(\w)', lambda m: m[1] + m[2].upper(), text)
     return text if text[-1] in '?!.' else text + '.'
 
 
 def record(tts, style, key):
     name = key.startswith('nome:')
     seed, speed = PROLOGUE.get(key, (int(clip_id(key), 16), 1.035 if name else 1.07))
+    seed = SEEDS.get(key, seed)
     steps = 14 if key in PROLOGUE else 8 if name else 12
     text = spoken(key)
     if key in READINGS:

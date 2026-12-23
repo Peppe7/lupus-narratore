@@ -5,7 +5,7 @@ import { startScene, type Scene } from './sceneAudio';
 
 const duration = (text: string) => (DURATIONS as Record<string, number>)[clipId(text)] / 1000;
 const planFor = (lines: string[], names: string[]) => speechPlan(lines, names, (t) => duration(t) > 0);
-const url = (text: string) => `${import.meta.env.BASE_URL}voce/${clipId(text)}.m4a?v=5`;
+const url = (text: string) => `${import.meta.env.BASE_URL}voce/${clipId(text)}.m4a?v=6`;
 
 /** Non anticipare il finale della scena nei sottotitoli. */
 export function lineStarts(lines: string[], names: string[]): number[] {
