@@ -306,9 +306,9 @@ function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Uni
   const uid = useId().replace(/:/g, '');
   const name = CAST[role].name;
   const character = u.characters?.[role].name;
-  // Il nome del ruolo è già disegnato sulla carta: sotto si ripete solo il personaggio, più leggibile in piccolo.
-  const framed = !!photo && !!FRAMED[u.id];
-  const title = framed && character ? character : name;
+  // Il nome del ruolo è già disegnato sulla carta: sotto si ripete solo il personaggio, se c'è, più leggibile in piccolo.
+  const framed = photo ? FRAMED[u.id] : undefined;
+  const title = (framed ? character : name) ?? '';
   const fontSize = framed ? Math.min(10, 148 / title.length) : Math.min(13, 150 / title.length);
   return (
     <svg
@@ -332,7 +332,7 @@ function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Uni
       <g clipPath={`url(#full${uid})`}>
         {framed && <rect width="120" height="190" fill="#120c14" />}
         {photo ? (
-          <image href={photo} width="120" height={framed ? 160 : 190} preserveAspectRatio="xMidYMid slice" />
+          <image href={photo} {...(framed?.card ?? { width: 120, height: 190 })} preserveAspectRatio="xMidYMid slice" />
         ) : (
           u.id !== 'classico' && <Emblem role={role} uid={uid} w={120} h={190} universe={u.id} />
         )}
@@ -340,9 +340,11 @@ function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Uni
       </g>
       <rect x="1" y="1" width="118" height="188" rx="8.5" fill="none" stroke="#120c07" strokeWidth="2" />
       {!framed && <rect x="4.5" y="4.5" width="111" height="181" rx="6" fill="none" stroke="#e3c481" strokeOpacity=".75" strokeWidth=".9" />}
-      <text x="60" y={framed ? 173 : 166} textAnchor="middle" fontFamily="Cinzel, serif" fontWeight="700" fontSize={fontSize} letterSpacing=".4" fill="#fff3d6">
-        {title}
-      </text>
+      {title && (
+        <text x="60" y={framed ? 173 : 166} textAnchor="middle" fontFamily="Cinzel, serif" fontWeight="700" fontSize={fontSize} letterSpacing=".4" fill="#fff3d6">
+          {title}
+        </text>
+      )}
       <text x="60" y={framed ? 183 : 178} textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8" fill="#e3c481">
         {teamLabel(role)}
       </text>
