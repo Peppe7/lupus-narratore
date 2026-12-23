@@ -3,6 +3,9 @@ import type { ClientMsg, RoomView } from '../protocol';
 import { Sheet } from './Sheet';
 import './room-controls.css';
 
+/** Tutti gli altri sono usciti: se esce anche questa persona la stanza si cancella. */
+export const isLastHere = (view: RoomView) => !view.members.some((m) => !m.bot && !m.left && m.id !== view.me.id);
+
 type Props = { view: RoomView; send: (msg: ClientMsg) => void };
 
 export function TimeSettings({ view, send }: Props) {
@@ -98,10 +101,14 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
           )}
           {(confirm === 'esci' || !me.manages) && (
             <>
-              <p>
-                {me.narrator ? 'Da qui continua il narratore automatico.' : me.alive ? 'Un bot gioca al tuo posto.' : 'La partita continua senza di te.'}{' '}
-                Finché si gioca puoi rientrare da questo dispositivo.
-              </p>
+              {isLastHere(view) ? (
+                <p>Al tavolo non c’è nessun’altra persona: se esci, la stanza e la partita si cancellano.</p>
+              ) : (
+                <p>
+                  {me.narrator ? 'Da qui continua il narratore automatico.' : me.alive ? 'Un bot gioca al tuo posto.' : 'La partita continua senza di te.'}{' '}
+                  Finché si gioca puoi rientrare da questo dispositivo.
+                </p>
+              )}
               <button className="btn small" onClick={onLeave}>Esci dalla partita</button>
               {me.manages && <button className="btn ghost small" onClick={() => setConfirm(null)}>Annulla</button>}
             </>

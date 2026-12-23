@@ -37,7 +37,7 @@ import { Guide } from '../../ui/Guide';
 import { useScrollTop } from '../../ui/hooks';
 import { saveFinished } from '../../ui/storage';
 import { Backdrop } from './Backdrop';
-import { RoomControls, TimeSettings } from './RoomControls';
+import { isLastHere, RoomControls, TimeSettings } from './RoomControls';
 import { calledRole } from '../narration';
 import { lineStarts, MUSIC_VOLUME, speak, stopVoice } from './voice';
 import { looksLikeOwnerKey, saveOwnerKey } from './owner';
@@ -362,7 +362,8 @@ function Room({
   /** Uscire libera il posto (o lo passa a un bot): gli altri non restano ad aspettare. */
   const leave = () => {
     send({ t: 'leave' });
-    onLeave(true);
+    // Uscita l'ultima persona la stanza non c'è più: inutile proporre di tornarci.
+    onLeave(!isLastHere(view));
   };
   // Chi guarda da fuori ha in mano l'elenco delle carte: a ogni passo della notte resta dov'è.
   const watching = view.me.seesAll && !view.me.narrator;
@@ -635,6 +636,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
   // Se chi ha creato la stanza non c'è, la gestisce il primo collegato.
   const host = me.manages;
   const [asking, setAsking] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const away = view.members.some((m) => !m.online && !m.bot);
   const playing = view.members.filter((m) => !m.narrator).length;
   const bots = view.members.filter((m) => m.bot).length;
@@ -850,8 +852,19 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
         <TimeSettings view={view} send={send} />
       </section>
 
+      {leaving && isLastHere(view) && (
+        <Sheet title="Uscire e cancellare la stanza?" onClose={() => setLeaving(false)}>
+          <p>Non c’è nessun’altra persona: se esci, il codice {view.code} non vale più. Per tenere la stanza basta chiudere l’app.</p>
+          <button className="btn primary wide" onClick={onLeave}>
+            Esci e cancella
+          </button>
+          <button className="btn ghost wide" autoFocus onClick={() => setLeaving(false)}>
+            Resta nella stanza
+          </button>
+        </Sheet>
+      )}
       <div className="actionbar">
-        <button className="btn ghost" onClick={onLeave}>
+        <button className="btn ghost" onClick={() => (isLastHere(view) ? setLeaving(true) : onLeave())}>
           Esci
         </button>
         {host ? (

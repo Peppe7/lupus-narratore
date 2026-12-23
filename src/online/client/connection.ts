@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ownerKey } from './owner';
-import type { ClientMsg, RoomView, ServerMsg } from '../protocol';
+import { ROOM_HOURS, type ClientMsg, type RoomView, type ServerMsg } from '../protocol';
 
 /**
  * Giocatore in più sullo stesso computer (?g=2-ab12cd34): ha un codice e un nome suoi,
@@ -40,7 +40,6 @@ export const saveName = (n: string) => localStorage.setItem(KEY_NAME, n);
 
 /* L'ultima stanza resta sul telefono: chiudendo l'app per sbaglio si torna in partita con un tocco. */
 const KEY_ROOM = guestKey('lupus.online.ultima');
-const ROOM_HOURS = 12;
 
 export function lastRoom(): string | null {
   try {

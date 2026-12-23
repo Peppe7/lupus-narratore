@@ -209,7 +209,8 @@ fantasmi, esclusi i bot. Il narratore umano può invece terminare la partita da 
 dopo aver attivato il suo codice sul dispositivo. Se chi gestisce si scollega subentra temporaneamente la prima persona connessa.
 Dopo un minuto di assenza si può affidare un posto a un bot fino al rientro.
 Chi esce di sua volontà lascia subito il posto a un bot e può rientrare dallo stesso dispositivo; da un altro
-dispositivo, a partita iniziata, serve la conferma di chi gestisce. Le stanze non usate da sette giorni si cancellano. Per il narratore assente
+dispositivo, a partita iniziata, serve la conferma di chi gestisce. La stanza si cancella appena
+sono usciti tutti; se invece si scollegano senza uscire, dopo dodici ore. Per il narratore assente
 il subentro è automatico. Se si scollegano tutti, la partita si ferma fino al primo rientro.
 
 ### Simulazioni locali

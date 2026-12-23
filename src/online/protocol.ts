@@ -77,6 +77,9 @@ export type ClientMsg =
   | { t: 'restart'; to: 'carte' | 'sala' }
   | { t: 'ping' };
 
+/** Per quante ore si può tornare in una stanza dove non è più collegato nessuno: poi si cancella. */
+export const ROOM_HOURS = 12;
+
 export interface MemberView {
   id: string;
   name: string;

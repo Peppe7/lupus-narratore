@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientMsg } from '../protocol';
-import { dropClaim, handle, newRoom, nextWake, setOnline, tick, viewFor } from '../room';
+import { dropClaim, handle, isAbandoned, newRoom, nextWake, roomLife, setOnline, tick, viewFor } from '../room';
 
 /** Una stanza con `n` persone (più il narratore, se è umano). */
 function room(n = 10, mode: 'umano' | 'auto' = 'auto') {
@@ -149,6 +149,39 @@ describe('Uscita a partita in corso', () => {
     for (const id of ids) ok(id, { t: 'leave' });
     expect(t.room.pausedAt).toBe(t.now);
     expect(nextWake(t.room)).toBeNull();
+  });
+});
+
+describe('Stanze senza nessuno', () => {
+  const HOUR = 3_600_000;
+
+  it('in sala la stanza è abbandonata quando esce l’ultima persona, anche se restano i giocatori di prova', () => {
+    const { t, ids, ok } = room(2);
+    ok(ids[0], { t: 'bots', fill: true });
+    ok(ids[0], { t: 'leave' });
+    expect(isAbandoned(t.room)).toBe(false);
+    ok(ids[1], { t: 'leave' });
+    expect(isAbandoned(t.room)).toBe(true);
+  });
+
+  it('a partita in corso è abbandonata solo se sono usciti tutti, narratore compreso', () => {
+    const { t, ids, ok } = room(10, 'umano');
+    ok(ids[0], { t: 'start' });
+    for (const id of ids.filter((x) => x !== ids[1])) ok(id, { t: 'leave' });
+    expect(isAbandoned(t.room)).toBe(false);
+    ok(ids[1], { t: 'leave' });
+    expect(isAbandoned(t.room)).toBe(true);
+  });
+
+  it('chi si scollega senza uscire ha dodici ore per tornare', () => {
+    const { t, ids, ok, away, back } = room(10);
+    ok(ids[0], { t: 'start' });
+    for (const id of ids.slice(1)) ok(id, { t: 'leave' });
+    away(ids[0]);
+    expect([isAbandoned(t.room), roomLife(t.room)]).toEqual([false, 12 * HOUR]);
+    back(ids[0]);
+    ok(ids[0], { t: 'leave' });
+    expect([isAbandoned(t.room), roomLife(t.room)]).toEqual([true, HOUR]);
   });
 });
 

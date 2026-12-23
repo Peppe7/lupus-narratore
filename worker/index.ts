@@ -6,7 +6,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMsg, ServerMsg } from '../src/online/protocol';
 import { isOwnerKey } from '../src/online/owner';
-import { dropClaim, handle, MAX_MEMBERS, newRoom, nextWake, setOnline, setOwner, sync, tick, upgradeRoom, viewFor, type Outcome, type Room } from '../src/online/room';
+import { dropClaim, handle, isAbandoned, MAX_MEMBERS, newRoom, nextWake, roomLife, setOnline, setOwner, sync, tick, upgradeRoom, viewFor, type Outcome, type Room } from '../src/online/room';
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
@@ -24,9 +24,7 @@ function newCode(): string {
   return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
 }
 
-const DAY = 86_400_000;
-/** Dopo quanto si cancella una stanza che nessuno usa più. */
-const roomLife = (room: Room) => (room.members.length ? 7 : 1) * DAY;
+const NO_ROOM = 'Questa stanza non c’è: il codice è sbagliato, oppure la stanza è stata cancellata perché non c’era più nessuno. Puoi crearne una nuova.';
 /** Connessioni aperte per stanza: tutte le persone ammesse, con qualche scheda in più. */
 const MAX_SOCKETS = 2 * MAX_MEMBERS;
 
@@ -100,13 +98,14 @@ export class RoomDO extends DurableObject<Env> {
     if (msg.t === 'ping') return tell(ws, { t: 'pong' });
     const room = await this.load();
     if (!room) {
-      if (msg.t === 'join') tell(ws, { t: 'error', message: 'Questa stanza non esiste. Controlla il codice, oppure creane una nuova.' });
+      if (msg.t === 'join') tell(ws, { t: 'error', message: NO_ROOM });
       return;
     }
     const att = attachment(ws);
     if (msg.t === 'owner') {
       if (!att.memberId || !(await isOwnerKey(msg.key))) return;
-      await this.save(setOwner((await this.load())!, att.memberId));
+      const current = await this.load();
+      if (current) await this.save(setOwner(current, att.memberId));
       this.broadcast({});
       return;
     }
@@ -124,6 +123,8 @@ export class RoomDO extends DurableObject<Env> {
       console.error('Messaggio non valido', msg.t, e);
       out = { room: base, error: 'Richiesta non valida.' };
     }
+    // Durante l'attesa la stanza può essere stata cancellata: non va salvata di nuovo.
+    if (!this.room) return tell(ws, { t: 'error', message: NO_ROOM });
     if (out.memberId && out.memberId !== att.memberId) {
       att.memberId = out.memberId;
       delete att.claim;
@@ -134,12 +135,26 @@ export class RoomDO extends DurableObject<Env> {
     }
     if (out.room !== base) await this.save(out.room);
     await this.settle(msg.t, msg.t === 'leave' ? att.memberId : null);
+    if (msg.t === 'leave' && !out.error && isAbandoned(this.room)) return this.erase();
     if (out.error && !att.memberId) {
       tell(ws, { t: 'error', message: out.error, back: out.back, waiting: out.waiting });
       if (out.waiting) this.broadcast({});
       return;
     }
     this.broadcast(att.memberId ? { [att.memberId]: out.error ?? null } : {}, out.error ? undefined : { ws, action: msg.t });
+  }
+
+  /** Cancella la stanza: il codice torna libero. */
+  private async erase() {
+    this.room = null;
+    for (const ws of this.ctx.getWebSockets()) {
+      // Chi aspettava di riprendersi il posto non ha più nessuno che possa confermare.
+      if (ws.readyState !== WebSocket.OPEN || !attachment(ws).claim) continue;
+      ws.serializeAttachment({ memberId: null } satisfies Attachment);
+      tell(ws, { t: 'error', message: NO_ROOM });
+    }
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
   }
 
   /** Dopo ogni mossa: saluta chi non è più al tavolo e fa entrare chi ha avuto la conferma. */
@@ -174,7 +189,7 @@ export class RoomDO extends DurableObject<Env> {
     const asked = Date.now();
     for (const s of mine()) tell(s, { t: 'check' });
     await new Promise((r) => setTimeout(r, 2500));
-    if (mine().some((s) => (this.seen.get(s) ?? 0) >= asked)) return false;
+    if (!this.room || mine().some((s) => (this.seen.get(s) ?? 0) >= asked)) return false;
     for (const s of mine()) {
       s.serializeAttachment({ memberId: null } satisfies Attachment);
       s.close(4000, 'altro dispositivo');
@@ -212,12 +227,7 @@ export class RoomDO extends DurableObject<Env> {
     const room = await this.load();
     if (!room) return;
     const now = Date.now();
-    if (!this.ctx.getWebSockets().length && now >= (room.usedAt ?? now) + roomLife(room)) {
-      this.room = null;
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
-      return;
-    }
+    if (!this.ctx.getWebSockets().length && now >= (room.usedAt ?? now) + roomLife(room)) return this.erase();
     let next = tick(room, now, rand);
     if (next === room) next = sync(structuredClone(room), now, rand);
     await this.save(next, false);

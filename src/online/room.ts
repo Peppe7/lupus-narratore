@@ -76,6 +76,7 @@ import type {
   WolfMsg,
   WolfPick,
 } from './protocol';
+import { ROOM_HOURS } from './protocol';
 
 export interface Member {
   id: string;
@@ -450,6 +451,12 @@ export function setOwner(room0: Room, memberId: string): Room {
   if (m) m.owner = true;
   return room;
 }
+
+/** Sono usciti tutti di loro scelta. Chi si è solo scollegato (schermo bloccato, rete assente) conta ancora. */
+export const isAbandoned = (room: Room): boolean => !room.members.some((m) => !m.bot && !m.left);
+
+/** Per quanto si tiene una stanza dove non è collegato nessuno. */
+export const roomLife = (room: Room): number => (isAbandoned(room) ? 1 : ROOM_HOURS) * 3_600_000;
 
 /** Il posto passa a un altro dispositivo: lo sanno tutti. */
 function takeSeat(room: Room, m: Member, token: string, now: number) {
