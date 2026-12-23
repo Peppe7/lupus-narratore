@@ -390,7 +390,7 @@ describe('appunti e riavvio', () => {
     expect(sayLines(g('giro'), false)).toEqual(['Buonanotte veggente.']);
   });
 
-  it('da un altro dispositivo ci si riprende il posto con lo stesso nome, solo se è libero', () => {
+  it('da un altro dispositivo ci si riprende il posto con lo stesso nome, solo se è libero e con una conferma', () => {
     const t = setup('auto');
     const id = t.ids[3];
     const name = t.room.members.find((m) => m.id === id)!.name;
@@ -400,10 +400,19 @@ describe('appunti e riavvio', () => {
     // Risulta collegato: nessuno può prendergli il posto.
     expect(join({ back: true })).toMatchObject({ back: true, busy: id });
     t.room = setOnline(t.room, id, false);
-    const out = join({ back: true });
+    const asked = join({ back: true });
+    expect(asked).toMatchObject({ waiting: true });
+    expect(asked.memberId).toBeUndefined();
+    t.room = asked.room;
+    // La richiesta arriva solo a chi gestisce la stanza.
+    expect(viewFor(t.room, t.ids[0], t.now).claims).toEqual([{ id, name }]);
+    expect(viewFor(t.room, t.ids[1], t.now).claims).toEqual([]);
+    expect(t.send(t.ids[1], { t: 'admit', id, yes: true })).toMatch(/gestisce/);
+    t.ok(t.ids[0], { t: 'admit', id, yes: true });
+    const out = join({});
     expect(out.memberId).toBe(id);
     expect(viewFor(out.room, id, t.now).me.role).toBe(role);
-    expect(viewFor(out.room, t.ids[0], t.now).notice!.text).toContain(name);
+    expect(viewFor(out.room, t.ids[0], t.now)).toMatchObject({ claims: [], notice: { text: expect.stringContaining(name) } });
     // Un nome mai visto non entra a partita cominciata.
     expect(handle(t.room, null, { t: 'join', name: 'Intruso', token: 'token-intruso', back: true }, t.now, Math.random).error).toMatch(/già cominciata/);
   });

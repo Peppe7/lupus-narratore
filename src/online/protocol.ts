@@ -40,7 +40,12 @@ export type ClientMsg =
   | { t: 'config'; config: Partial<RoomConfig> }
   | { t: 'narrator'; id: string | null }
   | { t: 'kick'; id: string }
-  | { t: 'start' }
+  /** `away`: che fare di chi non è collegato. Senza, se manca qualcuno la partita non comincia. */
+  | { t: 'start'; away?: 'togli' | 'tieni' }
+  /** Lascia la stanza: in sala libera il posto, in partita gioca un bot fino al rientro. */
+  | { t: 'leave' }
+  /** Risposta a chi chiede di riprendersi il posto da un altro dispositivo. */
+  | { t: 'admit'; id: string; yes: boolean }
   /** Giocatori di prova: true = riempi fino al minimo, false = toglili tutti. */
   | { t: 'bots'; fill: boolean }
   | { t: 'suspect'; target: string | null }
@@ -82,6 +87,8 @@ export interface MemberView {
   bot: boolean;
   offlineSince?: number;
   substitute?: boolean;
+  /** Ha lasciato la partita di sua scelta. */
+  left?: boolean;
 }
 
 export interface PlayerPublic {
@@ -243,9 +250,18 @@ export interface RoomView {
   reminders: string[];
   /** Registro segreto (narratore e morti). */
   log: LogEntry[];
-  /** Qualcuno è rientrato da un altro dispositivo: lo sanno tutti. */
+  /** Chi chiede di rientrare da un altro dispositivo: lo vede solo chi gestisce la stanza. */
+  claims: { id: string; name: string }[];
+  /** Avviso per tutti. */
   notice: { text: string; at: number } | null;
   error: string | null;
 }
 
-export type ServerMsg = { t: 'view'; view: RoomView; received?: ClientMsg['t'] } | { t: 'error'; message: string; back?: boolean } | { t: 'pong' } | { t: 'check' };
+export type ServerMsg =
+  | { t: 'view'; view: RoomView; received?: ClientMsg['t'] }
+  /** `waiting`: la richiesta di rientro aspetta una conferma. */
+  | { t: 'error'; message: string; back?: boolean; waiting?: boolean }
+  /** Non si è più in questa stanza: la connessione si chiude qui. */
+  | { t: 'out'; message: string }
+  | { t: 'pong' }
+  | { t: 'check' };

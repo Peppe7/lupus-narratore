@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { ExtraRole, Role, SetupPlayer, UniverseId } from '../../logic';
 import {
@@ -8,6 +8,7 @@ import {
   MIN_PLAYERS,
   ROLES,
   ROLE_ORDER,
+  cleanName,
   compositionFor,
   countRoles,
   extrasError,
@@ -21,7 +22,12 @@ import { RoleScene } from '../art/RoleCard';
 import { EXTRA_TEXT } from './shared';
 import { UniversePicker, useUniverse } from '../art/universe';
 
+/** Passo della preparazione. */
+export type SetupStage = 'nomi' | 'modo' | 'ruoli';
+
 interface Props {
+  stage: SetupStage;
+  onStageChange: (s: SetupStage) => void;
   roster: string[];
   onRosterChange: (r: string[]) => void;
   draft: SetupPlayer[];
@@ -46,6 +52,8 @@ function shortName(r: Role, plural = false): string {
 const TEST_NAMES = Array.from({ length: MIN_PLAYERS }, (_, i) => `Prova ${i + 1}`);
 
 export function Setup({
+  stage,
+  onStageChange: setStage,
   roster,
   onRosterChange,
   draft,
@@ -59,7 +67,6 @@ export function Setup({
   onUniverseChange,
 }: Props) {
   const u = useUniverse();
-  const [stage, setStage] = useState<'nomi' | 'modo' | 'ruoli'>('nomi');
   const [newName, setNewName] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -67,6 +74,7 @@ export function Setup({
   const n = draft.length;
 
   const toggle = (name: string) => {
+    setMsg(null);
     const key = name.toLocaleLowerCase('it');
     if (selectedKeys.has(key)) onDraftChange(draft.filter((p) => p.name.toLocaleLowerCase('it') !== key));
     else if (n >= MAX_PLAYERS) setMsg(`Massimo ${MAX_PLAYERS} giocatori.`);
@@ -74,7 +82,8 @@ export function Setup({
   };
 
   const addName = () => {
-    const name = newName.trim().replace(/\s+/g, ' ');
+    const name = cleanName(newName);
+    setMsg(null);
     if (!name) return;
     const key = name.toLocaleLowerCase('it');
     if (!roster.some((r) => r.toLocaleLowerCase('it') === key)) {
@@ -119,7 +128,7 @@ export function Setup({
             maxLength={24}
             aria-label="Nuovo nome"
           />
-          <button className="btn" type="submit" disabled={!newName.trim()}>
+          <button className="btn" type="submit" disabled={!cleanName(newName)}>
             Aggiungi
           </button>
         </form>
@@ -315,6 +324,14 @@ function AssignRoles({
   const [active, setActive] = useState<Role | null>(() => firstMissing(have) ?? 'lupo');
   const assigned = draft.filter((p) => p.role).length;
 
+  // Con tanti ruoli la tavolozza scorre di lato: quello da assegnare resta sempre in vista.
+  const paletteRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = paletteRef.current;
+    const tile = box?.querySelector<HTMLElement>('.active');
+    if (box && tile) box.scrollTo({ left: tile.offsetLeft - (box.clientWidth - tile.clientWidth) / 2 });
+  }, [active]);
+
   const tap = (i: number) => {
     if (!active) return;
     const next = draft.slice();
@@ -343,6 +360,7 @@ function AssignRoles({
       </p>
 
       <div
+        ref={paletteRef}
         className={`role-palette${palette.length > 5 ? ' many' : ''}`}
         role="radiogroup"
         aria-label="Ruolo da assegnare"

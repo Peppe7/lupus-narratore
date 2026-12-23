@@ -2,7 +2,7 @@ import { Chronicle } from '../Chronicle';
 import { NightRecap } from '../NightRecap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameRecord } from '../../logic';
-import { CAST, WIN, POWER_LABELS, computeStats, parseBackup, type PowerKey } from '../../logic';
+import { CAST, WIN, POWER_LABELS, cleanName, computeStats, parseBackup, type PowerKey } from '../../logic';
 import { ScrollIcon } from '../art/icons';
 import { clearRecords, deleteRecord, listRecords, loadRoster, putRecords } from '../storage';
 import { StorySheet } from './Story';
@@ -59,7 +59,7 @@ export function HistoryScreen({
     try {
       const json = JSON.parse(await f.text()) as { roster?: unknown };
       const parsed = parseBackup(json);
-      if (Array.isArray(json.roster)) onRoster(json.roster.filter((x): x is string => typeof x === 'string' && x.length <= 24));
+      if (Array.isArray(json.roster)) onRoster(json.roster.map(cleanName).filter(Boolean));
       await putRecords(parsed);
       await reload();
       setMsg(`Importate ${parsed.length} partite (quelle già presenti vengono aggiornate).`);

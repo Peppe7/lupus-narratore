@@ -5,6 +5,10 @@ const KEY_GAME = 'lupus.partita.v1';
 const KEY_ROSTER = 'lupus.rubrica.v1';
 const KEY_SETTINGS = 'lupus.impostazioni.v1';
 const KEY_SETUP = 'lupus.preparazione.v1';
+const KEY_ARCHIVED = 'lupus.archiviate.v1';
+
+/** Mosse annullabili che si salvano sul telefono: in memoria sono di più, ma lo spazio è limitato. */
+const SAVED_UNDO = 60;
 
 export interface Settings {
   /** Versi reali: gufo, ululato, gallo. */
@@ -54,12 +58,14 @@ function readJSON<T>(key: string): T | null {
   }
 }
 
-function writeJSON(key: string, value: unknown) {
+/** Falso se il telefono non ha spazio (o non permette di salvare). */
+function writeJSON(key: string, value: unknown): boolean {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // quota piena o modalità privata: la partita continua in memoria
+    return false;
   }
 }
 
@@ -68,7 +74,11 @@ export function loadGame(): GameHistory | null {
   if (!h || !h.present || h.present.version !== 1 || !Array.isArray(h.past)) return null;
   return h;
 }
-export const saveGame = (h: GameHistory | null) => writeJSON(KEY_GAME, h);
+/** Se lo spazio non basta rinuncia prima alle mosse annullabili: la partita in corso conta di più. */
+export function saveGame(h: GameHistory | null): boolean {
+  if (!h) return writeJSON(KEY_GAME, null);
+  return [SAVED_UNDO, 10, 0].some((n) => writeJSON(KEY_GAME, { past: n ? h.past.slice(-n) : [], present: h.present }));
+}
 
 export function loadRoster(): string[] {
   const r = readJSON<string[]>(KEY_ROSTER);
@@ -125,6 +135,26 @@ export async function listRecords(): Promise<GameRecord[]> {
 
 export const putRecord = (r: GameRecord) => tx('readwrite', (s) => s.put(r));
 export const deleteRecord = (id: string) => tx('readwrite', (s) => s.delete(id));
+
+const archived = () => {
+  const ids = readJSON<string[]>(KEY_ARCHIVED);
+  return Array.isArray(ids) ? ids : [];
+};
+
+/** Mette nello storico una partita finita, una volta sola: riaprendo l'app non cambia ora e non torna se è stata eliminata. */
+export async function saveFinished(r: GameRecord): Promise<void> {
+  if (archived().includes(r.id)) return;
+  await putRecord(r);
+  writeJSON(KEY_ARCHIVED, [...archived().filter((id) => id !== r.id), r.id].slice(-30));
+}
+
+/** La fine è stata annullata: la partita esce dallo storico e potrà rientrarci. */
+export async function reopenFinished(id: string): Promise<void> {
+  const ids = archived();
+  if (ids.includes(id)) writeJSON(KEY_ARCHIVED, ids.filter((x) => x !== id));
+  await deleteRecord(id);
+}
+
 export const clearRecords = () => tx('readwrite', (s) => s.clear());
 
 export async function putRecords(rs: GameRecord[]) {

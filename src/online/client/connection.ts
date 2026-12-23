@@ -65,6 +65,10 @@ export interface RoomConn {
   /** Il nome è già nella stanza: chi entra può dire «sono io» e riprendersi il posto. */
   canReturn: boolean;
   takeSeat: () => void;
+  /** Ha chiesto di riprendersi il posto e aspetta la conferma di chi gestisce la stanza. */
+  waiting: boolean;
+  /** Non è più in questa stanza (tolto dal tavolo, o uscito da un'altra scheda). */
+  out: string | null;
   /** Differenza fra l'orologio del server e il nostro. */
   offset: number;
   send: (msg: ClientMsg) => void;
@@ -75,6 +79,10 @@ export function useRoom(code: string, name: string): RoomConn {
   const [status, setStatus] = useState<Status>('connessione');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [canReturn, setCanReturn] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [out, setOut] = useState<string | null>(null);
+  /** Dopo aver detto «sono io» la richiesta si ripete a ogni riconnessione. */
+  const claiming = useRef(false);
   const [offset, setOffset] = useState(0);
   const [latency, setLatency] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -121,7 +129,7 @@ export function useRoom(code: string, name: string): RoomConn {
         if (ws !== wsRef.current) return ws.close();
         retry = 0;
         window.clearTimeout(proof);
-        ws.send(JSON.stringify({ t: 'join', name, token: deviceToken() } satisfies ClientMsg));
+        ws.send(JSON.stringify({ t: 'join', name, token: deviceToken(), back: claiming.current || undefined } satisfies ClientMsg));
         const key = ownerKey();
         if (key) ws.send(JSON.stringify({ t: 'owner', key } satisfies ClientMsg));
         measure(ws);
@@ -141,11 +149,22 @@ export function useRoom(code: string, name: string): RoomConn {
           else if (msg.received && ['suspect', 'wolfPick', 'wolfReady', 'wolfTrail', 'protect', 'see', 'revive', 'owl', 'copy', 'readyToVote'].includes(msg.received)) notify('Scelta ricevuta');
           setJoinError(null);
           setCanReturn(false);
+          setWaiting(false);
+          claiming.current = false;
           setOffset(msg.view.serverNow - Date.now());
           setView(msg.view);
         } else if (msg.t === 'error') {
           setJoinError(msg.message);
           setCanReturn(!!msg.back);
+          setWaiting(!!msg.waiting);
+          claiming.current = !!msg.waiting;
+        } else if (msg.t === 'out') {
+          // Niente riconnessione: rientrerebbe da solo nella stanza da cui è stato tolto.
+          closed = true;
+          window.clearInterval(ping);
+          window.clearTimeout(proof);
+          forgetRoom();
+          setOut(msg.message);
         } else if (msg.t === 'check') ws.send(JSON.stringify({ t: 'ping' }));
       };
       ws.onclose = () => {
@@ -173,6 +192,7 @@ export function useRoom(code: string, name: string): RoomConn {
       else back();
     };
     const offline = () => {
+      if (closed) return;
       setStatus('offline');
       wsRef.current?.close();
     };
@@ -203,16 +223,18 @@ export function useRoom(code: string, name: string): RoomConn {
 
   const takeSeat = useCallback(() => {
     setJoinError(null);
+    claiming.current = true;
     send({ t: 'join', name, token: deviceToken(), back: true });
     const key = ownerKey();
     if (key) send({ t: 'owner', key });
   }, [send, name]);
 
-  return { view, status, latency, feedback, joinError, canReturn, takeSeat, offset, send };
+  return { view, status, latency, feedback, joinError, canReturn, takeSeat, waiting, out, offset, send };
 }
 
 export async function createRoomCode(): Promise<string> {
-  const r = await fetch('/api/nuova', { method: 'POST' });
-  if (!r.ok) throw new Error('Il server non risponde.');
+  const r = await fetch('/api/nuova', { method: 'POST' }).catch(() => null);
+  if (r?.status === 429) throw new Error('Hai creato troppe stanze. Riprova tra un minuto.');
+  if (!r?.ok) throw new Error('Il server non risponde. Controlla la connessione e riprova.');
   return ((await r.json()) as { code: string }).code;
 }

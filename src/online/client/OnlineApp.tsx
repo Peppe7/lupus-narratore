@@ -6,6 +6,7 @@ import {
   WIN,
   EXTRA_ROLES,
   capital,
+  cleanName as tidyName,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
@@ -33,7 +34,8 @@ import { Chronicle } from '../../ui/Chronicle';
 import { NightRecap } from '../../ui/NightRecap';
 import { Entry } from '../../ui/Entry';
 import { Guide } from '../../ui/Guide';
-import { putRecord } from '../../ui/storage';
+import { useScrollTop } from '../../ui/hooks';
+import { saveFinished } from '../../ui/storage';
 import { Backdrop } from './Backdrop';
 import { RoomControls, TimeSettings } from './RoomControls';
 import { calledRole } from '../narration';
@@ -118,8 +120,9 @@ export function OnlineApp() {
       name={name}
       audio={audio}
       setAudio={setAudio}
-      onLeave={() => {
-        forgetRoom();
+      onLeave={(keep) => {
+        // Chi esce può ancora tornarci dalla schermata iniziale.
+        if (!keep) forgetRoom();
         setEntered(false);
         setCode(null);
         history.replaceState(null, '', pageUrl(null));
@@ -132,13 +135,17 @@ function Shell({
   sky,
   top,
   universe = 'classico',
+  scene = '',
   children,
 }: {
   sky: 'notte' | 'giorno' | 'sangue';
   top?: ReactNode;
   universe?: UniverseId;
+  /** Quando cambia, la pagina torna in cima. */
+  scene?: string;
   children: ReactNode;
 }) {
+  useScrollTop(scene);
   return (
     <UniverseContext.Provider value={universe}>
       <div className={`app online theme-${sky}`} data-universe={universe}>
@@ -176,7 +183,7 @@ function Home({
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const cleanName = n.trim().replace(/\s+/g, ' ');
+  const cleanName = tidyName(n);
   const cleanCode = c.trim().toUpperCase();
   const last = code ? null : lastRoom();
 
@@ -276,19 +283,45 @@ function Room({
   name: string;
   audio: AudioPrefs;
   setAudio: (a: AudioPrefs) => void;
-  onLeave: () => void;
+  onLeave: (keep?: boolean) => void;
 }) {
   const conn = useRoom(code, name);
-  const { view, status, joinError, send } = conn;
+  const { view, status, joinError, send, out } = conn;
   // Finché si gioca la stanza resta fresca nella memoria del telefono.
   useEffect(() => {
-    if (view) rememberRoom(code);
-  }, [code, view]);
-  const talking = useGameAudio(view, audio, conn.offset);
+    if (view && !out) rememberRoom(code);
+  }, [code, view, out]);
+  const talking = useGameAudio(out ? null : view, audio, conn.offset);
 
+  if (out) {
+    return (
+      <Shell sky="notte" scene="fuori">
+        <div className="screen">
+          <h1 className="title">Sei fuori dalla stanza</h1>
+          <p>{out}</p>
+          <button className="btn primary wide" onClick={() => onLeave()}>
+            Torna all’inizio
+          </button>
+        </div>
+      </Shell>
+    );
+  }
+  if (joinError && conn.waiting) {
+    return (
+      <Shell sky="notte" scene="attesa">
+        <div className="screen">
+          <h1 className="title">Aspetta la conferma</h1>
+          <p role="status">{joinError}</p>
+          <button className="btn wide" onClick={() => onLeave()}>
+            Annulla
+          </button>
+        </div>
+      </Shell>
+    );
+  }
   if (joinError) {
     return (
-      <Shell sky="notte">
+      <Shell sky="notte" scene="errore">
         <div className="screen">
           <h1 className="title">{conn.canReturn ? 'Eri già al tavolo?' : 'Non riesci a entrare'}</h1>
           <p className="blocked-inline">{joinError}</p>
@@ -297,7 +330,7 @@ function Room({
               Sono {name}: riprendo il mio posto
             </button>
           )}
-          <button className="btn wide" onClick={onLeave}>
+          <button className="btn wide" onClick={() => onLeave()}>
             Torna indietro
           </button>
         </div>
@@ -310,7 +343,7 @@ function Room({
         <div className="screen center">
           <MoonIcon size={56} />
           <p>{status === 'offline' ? 'Connessione persa, riprovo…' : 'Entro nella stanza…'}</p>
-          <button className="btn ghost" onClick={onLeave}>Torna indietro</button>
+          <button className="btn ghost" onClick={() => onLeave()}>Torna indietro</button>
         </div>
       </Shell>
     );
@@ -325,10 +358,19 @@ function Room({
         : g.phase === 'fine' && g.winner === 'lupi'
           ? 'sangue'
           : 'giorno';
+  /** Uscire libera il posto (o lo passa a un bot): gli altri non restano ad aspettare. */
+  const leave = () => {
+    send({ t: 'leave' });
+    onLeave(true);
+  };
+  // Chi guarda da fuori ha in mano l'elenco delle carte: a ogni passo della notte resta dov'è.
+  const watching = view.me.seesAll && !view.me.narrator;
+  const scene = !g ? view.stage : `${g.id}|${g.night}|${g.phase}|${g.day?.step}|${g.day?.round}|${watching ? '' : g.nightStep}`;
 
   return (
     <Shell
       sky={sky}
+      scene={scene}
       universe={universeOf(view.config.universe).id}
       top={<RoomBar view={view} send={send} status={status} latency={conn.latency} audio={audio} setAudio={setAudio} />}
     >
@@ -337,16 +379,35 @@ function Room({
       ) : conn.feedback && <div className="receipt" role="status">{conn.feedback}</div>}
       {view.error && <p className="blocked-inline toast">{view.error}</p>}
       <Notice view={view} />
+      <Claims view={view} send={send} />
       {view.stage === 'lobby' || !g ? (
-        <Lobby view={view} send={send} onLeave={onLeave} />
+        <Lobby view={view} send={send} onLeave={leave} />
       ) : (
         <>
-          {g.phase !== 'fine' && <RoomControls view={view} send={send} offset={conn.offset} />}
-          {!g.paused && <GameScreen key={g.id} view={view} send={send} offset={conn.offset} talking={talking} />}
+          {g.phase !== 'fine' && <RoomControls view={view} send={send} offset={conn.offset} onLeave={leave} />}
+          {!g.paused && <GameScreen key={g.id} view={view} send={send} offset={conn.offset} talking={talking} onLeave={leave} />}
         </>
       )}
     </Shell>
   );
+}
+
+/** Chi vuole riprendersi il posto da un altro dispositivo: decide chi gestisce la stanza. */
+function Claims({ view, send }: { view: RoomView; send: Send }) {
+  return view.claims.map((c) => (
+    <section key={c.id} className="claim card-panel" role="alertdialog" aria-label={`Rientro di ${c.name}`}>
+      <strong>{c.name} chiede di rientrare da un altro dispositivo</strong>
+      <p className="small">Conferma solo se sai che è davvero {c.name}: chi entra vede la sua carta.</p>
+      <div className="row">
+        <button className="btn primary" onClick={() => send({ t: 'admit', id: c.id, yes: true })}>
+          Confermo
+        </button>
+        <button className="btn" onClick={() => send({ t: 'admit', id: c.id, yes: false })}>
+          Rifiuta
+        </button>
+      </div>
+    </section>
+  ));
 }
 
 /** Avviso per tutti, che sparisce da solo. */
@@ -376,33 +437,76 @@ function OnlineAudio({ audio, setAudio }: { audio: AudioPrefs; setAudio: (a: Aud
   return <AudioMenu prefs={audio} onChange={change} note="Su iPhone conta anche l’interruttore laterale del silenzioso." />;
 }
 
+/** Finestra con una domanda, sopra tutto il resto. */
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return createPortal(
+    <div className="restart-back" onClick={onClose}>
+      <section className="card-panel restart-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <h2>{title}</h2>
+        {children}
+      </section>
+    </div>,
+    document.querySelector('.app')!,
+  );
+}
+
 /** Solo per chi ha creato l'app: interrompe la partita e ricomincia. */
 function RestartSheet({ send, onClose }: { send: Send; onClose: () => void }) {
   const go = (to: 'carte' | 'sala') => {
     send({ t: 'restart', to });
     onClose();
   };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
   return (
-    <div className="restart-back" onClick={onClose}>
-      <section className="card-panel restart-sheet" role="dialog" aria-modal="true" aria-label="Ricomincia la partita" onClick={(e) => e.stopPropagation()}>
-        <h2>Ricominciare la partita?</h2>
-        <p className="muted">Quella in corso si interrompe per tutti e non va nello storico.</p>
-        <button className="btn primary wide" onClick={() => go('carte')}>
-          Ricomincia con nuove carte
-        </button>
-        <button className="btn wide" onClick={() => go('sala')}>
-          Torna alla sala d’attesa
-        </button>
-        <button className="btn ghost wide" autoFocus onClick={onClose}>
-          Continua questa partita
-        </button>
-      </section>
-    </div>
+    <Sheet title="Ricominciare la partita?" onClose={onClose}>
+      <p className="muted">Quella in corso si interrompe per tutti e non va nello storico.</p>
+      <button className="btn primary wide" onClick={() => go('carte')}>
+        Ricomincia con nuove carte
+      </button>
+      <button className="btn wide" onClick={() => go('sala')}>
+        Torna alla sala d’attesa
+      </button>
+      <button className="btn ghost wide" autoFocus onClick={onClose}>
+        Continua questa partita
+      </button>
+    </Sheet>
+  );
+}
+
+const listNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0]);
+
+/** Prima di distribuire: qualcuno al tavolo risulta scollegato. */
+function AwaySheet({ view, send, onClose }: { view: RoomView; send: Send; onClose: () => void }) {
+  const away = view.members.filter((m) => !m.online && !m.bot);
+  const many = away.length > 1;
+  const go = (what: 'togli' | 'tieni') => {
+    send({ t: 'start', away: what });
+    onClose();
+  };
+  if (!away.length) return null;
+  const bots = view.members.some((m) => m.bot);
+  const left = view.members.filter((m) => !m.narrator && (m.online || m.bot)).length;
+  const why = away.some((m) => m.narrator) ? 'Per iniziare senza chi narra, scegli prima un altro narratore.' : !bots && left < MIN_PLAYERS ? `Senza ${many ? 'di loro' : 'questa persona'} restate in ${left}: servono almeno ${MIN_PLAYERS} giocatori.` : null;
+  return (
+    <Sheet title={many ? 'Mancano alcune persone' : 'Manca una persona'} onClose={onClose}>
+      <p>
+        <strong>{listNames(away.map((m) => m.name))}</strong> {many ? 'non risultano in linea' : 'non risulta in linea'}. Forse {many ? 'hanno' : 'ha'} solo lo schermo spento.
+      </p>
+      <button className="btn primary wide" autoFocus onClick={onClose}>
+        Aspetta ancora
+      </button>
+      <button className="btn wide" disabled={!!why} onClick={() => go('togli')}>
+        Inizia senza {many ? 'di loro' : 'questa persona'}
+      </button>
+      {why && <p className="muted small">{why}</p>}
+      <button className="btn ghost wide" onClick={() => go('tieni')}>
+        Dai la carta anche a chi manca
+      </button>
+    </Sheet>
   );
 }
 
@@ -461,7 +565,7 @@ function RoomBar({
         </button>
       )}
       <OnlineAudio audio={audio} setAudio={setAudio} />
-      {restart && view.me.canRestart && createPortal(<RestartSheet send={send} onClose={() => setRestart(false)} />, document.querySelector('.app')!)}
+      {restart && view.me.canRestart && <RestartSheet send={send} onClose={() => setRestart(false)} />}
       {guide && createPortal(<Guide onClose={() => setGuide(false)} />, document.querySelector('.app')!)}
     </header>
   );
@@ -538,7 +642,10 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number):
 function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: () => void }) {
   const { config, me } = view;
   const u = useUniverse();
-  const host = me.host;
+  // Se chi ha creato la stanza non c'è, la gestisce il primo collegato.
+  const host = me.manages;
+  const [asking, setAsking] = useState(false);
+  const away = view.members.some((m) => !m.online && !m.bot);
   const playing = view.members.filter((m) => !m.narrator).length;
   const bots = view.members.filter((m) => m.bot).length;
   const n = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, playing));
@@ -573,6 +680,12 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
 
   return (
     <div className="screen lobby">
+      {asking && away && <AwaySheet view={view} send={send} onClose={() => setAsking(false)} />}
+      {host && !me.host && (
+        <p className="notice" role="status">
+          Chi ha creato la stanza è scollegato: finché non torna la gestisci tu.
+        </p>
+      )}
       <div className="lobby-side">
         <section className="room-code card-panel">
           <span className="muted small">Codice della stanza</span>
@@ -747,18 +860,18 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
         <TimeSettings view={view} send={send} />
       </section>
 
-      {host ? (
-        <div className="actionbar">
-          <button className="btn ghost" onClick={onLeave}>
-            Esci
-          </button>
-          <button className="btn primary" disabled={!!view.startBlock} onClick={() => send({ t: 'start' })}>
+      <div className="actionbar">
+        <button className="btn ghost" onClick={onLeave}>
+          Esci
+        </button>
+        {host ? (
+          <button className="btn primary" disabled={!!view.startBlock} onClick={() => (away ? setAsking(true) : send({ t: 'start' }))}>
             {view.startBlock ?? 'Distribuisci le carte'}
           </button>
-        </div>
-      ) : (
-        <p className="muted center">Aspetta che chi ha creato la stanza distribuisca le carte.</p>
-      )}
+        ) : (
+          <span className="muted small">Aspetta che chi gestisce la stanza distribuisca le carte.</span>
+        )}
+      </div>
     </div>
   );
 }
@@ -805,7 +918,19 @@ const Hush = () => (
   </div>
 );
 
-function GameScreen({ view, send, offset, talking }: { view: RoomView; send: Send; offset: number; talking: boolean }) {
+function GameScreen({
+  view,
+  send,
+  offset,
+  talking,
+  onLeave,
+}: {
+  view: RoomView;
+  send: Send;
+  offset: number;
+  talking: boolean;
+  onLeave: () => void;
+}) {
   const g = view.game!;
   const { me, task } = view;
   const narrator = me.narrator;
@@ -817,7 +942,7 @@ function GameScreen({ view, send, offset, talking }: { view: RoomView; send: Sen
     if (taskKey && !g.paused) navigator.vibrate?.(g.phase === 'notte' ? 200 : 80);
   }, [taskKey, g.phase, g.paused]);
 
-  if (g.phase === 'fine') return <Victory view={view} send={send} />;
+  if (g.phase === 'fine') return <Victory view={view} send={send} onLeave={onLeave} />;
   if (narrator) return <NarratorPanel view={view} send={send} offset={offset} />;
 
   return (
@@ -1741,7 +1866,7 @@ function nextLabel(view: RoomView): string {
 
 /* ---------- Vittoria ---------- */
 
-function Victory({ view, send }: { view: RoomView; send: Send }) {
+function Victory({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: () => void }) {
   const g = view.game!;
   const [story, setStory] = useState(false);
   const gameId = view.full?.id;
@@ -1750,7 +1875,7 @@ function Victory({ view, send }: { view: RoomView; send: Send }) {
   // La partita finita va nello storico di questo dispositivo, lo stesso dell'assistente (non le prove con i giocatori finti).
   const real = !!record && !GUEST && !view.members.some((m) => m.bot);
   useEffect(() => {
-    if (real) void putRecord(record).catch(() => undefined);
+    if (real) void saveFinished(record).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [real, record?.id]);
   const cls = g.winner === 'lupi' ? 'v-wolves' : g.winner === 'criceto' ? 'v-hamster' : 'v-village';
@@ -1777,13 +1902,16 @@ function Victory({ view, send }: { view: RoomView; send: Send }) {
       {story && record && <StorySheet record={record} onClose={() => setStory(false)} />}
       {record && <NightRecap record={record} />}
       <SeeAll view={view} />
-      {view.me.manages && (
-        <div className="actionbar">
-          <button className="btn primary wide" onClick={() => send({ t: 'lobby' })}>
-            Torna alla sala: nuova partita
+      <div className="actionbar">
+        <button className={`btn ghost${view.me.manages ? '' : ' wide'}`} onClick={onLeave}>
+          {view.me.manages ? 'Esci' : 'Esci dalla stanza'}
+        </button>
+        {view.me.manages && (
+          <button className="btn primary" onClick={() => send({ t: 'lobby' })}>
+            Nuova partita
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

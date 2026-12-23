@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, unlockAudio, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
 import type { Settings } from '../storage';
+import { cleanName } from '../../logic';
 import { LA_PORTA } from '../../online/narration';
 import { speak, stopVoice } from '../../online/client/voice';
 import { ringBell } from '../timer';
@@ -201,14 +202,14 @@ export function SettingsScreen({
           className="add-row"
           onSubmit={(e) => {
             e.preventDefault();
-            const n = name.trim().replace(/\s+/g, ' ');
+            const n = cleanName(name);
             if (n && !roster.some((r) => r.toLocaleLowerCase('it') === n.toLocaleLowerCase('it')))
               onRosterChange([...roster, n].sort((a, b) => a.localeCompare(b, 'it')));
             setName('');
           }}
         >
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nuovo nome" maxLength={24} aria-label="Nuovo nome" />
-          <button className="btn" type="submit" disabled={!name.trim()}>
+          <button className="btn" type="submit" disabled={!cleanName(name)}>
             Aggiungi
           </button>
         </form>

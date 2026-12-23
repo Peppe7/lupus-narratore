@@ -39,6 +39,7 @@ export function onPresence(room: Room, id: string, online: boolean, now: number)
   if (online) {
     delete m.offlineSince;
     delete m.substitute;
+    delete m.left;
     if (room.emptyPause) resume(room, now);
     if (id === room.narratorId) delete room.narratorAway;
   } else {
@@ -50,11 +51,11 @@ export function onPresence(room: Room, id: string, online: boolean, now: number)
   }
 }
 
-/** Il voto di interruzione riguarda tutte le persone reali, anche chi narra e chi è uscito. */
+/** Il voto di interruzione riguarda le persone al tavolo, anche chi narra e chi è fuori dal gioco. */
 export function pollStatus(room: Room, id: string) {
   if (!room.endPoll) return null;
   const { votes, expires } = room.endPoll;
-  const humans = room.members.filter((m) => !m.bot);
+  const humans = room.members.filter((m) => !m.bot && !m.left);
   return { expires, mine: votes[id], yes: humans.filter((m) => votes[m.id]).length, required: Math.floor(humans.length / 2) + 1 };
 }
 
@@ -84,10 +85,14 @@ export function control(room: Room, id: string, msg: Control, now: number): stri
       room.endPoll.votes[id] = msg.yes;
       break;
   }
-  const poll = pollStatus(room, id)!;
-  if (poll.yes < poll.required) return null;
+  return pollPassed(room, id, now) ? 'lobby' : null;
+}
+
+export function pollPassed(room: Room, id: string, now: number): boolean {
+  const poll = pollStatus(room, id);
+  if (!poll || poll.expires <= now || poll.yes < poll.required) return false;
   room.notice = { at: now, text: 'La maggioranza ha scelto di tornare in sala.' };
-  return 'lobby';
+  return true;
 }
 
 /** La scadenza resta fissa tra risposte e riconnessioni. Potere e destinatario hanno tempi distinti. */

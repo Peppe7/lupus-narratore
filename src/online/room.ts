@@ -14,6 +14,7 @@ import {
   becameOf,
   bracciaAvailability,
   capital,
+  cleanName,
   coinDeferral,
   compositionFor,
   copyTargetError,
@@ -54,7 +55,7 @@ import {
 import { calledRole, sayLines } from './narration';
 import { clipId, speechPlan } from './voice-text';
 import DURATIONS from './durations.json';
-import { autoNarrating, control, manage, narratorFallbackAt, onPresence, pollStatus, recoveryWake, scheduleDeadline, shortDiscussion } from './recovery';
+import { autoNarrating, control, manage, narratorFallbackAt, onPresence, pollPassed, pollStatus, recoveryWake, scheduleDeadline, shortDiscussion } from './recovery';
 import type { GameAction, GameState, Player, Role } from '../logic';
 import type {
   Choice,
@@ -80,6 +81,8 @@ export interface Member {
   online: boolean;
   offlineSince?: number;
   substitute?: boolean;
+  /** Ha lasciato la partita di sua scelta: può rientrare, ma in sala non torna. */
+  left?: boolean;
   /** Giocatore di prova: sceglie da solo, a caso. */
   bot?: boolean;
   /** Ha creato l'app: il suo codice è stato verificato. */
@@ -124,6 +127,12 @@ export interface Room {
   hostId: string | null;
   narratorId: string | null;
   members: Member[];
+  /** Ultimo numero usato per un membro: gli id non si riusano mai, nemmeno dopo un'uscita. */
+  lastId?: number;
+  /** Richieste di riprendersi il posto da un altro dispositivo, in attesa di conferma. */
+  claims?: { id: string; token: string }[];
+  /** Ultima volta che qualcuno ha usato la stanza: le stanze abbandonate si cancellano. */
+  usedAt?: number;
   config: RoomConfig;
   stage: 'lobby' | 'gioco';
   game: GameState | null;
@@ -225,6 +234,8 @@ export interface Outcome {
   busy?: string;
   /** Nuovo membro (per legare la connessione). */
   memberId?: string;
+  /** Ha chiesto di riprendersi il posto: aspetta la conferma di chi gestisce la stanza. */
+  waiting?: boolean;
 }
 
 const clone = <T>(x: T): T => structuredClone(x);
@@ -233,19 +244,32 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
   const room = clone(room0);
   if (msg.t === 'ping') return { room: room0 };
   if (msg.t === 'join') {
+    // Una connessione vale una persona sola.
+    const already = room.members.find((m) => m.id === memberId);
+    if (already && already.token !== msg.token) return { room: room0, error: 'Sei già in questa stanza.' };
     const out = join(room, msg.name, msg.token, !!msg.back, now);
     if (out.memberId) {
       onPresence(room, out.memberId, true, now);
       if (room.game) sync(room, now, rand);
     }
-    return out;
+    return out.error && !out.waiting ? { ...out, room: room0 } : out;
   }
   if (!memberId) return { room: room0, error: 'Prima entra nella stanza.' };
   const me = room.members.find((m) => m.id === memberId);
   if (!me) return { room: room0, error: 'Non sei in questa stanza.' };
-  const host = room.hostId === memberId;
+  // Se chi ha creato la stanza non c'è, la gestisce il primo collegato.
+  const host = manage(room, memberId);
   const fail = (error: string): Outcome => ({ room: room0, error });
 
+  if (msg.t === 'leave') return { room: leave(room, me, now, rand) };
+  if (msg.t === 'admit') {
+    const claim = room.claims?.find((c) => c.id === msg.id);
+    if (!host) return fail('Solo chi gestisce la stanza può farlo.');
+    if (!claim) return fail('La richiesta non c’è più.');
+    room.claims = room.claims!.filter((c) => c !== claim);
+    if (msg.yes === true) takeSeat(room, room.members.find((m) => m.id === claim.id)!, claim.token, now);
+    return { room };
+  }
   if (msg.t === 'pause' || msg.t === 'substitute' || msg.t === 'endPoll' || msg.t === 'endVote') {
     const result = control(room, memberId, msg, now);
     if (result === 'lobby') backToLobby(room);
@@ -259,22 +283,24 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
 
   switch (msg.t) {
     case 'config': {
-      if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può cambiare le impostazioni.');
+      if (!host || room.stage !== 'lobby') return fail('Solo chi gestisce la stanza può cambiare le impostazioni.');
       const c = { ...room.config, ...msg.config };
-      c.extras = normalizeExtras(c.extras);
-      c.universe = universeOf(c.universe).id;
-      c.minutes = Math.min(20, Math.max(1, Math.round(c.minutes)));
       if (!Number.isFinite(c.minutes)) return fail('Durata non valida.');
-      c.relaxed = c.relaxed === true;
-      c.antiStall = c.antiStall === true;
-      if (c.wolves !== null) c.wolves = Math.max(1, Math.round(c.wolves));
-      if (c.mode !== 'umano' && c.mode !== 'auto') c.mode = 'umano';
-      room.config = c;
+      if (c.wolves !== null && !Number.isFinite(c.wolves)) return fail('Numero di lupi non valido.');
+      room.config = {
+        mode: c.mode === 'auto' ? 'auto' : 'umano',
+        wolves: c.wolves === null ? null : Math.max(1, Math.round(c.wolves)),
+        extras: normalizeExtras(Array.isArray(c.extras) ? c.extras : []),
+        universe: universeOf(c.universe).id,
+        minutes: Math.min(20, Math.max(1, Math.round(c.minutes))),
+        relaxed: c.relaxed === true,
+        antiStall: c.antiStall === true,
+      };
       balanceBots(room);
       return { room };
     }
     case 'narrator': {
-      if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza sceglie il narratore.');
+      if (!host || room.stage !== 'lobby') return fail('Solo chi gestisce la stanza sceglie il narratore.');
       if (msg.id !== null && !room.members.some((m) => m.id === msg.id)) return fail('Persona sconosciuta.');
       if (room.members.some((m) => m.id === msg.id && m.bot)) return fail('Un giocatore di prova non può fare il narratore.');
       room.narratorId = msg.id;
@@ -284,18 +310,26 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
     case 'kick': {
       if (!host || room.stage !== 'lobby') return fail('Non puoi farlo adesso.');
       if (msg.id === memberId) return fail('Non puoi toglierti da solo.');
-      room.members = room.members.filter((m) => m.id !== msg.id);
-      if (room.narratorId === msg.id) room.narratorId = null;
+      removeMember(room, msg.id);
       return { room };
     }
     case 'bots':
-      if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può farlo.');
+      if (!host || room.stage !== 'lobby') return fail('Solo chi gestisce la stanza può farlo.');
       if (msg.fill) fillBots(room);
       else room.members = room.members.filter((m) => !m.bot);
       return { room };
-    case 'start':
-      if (!host || room.stage !== 'lobby') return fail('Solo chi ha creato la stanza può iniziare.');
-      return start(room, now, rand);
+    case 'start': {
+      if (!host || room.stage !== 'lobby') return fail('Solo chi gestisce la stanza può iniziare.');
+      // Le carte non vanno a chi non c'è, se non lo decide chi gestisce la stanza.
+      const away = room.members.filter((m) => !m.bot && !m.online);
+      if (away.length && msg.away === 'togli') {
+        for (const m of away) removeMember(room, m.id);
+        balanceBots(room);
+      } else if (away.length && msg.away !== 'tieni')
+        return fail(`${away.map((m) => m.name).join(', ')} non ${away.length > 1 ? 'sono' : 'è'} in linea.`);
+      const out = start(room, now, rand);
+      return out.error ? fail(out.error) : out;
+    }
     case 'lobby':
       if (!manage(room, memberId) || (room.game && room.game.phase !== 'fine')) return fail('Solo chi gestisce la stanza può farlo, a partita finita.');
       backToLobby(room);
@@ -316,8 +350,54 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
   }
 }
 
+/** Toglie una persona dalla stanza: se la gestiva, passa a un'altra. */
+function removeMember(room: Room, id: string) {
+  room.members = room.members.filter((m) => m.id !== id);
+  room.claims = room.claims?.filter((c) => c.id !== id);
+  delete room.seat[id];
+  if (room.narratorId === id) room.narratorId = null;
+  const people = room.members.filter((m) => !m.bot);
+  if (room.hostId === id) room.hostId = (people.find((m) => m.online) ?? people[0])?.id ?? null;
+  // Senza persone non resta niente da giocare.
+  if (!people.length) room.members = [];
+}
+
+function leave(room: Room, me: Member, now: number, rand: Rand): Room {
+  const g = room.game;
+  if (!g || g.phase === 'fine') {
+    removeMember(room, me.id);
+    if (!g) balanceBots(room);
+    return room;
+  }
+  // Il posto resta suo: al rientro lo ritrova. Intanto nessuno deve aspettarlo.
+  const seated = playerOf(room, me.id);
+  onPresence(room, me.id, false, now);
+  me.left = true;
+  if (seated) me.substitute = true;
+  if (isNarrator(room, me.id)) narratorGone(room, now);
+  room.notice = {
+    at: now,
+    text: `${me.name} ha lasciato la partita${seated?.alive ? ': un bot gioca al suo posto' : isNarrator(room, me.id) ? ': continua il narratore automatico' : ''}.`,
+  };
+  if (pollPassed(room, me.id, now)) {
+    backToLobby(room);
+    return room;
+  }
+  return sync(room, now, rand);
+}
+
+/** Chi narra non c'è: da qui va avanti il narratore automatico, fino al suo rientro. */
+function narratorGone(room: Room, now: number) {
+  const g = room.game!;
+  room.narratorAway = true;
+  if (g.phase === 'giorno' && g.day?.step === 'discussione' && !room.timer?.endsAt)
+    room.timer = timerAction(room.timer, 'start', room.config.minutes, now);
+}
+
 function backToLobby(room: Room) {
   room.hostId = room.members.find((m) => manage(room, m.id))?.id ?? room.hostId;
+  for (const m of room.members.filter((x) => x.left)) removeMember(room, m.id);
+  delete room.claims;
   delete room.pausedAt;
   delete room.emptyPause;
   delete room.narratorAway;
@@ -333,6 +413,7 @@ function backToLobby(room: Room) {
   room.botMove = null;
   room.pending = emptyPending('');
   room.restarted = false;
+  balanceBots(room);
 }
 
 /** Partita in corso, narratore automatico, e a chiederlo è chi ha creato l'app. */
@@ -349,12 +430,23 @@ export function setOwner(room0: Room, memberId: string): Room {
   return room;
 }
 
+/** Il posto passa a un altro dispositivo: lo sanno tutti. */
+function takeSeat(room: Room, m: Member, token: string, now: number) {
+  m.token = token;
+  // Il permesso di ricominciare si verifica da capo, con il codice di questo dispositivo.
+  delete m.owner;
+  room.claims = room.claims?.filter((c) => c.id !== m.id);
+  room.notice = { text: `${m.name} è di nuovo in gioco, da un altro dispositivo.`, at: now };
+}
+
 function join(room: Room, rawName: string, token: string, back: boolean, now: number): Outcome {
-  const name = rawName.trim().replace(/\s+/g, ' ').slice(0, 24);
-  if (!token || token.length < 8) return { room, error: 'Codice di accesso non valido.' };
+  const name = cleanName(rawName);
+  if (typeof token !== 'string' || token.length < 8 || token.length > 100) return { room, error: 'Codice di accesso non valido.' };
   const known = room.members.find((m) => m.token === token);
   if (known) {
     known.online = true;
+    // È tornato dal suo telefono: chi chiedeva il suo posto non era lui, o non serve più.
+    room.claims = room.claims?.filter((c) => c.id !== known.id);
     if (name && room.stage === 'lobby' && !room.members.some((m) => m !== known && sameName(m.name, name))) known.name = name;
     return { room, memberId: known.id };
   }
@@ -364,11 +456,21 @@ function join(room: Room, rawName: string, token: string, back: boolean, now: nu
   if (same && !same.bot) {
     if (!back) return { room, error: `Nella stanza c’è già ${same.name}. Se sei tu, riprendi il tuo posto.`, back: true };
     if (same.online) return { room, error: `${same.name} sta giocando adesso da un altro dispositivo: chiudi lì il gioco e riprova.`, back: true, busy: same.id };
-    same.token = token;
+    // Il nome lo sanno tutti: a partita in corso, prima di mostrare la carta serve la conferma di qualcun altro.
+    const secret = !!room.game && room.game.phase !== 'fine';
+    if (secret && room.members.some((m) => m !== same && !m.bot && !m.left)) {
+      room.claims = [...(room.claims ?? []).filter((c) => c.id !== same.id && c.token !== token), { id: same.id, token }];
+      const boss = room.members.find((m) => manage(room, m.id));
+      return {
+        room,
+        waiting: true,
+        error: boss
+          ? `${boss.name} gestisce la stanza e deve confermare che sei tu. Appena lo fa, riprendi il tuo posto.`
+          : 'Adesso non è collegato nessun altro. Appena qualcuno torna può confermare che sei tu.',
+      };
+    }
+    takeSeat(room, same, token, now);
     same.online = true;
-    // Il permesso di ricominciare si verifica da capo, con il codice di questo dispositivo.
-    delete same.owner;
-    room.notice = { text: `${same.name} è di nuovo in gioco, da un altro dispositivo.`, at: now };
     return { room, memberId: same.id };
   }
   if (room.stage !== 'lobby') return { room, error: 'La partita è già cominciata. Se stavi giocando, torna indietro e scrivi lo stesso nome di prima.' };
@@ -381,10 +483,18 @@ function join(room: Room, rawName: string, token: string, back: boolean, now: nu
   return { room, memberId: member.id };
 }
 
+/** Chi aspettava una conferma ha chiuso la pagina. */
+export function dropClaim(room0: Room, token: string): Room {
+  if (!room0.claims?.some((c) => c.token === token)) return room0;
+  const room = clone(room0);
+  room.claims = room.claims!.filter((c) => c.token !== token);
+  return room;
+}
+
 function freeId(room: Room): string {
-  let n = room.members.length + 1;
-  while (room.members.some((m) => m.id === `m${n}`)) n++;
-  return `m${n}`;
+  const used = room.members.map((m) => Number(m.id.slice(1)) || 0);
+  room.lastId = Math.max(room.lastId ?? 0, ...used) + 1;
+  return `m${room.lastId}`;
 }
 
 const BOT_NAMES = ['Ada', 'Bruno', 'Clara', 'Diego', 'Emma', 'Furio', 'Greta', 'Igor', 'Livia', 'Marco'];
@@ -694,6 +804,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
   for (let guard = 0; guard < 60; guard++) {
     const g = room.game;
     if (!g || g.phase === 'fine') {
+      delete room.claims;
       delete room.endPoll;
       delete room.pending.deadline;
       room.scheduled = null;
@@ -1044,9 +1155,7 @@ export function tick(room0: Room, now: number, rand: Rand): Room {
   if (!g || g.phase === 'fine' || room0.pausedAt != null) return room0;
   if ((narratorFallbackAt(room0) ?? Infinity) <= now) {
     const recovery = clone(room0);
-    recovery.narratorAway = true;
-    if (g.phase === 'giorno' && g.day?.step === 'discussione' && !recovery.timer?.endsAt)
-      recovery.timer = timerAction(recovery.timer, 'start', recovery.config.minutes, now);
+    narratorGone(recovery, now);
     return sync(recovery, now, rand);
   }
   if (room0.pending.deadline && room0.pending.deadline.at <= now) return expire(clone(room0), now, rand);
@@ -1259,6 +1368,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     bot: !!x.bot,
     offlineSince: x.offlineSince,
     substitute: x.substitute,
+    left: x.left,
   }));
 
   let game: PublicGame | null = null;
@@ -1340,6 +1450,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     full: seesAll && g ? g : null,
     reminders: narrator && g && !ended ? reminders(g) : [],
     log: seesAll && g ? g.log : [],
+    claims: manage(room, m.id) ? (room.claims ?? []).map((c) => ({ id: c.id, name: room.members.find((x) => x.id === c.id)?.name ?? '' })) : [],
     notice: room.notice ?? null,
     error,
   };

@@ -11,7 +11,7 @@ export function TimeSettings({ view, send }: Props) {
     <details className="time-settings">
       <summary>Tempi e recupero</summary>
       <label>
-        <input type="checkbox" disabled={!me.host} checked={!!config.relaxed}
+        <input type="checkbox" disabled={!me.manages} checked={!!config.relaxed}
           onChange={(e) => send({ t: 'config', config: { relaxed: e.target.checked } })} />
         Raddoppia i tempi di scelta
       </label>
@@ -22,7 +22,7 @@ export function TimeSettings({ view, send }: Props) {
         I poteri facoltativi restano disponibili.
       </p>
       <label>
-        <input type="checkbox" disabled={!me.host} checked={!!config.antiStall}
+        <input type="checkbox" disabled={!me.manages} checked={!!config.antiStall}
           onChange={(e) => send({ t: 'config', config: { antiStall: e.target.checked } })} />
         Accelera in caso di stallo
       </label>
@@ -34,11 +34,11 @@ export function TimeSettings({ view, send }: Props) {
   );
 }
 
-export function RoomControls({ view, send, offset }: Props & { offset: number }) {
+export function RoomControls({ view, send, offset, onLeave }: Props & { offset: number; onLeave: () => void }) {
   const g = view.game!;
   const { me } = view;
   const { paused, endPoll, deadline } = g;
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<'interrompi' | 'esci' | null>(null);
   const [, refresh] = useState(0);
   const away = view.members.filter((m) => !m.online && m.offlineSince != null);
   const running = !!(endPoll || away.length || deadline);
@@ -65,26 +65,39 @@ export function RoomControls({ view, send, offset }: Props & { offset: number })
       )}
       {g.shortDiscussion && <span>Due cicli senza eliminazioni. Si vota entro un minuto.</span>}
       {view.config.mode === 'umano' && g.autoNarrating && <span>Narratore automatico fino al rientro di chi narra.</span>}
-      {me.manages && (
-        <details>
-          <summary>{acting ? 'Gestione temporanea' : 'Gestisci stanza'}</summary>
-          <div className="control-actions">
-            <button type="button" className="btn small" onClick={() => send({ t: 'pause', paused: !paused })}>
-              {paused ? 'Riprendi partita' : 'Pausa per tutti'}
-            </button>
-            {!paused && g.day?.step === 'discussione' && !g.shortDiscussion && !me.narrator &&
-              <button className="btn small" onClick={() => send({ t: 'timer', action: 'add' })}>+1 min di discussione</button>}
-            {!endPoll && !confirm && <button className="btn ghost small" onClick={() => setConfirm(true)}>Proponi di interrompere</button>}
-            {!endPoll && confirm && (
-              <>
-                <p>Se la maggioranza accetta, tornate in sala senza salvare questa partita. La tua proposta conta come un sì.</p>
-                <button className="btn small" onClick={() => { setConfirm(false); send({ t: 'endPoll' }); }}>Conferma proposta</button>
-                <button className="btn ghost small" onClick={() => setConfirm(false)}>Annulla</button>
-              </>
-            )}
-          </div>
-        </details>
-      )}
+      <details onToggle={(e) => !e.currentTarget.open && setConfirm(null)}>
+        <summary>{!me.manages ? 'Esci' : acting ? 'Gestione temporanea' : 'Gestisci stanza'}</summary>
+        <div className="control-actions">
+          {me.manages && !confirm && (
+            <>
+              <button type="button" className="btn small" onClick={() => send({ t: 'pause', paused: !paused })}>
+                {paused ? 'Riprendi partita' : 'Pausa per tutti'}
+              </button>
+              {!paused && g.day?.step === 'discussione' && !g.shortDiscussion && !me.narrator &&
+                <button className="btn small" onClick={() => send({ t: 'timer', action: 'add' })}>+1 min di discussione</button>}
+              {!endPoll && <button className="btn ghost small" onClick={() => setConfirm('interrompi')}>Proponi di interrompere</button>}
+              <button className="btn ghost small" onClick={() => setConfirm('esci')}>Esci dalla partita</button>
+            </>
+          )}
+          {confirm === 'interrompi' && !endPoll && (
+            <>
+              <p>Se la maggioranza accetta, tornate in sala senza salvare questa partita. La tua proposta conta come un sì.</p>
+              <button className="btn small" onClick={() => { setConfirm(null); send({ t: 'endPoll' }); }}>Conferma proposta</button>
+              <button className="btn ghost small" onClick={() => setConfirm(null)}>Annulla</button>
+            </>
+          )}
+          {(confirm === 'esci' || !me.manages) && (
+            <>
+              <p>
+                {me.narrator ? 'Da qui continua il narratore automatico.' : me.alive ? 'Un bot gioca al tuo posto.' : 'La partita continua senza di te.'}{' '}
+                Finché si gioca puoi rientrare da questo dispositivo.
+              </p>
+              <button className="btn small" onClick={onLeave}>Esci dalla partita</button>
+              {me.manages && <button className="btn ghost small" onClick={() => setConfirm(null)}>Annulla</button>}
+            </>
+          )}
+        </div>
+      </details>
       {voting && voted.length > 0 && (
         <details>
           <summary>Voti ricevuti · {voted.length}</summary>
@@ -95,7 +108,7 @@ export function RoomControls({ view, send, offset }: Props & { offset: number })
         const remaining = left(m.offlineSince! + 60_000);
         return (
           <span key={m.id}>
-            {m.name} · {m.substitute ? 'bot fino al rientro' : 'disconnesso'}
+            {m.name} · {m.left ? 'ha lasciato la partita' : m.substitute ? 'bot fino al rientro' : 'disconnesso'}
             {!m.substitute && !m.narrator && me.manages && (
               remaining === 0
                 ? <button className="btn small" onClick={() => send({ t: 'substitute', id: m.id })}>Attiva bot fino al rientro</button>

@@ -17,7 +17,7 @@
 .room-tools .urgent { color: #ffaf83; }
 .room-tools summary, .time-settings summary {
   cursor: pointer;
-  padding: 10px 0;
+  padding: 13px 0;
   font-weight: 600;
 }
 .time-settings label { display: flex; align-items: center; gap: .6rem; padding: 10px 0; }

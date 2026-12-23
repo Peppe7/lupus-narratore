@@ -33,6 +33,8 @@ import { DiscussionTimer } from './Timer';
 
 
 interface Props {
+  /** Si sta guardando un'altra scheda. */
+  hidden: boolean;
   history: GameHistory;
   dispatch: Dispatch;
   sounds: boolean;
@@ -40,7 +42,7 @@ interface Props {
   onNewGame: () => void;
 }
 
-export function Game({ history, dispatch, sounds, onHome, onNewGame }: Props) {
+export function Game({ hidden, history, dispatch, sounds, onHome, onNewGame }: Props) {
   const g = history.present;
   useAmbientSounds(history, sounds);
   const undo = canUndo(history);
@@ -53,7 +55,7 @@ export function Game({ history, dispatch, sounds, onHome, onNewGame }: Props) {
   else body = <Day key={key} g={g} dispatch={dispatch} />;
 
   return (
-    <div className="screen game">
+    <div className="screen game" hidden={hidden}>
       {g.phase !== 'fine' && <Fallen g={g} />}
       {body}
       <div className="undo-row">

@@ -24,9 +24,10 @@
 .net-online { color: var(--ok); }
 .net-connessione { color: var(--primary); }
 .signal small { margin-left: 6px; font-size: .75rem; line-height: 1.1; color: var(--muted); }
+/* In basso: in cima coprirebbe il tempo rimasto. */
 .receipt {
   position: fixed;
-  top: calc(var(--safe-top) + var(--top-h) + 10px);
+  bottom: calc(var(--safe-bottom, 0px) + 12px);
   left: 50%;
   translate: -50% 0;
   z-index: 15;
@@ -39,6 +40,10 @@
   box-shadow: 0 3px 14px #0005;
   font-size: .9rem;
   animation: dawn .2s backwards;
+}
+/* Due colonne qui spezzerebbero i nomi dei ruoli. */
+@media (max-width: 430px) {
+  .settings-online .extra-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   .signal small { display: none; }
@@ -357,7 +362,7 @@
   margin-top: 16px;
 }
 .fallen {
-  padding: 10px 12px;
+  padding: 10px 12px 0;
   margin: 0 0 12px;
 }
 .fallen-row {
@@ -368,22 +373,20 @@
   margin: 0;
 }
 .chip-out {
+  max-width: 100%;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: 14px;
   border: 1px solid #b8564a;
   background: #5a1f1f;
   color: #ffe3dc;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.fallen details {
-  margin-top: 6px;
-}
 .fallen summary {
-  padding: 4px 0;
+  padding: 12px 0;
 }
 .fallen details p {
-  margin: 4px 0 0;
+  margin: 0 0 10px;
 }
 .icon-btn.mute.off {
   color: #ff8c7a;
@@ -607,6 +610,7 @@
     padding: 20px 24px;
   }
   .lobby > .actionbar,
+  .lobby > .notice,
   .lobby > .center {
     grid-column: 1 / -1;
   }
@@ -859,6 +863,17 @@
 .restart-sheet p {
   margin: 0;
 }
+/* Una persona chiede di rientrare: resta in vista finché non si decide. */
+.claim {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  border-color: var(--primary);
+  background-color: var(--icon-cut, #101a2c);
+}
+.claim p {
+  margin: 6px 0 0;
+}
 .restart-note {
   grid-column: 1 / -1;
   margin: 0 0 12px;
@@ -878,7 +893,7 @@
   text-align: left;
 }
 .past summary {
-  min-height: 32px;
+  padding: 12px 0;
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;

@@ -11,21 +11,21 @@ import { createGame, historyReducer, initHistory, normalizeExtras, toRecord, uni
 import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
-import { useWakeLock } from './ui/hooks';
+import { useScrollTop, useWakeLock } from './ui/hooks';
 import { enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, unlockAudio } from './ui/sounds';
 import { Game } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RolesScreen, RulesScreen, SummaryScreen } from './ui/screens/Info';
 import { SettingsScreen } from './ui/screens/Settings';
-import { Setup } from './ui/screens/Setup';
+import { Setup, type SetupStage } from './ui/screens/Setup';
 import { PrefsContext } from './ui/screens/shared';
 import {
-  deleteRecord,
   loadGame,
   loadRoster,
   loadSettings,
   loadSetup,
-  putRecord,
+  reopenFinished,
+  saveFinished,
   saveGame,
   saveRoster,
   saveSettings,
@@ -59,12 +59,14 @@ export default function App() {
     setInGameState(v);
   };
   const [covered, setCovered] = useState(false);
-  const mainRef = useRef<HTMLElement>(null);
+  /** Passo della preparazione aperta (null = nessuna): resta anche passando da un'altra scheda. */
+  const [stage, setStage] = useState<SetupStage | null>(null);
+  const [saved, setSaved] = useState(true);
 
-  useEffect(() => saveSettings(settings), [settings]);
-  useEffect(() => saveRoster(roster), [roster]);
-  useEffect(() => saveSetup(setupDraft), [setupDraft]);
-  useEffect(() => saveGame(history), [history]);
+  useEffect(() => void saveSettings(settings), [settings]);
+  useEffect(() => void saveRoster(roster), [roster]);
+  useEffect(() => void saveSetup(setupDraft), [setupDraft]);
+  useEffect(() => setSaved(saveGame(history)), [history]);
 
   // iOS sblocca l'audio solo dentro un gesto: lo facciamo al primo tocco.
   useEffect(() => {
@@ -128,8 +130,8 @@ export default function App() {
   const gameId = game?.id;
   useEffect(() => {
     if (!game || !gameId) return;
-    if (finished) void putRecord(toRecord(game, new Date().toISOString())).catch(() => undefined);
-    else void deleteRecord(gameId).catch(() => undefined);
+    if (finished) void saveFinished(toRecord(game, new Date().toISOString())).catch(() => undefined);
+    else void reopenFinished(gameId).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, finished]);
 
@@ -139,18 +141,23 @@ export default function App() {
 
   // Torna in cima a ogni cambio di passo o schermata.
   const stepKey = game ? `${game.phase}-${game.nightStep}-${game.night}-${game.day?.step}-${game.day?.round}-${game.draft.suspectIndex}` : '';
-  useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0 });
-  }, [stepKey, view]);
+  useScrollTop(`${view}|${stage}|${stepKey}`);
 
+  // Da un'altra scheda «Partita» riporta alla preparazione lasciata a metà.
   const go = (v: View) => {
-    setView(v);
+    if (v !== 'partita') return setView(v);
+    if (view === 'setup') setStage(null);
+    setView(stage && view !== 'setup' ? 'setup' : 'partita');
+  };
+  const openSetup = () => {
+    setStage('nomi');
+    setView('setup');
   };
 
   const startNew = () => {
     if (active && !confirm('C’è una partita in corso: iniziandone una nuova verrà abbandonata. Continuare?')) return;
     setSetupDraft((d) => d.map((p) => ({ ...p, role: null })));
-    setView('setup');
+    openSetup();
   };
 
   /** Ricomincia dalla notte 1 con gli stessi giocatori e ruoli (con le carte coperte, se i ruoli non erano ancora noti). */
@@ -177,7 +184,7 @@ export default function App() {
     setHistory(null);
     setInGame(false);
     setSetupDraft(game.players.map((p) => ({ name: p.name, role: null })));
-    setView('setup');
+    openSetup();
   };
 
   const onStart = (
@@ -199,6 +206,7 @@ export default function App() {
     });
     setHistory(initHistory(g));
     setInGame(true);
+    setStage(null);
     setView('partita');
   };
 
@@ -217,6 +225,8 @@ export default function App() {
     case 'setup':
       screen = (
         <Setup
+          stage={stage ?? 'nomi'}
+          onStageChange={setStage}
           roster={roster}
           onRosterChange={setRoster}
           draft={setupDraft}
@@ -227,7 +237,10 @@ export default function App() {
           extras={normalizeExtras(settings.extras)}
           onExtrasChange={(e) => setSettings((s) => ({ ...s, extras: e }))}
           onUniverseChange={(universe) => setSettings((s) => ({ ...s, universe }))}
-          onCancel={() => setView('partita')}
+          onCancel={() => {
+            setStage(null);
+            setView('partita');
+          }}
         />
       );
       break;
@@ -267,33 +280,15 @@ export default function App() {
       );
       break;
     default:
-      screen =
-        history && inGame ? (
-          <PrefsContext.Provider
-            value={{
-              flavor: settings.flavor,
-              say,
-              timerMinutes: settings.timerMinutes,
-              setTimerMinutes: (n) => setSettings((s) => ({ ...s, timerMinutes: n })),
-            }}
-          >
-            <Game
-              history={history}
-              dispatch={dispatch}
-              sounds={settings.sounds && !settings.muted}
-              onHome={() => setInGame(false)}
-              onNewGame={startNew}
-            />
-          </PrefsContext.Provider>
-        ) : (
-          <Home
-            canResume={active}
-            hasFinished={!!game && game.phase === 'fine'}
-            onResume={() => setInGame(true)}
-            onNew={startNew}
-            onRules={() => go('regole')}
-          />
-        );
+      screen = !(history && inGame) && (
+        <Home
+          canResume={active}
+          hasFinished={!!game && game.phase === 'fine'}
+          onResume={() => setInGame(true)}
+          onNew={startNew}
+          onRules={() => go('regole')}
+        />
+      );
   }
 
   // In partita vale l'universo della partita; altrove quello scelto per la prossima.
@@ -322,7 +317,32 @@ export default function App() {
             }}
           />
         </TopBar>
-        <main ref={mainRef} className="main" aria-hidden={covered}>
+        <main className="main" aria-hidden={covered}>
+          {!saved && active && (
+            <p className="blocked-inline" role="alert">
+              Questo telefono non ha più spazio per salvare la partita: non chiudere l’app finché non finisce.
+            </p>
+          )}
+          {/* La partita resta aperta anche dietro alle altre schede: voti e scelte a metà non si perdono. */}
+          {history && inGame && (
+            <PrefsContext.Provider
+              value={{
+                flavor: settings.flavor,
+                say,
+                timerMinutes: settings.timerMinutes,
+                setTimerMinutes: (n) => setSettings((s) => ({ ...s, timerMinutes: n })),
+              }}
+            >
+              <Game
+                hidden={view !== 'partita'}
+                history={history}
+                dispatch={dispatch}
+                sounds={settings.sounds && !settings.muted}
+                onHome={() => setInGame(false)}
+                onNewGame={startNew}
+              />
+            </PrefsContext.Provider>
+          )}
           {screen}
         </main>
         <nav className="bottomnav" aria-label="Sezioni">

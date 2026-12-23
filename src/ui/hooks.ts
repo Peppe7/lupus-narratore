@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+/** La pagina torna in cima ogni volta che `scene` cambia. */
+export function useScrollTop(scene: string) {
+  useLayoutEffect(() => {
+    document.querySelector('.main')?.scrollTo({ top: 0 });
+  }, [scene]);
+}
 
 type WakeLockSentinelLike = { release: () => Promise<void>; released: boolean };
 

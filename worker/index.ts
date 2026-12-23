@@ -6,11 +6,14 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMsg, ServerMsg } from '../src/online/protocol';
 import { isOwnerKey } from '../src/online/owner';
-import { handle, newRoom, nextWake, setOnline, setOwner, sync, tick, viewFor, type Room } from '../src/online/room';
+import { dropClaim, handle, newRoom, nextWake, setOnline, setOwner, sync, tick, viewFor, type Outcome, type Room } from '../src/online/room';
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
   ASSETS: Fetcher;
+  /** Limiti per indirizzo, contro chi crea stanze o connessioni a raffica. */
+  LIMIT_CREATE?: RateLimit;
+  LIMIT_JOIN?: RateLimit;
 }
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -21,10 +24,28 @@ function newCode(): string {
   return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
 }
 
+const DAY = 86_400_000;
+/** Dopo quanto si cancella una stanza che nessuno usa più. */
+const roomLife = (room: Room) => (room.members.length ? 7 : 1) * DAY;
+/** Connessioni aperte per stanza: 16 persone, con qualche scheda in più. */
+const MAX_SOCKETS = 64;
+
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
 interface Attachment {
   memberId: string | null;
+  /** Codice del dispositivo che aspetta la conferma per riprendersi il posto. */
+  claim?: string;
+}
+
+const attachment = (ws: WebSocket) => (ws.deserializeAttachment() as Attachment | null) ?? { memberId: null };
+
+function tell(ws: WebSocket, msg: ServerMsg) {
+  try {
+    ws.send(JSON.stringify(msg));
+  } catch {
+    /* connessione chiusa */
+  }
 }
 
 export class RoomDO extends DurableObject<Env> {
@@ -32,24 +53,30 @@ export class RoomDO extends DurableObject<Env> {
   /** Ultimo segno di vita di ogni connessione. */
   private seen = new WeakMap<WebSocket, number>();
 
-  private async load(code: string): Promise<Room> {
-    if (!this.room) this.room = (await this.ctx.storage.get<Room>('room')) ?? newRoom(code);
+  /** Null se la stanza non è mai stata creata, o è stata cancellata. */
+  private async load(): Promise<Room | null> {
+    this.room ??= (await this.ctx.storage.get<Room>('room')) ?? null;
     return this.room;
   }
 
-  private async save(room: Room) {
+  /** `used`: qualcuno sta usando la stanza (non è solo l'orologio del gioco). */
+  private async save(room: Room, used = true) {
+    if (used || !room.usedAt) room = { ...room, usedAt: Date.now() };
     this.room = room;
     await this.ctx.storage.put('room', room);
-    const wake = nextWake(room);
-    if (wake !== null) await this.ctx.storage.setAlarm(wake);
-    else await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.setAlarm(nextWake(room) ?? Math.max(Date.now() + 3_600_000, room.usedAt! + roomLife(room)));
+  }
+
+  /** Crea la stanza, se il codice è libero. */
+  async create(code: string): Promise<boolean> {
+    if (await this.load()) return false;
+    await this.save(newRoom(code));
+    return true;
   }
 
   async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-    const code = url.searchParams.get('code') ?? '';
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Serve un WebSocket.', { status: 426 });
-    await this.load(code);
+    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('Troppe connessioni a questa stanza.', { status: 429 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -67,50 +94,89 @@ export class RoomDO extends DurableObject<Env> {
       return;
     }
     if (!msg || typeof msg.t !== 'string') return;
-    if (msg.t === 'ping') {
-      ws.send(JSON.stringify({ t: 'pong' } satisfies ServerMsg));
+    if (msg.t === 'ping') return tell(ws, { t: 'pong' });
+    const room = await this.load();
+    if (!room) {
+      if (msg.t === 'join') tell(ws, { t: 'error', message: 'Questa stanza non esiste. Controlla il codice, oppure creane una nuova.' });
       return;
     }
-    const room = await this.load('');
-    const att = (ws.deserializeAttachment() as Attachment | null) ?? { memberId: null };
+    const att = attachment(ws);
     if (msg.t === 'owner') {
       if (!att.memberId || !(await isOwnerKey(msg.key))) return;
-      await this.save(setOwner(await this.load(''), att.memberId));
+      await this.save(setOwner((await this.load())!, att.memberId));
       this.broadcast({});
       return;
     }
-    let out = handle(room, att.memberId, msg, Date.now(), rand);
-    if (out.busy && (await this.release(out.busy))) out = handle(await this.load(''), att.memberId, msg, Date.now(), rand);
-    if (out.memberId && out.memberId !== att.memberId) {
-      ws.serializeAttachment({ memberId: out.memberId } satisfies Attachment);
-      att.memberId = out.memberId;
+    let base = room;
+    let out: Outcome;
+    try {
+      out = handle(base, att.memberId, msg, Date.now(), rand);
+      if (out.busy && (await this.release(out.busy))) {
+        // Nell'attesa la partita è andata avanti.
+        base = (await this.load())!;
+        out = handle(base, att.memberId, msg, Date.now(), rand);
+      }
+    } catch (e) {
+      // Un messaggio malfatto (non dall'app) non deve fermare la stanza.
+      console.error('Messaggio non valido', msg.t, e);
+      out = { room: base, error: 'Richiesta non valida.' };
     }
-    if (out.room !== room) await this.save(out.room);
+    if (out.memberId && out.memberId !== att.memberId) {
+      att.memberId = out.memberId;
+      delete att.claim;
+      ws.serializeAttachment(att);
+    } else if (out.waiting && msg.t === 'join') {
+      att.claim = msg.token;
+      ws.serializeAttachment(att);
+    }
+    if (out.room !== base) await this.save(out.room);
+    await this.settle(msg.t, msg.t === 'leave' ? att.memberId : null);
     if (out.error && !att.memberId) {
-      ws.send(JSON.stringify({ t: 'error', message: out.error, back: out.back } satisfies ServerMsg));
+      tell(ws, { t: 'error', message: out.error, back: out.back, waiting: out.waiting });
+      if (out.waiting) this.broadcast({});
       return;
     }
     this.broadcast(att.memberId ? { [att.memberId]: out.error ?? null } : {}, out.error ? undefined : { ws, action: msg.t });
   }
 
-  /** Un telefono chiuso di colpo può sembrare ancora collegato: gli si chiede un cenno, e se tace si libera il posto. */
-  private async release(memberId: string): Promise<boolean> {
-    const mine = () => this.ctx.getWebSockets().filter((s) => (s.deserializeAttachment() as Attachment | null)?.memberId === memberId);
-    const asked = Date.now();
-    for (const s of mine()) {
-      try {
-        s.send(JSON.stringify({ t: 'check' } satisfies ServerMsg));
-      } catch {
-        /* connessione chiusa */
+  /** Dopo ogni mossa: saluta chi non è più al tavolo e fa entrare chi ha avuto la conferma. */
+  private async settle(cause: ClientMsg['t'], leaving: string | null) {
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const att = attachment(ws);
+      const room = this.room!;
+      if (att.memberId) {
+        if (att.memberId !== leaving && room.members.some((m) => m.id === att.memberId)) continue;
+        // Da qui questa connessione non riceve più niente della stanza.
+        ws.serializeAttachment({ memberId: null } satisfies Attachment);
+        tell(ws, { t: 'out', message: cause === 'kick' || cause === 'start' ? 'Chi gestisce la stanza ti ha tolto dal tavolo.' : 'Hai lasciato la stanza.' });
+        ws.close(4001, 'fuori dalla stanza');
+      } else if (att.claim) {
+        const member = room.members.find((m) => m.token === att.claim);
+        if (member) {
+          const out = handle(room, null, { t: 'join', name: member.name, token: att.claim }, Date.now(), rand);
+          ws.serializeAttachment({ memberId: member.id } satisfies Attachment);
+          await this.save(out.room);
+        } else if (!room.claims?.some((c) => c.token === att.claim)) {
+          ws.serializeAttachment({ memberId: null } satisfies Attachment);
+          tell(ws, { t: 'error', message: 'Il rientro non è stato confermato. Se sei davvero tu, avvisa chi gestisce la stanza e riprova.', back: true });
+        }
       }
     }
+  }
+
+  /** Un telefono chiuso di colpo può sembrare ancora collegato: gli si chiede un cenno, e se tace si libera il posto. */
+  private async release(memberId: string): Promise<boolean> {
+    const mine = () => this.ctx.getWebSockets().filter((s) => attachment(s).memberId === memberId);
+    const asked = Date.now();
+    for (const s of mine()) tell(s, { t: 'check' });
     await new Promise((r) => setTimeout(r, 2500));
     if (mine().some((s) => (this.seen.get(s) ?? 0) >= asked)) return false;
     for (const s of mine()) {
       s.serializeAttachment({ memberId: null } satisfies Attachment);
       s.close(4000, 'altro dispositivo');
     }
-    await this.save(setOnline(await this.load(''), memberId, false, Date.now(), rand));
+    await this.save(setOnline((await this.load())!, memberId, false, Date.now(), rand));
     return true;
   }
 
@@ -126,21 +192,33 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   private async disconnect(ws: WebSocket) {
-    const att = ws.deserializeAttachment() as Attachment | null;
-    if (!att?.memberId) return;
-    const others = this.ctx.getWebSockets().filter((s) => s !== ws && s.readyState === WebSocket.OPEN && (s.deserializeAttachment() as Attachment | null)?.memberId === att.memberId);
-    if (others.length) return;
-    const room = await this.load('');
-    await this.save(setOnline(room, att.memberId, false, Date.now(), rand));
+    const att = attachment(ws);
+    if (!att.memberId && !att.claim) return;
+    const others = this.ctx.getWebSockets().some((s) => {
+      if (s === ws || s.readyState !== WebSocket.OPEN) return false;
+      const other = attachment(s);
+      return att.memberId ? other.memberId === att.memberId : other.claim === att.claim;
+    });
+    const room = await this.load();
+    if (others || !room) return;
+    await this.save(att.memberId ? setOnline(room, att.memberId, false, Date.now(), rand) : dropClaim(room, att.claim!));
     this.broadcast({});
   }
 
   async alarm() {
-    const room = await this.load('');
+    const room = await this.load();
+    if (!room) return;
     const now = Date.now();
+    if (!this.ctx.getWebSockets().length && now >= (room.usedAt ?? now) + roomLife(room)) {
+      this.room = null;
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      return;
+    }
     let next = tick(room, now, rand);
     if (next === room) next = sync(structuredClone(room), now, rand);
-    await this.save(next);
+    await this.save(next, false);
+    await this.settle('ping', null);
     this.broadcast({});
   }
 
@@ -151,8 +229,8 @@ export class RoomDO extends DurableObject<Env> {
     const now = Date.now();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws.readyState !== WebSocket.OPEN) continue;
-      const att = ws.deserializeAttachment() as Attachment | null;
-      if (!att?.memberId || !room.members.some((m) => m.id === att.memberId)) continue;
+      const att = attachment(ws);
+      if (!att.memberId || !room.members.some((m) => m.id === att.memberId)) continue;
       try {
         const view = viewFor(room, att.memberId, now, errors[att.memberId] ?? null);
         // Soltanto il mittente riceve la conferma, senza rivelare le azioni notturne agli altri.
@@ -164,20 +242,26 @@ export class RoomDO extends DurableObject<Env> {
   }
 }
 
+const slow = () => new Response('Troppe richieste. Riprova tra un minuto.', { status: 429 });
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const key = request.headers.get('cf-connecting-ip') ?? 'locale';
     if (url.pathname === '/api/nuova' && request.method === 'POST') {
-      return Response.json({ code: newCode() });
+      if (env.LIMIT_CREATE && !(await env.LIMIT_CREATE.limit({ key })).success) return slow();
+      for (let i = 0; i < 5; i++) {
+        const code = newCode();
+        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).create(code)) return Response.json({ code });
+      }
+      return new Response('Nessun codice libero.', { status: 503 });
     }
     const m = url.pathname.match(/^\/api\/stanza\/([A-Za-z0-9]+)$/);
     if (m) {
       const code = m[1].toUpperCase();
       if (!CODE_RE.test(code)) return new Response('Codice non valido.', { status: 400 });
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-      const inner = new URL(request.url);
-      inner.searchParams.set('code', code);
-      return stub.fetch(new Request(inner.toString(), request));
+      if (env.LIMIT_JOIN && !(await env.LIMIT_JOIN.limit({ key })).success) return slow();
+      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
     }
     if (url.pathname.startsWith('/api/')) return new Response('Non trovato.', { status: 404 });
     return env.ASSETS.fetch(request);
