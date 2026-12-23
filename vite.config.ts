@@ -20,7 +20,7 @@ export default defineConfig(() => ({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['icons/narratore.svg', 'icons/narratore-apple.png'],
       manifest: {
         id: base,
         name: 'Lupus · Narratore',
@@ -36,10 +36,10 @@ export default defineConfig(() => ({
         theme_color: '#070b1c',
         categories: ['games', 'entertainment'],
         icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: 'icons/narratore-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/narratore-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/narratore-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/narratore.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
       workbox: {
