@@ -107,10 +107,9 @@ I font Cinzel e Inter sono inclusi nel progetto (pacchetti `@fontsource`, licenz
 
 - **Originali del progetto**: icona, stemmi e disegni SVG dei ruoli (usati quando manca l'immagine della carta) e
   sfondi del gioco online, prodotti da `scripts/generate-sfondi.py`.
-- **Generate con l'IA**: carte di Villaggio e Mitologia greca (parte dei prompt è in `docs/prompt-carte.md`) e sfondo
-  della pagina iniziale (`src/assets/bosco.webp`).
-- **Non originali**: carte di Harry Potter e Pirati, che raffigurano personaggi di opere esistenti
-  (vedi [Universi](#universi)).
+- **Generate con l'IA**: tutte le carte illustrate (parte dei prompt è in `docs/prompt-carte.md`) e lo sfondo della
+  pagina iniziale (`src/assets/bosco.webp`). Le carte di Harry Potter e Pirati raffigurano personaggi di opere
+  esistenti (vedi [Universi](#universi)).
 
 ### Audio
 
