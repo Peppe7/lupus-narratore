@@ -252,7 +252,7 @@ let generation = 0;
 /** Volume scelto, e quanto si abbassa mentre parla il narratore (1 = per niente). */
 let level = 0.7;
 let duck = 1;
-const target = () => Math.max(level * duck, 0.001);
+const target = () => level * duck;
 
 function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: number, elapsed = 0, theme = false): AudioBufferSourceNode {
   const [ls, le] = theme ? [0, Math.min(90, buf.duration)] : loopBounds(buf);
@@ -288,8 +288,10 @@ export async function startMusic(track: Ambience, volume = 0.7, epoch?: number) 
     if (gen !== generation || a !== ctx) return; // nel frattempo è stata fermata o cambiata
     if (a.state !== 'running') void a.resume();
     const gain = a.createGain();
-    gain.gain.setValueAtTime(0.0001, a.currentTime);
-    gain.gain.exponentialRampToValueAtTime(target(), a.currentTime + 2.5);
+    // Una rampa esponenziale non può arrivare a zero: con il volume al minimo si parte muti e si resta muti.
+    const to = target();
+    gain.gain.setValueAtTime(Math.min(to, 0.0001), a.currentTime);
+    if (to > 0) gain.gain.exponentialRampToValueAtTime(to, a.currentTime + 2.5);
     gain.connect(a.destination);
     const position = elapsed();
     const started = a.currentTime - position;

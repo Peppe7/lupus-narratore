@@ -47,7 +47,7 @@ export function AudioMenu({
           {prefs.music && prefs.musicVolume != null && (
             <label>
               Volume musica
-              <input type="range" min="0.1" max="1" step="0.05" value={prefs.musicVolume}
+              <input type="range" min="0" max="1" step="0.05" value={prefs.musicVolume}
                 onChange={(e) => onChange({ musicVolume: Number(e.target.value) })} />
             </label>
           )}
