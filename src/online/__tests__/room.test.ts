@@ -395,7 +395,7 @@ describe('appunti e riavvio', () => {
   it('chi ha creato l’app ferma la partita anche con il narratore umano, pure in pausa', () => {
     const t = setup('umano');
     const [narr, boss, other] = t.ids;
-    expect(t.send(narr, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
+    expect(t.send(boss, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
     t.room = setOwner(t.room, boss);
     expect([narr, boss, other].map((id) => viewFor(t.room, id, t.now).me.canRestart)).toEqual([false, true, false]);
     const first = t.g.id;
@@ -420,6 +420,30 @@ describe('appunti e riavvio', () => {
     expect(t.g.id).toBe(going);
     t.ok(boss, { t: 'restart', to: 'sala' });
     expect(t.room.stage).toBe('lobby');
+  });
+
+  it('il narratore umano termina la partita da solo, ma non dà nuove carte', () => {
+    const t = setup('umano');
+    const [host, narr, other] = t.ids;
+    // Chi narra può non essere chi gestisce la stanza.
+    t.ok(host, { t: 'pause', paused: true });
+    t.ok(host, { t: 'restart', to: 'sala' });
+    expect([t.room.stage, t.room.game, t.room.pausedAt]).toEqual(['lobby', null, undefined]);
+    t.ok(host, { t: 'narrator', id: narr });
+    t.ok(host, { t: 'start' });
+    const going = t.g.id;
+    expect(t.send(narr, { t: 'restart', to: 'carte' })).toMatch(/Non puoi ricominciare/);
+    for (const id of [host, other]) expect(t.send(id, { t: 'restart', to: 'sala' })).toMatch(/Non puoi fermare/);
+    expect(t.g.id).toBe(going);
+    t.ok(narr, { t: 'next' });
+    t.ok(narr, { t: 'restart', to: 'sala' });
+    expect([t.room.stage, t.room.game, t.room.narratorId]).toEqual(['lobby', null, narr]);
+    expect(viewFor(t.room, other, t.now).notice?.text).toMatch(/ ha fermato la partita\.$/);
+    expect(t.send(narr, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
+    // Con il narratore automatico chi era stato scelto non ha più questo potere.
+    t.ok(host, { t: 'config', config: { mode: 'auto' } });
+    t.ok(host, { t: 'start' });
+    expect(t.send(narr, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
   });
 
   it('codici sbagliati non danno i permessi di chi ha creato l’app', async () => {

@@ -73,7 +73,7 @@ export type ClientMsg =
   | { t: 'lobby' }
   /** Codice di chi ha creato l'app: lo controlla il server (worker). */
   | { t: 'owner'; key: string }
-  /** Ferma una partita in corso: si ricomincia subito con nuove carte, o si torna in sala d'attesa. Solo per chi ha creato l'app. */
+  /** Ferma una partita in corso: si ricomincia subito con nuove carte, o si torna in sala d'attesa. Per chi ha creato l'app; in sala può riportare tutti anche il narratore umano. */
   | { t: 'restart'; to: 'carte' | 'sala' }
   | { t: 'ping' };
 

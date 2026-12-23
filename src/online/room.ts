@@ -347,7 +347,9 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       backToLobby(room);
       return { room };
     case 'restart': {
-      if (!canRestart(room, me)) return fail('Non puoi ricominciare questa partita.');
+      // Chi narra può solo terminarla: dare subito nuove carte resta a chi ha creato l'app.
+      if (!canRestart(room, me) && !(msg.to === 'sala' && isRunning(room) && isNarrator(room, memberId)))
+        return fail(`Non puoi ${msg.to === 'sala' ? 'fermare' : 'ricominciare'} questa partita.`);
       backToLobby(room);
       if (msg.to === 'sala') {
         room.notice = { text: `${me.name} ha fermato la partita.`, at: now };
@@ -431,9 +433,13 @@ function backToLobby(room: Room) {
   balanceBots(room);
 }
 
+function isRunning(room: Room): boolean {
+  return room.stage === 'gioco' && !!room.game && room.game.phase !== 'fine';
+}
+
 /** Partita in corso, con qualsiasi narratore, e a chiederlo è chi ha creato l'app. */
 function canRestart(room: Room, m: Member): boolean {
-  return !!m.owner && room.stage === 'gioco' && !!room.game && room.game.phase !== 'fine';
+  return !!m.owner && isRunning(room);
 }
 
 /** Il codice è stato verificato: da ora questa persona può fermare o ricominciare le partite in questa stanza. */

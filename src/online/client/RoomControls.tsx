@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ClientMsg, RoomView } from '../protocol';
+import { Sheet } from './Sheet';
 import './room-controls.css';
 
 type Props = { view: RoomView; send: (msg: ClientMsg) => void };
@@ -39,6 +40,7 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
   const { me } = view;
   const { paused, endPoll, deadline } = g;
   const [confirm, setConfirm] = useState<'interrompi' | 'esci' | null>(null);
+  const [stopping, setStopping] = useState(false);
   const [, refresh] = useState(0);
   const away = view.members.filter((m) => !m.online && m.offlineSince != null);
   const running = !!(endPoll || away.length || deadline);
@@ -65,6 +67,14 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
       )}
       {g.shortDiscussion && <span>Due cicli senza eliminazioni. Si vota entro un minuto.</span>}
       {view.config.mode === 'umano' && g.autoNarrating && <span>Narratore automatico fino al rientro di chi narra.</span>}
+      {me.narrator && <button type="button" className="btn small" onClick={() => setStopping(true)}>Termina partita</button>}
+      {stopping && (
+        <Sheet title="Terminare la partita?" onClose={() => setStopping(false)}>
+          <p className="muted">Si interrompe subito per tutti e tornate in sala d’attesa. Non c’è un vincitore e la partita non va nello storico.</p>
+          <button className="btn primary wide" onClick={() => { setStopping(false); send({ t: 'restart', to: 'sala' }); }}>Termina per tutti</button>
+          <button className="btn ghost wide" autoFocus onClick={() => setStopping(false)}>Continua la partita</button>
+        </Sheet>
+      )}
       <details onToggle={(e) => !e.currentTarget.open && setConfirm(null)}>
         <summary>{!me.manages ? 'Esci' : acting ? 'Gestione temporanea' : 'Gestisci stanza'}</summary>
         <div className="control-actions">
@@ -75,7 +85,7 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
               </button>
               {!paused && g.day?.step === 'discussione' && !g.shortDiscussion && !me.narrator &&
                 <button className="btn small" onClick={() => send({ t: 'timer', action: 'add' })}>+1 min di discussione</button>}
-              {!endPoll && <button className="btn ghost small" onClick={() => setConfirm('interrompi')}>Proponi di interrompere</button>}
+              {!endPoll && !me.narrator && <button className="btn ghost small" onClick={() => setConfirm('interrompi')}>Proponi di interrompere</button>}
               <button className="btn ghost small" onClick={() => setConfirm('esci')}>Esci dalla partita</button>
             </>
           )}
