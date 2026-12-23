@@ -203,7 +203,8 @@ un minuto anche con il narratore umano. Serve sempre la maggioranza assoluta.
 
 Chi gestisce la stanza può mettere in pausa, prolungare la discussione ordinaria e proporre di tornare
 in sala senza salvare. Per interrompere serve il sì di oltre metà delle persone, inclusi narratore e
-fantasmi, esclusi i bot. Se chi gestisce si scollega subentra temporaneamente la prima persona connessa.
+fantasmi, esclusi i bot. Chi ha creato l’app può invece fermare o ricominciare da solo qualsiasi partita, con ↻,
+dopo aver attivato il suo codice sul dispositivo. Se chi gestisce si scollega subentra temporaneamente la prima persona connessa.
 Dopo un minuto di assenza si può affidare un posto a un bot fino al rientro.
 Chi esce di sua volontà lascia subito il posto a un bot e può rientrare dallo stesso dispositivo; da un altro
 dispositivo, a partita iniziata, serve la conferma di chi gestisce. Le stanze non usate da sette giorni si cancellano. Per il narratore assente

@@ -253,7 +253,7 @@ function Home({
             </div>
             {cleanCode.length >= 4 && !looksLikeOwnerKey(c) && !/^[A-Z2-9]{4,8}$/.test(cleanCode) &&
               <p className="hint">Controlla il codice. Usa da 4 a 8 lettere o cifre da 2 a 9.</p>}
-            {owner && <p className="muted small">Fatto: da questo dispositivo puoi ricominciare le partite in corso con il narratore automatico.</p>}
+            {owner && <p className="muted small">Fatto: da questo dispositivo puoi fermare o ricominciare le partite in corso con il tasto ↻.</p>}
           </>
         )}
         {err && <p className="blocked-inline">{err}</p>}
@@ -385,6 +385,9 @@ function Room({
       ) : (
         <>
           {g.phase !== 'fine' && <RoomControls view={view} send={send} offset={conn.offset} onLeave={leave} />}
+          {g.restarted && g.night === 1 && g.phase === 'notte' && (
+            <p className="restart-note" role="status">La partita è ricominciata: {view.me.narrator ? 'le carte sono cambiate' : 'hai una carta nuova'}.</p>
+          )}
           {!g.paused && <GameScreen key={g.id} view={view} send={send} offset={conn.offset} talking={talking} onLeave={leave} />}
         </>
       )}
@@ -455,20 +458,20 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-/** Solo per chi ha creato l'app: interrompe la partita e ricomincia. */
+/** Solo per chi ha creato l'app: ferma la partita o ricomincia. */
 function RestartSheet({ send, onClose }: { send: Send; onClose: () => void }) {
   const go = (to: 'carte' | 'sala') => {
     send({ t: 'restart', to });
     onClose();
   };
   return (
-    <Sheet title="Ricominciare la partita?" onClose={onClose}>
+    <Sheet title="Fermare o ricominciare?" onClose={onClose}>
       <p className="muted">Quella in corso si interrompe per tutti e non va nello storico.</p>
       <button className="btn primary wide" onClick={() => go('carte')}>
         Ricomincia con nuove carte
       </button>
       <button className="btn wide" onClick={() => go('sala')}>
-        Torna alla sala d’attesa
+        Ferma e torna in sala d’attesa
       </button>
       <button className="btn ghost wide" autoFocus onClick={onClose}>
         Continua questa partita
@@ -560,7 +563,7 @@ function RoomBar({
         ?
       </button>
       {view.me.canRestart && (
-        <button className="icon-btn" aria-label="Ricomincia la partita" onClick={() => setRestart(true)}>
+        <button className="icon-btn" aria-label="Ferma o ricomincia la partita" onClick={() => setRestart(true)}>
           ↻
         </button>
       )}
@@ -951,9 +954,6 @@ function GameScreen({
 
   return (
     <div className={`screen play table phase-${g.phase}`}>
-      {g.restarted && g.night === 1 && g.phase === 'notte' && (
-        <p className="restart-note">La partita è ricominciata: hai una carta nuova.</p>
-      )}
       <Fallen view={view} />
       <aside className="t-card">
         {ghost && (

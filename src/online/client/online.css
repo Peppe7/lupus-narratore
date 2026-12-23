@@ -911,8 +911,7 @@
   margin: 6px 0 0;
 }
 .restart-note {
-  grid-column: 1 / -1;
-  margin: 0 0 12px;
+  margin: 0 auto 12px;
   padding: 10px 12px;
   border-radius: 12px;
   background: color-mix(in srgb, #ffd27a 14%, var(--panel));

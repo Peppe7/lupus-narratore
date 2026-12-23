@@ -74,7 +74,7 @@ export function Landing({ owner }: { owner: boolean }) {
               <button onClick={() => setGuide('regole')}><BookIcon size={28} /> Come si gioca</button>
             </div>
             <OfflineStatus />
-            {owner && <p className="muted small">Puoi riavviare le partite con narratore automatico dal menu ↻.</p>}
+            {owner && <p className="muted small">Puoi fermare o ricominciare le partite in corso con il tasto ↻.</p>}
           </div>
         </main>
         {guide && <Guide initial={guide} onClose={() => setGuide(null)} />}

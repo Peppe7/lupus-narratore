@@ -73,7 +73,7 @@ export type ClientMsg =
   | { t: 'lobby' }
   /** Codice di chi ha creato l'app: lo controlla il server (worker). */
   | { t: 'owner'; key: string }
-  /** Ricomincia una partita in corso: subito con nuove carte, o dalla sala d'attesa. Solo per chi ha creato l'app. */
+  /** Ferma una partita in corso: si ricomincia subito con nuove carte, o si torna in sala d'attesa. Solo per chi ha creato l'app. */
   | { t: 'restart'; to: 'carte' | 'sala' }
   | { t: 'ping' };
 
@@ -220,7 +220,7 @@ export interface Me {
   pid?: string;
   name: string;
   host: boolean;
-  /** Può ricominciare la partita in corso (chi ha creato l'app, con il narratore automatico). */
+  /** Può fermare o ricominciare la partita in corso (chi ha creato l'app). */
   canRestart: boolean;
   narrator: boolean;
   /** Ruolo (assente per il narratore e prima dell'inizio). */

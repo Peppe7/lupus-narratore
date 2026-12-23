@@ -349,7 +349,10 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
     case 'restart': {
       if (!canRestart(room, me)) return fail('Non puoi ricominciare questa partita.');
       backToLobby(room);
-      if (msg.to === 'sala') return { room };
+      if (msg.to === 'sala') {
+        room.notice = { text: `${me.name} ha fermato la partita.`, at: now };
+        return { room };
+      }
       const out = start(room, now, rand);
       if (out.error) return fail(out.error);
       out.room.restarted = true;
@@ -428,12 +431,12 @@ function backToLobby(room: Room) {
   balanceBots(room);
 }
 
-/** Partita in corso, narratore automatico, e a chiederlo è chi ha creato l'app. */
+/** Partita in corso, con qualsiasi narratore, e a chiederlo è chi ha creato l'app. */
 function canRestart(room: Room, m: Member): boolean {
-  return !!m.owner && room.config.mode === 'auto' && room.stage === 'gioco' && !!room.game && room.game.phase !== 'fine';
+  return !!m.owner && room.stage === 'gioco' && !!room.game && room.game.phase !== 'fine';
 }
 
-/** Il codice è stato verificato: da ora questa persona può ricominciare le partite in questa stanza. */
+/** Il codice è stato verificato: da ora questa persona può fermare o ricominciare le partite in questa stanza. */
 export function setOwner(room0: Room, memberId: string): Room {
   if (room0.members.find((m) => m.id === memberId)?.owner !== undefined) return room0;
   const room = clone(room0);
