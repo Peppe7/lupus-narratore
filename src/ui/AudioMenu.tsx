@@ -3,6 +3,7 @@ import { useState } from 'react';
 /** Cosa si sente: le stesse scelte nel gioco online e nell'assistente. */
 export interface AudioPrefs {
   music: boolean;
+  musicVolume?: number;
   sounds: boolean;
   voice: boolean;
   /** Tutto spento con un tocco, senza perdere le scelte qui sopra. */
@@ -43,6 +44,13 @@ export function AudioMenu({
       {open && (
         <div className="audio-menu card-panel">
           {check('music', 'Musica di sottofondo')}
+          {prefs.music && prefs.musicVolume != null && (
+            <label>
+              Volume musica
+              <input type="range" min="0.1" max="1" step="0.05" value={prefs.musicVolume}
+                onChange={(e) => onChange({ musicVolume: Number(e.target.value) })} />
+            </label>
+          )}
           {check('sounds', 'Effetti sonori')}
           {voice && check('voice', 'Voce del narratore')}
           {prefs.muted && <p className="muted small">Ora è tutto silenziato: tocca l’altoparlante per riattivare.</p>}

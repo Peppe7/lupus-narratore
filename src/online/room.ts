@@ -139,6 +139,7 @@ export interface Room {
   /** Posto a tavola: id del membro → id del giocatore nella partita. */
   seat: Record<string, string>;
   pending: Pending;
+  soundtrack?: { key: string; since: number };
   /** Promemoria privati per giocatore. */
   notes: Record<string, Note[]>;
   timer: TimerState | null;
@@ -811,6 +812,9 @@ export function sync(room: Room, now: number, rand: Rand): Room {
       room.botMove = null;
       return room;
     }
+    // Mattina e votazioni condividono la stessa traccia, anche al rientro.
+    const musicKey = g.id + '|' + g.night + '|' + (g.phase === 'notte' ? 'notte' : 'giorno');
+    if (room.soundtrack?.key !== musicKey) room.soundtrack = { key: musicKey, since: now };
     const key = stepKey(g);
     if (room.pending.key !== key) {
       room.pending = emptyPending(key);
@@ -1404,6 +1408,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       players,
       coins: g.coins,
       say: sayLines(g),
+      musicSince: room.soundtrack?.since,
       openAt: (room.pending.key === stepKey(g) && room.pending.openAt) || null,
       awake: g.phase === 'notte' ? awakeLine(g) : '',
       doubleVote: g.doubleVote,

@@ -185,6 +185,7 @@ export interface PublicGame {
   say: string[];
   /** Con il narratore automatico: ora in cui la frase è finita e si può scegliere (orologio del server). */
   openAt: number | null;
+  musicSince?: number;
   /** Chi è sveglio adesso (titolo uguale per tutti). */
   awake: string;
   doubleVote: string | null;

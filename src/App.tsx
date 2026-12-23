@@ -12,7 +12,7 @@ import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from '
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
 import { useScrollTop, useWakeLock } from './ui/hooks';
-import { enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, unlockAudio } from './ui/sounds';
+import { gameMusic, enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, unlockAudio } from './ui/sounds';
 import { Game } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RolesScreen, RulesScreen, SummaryScreen } from './ui/screens/Info';
@@ -87,6 +87,7 @@ export default function App() {
 
   // Musica: quella scelta di notte, una più tranquilla di giorno e fuori dalla partita.
   const scene = !inGame || !game || game.phase === 'fine' ? 'attesa' : game.phase === 'notte' ? 'notte' : 'giorno';
+  const world = game?.settings.universe;
   const musicOn = settings.music && !settings.muted;
   const musicWasOn = useRef(false);
   useEffect(() => {
@@ -94,11 +95,11 @@ export default function App() {
     const v = settings.musicVolume;
     if (musicOn) {
       // Nelle opzioni si può ascoltare il brano della notte: non lo si copre con quello d'attesa.
-      if (scene === 'notte') void startMusic(settings.musicTrack, v);
-      else if (!inSettings) void startMusic(scene, v * (scene === 'giorno' ? DAY_LEVEL : LOBBY_LEVEL));
+      if (scene === 'notte') void startMusic(gameMusic(world, true, settings.musicTrack), v);
+      else if (!inSettings) void startMusic(scene === 'giorno' ? gameMusic(world, false) : scene, v * (scene === 'giorno' ? DAY_LEVEL : LOBBY_LEVEL));
     } else if (!inSettings || musicWasOn.current) stopMusic(0.5);
     musicWasOn.current = musicOn;
-  }, [musicOn, settings.musicTrack, scene, view, settings.musicVolume]);
+  }, [musicOn, world, settings.musicTrack, scene, view, settings.musicVolume]);
 
   // Voce del narratore: legge la frase di ogni passo, una volta sola.
   const voiceOn = settings.voice && !settings.muted && inGame;

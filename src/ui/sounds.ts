@@ -1,5 +1,5 @@
 /**
- * Audio dell'app: versi reali e campana (registrazioni libere) e musica di sottofondo in loop (brani CC0).
+ * Audio dell'app: versi reali e campana (registrazioni libere) e musica di sottofondo in loop.
  * Tutto passa dalla Web Audio API: i file sono precaricati dal service worker e funzionano offline.
  */
 
@@ -15,8 +15,16 @@ export const MUSIC_TRACKS: Record<MusicTrack, { label: string; file: string }> =
 };
 
 /** Musica fuori dalla notte: di giorno e nell'attesa (ingresso, sala, fine partita). */
-export type Ambience = MusicTrack | 'giorno' | 'attesa';
-const trackFile = (t: Ambience) => (t === 'giorno' || t === 'attesa' ? `${t}.m4a` : MUSIC_TRACKS[t].file);
+type Theme = `${'onepiece' | 'harrypotter'}-${'giorno' | 'notte'}`;
+export type Ambience = MusicTrack | 'giorno' | 'attesa' | Theme;
+
+export function gameMusic(universe: string | undefined, night: boolean, fallback: MusicTrack = 'inquietante'): Ambience {
+  if (universe === 'pirati' || universe === 'harrypotter')
+    return `${universe === 'pirati' ? 'onepiece' : 'harrypotter'}-${night ? 'notte' : 'giorno'}`;
+  return night ? fallback : 'giorno';
+}
+
+const trackFile = (t: Ambience) => (!(t in MUSIC_TRACKS) ? `${t}.m4a` : MUSIC_TRACKS[t as MusicTrack].file);
 /** Fuori dalla notte la musica resta più bassa: si parla. */
 export const DAY_LEVEL = 0.4;
 export const LOBBY_LEVEL = 0.55;
@@ -134,7 +142,7 @@ function wakeAudio() {
 /** Butta l'audio bloccato e riparte da uno nuovo, con la stessa musica. */
 function replaceContext() {
   const old = ctx;
-  const was = music?.track;
+  const was = music;
   music = null;
   generation++;
   playing.clear();
@@ -142,7 +150,7 @@ function replaceContext() {
   broken = true;
   dead = false;
   void old?.close().catch(() => undefined);
-  if (was) void startMusic(was, level);
+  if (was) void startMusic(was.track, level, was.epoch);
 }
 
 export function audioContext(): AudioContext | null {
@@ -233,6 +241,8 @@ export async function playSound(name: SoundName, volume = 1, preview = false) {
 
 interface Playing {
   track: Ambience;
+  epoch?: number;
+  started: number;
   gain: GainNode;
   sources: AudioBufferSourceNode[];
 }
@@ -244,8 +254,8 @@ let level = 0.7;
 let duck = 1;
 const target = () => Math.max(level * duck, 0.001);
 
-function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: number): AudioBufferSourceNode {
-  const [ls, le] = loopBounds(buf);
+function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: number, elapsed = 0, theme = false): AudioBufferSourceNode {
+  const [ls, le] = theme ? [0, Math.min(90, buf.duration)] : loopBounds(buf);
   const src = a.createBufferSource();
   const g = a.createGain();
   g.gain.value = volume;
@@ -254,16 +264,18 @@ function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: 
   src.loopStart = ls;
   src.loopEnd = le;
   src.connect(g).connect(dest);
-  src.start(0, ls);
+  src.start(0, ls + elapsed % (le - ls));
   return src;
 }
 
 /** Avvia un brano in dissolvenza (di notte con i grilli sotto). Idempotente. */
-export async function startMusic(track: Ambience, volume = 0.7) {
+export async function startMusic(track: Ambience, volume = 0.7, epoch?: number) {
   level = volume;
   const a = audioContext();
   if (!a) return;
-  if (music?.track === track) {
+  const elapsed = () => epoch == null ? 0 : Math.max(0, (Date.now() - epoch) / 1000);
+  // Evita riavvii per il rumore della rete, riallinea dopo una sospensione del telefono.
+  if (music?.track === track && (epoch == null || Math.abs(a.currentTime - music.started - elapsed()) < 0.25)) {
     music.gain.gain.cancelScheduledValues(a.currentTime);
     music.gain.gain.setTargetAtTime(target(), a.currentTime, 0.4);
     return;
@@ -279,9 +291,11 @@ export async function startMusic(track: Ambience, volume = 0.7) {
     gain.gain.setValueAtTime(0.0001, a.currentTime);
     gain.gain.exponentialRampToValueAtTime(target(), a.currentTime + 2.5);
     gain.connect(a.destination);
-    const sources = [loopSource(a, buf, gain, 1)];
+    const position = elapsed();
+    const started = a.currentTime - position;
+    const sources = [loopSource(a, buf, gain, 1, position, track.includes('-'))];
     if (crickets) sources.push(loopSource(a, crickets, gain, 0.45));
-    music = { track, gain, sources };
+    music = { track, gain, sources, epoch, started };
   } catch {
     /* audio non disponibile */
   }

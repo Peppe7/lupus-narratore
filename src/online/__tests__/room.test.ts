@@ -417,3 +417,19 @@ describe('appunti e riavvio', () => {
     expect(handle(t.room, null, { t: 'join', name: 'Intruso', token: 'token-intruso', back: true }, t.now, Math.random).error).toMatch(/già cominciata/);
   });
 });
+
+it('mantiene lo stesso inizio musica per tutti e lo cambia al mattino', () => {
+  const t = setup('auto');
+  const since = (i: number) => viewFor(t.room, t.ids[i], t.now).game!.musicSince;
+  const start = t.now;
+  expect(since(0)).toBe(start);
+  t.advance();
+  expect(since(1)).toBe(start);
+  const victim = t.withRole('cittadino')[0];
+  playNight(t, victim.id, true);
+  expect(t.g.phase).toBe('mattina');
+  const morning = since(0);
+  expect(morning).toBeGreaterThan(start);
+  t.advance();
+  expect(since(2)).toBe(morning);
+});

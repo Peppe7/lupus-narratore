@@ -24,7 +24,7 @@ import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
-import { DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
+import { gameMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { EXTRA_TEXT } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
@@ -53,7 +53,7 @@ setAudioSession('ambient');
 keepInBackground();
 const KEY_AUDIO = guestKey('lupus.online.audio');
 // Le schede in più partono mute: suona e parla solo la prima.
-const AUDIO_ON: AudioPrefs = { music: !GUEST, sounds: !GUEST, voice: !GUEST, muted: false };
+const AUDIO_ON: AudioPrefs = { music: !GUEST, musicVolume: MUSIC_VOLUME, sounds: !GUEST, voice: !GUEST, muted: false };
 function loadAudio(): AudioPrefs {
   try {
     return {
@@ -590,12 +590,16 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number):
     [],
   );
 
+  const track = !phase || phase === 'fine' ? 'attesa' : gameMusic(view?.config.universe, phase === 'notte');
+  const volume = prefs.musicVolume ?? MUSIC_VOLUME;
   useEffect(() => {
     if (!audio.music) stopMusic(0.2);
-    else if (phase === 'notte') void startMusic('inquietante', MUSIC_VOLUME);
-    else if (phase && phase !== 'fine') void startMusic('giorno', MUSIC_VOLUME * DAY_LEVEL);
-    else void startMusic('attesa', MUSIC_VOLUME * LOBBY_LEVEL);
-  }, [phase, audio.music]);
+    else {
+      const scale = track === 'attesa' ? LOBBY_LEVEL : phase === 'notte' ? 1 : DAY_LEVEL;
+      const epoch = g?.musicSince != null && track.includes('-') ? g.musicSince - offset : undefined;
+      void startMusic(track, volume * scale, epoch);
+    }
+  }, [phase, audio.music, track, volume, g?.musicSince, offset, back]);
 
   useEffect(() => enableSounds(audio.sounds), [audio.sounds]);
 
