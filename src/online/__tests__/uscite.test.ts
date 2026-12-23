@@ -78,12 +78,12 @@ describe('Sala: chi esce, chi viene tolto, chi non c’è', () => {
   });
 
   it('se senza gli scollegati non si è abbastanza, nessuno viene tolto', () => {
-    const { t, ids, ok, send, away } = room(10);
-    away(ids[4]);
-    expect(send(ids[0], { t: 'start', away: 'togli' }).error).toMatch(/almeno 10/);
-    expect(t.room.members).toHaveLength(10);
+    const { t, ids, ok, send, away } = room(3);
+    away(ids[2]);
+    expect(send(ids[0], { t: 'start', away: 'togli' }).error).toMatch(/almeno 3/);
+    expect(t.room.members).toHaveLength(3);
     ok(ids[0], { t: 'start', away: 'tieni' });
-    expect(t.room.seat[ids[4]]).toBeTruthy();
+    expect(t.room.seat[ids[2]]).toBeTruthy();
   });
 
   it('una connessione non può far entrare più persone', () => {

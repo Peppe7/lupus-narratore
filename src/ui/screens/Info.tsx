@@ -1,7 +1,7 @@
 import { Chronicle } from '../Chronicle';
 import { useState } from 'react';
 import type { GameState } from '../../logic';
-import { CAST, ROLES, ROLE_ORDER, UNIVERSES, nameOf, revivesLeft, roleInGame, suggestedComposition } from '../../logic';
+import { CAST, EXTRA_ROLES, MIN_PLAYERS, ROLES, ROLE_ORDER, UNIVERSES, nameOf, revivesLeft, roleInGame, suggestedComposition } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
 import { UniversePicker, useUniverse } from '../art/universe';
 import { RoleList } from './Game';
@@ -59,7 +59,6 @@ export function RolesScreen() {
 
 export function RulesScreen() {
   const c10 = suggestedComposition(10);
-  const c14 = suggestedComposition(14);
   return (
     <div className="screen prose">
       <h1 className="title">Regolamento</h1>
@@ -80,17 +79,22 @@ export function RulesScreen() {
 
       <h2>I giocatori e i ruoli</h2>
       <p>
-        Si gioca da 10 a 15 persone, narratore escluso. Il numero di lupi lo sceglie il narratore prima di
-        cominciare: quelli suggeriti sono {c10.lupo} fino a 13 giocatori e {c14.lupo} con 14 o 15, ma si può giocare
-        con più o meno lupi (sempre meno di tutti gli altri). Veggente, lupetto e tenente sono sempre uno ciascuno;
-        tutti gli altri sono cittadini semplici. L’app controlla che la composizione sia esatta.
+        Si gioca in quanti si vuole, narratore escluso: bastano {MIN_PLAYERS} persone per un lupo, il veggente e il
+        tenente, ma in pochi la partita può finire già alla prima alba. Il numero di lupi lo sceglie il narratore prima
+        di cominciare: quelli suggeriti sono uno fino a 7 giocatori, due da 8 a 13, tre da 14 a 19 e così via, uno in più
+        ogni sei. Si può giocare con più o meno lupi, sempre meno di tutti gli altri. Veggente e tenente sono sempre uno
+        ciascuno; finiti i ruoli, tutti gli altri sono cittadini semplici. L’app controlla che la composizione sia esatta.
       </p>
 
       <h2>Ruoli facoltativi</h2>
       <p>
-        Prima di distribuire le carte si possono aggiungere medium, gufo, guaritrice, criceto mannaro, indemoniato e
-        mitomane; ognuno prende il posto di un cittadino. Con 10 giocatori e 2 lupi puoi sceglierne fino a {c10.cittadino},
-        con 10 giocatori e un solo lupo puoi usarli tutti e sei.
+        Prima di distribuire le carte si possono aggiungere lupetto, medium, gufo, guaritrice, criceto mannaro,
+        indemoniato e mitomane; ognuno prende il posto di un cittadino. Con 10 giocatori e 2 lupi puoi sceglierne fino
+        a {c10.cittadino}, con 10 giocatori e un solo lupo puoi usarli tutti e {EXTRA_ROLES.length}.
+      </p>
+      <p>
+        Il lupetto gioca con il villaggio finché i lupi non lo attaccano: allora non muore, diventa un lupo e dalla notte
+        dopo si sveglia con il branco. Le regole che lo nominano valgono solo se è in partita.
       </p>
       <p>
         Il medium gioca con il villaggio: dalla seconda notte scopre se chi è uscito al voto il giorno prima era un
@@ -125,7 +129,7 @@ export function RulesScreen() {
 
       <h2>Universi</h2>
       <p>
-        Prima di cominciare si sceglie l’ambientazione: Villaggio, Mitologia greca, Harry Potter, One Piece o Giganti. Cambiano
+        Prima di cominciare si sceglie l’ambientazione: Villaggio, Mitologia greca, Harry Potter o One Piece. Cambiano
         illustrazioni, luoghi e frasi del narratore. Nomi dei ruoli, regole, poteri e frasi delle monete restano gli stessi.
       </p>
 
@@ -230,10 +234,12 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
       <h2>Stato</h2>
       <ul className="facts">
         <li>Monete: {g.coins}{g.coinsHeld ? ' (rimandate)' : ''}</li>
-        <li>
-          Lupetto:{' '}
-          {g.lupettoTransformedNight !== null ? `trasformato nella notte ${g.lupettoTransformedNight}` : 'non trasformato'}
-        </li>
+        {roleInGame(g, 'lupetto') && (
+          <li>
+            Lupetto:{' '}
+            {g.lupettoTransformedNight !== null ? `trasformato nella notte ${g.lupettoTransformedNight}` : 'non trasformato'}
+          </li>
+        )}
         <li>Ultimo protetto dal tenente: {g.lastProtected ? nameOf(g, g.lastProtected) : 'nessuno'}</li>
         <li>Doppio voto: {g.doubleVote ? nameOf(g, g.doubleVote) : 'nessuno'}</li>
         <li>Scudo: {g.shield ? nameOf(g, g.shield) : 'nessuno'}</li>

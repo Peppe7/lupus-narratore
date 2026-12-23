@@ -27,7 +27,7 @@ function table(manual = false, relaxed = false) {
   const disconnect = (id: string) => { t.room = setOnline(t.room, id, false, t.now, rand); };
   const view = (id: string) => viewFor(t.room, id, t.now);
   const resync = () => { t.room = sync(t.room, t.now, rand); };
-  ok(host, { t: 'config', config: { mode: manual ? 'umano' : 'auto', relaxed, antiStall: true } });
+  ok(host, { t: 'config', config: { mode: manual ? 'umano' : 'auto', relaxed, antiStall: true, extras: ['lupetto'] } });
   if (manual) ok(host, { t: 'narrator', id: host });
   ok(host, { t: 'start' });
   return { t, ids, host, send, ok, advance, enter, disconnect, view, resync };

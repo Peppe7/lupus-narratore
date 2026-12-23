@@ -37,7 +37,7 @@ describe('giocatori di prova', () => {
     expect(bots(t.room)).toBe(0);
   });
 
-  const SETS: ExtraRole[][] = [['gufo'], ['criceto'], ['medium', 'guaritrice', 'indemoniato', 'mitomane']];
+  const SETS: ExtraRole[][] = [['gufo'], ['lupetto', 'criceto'], ['lupetto', 'medium', 'guaritrice', 'indemoniato', 'mitomane']];
   for (const [mode, extras] of (['auto', 'umano'] as const).flatMap((m) => SETS.map((x) => [m, x] as const))) {
     it(`due persone e i bot arrivano alla fine (narratore ${mode}, ${extras.join(' ')})`, { timeout: 30_000 }, () => {
       const used = new Set<string>();
@@ -45,8 +45,8 @@ describe('giocatori di prova', () => {
         const { t, send, join } = table(seed);
         const a = join('Anna');
         const b = join('Bea');
-        // Con quattro ruoli in più servono 13 giocatori: devono restare 4 cittadini.
-        const more = extras.length > 1 ? ['Ciro', 'Dora', 'Elio', 'Fina', 'Gino', 'Ines', 'Lello', 'Mina', 'Nino', 'Olga', 'Pia', 'Rino'].slice(0, mode === 'umano' ? 12 : 11).map(join) : [];
+        // Con cinque ruoli in più servono 13 giocatori: devono restare 4 cittadini.
+        const more = extras.length > 2 ? ['Ciro', 'Dora', 'Elio', 'Fina', 'Gino', 'Ines', 'Lello', 'Mina', 'Nino', 'Olga', 'Pia', 'Rino'].slice(0, mode === 'umano' ? 12 : 11).map(join) : [];
         send(a, { t: 'config', config: { mode, extras } });
         if (mode === 'umano') send(a, { t: 'narrator', id: a });
         send(a, { t: 'bots', fill: true });

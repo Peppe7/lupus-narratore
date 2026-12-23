@@ -384,7 +384,7 @@ function Home({
   onRules: () => void;
 }) {
   return (
-    <Entry title="Assistente narratore" text="Raduna da 10 a 15 giocatori. Tieni il telefono con te e guida il villaggio, una notte alla volta.">
+    <Entry title="Assistente narratore" text="Raduna i giocatori. Tieni il telefono con te e guida il villaggio, una notte alla volta.">
       <div className="stack">
         {!IN_SITE && (
           <a className="version" href={SITE_URL}>

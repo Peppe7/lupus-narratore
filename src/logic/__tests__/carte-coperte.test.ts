@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { historyReducer, initHistory } from '../history';
 import { validateAction } from '../reducer';
-import { identifyRole, roleCount, seerAnswer } from '../rules';
+import { identifyRole, nightSteps, roleCount, seerAnswer } from '../rules';
 import { compositionFor, createGame, maxWolves, validateSetup } from '../setup';
-import type { GameState } from '../types';
+import type { ExtraRole, GameState } from '../types';
 import { ROSTER, act } from './helpers';
 
 /** Stessi nomi del tavolo di prova, ma con le carte coperte: nessun ruolo noto all'inizio. */
-function coveredGame(): GameState {
-  return createGame({ players: ROSTER.map(([name]) => ({ name, role: null })), seed: 42, discover: true });
+function coveredGame(extras: ExtraRole[] = ['lupetto']): GameState {
+  return createGame({ players: ROSTER.map(([name]) => ({ name, role: null })), extras, seed: 42, discover: true });
 }
 
 /** Tutti (anche i lupi) indicano Lupo1, tranne Lupo1 che indica Anna. */
@@ -27,6 +27,23 @@ describe('carte coperte: i ruoli si scoprono nella prima notte', () => {
     const s = coveredGame();
     expect(s.discovering).toBe(true);
     expect(s.players.every((p) => p.hidden)).toBe(true);
+  });
+
+  it('senza lupetto il narratore non lo chiama: dal tenente si passa al veggente', () => {
+    let s = suspects(coveredGame([]));
+    expect(nightSteps(s)).toEqual(['intro', 'sospetti', 'lupi', 'tenente', 'veggente', 'giro']);
+    s = act(s, { type: 'IDENTIFY', role: 'lupo', ids: ['p1', 'p2'] });
+    s = act(s, { type: 'WOLVES', choice: { kind: 'uccidi', target: 'p4' } });
+    s = act(s, { type: 'IDENTIFY', role: 'tenente', ids: ['p5'] });
+    s = act(s, { type: 'PROTECT', target: 'p5' });
+    expect(s.nightStep).toBe('veggente');
+    s = act(s, { type: 'IDENTIFY', role: 'veggente', ids: ['p3'] });
+    expect(s.discovering).toBe(false);
+    expect(s.players.filter((p) => p.role === 'cittadino')).toHaveLength(6);
+    s = act(act(act(s, { type: 'SEE', targets: ['p1'] }), { type: 'NEXT' }), { type: 'NEXT' });
+    // Chi viene morso muore: nessuno diventa lupo.
+    expect(s.players.find((p) => p.id === 'p4')!.alive).toBe(false);
+    expect(s.lupettoTransformedNight).toBeNull();
   });
 
   it('ogni ruolo va indicato quando si sveglia, con il numero giusto di persone', () => {
@@ -94,24 +111,27 @@ describe('numero di lupi a scelta', () => {
   const names = ROSTER.map(([name]) => ({ name, role: null }));
 
   it('limiti: almeno 1 lupo, e i lupi non vincono subito', () => {
-    expect(maxWolves(10)).toBe(3);
-    expect(maxWolves(15)).toBe(6);
-    expect(compositionFor(10, 3)).toEqual({ lupo: 3, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, guaritrice: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 4 });
-    expect(validateSetup(names, { rolesLater: true, wolves: 3 })).toEqual([]);
-    expect(validateSetup(names, { rolesLater: true, wolves: 4 }).join(' ')).toMatch(/da 1 a 3/);
-    expect(validateSetup(names, { rolesLater: true, wolves: 0 }).join(' ')).toMatch(/da 1 a 3/);
+    expect(maxWolves(10, ['lupetto'])).toBe(3);
+    expect(maxWolves(10)).toBe(4);
+    expect(maxWolves(15, ['lupetto'])).toBe(6);
+    expect(compositionFor(10, 3, ['lupetto'])).toEqual({ lupo: 3, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, guaritrice: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 4 });
+    expect(validateSetup(names, { rolesLater: true, wolves: 4 })).toEqual([]);
+    expect(validateSetup(names, { rolesLater: true, wolves: 5 }).join(' ')).toMatch(/da 1 a 4/);
+    expect(validateSetup(names, { rolesLater: true, wolves: 4, extras: ['lupetto'] }).join(' ')).toMatch(/da 1 a 3/);
+    expect(validateSetup(names, { rolesLater: true, wolves: 0 }).join(' ')).toMatch(/da 1 a 4/);
   });
 
   it('ruoli assegnati prima: la composizione deve rispettare i lupi scelti', () => {
     const three = ROSTER.map(([name, role]) => ({ name, role: name === 'Anna' ? ('lupo' as const) : role }));
-    expect(validateSetup(three, { wolves: 3 })).toEqual([]);
-    expect(validateSetup(three).join(' ')).toMatch(/servono 2 lupi/);
-    const s = createGame({ players: three, wolves: 3, seed: 1 });
+    const extras: ExtraRole[] = ['lupetto'];
+    expect(validateSetup(three, { wolves: 3, extras })).toEqual([]);
+    expect(validateSetup(three, { extras }).join(' ')).toMatch(/servono 2 lupi/);
+    const s = createGame({ players: three, wolves: 3, extras, seed: 1 });
     expect(s.settings.wolves).toBe(3);
   });
 
   it('carte coperte con 3 lupi: vanno indicati 3 lupi', () => {
-    let s = createGame({ players: names, seed: 42, discover: true, wolves: 3 });
+    let s = createGame({ players: names, seed: 42, discover: true, wolves: 3, extras: ['lupetto'] });
     expect(roleCount(s, 'lupo')).toBe(3);
     expect(roleCount(s, 'cittadino')).toBe(4);
     s = suspects(s);

@@ -14,8 +14,8 @@ in segreto e nell’app si annota chi ha quale ruolo.
 - **Carte coperte**: si inseriscono solo i nomi; nella prima notte, quando un ruolo apre gli occhi, si tocca chi è.
   I sospetti della prima notte si contano a fine notte, quando i ruoli sono noti. Chi preferisce può assegnare i
   ruoli prima di cominciare.
-- **Composizione a scelta**: numero di lupi deciso dal narratore; veggente, lupetto e tenente sempre uno; ruoli
-  facoltativi **medium**, **gufo**, **guaritrice** (riporta in vita, 2 volte a partita), **criceto mannaro**,
+- **Composizione a scelta**: nessun limite di giocatori; numero di lupi deciso dal narratore; veggente e tenente
+  sempre uno; ruoli facoltativi **lupetto**, **medium**, **gufo**, **guaritrice** (riporta in vita, 2 volte a partita), **criceto mannaro**,
   **indemoniato** e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
@@ -131,7 +131,7 @@ Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità c
 
 ## Universi
 
-Villaggio, Mitologia greca, Harry Potter, One Piece e Giganti cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
+Villaggio, Mitologia greca, Harry Potter e One Piece cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
 regole e frasi delle monete restano uguali. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`;
 in `docs/prompt-carte.md` ci sono prompt per generarne di nuove. Le carte di Harry Potter mostrano anche il personaggio
 associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di Harry Potter e i personaggi
@@ -209,7 +209,7 @@ il subentro è automatico. Se si scollegano tutti, la partita si ferma fino al p
 
 ### Simulazioni locali
 
-Con `npm run simulate -- 125 1` si simulano 1.000 partite in otto configurazioni da dieci bot.
+Con `npm run simulate -- 125 1` si simulano 1.125 partite in nove configurazioni da dieci bot.
 Il primo numero indica le partite per scenario, il secondo è il seme iniziale. Il comando usa
 il motore delle stanze, anticipando l’orologio alla prossima azione. Non contatta il sito.
 Vittorie, notti medie e trasformazioni si riferiscono alle sole partite concluse. Una partita senza

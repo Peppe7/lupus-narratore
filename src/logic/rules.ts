@@ -370,6 +370,7 @@ const STEP_ORDER: NightStep[] = [
 export function nightSteps(state: GameState): NightStep[] {
   return STEP_ORDER.filter((s) => {
     switch (s) {
+      case 'lupetto':
       case 'gufo':
       case 'mitomane':
         return roleInGame(state, s);

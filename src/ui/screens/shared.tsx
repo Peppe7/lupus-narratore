@@ -52,6 +52,7 @@ export const usePrefs = () => useContext(PrefsContext);
 
 /** Cosa fa ogni ruolo facoltativo, in poche parole. */
 export const EXTRA_TEXT: Record<ExtraRole, string> = {
+  lupetto: 'Se i lupi lo mordono, diventa lupo',
   gufo: 'Manda qualcuno al ballottaggio',
   criceto: 'Gioca da solo, i lupi non lo uccidono',
   medium: 'Sa se chi esce al voto era un lupo',

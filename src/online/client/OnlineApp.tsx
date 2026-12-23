@@ -7,8 +7,8 @@ import {
   EXTRA_ROLES,
   capital,
   cleanName as tidyName,
-  MAX_PLAYERS,
   MIN_PLAYERS,
+  TEST_PLAYERS,
   ROLES,
   majorityNeeded,
   maxExtras,
@@ -652,10 +652,12 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
   const away = view.members.some((m) => !m.online && !m.bot);
   const playing = view.members.filter((m) => !m.narrator).length;
   const bots = view.members.filter((m) => m.bot).length;
-  const n = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, playing));
-  const maxW = maxWolves(n, config.extras);
-  const suggested = Math.min(suggestedComposition(n).lupo, maxW);
+  const n = Math.max(MIN_PLAYERS, playing);
+  // Si prepara la partita mentre gli altri arrivano: se i conti non tornano lo dice il pulsante per iniziare.
+  const maxW = maxWolves(Math.max(n, TEST_PLAYERS), config.extras);
+  const suggested = Math.min(suggestedComposition(n).lupo, maxWolves(n, config.extras));
   const wolves = config.wolves ?? suggested;
+  const fits = maxExtras(n, wolves);
   const link = `${location.origin}/?s=${view.code}`;
   const [copied, setCopied] = useState(false);
   const [manualLink, setManualLink] = useState(false);
@@ -728,12 +730,9 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
         <h2 className="seats-title">
           Al tavolo{' '}
           <span className="muted small">
-            {playing} / {MAX_PLAYERS} · minimo {MIN_PLAYERS}
+            {playing === 1 ? '1 giocatore' : `${playing} giocatori`}
           </span>
         </h2>
-        <div className="seats" aria-hidden="true">
-          {Array.from({ length: MAX_PLAYERS }, (_, i) => <i key={i} className={i < playing ? 'taken' : ''} />)}
-        </div>
         <ul className="members">
           {view.members.map((m) => (
             <li key={m.id} className={m.online ? '' : 'away'}>
@@ -758,7 +757,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           ))}
         </ul>
 
-        {host && (playing < MIN_PLAYERS || bots > 0) && (
+        {host && (playing < TEST_PLAYERS || bots > 0) && (
           <section className="bots card-panel">
             <p>
               {bots > 0
@@ -766,7 +765,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
                 : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
             </p>
             <div className="row">
-              {playing < MIN_PLAYERS && (
+              {playing < TEST_PLAYERS && (
                 <button className="btn" onClick={() => send({ t: 'bots', fill: true })}>
                   Aggiungi giocatori di prova
                 </button>
@@ -807,10 +806,11 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
             </button>
           </div>
         </div>
-        <p className="muted small">Suggeriti {suggested}. Veggente, lupetto e tenente sono sempre uno; gli altri cittadini.</p>
+        <p className="muted small">{suggested === 1 ? 'Suggerito 1' : `Suggeriti ${suggested}`}. Veggente e tenente ci sono sempre; finiti i ruoli, gli altri sono cittadini.</p>
         <h2>Ruoli in più</h2>
         <p className="muted small">
-          Ognuno prende il posto di un cittadino: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}.
+          Ognuno prende il posto di un cittadino
+          {playing >= MIN_PLAYERS ? `: con ${n} giocatori e ${wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo ${fits}.` : '. Quanti ce ne stanno dipende da quanti siete.'}
         </p>
 
         <div className="extra-grid">
@@ -821,7 +821,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
                 key={r}
                 className={`extra-card role-${r}${on ? ' on' : ''}`}
                 aria-pressed={on}
-                disabled={!host || (!on && config.extras.length >= maxExtras(n, wolves))}
+                disabled={!host}
                 onClick={() =>
                   send({
                     t: 'config',

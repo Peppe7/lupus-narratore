@@ -66,6 +66,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     name: 'Lupetto',
     plural: 'Lupetti',
     team: 'villaggio',
+    optional: true,
     power:
       'Gioca con il villaggio finché i lupi non lo attaccano: allora non muore e diventa un lupo a tutti gli effetti.',
     limits: [

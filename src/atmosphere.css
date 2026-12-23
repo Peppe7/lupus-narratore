@@ -192,9 +192,6 @@ dialog.guide:not([open]) { display: none; }
 .room-code input { width: 100%; padding: 6px; min-width: 0; }
 .lobby-side .seg { margin: 0; }
 .seats-title { display: flex; justify-content: space-between; align-items: baseline; }
-.seats { display: flex; gap: 5px; margin: 0 0 12px; }
-.seats i { height: 5px; border-radius: 2px; flex: 1; background: var(--border); transition: background .4s; }
-.seats i.taken { background: var(--primary); box-shadow: 0 0 10px #efc58040; }
 .lobby .actionbar .btn:disabled { opacity: 1; color: var(--muted); box-shadow: none; background: transparent; border-color: var(--border); }
 .lobby .members li { flex-wrap: wrap; }
 .members .m-name { min-width: 4em; overflow-wrap: anywhere; }

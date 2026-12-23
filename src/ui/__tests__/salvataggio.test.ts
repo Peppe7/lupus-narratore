@@ -16,7 +16,7 @@ function phone(limit = Infinity) {
   });
 }
 
-const state = (night: number) => ({ version: 1, night, log: 'x'.repeat(100) }) as unknown as GameState;
+const state = (night: number) => ({ version: 2, night, log: 'x'.repeat(100) }) as unknown as GameState;
 const history = (moves: number): GameHistory => ({ past: Array.from({ length: moves }, (_, i) => state(i)), present: state(moves) });
 const record = (id: string, endedAt: string) => ({ id, date: '2026-01-01T20:00:00.000Z', endedAt }) as GameRecord;
 
@@ -76,11 +76,12 @@ describe('dati salvati prima del cambio di nome della guaritrice', () => {
   const players = [{ id: 'p1', name: 'Ada', role: 'puttana', team: 'villaggio', alive: true }];
 
   it('partita in corso: ruolo, fase e registro', () => {
-    const present = { version: 1, nightStep: 'puttana', players, log: [{ text: 'La puttana riporta in vita Bea.' }], revived: undefined };
+    const present = { version: 1, nightStep: 'puttana', settings: { extras: ['puttana'] }, players, log: [{ text: 'La puttana riporta in vita Bea.' }], revived: undefined };
     localStorage.setItem('lupus.partita.v1', JSON.stringify({ past: [present], present }));
     const h = loadGame()!;
     for (const g of [h.present, h.past[0]])
-      expect(g).toMatchObject({ version: 1, nightStep: 'guaritrice', players: [{ name: 'Ada', role: 'guaritrice', alive: true }], log: [{ text: 'La guaritrice riporta in vita Bea.' }] });
+      // Allora il lupetto c'era sempre: la partita continua ad averlo.
+      expect(g).toMatchObject({ version: 2, settings: { extras: ['lupetto', 'guaritrice'] }, nightStep: 'guaritrice', players: [{ name: 'Ada', role: 'guaritrice', alive: true }], log: [{ text: 'La guaritrice riporta in vita Bea.' }] });
   });
 
   it('ruoli scelti, storico e backup importato', async () => {

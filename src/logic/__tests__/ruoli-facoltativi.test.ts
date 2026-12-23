@@ -26,7 +26,7 @@ const ROSTER: [string, Role][] = [
   ['Paolo', 'criceto'],
   ['Nora', 'cittadino'],
 ];
-const EXTRAS: ExtraRole[] = ['gufo', 'criceto'];
+const EXTRAS: ExtraRole[] = ['lupetto', 'gufo', 'criceto'];
 
 function newGame(): GameState {
   return createGame({ players: ROSTER.map(([name, role]) => ({ name, role })), extras: EXTRAS, seed: 7 });
@@ -57,10 +57,11 @@ function night(state: GameState, plan: Plan): GameState {
 describe('ruoli facoltativi: composizione', () => {
   it('ogni ruolo in più prende il posto di un cittadino', () => {
     expect(compositionFor(11, 2, EXTRAS)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 1, guaritrice: 0, criceto: 1, indemoniato: 0, mitomane: 0, cittadino: 4 });
-    expect(compositionFor(10, null, ['gufo']).cittadino).toBe(4);
+    expect(compositionFor(10, null, ['gufo']).cittadino).toBe(5);
+    // Senza lupetto si perde al massimo una persona a notte: ci sta un lupo in più.
     expect(maxWolves(10, EXTRAS)).toBe(3);
     expect(maxWolves(11, EXTRAS)).toBe(4);
-    expect(maxWolves(10)).toBe(3);
+    expect(maxWolves(10)).toBe(4);
     const players = ROSTER.map(([name, role]) => ({ name, role }));
     expect(validateSetup(players, { extras: EXTRAS })).toEqual([]);
     expect(validateSetup(players, { extras: EXTRAS, wolves: 5 }).join(' ')).toMatch(/da 1 a [34]/);
