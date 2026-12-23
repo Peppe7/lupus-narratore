@@ -18,8 +18,8 @@ export const voiceCache: VitePWAOptions['workbox'] = {
   globIgnores: ['voce/**'],
   runtimeCaching: [{
     // Il percorso può includere il nome del repository prima di /voce/.
-    urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/voce\/[0-9a-f]{8}\.m4a$/.test(url.pathname) && url.searchParams.get('v') === '6',
+    urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/voce\/[0-9a-f]{8}\.m4a$/.test(url.pathname) && url.searchParams.get('v') === '7',
     handler: 'CacheFirst',
-    options: { cacheName: 'voce-6', cacheableResponse: { statuses: [200] } },
+    options: { cacheName: 'voce-7', cacheableResponse: { statuses: [200] } },
   }],
 };

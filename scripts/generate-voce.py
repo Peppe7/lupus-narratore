@@ -23,6 +23,10 @@ OUT = ROOT / 'online/voce'
 LIST = ROOT / 'src/online/client/voce.json'
 DURATIONS = ROOT / 'src/online/durations.json'
 RATE = 24000
+# Ritmo della voce M5: più basso è più lento. I nomi, detti da soli, sono già distesi.
+SPEED, NAME_SPEED = .94, 1.035
+# Il respiro che ogni segno chiede, in secondi: lo stesso di PAUSES in src/online/voice-text.ts.
+PAUSES = {',': .32, ';': .45, ':': .45, '.': .6, '!': .6, '?': .7, '…': .75}
 NUMBERS = 'zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici'.split()
 # Dove il modello sbaglia l'accento lo si scrive qui: l'acuto (parlátene) funziona più spesso del grave.
 PRON = json.loads((ROOT / 'scripts/voce-pronunce.json').read_text(encoding='utf8'))
@@ -31,9 +35,9 @@ SEEDS = json.loads((ROOT / 'scripts/voce-semi.json').read_text(encoding='utf8'))
 
 # Le tre interpretazioni del prologo «La porta».
 PROLOGUE = {
-    'Chiudete gli occhi. In questo villaggio c’è una regola che nessuno osa infrangere.': (33, 1.065),
-    'Se qualcuno bussa alla vostra porta dopo il tramonto, non chiedete mai chi è.': (34, 1.055),
-    'Perché a un lupo basta sentirvi parlare una volta sola, per rubarvi la voce.': (38, 1.075),
+    'Chiudete gli occhi. In questo villaggio c’è una regola che nessuno osa infrangere.': (33, .95),
+    'Se qualcuno bussa alla vostra porta dopo il tramonto, non chiedete mai chi è.': (34, .94),
+    'Perché a un lupo basta sentirvi parlare una volta sola, per rubarvi la voce.': (38, .95),
 }
 
 # Una virgola o un accento nella sola lettura evitano finali mangiati e accenti spostati.
@@ -53,6 +57,8 @@ READINGS = {
     'Buonanotte indemoniato.': (333, 'Buonanotte, indemoniato.'),
     'Buongiorno criceto mannaro.': (334, 'Buongiorno, criceto mannaro.'),
     'Buonanotte guaritrice.': (335, 'Buonanotte, guaritrice.'),
+    'L’agorà ha parlato: fuori…': (337, 'L’agorá ha parlato... Fuori.'),
+    'un giro sull’asse, e buon bagno.': (80375, 'Un giro sull’asse... E buon bagno.'),
 }
 
 
@@ -64,7 +70,7 @@ def clip_id(text):
 
 
 def spoken(key):
-    text = key.removeprefix('nome:').replace('…', ' ').strip().rstrip(':').strip()
+    text = key.removeprefix('nome:').rstrip('… :')
     text = re.sub(r'\bgiocatore (\d+)', lambda m: 'Giocatore ' + NUMBERS[int(m[1])], text)
     for word, fix in PRON.items():
         text = re.sub(rf'\b{re.escape(word)}\b', fix, text, flags=re.I)
@@ -74,22 +80,33 @@ def spoken(key):
     return text if text[-1] in '?!.' else text + '.'
 
 
-def record(tts, style, key):
+def record(tts, style, key, attempt=0):
     name = key.startswith('nome:')
-    seed, speed = PROLOGUE.get(key, (int(clip_id(key), 16), 1.035 if name else 1.07))
+    seed, speed = PROLOGUE.get(key, (int(clip_id(key), 16), NAME_SPEED if name else SPEED))
     seed = SEEDS.get(key, seed)
     steps = 14 if key in PROLOGUE else 8 if name else 12
     text = spoken(key)
     if key in READINGS:
         seed, text = READINGS[key]
-        steps, speed = 13, 1.025
-    np.random.seed(seed)
+        steps, speed = 13, .93
+    np.random.seed((seed + attempt) % 2**32)
     wav, _ = tts.synthesize(text, voice_style=style, lang='it', total_steps=steps, speed=speed)
     return wav.flatten()
 
 
-def trim_pauses(x):
-    """Conserva gli attacchi, le consonanti e i respiri. Accorcia solo i silenzi lunghi."""
+class MissingPause(ValueError):
+    """La voce ha tirato dritto su un segno di punteggiatura."""
+
+
+def marks(text):
+    """I segni dentro la frase: quanta parte del testo li precede e quale pausa chiedono."""
+    letters = [c.isalpha() for c in text]
+    return [(sum(letters[:m.start()]) / sum(letters), PAUSES[m[0][-1]])
+            for m in re.finditer(r'(?<=\w)[,;:.!?…]+(?=\s)', text)]
+
+
+def pace(x, text):
+    """Porta ogni silenzio alla pausa del suo segno. Attacchi, consonanti e respiri restano com'erano."""
     active = np.flatnonzero(abs(x) > .003)
     if not len(active):
         raise ValueError('Registrazione muta')
@@ -97,14 +114,29 @@ def trim_pauses(x):
     x = x[max(0, active[0] - 4 * frame):active[-1] + 6 * frame]
     blocks = x[:len(x) // frame * frame].reshape(-1, frame)
     quiet = np.mean(blocks ** 2, axis=1) < .0025 ** 2
-    edges = np.flatnonzero(np.diff(np.r_[False, quiet, False]))
+    edges = np.flatnonzero(np.diff(np.r_[False, quiet, False])).reshape(-1, 2)
+    runs = [(a, b) for a, b in edges if a > 4 and b < len(blocks) - 6 and b - a >= 4]
+    # Ogni segno prende il silenzio più lungo vicino a dove cade nel testo, contando solo il parlato.
+    spoken_frames = np.cumsum(~quiet) / max(1, np.sum(~quiet))
+    margin = .1 + 2.5 / max(1, sum(c.isalpha() for c in text))
+    targets, last = {}, -1
+    for share, pause in marks(text):
+        near = [r for r in runs if r[0] > last and abs(spoken_frames[r[0]] - share) < margin]
+        if not near:
+            raise MissingPause(f'{share:.0%} di «{text}»')
+        best = max(near, key=lambda r: (r[1] - r[0]) - 150 * abs(spoken_frames[r[0]] - share))
+        targets[best], last = pause, best[0]
     fade = np.linspace(0, 1, frame)
-    for start, end in reversed(edges.reshape(-1, 2)):
-        if end - start < 29:
+    for a, b in reversed(runs):
+        # Fuori dai segni si accorciano solo le esitazioni.
+        wanted = round(targets[a, b] * 100) if (a, b) in targets else min(b - a, 21)
+        middle = (a + b) // 2 * frame
+        if wanted >= b - a:
+            x = np.r_[x[:middle], np.zeros((wanted - (b - a)) * frame), x[middle:]]
             continue
-        a, b = (start + 10) * frame, (end - 11) * frame
-        joint = x[a:a+frame] * (1 - fade) + x[b:b+frame] * fade
-        x = np.r_[x[:a], joint, x[b+frame:]]
+        half = max(1, wanted // 2)
+        i, j = (a + half) * frame, (b - wanted + half - 1) * frame
+        x = np.r_[x[:i], x[i:i+frame] * (1 - fade) + x[j:j+frame] * fade, x[j+frame:]]
     return x
 
 
@@ -113,7 +145,7 @@ def band(x, lo, hi):
 
 
 def master(raw, key):
-    x = trim_pauses(signal.resample_poly(raw, 80, 147))
+    x = pace(signal.resample_poly(raw, 80, 147), spoken(key))
     # Curva dolce, senza scatti di intonazione sulle singole sillabe.
     rates = [.919, .937, .943, .922, .894]
     if key.startswith('nome:') or key.endswith('…'):
@@ -132,6 +164,15 @@ def master(raw, key):
     if not np.all(np.isfinite(y)):
         raise ValueError(f'Campioni non validi per {key}')
     return y.astype('<f4')
+
+
+def render(tts, style, key):
+    for attempt in range(8):
+        try:
+            return master(record(tts, style, key, attempt), key)
+        except MissingPause as error:
+            print('Riprovo, manca la pausa al', error, flush=True)
+    raise MissingPause(key)
 
 
 def encode(ffmpeg, audio, path):
@@ -170,7 +211,7 @@ def main():
         path = OUT / f'{code}.m4a'
         if not args.tutti and code in durations and path.exists():
             continue
-        audio = master(record(tts, style, key), key)
+        audio = render(tts, style, key)
         encode(ffmpeg, audio, path)
         durations[code] = round(1000 * len(audio) / RATE)
         if i % 20 == 0:

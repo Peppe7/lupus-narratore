@@ -7,7 +7,7 @@ import DURATIONS from '../durations.json';
 import { speechMs } from '../room';
 import { lineStarts } from '../client/voice';
 import { FIXED_LINES, goodnight, sayLines } from '../narration';
-import { clipId, clipsFor, SOMEONE, split } from '../voice-text';
+import { clipId, clipsFor, SOMEONE, speechPlan, split } from '../voice-text';
 
 /** Tutto quello che il narratore può dire, con {x} al posto dei nomi. */
 function everyLine(): string[] {
@@ -28,7 +28,7 @@ function everyLine(): string[] {
   }
   return out;
 }
-const texts = [...new Set([SOMEONE, ...everyLine().flatMap((l) => split(l).flatMap((c) => (c === 'nome' ? [] : [c.text])))])];
+const texts = [...new Set([SOMEONE, ...everyLine().flatMap((l) => split(l).flatMap((c) => ('slot' in c ? [] : [c.text])))])];
 
 // `VOCE=file.json npx vitest run voce` scrive i testi da registrare per scripts/generate-voce.py.
 if (process.env.VOCE) writeFileSync(process.env.VOCE, JSON.stringify(texts, null, 1));
@@ -50,9 +50,9 @@ describe('voce del narratore', () => {
     const first = 'Il villaggio è diviso.';
     const second = 'Le monete sono sparite.';
     expect(speechMs([first])).toBe(600 + ms(first));
-    expect(speechMs([first, second])).toBe(600 + ms(first) + 260 + ms(second));
+    expect(speechMs([first, second])).toBe(600 + ms(first) + 600 + ms(second));
     const intro = sayLines(newGame());
-    expect(speechMs(intro)).toBe(600 + intro.reduce((t, line) => t + ms(line), 0) + 2 * 260 + 2350);
+    expect(speechMs(intro)).toBe(600 + intro.reduce((t, line) => t + ms(line), 0) + 2 * 600 + 2350);
     const prefix = 'Il gufo ha indicato…';
     const name = 'Zzqtlyx';
     expect(speechMs(['Il gufo ha indicato Ada.'], ['Ada'])).toBe(600 + ms(prefix) + 60 + ms('nome:ada'));
@@ -67,7 +67,14 @@ describe('voce del narratore', () => {
     expect(Math.round(start * 1000)).toBe(speechMs(intro.slice(0, -1)) - 600 + pause);
     const line = 'Il gufo ha indicato Ada.';
     const next = lineStarts([line, 'Le monete sono sparite.'], ['Ada'])[1];
-    expect(Math.round(next * 1000)).toBe(speechMs([line], ['Ada']) - 600 + 260);
+    expect(Math.round(next * 1000)).toBe(speechMs([line], ['Ada']) - 600 + 600);
+  });
+
+  it('la pausa segue la punteggiatura, anche attorno ai nomi e tra due battute', () => {
+    const gaps = (lines: string[]) => speechPlan(lines, ['Ada', 'Ugo'], (t) => !/Ada|Ugo/.test(t))!.map((c) => c.gap);
+    expect(gaps(['Ada, è stato un piacere. Il villaggio ti ha eliminato.'])).toEqual([0.32, 0]);
+    expect(gaps(['Il villaggio ha deciso: fuori Ada. Che sia la scelta giusta?', 'Le monete sono sparite.'])).toEqual([0.06, 0.6, 0.7, 0]);
+    expect(gaps(['Ballottaggio tra Ada e Ugo.'])).toEqual([0.06, 0.12, 0.06, 0]);
   });
 
   it('i nomi registrati si compongono, gli altri si leggono come sono scritti', () => {
