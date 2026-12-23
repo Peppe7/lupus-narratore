@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, unlockAudio, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
+import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, unlockAudio, playSound, startMusic, stopMusic, type Ambience, type MusicTrack } from '../sounds';
+import { OwnMusicPanel } from '../OwnMusicPanel';
 import type { Settings } from '../storage';
 import { cleanName } from '../../logic';
 import { LA_PORTA } from '../../online/narration';
@@ -48,16 +49,14 @@ export function SettingsScreen({
     };
   }, [listening, settings.muted, gameInProgress]);
 
-  const [preview, setPreview] = useState(isMusicPlaying(settings.musicTrack));
-  const togglePreview = () => {
-    if (preview) {
-      stopMusic(1);
-      setPreview(false);
-    } else {
-      void startMusic(settings.musicTrack, settings.musicVolume);
-      setPreview(true);
-    }
+  /** Brano in ascolto di prova: quello della notte o uno personale. */
+  const [preview, setPreview] = useState<Ambience | null>(isMusicPlaying(settings.musicTrack) ? settings.musicTrack : null);
+  const listen = (track: Ambience | null) => {
+    if (track) void startMusic(track, settings.musicVolume);
+    else stopMusic(1);
+    setPreview(track);
   };
+  const nightPreview = preview === settings.musicTrack;
   return (
     <div className="screen">
       <h1 className="title">Impostazioni</h1>
@@ -141,7 +140,7 @@ export function SettingsScreen({
                 checked={settings.musicTrack === t}
                 onChange={() => {
                   onChange({ ...settings, musicTrack: t });
-                  if (preview) void startMusic(t, settings.musicVolume);
+                  if (nightPreview) listen(t);
                 }}
               />
               <span>
@@ -161,14 +160,16 @@ export function SettingsScreen({
             onChange={(e) => {
               const v = Number(e.target.value);
               onChange({ ...settings, musicVolume: v });
-              if (preview) void startMusic(settings.musicTrack, v);
+              if (preview) void startMusic(preview, v);
             }}
           />
         </label>
-        <button className="btn ghost wide" onClick={togglePreview}>
-          {preview ? 'Ferma l’ascolto' : 'Ascolta il brano'}
+        <button className="btn ghost wide" onClick={() => listen(nightPreview ? null : settings.musicTrack)}>
+          {nightPreview ? 'Ferma l’ascolto' : 'Ascolta il brano'}
         </button>
       </section>
+
+      <OwnMusicPanel musicOn={settings.music} preview={preview} onPreview={listen} />
 
       <section className="card-panel">
         <h2>Effetti sonori</h2>

@@ -129,6 +129,12 @@ Tutti i file sono CC0 (dominio pubblico) tranne `campana.m4a`, distribuito con l
 I versi provengono dalla raccolta CC0 del pacchetto [AntumMT/mod-sounds](https://github.com/AntumMT/mod-sounds).
 Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità con iPhone.
 
+### Musiche personali
+
+Da **Opzioni → Musiche personali** si carica un brano di notte e uno di giorno per ogni universo (`src/ui/ownMusic.ts`).
+I file restano in IndexedDB sul dispositivo: non finiscono nel repository né sul server, e chi gioca da un altro telefono
+sente le musiche dell'app. Valgono anche nel gioco online aperto sullo stesso sito e dispositivo. Limiti: 3 minuti e 6 MB.
+
 ## Universi
 
 Villaggio, Mitologia greca, Harry Potter, One Piece e Giganti cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);

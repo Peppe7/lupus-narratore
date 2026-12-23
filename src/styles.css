@@ -1632,6 +1632,14 @@ h3 {
   flex-direction: column;
   gap: 10px;
 }
+.own-track + .own-track {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.own-track p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .slider {
   display: flex;
   align-items: center;
