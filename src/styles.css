@@ -32,6 +32,7 @@
   --window: #ffcf6b;
   --icon-cut: #0b1430;
   --bar-bg: rgba(6, 11, 30, 0.88);
+  --bar-solid: #060b1e;
   --wolf: #ff8c7a;
 }
 
@@ -50,6 +51,7 @@
   --window: rgba(255, 220, 150, 0.35);
   --icon-cut: #fff7e6;
   --bar-bg: rgba(255, 240, 214, 0.92);
+  --bar-solid: #fff0d6;
   --wolf: #b3261e;
   color-scheme: light;
 }
@@ -69,6 +71,7 @@
   --window: #ff6a4d;
   --icon-cut: #2a0508;
   --bar-bg: rgba(26, 3, 6, 0.9);
+  --bar-solid: #1a0306;
   --wolf: #ff8c7a;
 }
 
