@@ -3,9 +3,6 @@
  * Tutto passa dalla Web Audio API: i file sono precaricati dal service worker e funzionano offline.
  */
 
-import type { UniverseId } from '../logic';
-import { MAX_BYTES, MAX_SECONDS, deleteOwn, putOwn, readOwn, type Moment, type OwnMusic, type OwnTrack } from './ownMusic';
-
 const BASE = `${import.meta.env.BASE_URL}sounds/`;
 
 export type SoundName = 'gufo' | 'ululato' | 'gallo' | 'campana';
@@ -18,15 +15,8 @@ export const MUSIC_TRACKS: Record<MusicTrack, { label: string; file: string }> =
 };
 
 /** Musica fuori dalla notte: di giorno e nell'attesa (ingresso, sala, fine partita). */
-export type Ambience = MusicTrack | 'giorno' | 'attesa' | OwnTrack;
-const isOwn = (t: Ambience): t is OwnTrack => t.includes('-');
-const trackFile = (t: Exclude<Ambience, OwnTrack>) => (t === 'giorno' || t === 'attesa' ? `${t}.m4a` : MUSIC_TRACKS[t].file);
-/** Il brano personale dell'universo, se c'è, altrimenti quello dell'app. */
-export function trackFor(own: OwnMusic, universe: UniverseId, moment: Moment, night: MusicTrack = 'inquietante'): Ambience {
-  const mine: OwnTrack = `${universe}-${moment}`;
-  return own[mine] !== undefined ? mine : moment === 'notte' ? night : 'giorno';
-}
-
+export type Ambience = MusicTrack | 'giorno' | 'attesa';
+const trackFile = (t: Ambience) => (t === 'giorno' || t === 'attesa' ? `${t}.m4a` : MUSIC_TRACKS[t].file);
 /** Fuori dalla notte la musica resta più bassa: si parla. */
 export const DAY_LEVEL = 0.4;
 export const LOBBY_LEVEL = 0.55;
@@ -186,37 +176,22 @@ export function unlockAudio() {
   wakeAudio();
 }
 
-/** Legge e decodifica un audio una volta sola. */
-function decoded(key: string, read: () => Promise<ArrayBuffer>): Promise<AudioBuffer> {
-  const a = audioContext();
-  if (!a) return Promise.reject(new Error('Web Audio non disponibile'));
-  let p = buffers.get(key);
-  if (!p) {
-    p = read().then((data) => a.decodeAudioData(data));
-    p.catch(() => buffers.delete(key));
-    buffers.set(key, p);
-  }
-  return p;
-}
-
 /** Scarica e decodifica un file audio (una volta sola). */
 export function loadAudio(url: string): Promise<AudioBuffer> {
-  return decoded(url, async () => {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`audio ${url}: ${r.status}`);
-    return r.arrayBuffer();
-  });
-}
-
-const ownKey = (t: string) => `personale:${t}`;
-
-function loadTrack(t: Ambience): Promise<AudioBuffer> {
-  if (!isOwn(t)) return loadAudio(BASE + trackFile(t));
-  const [universe] = t.split('-');
-  // Decodificato, un brano occupa decine di MB: restano in memoria solo quelli dell'universo in uso.
-  for (const k of buffers.keys()) if (k.startsWith(ownKey('')) && !k.startsWith(ownKey(`${universe}-`))) buffers.delete(k);
-  // Se il telefono non riesce a leggerlo suona quello dell'app.
-  return decoded(ownKey(t), () => readOwn(t)).catch(() => loadAudio(BASE + trackFile(t.endsWith('-notte') ? 'inquietante' : 'giorno')));
+  const a = audioContext();
+  if (!a) return Promise.reject(new Error('Web Audio non disponibile'));
+  let p = buffers.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`audio ${url}: ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then((data) => a.decodeAudioData(data));
+    p.catch(() => buffers.delete(url));
+    buffers.set(url, p);
+  }
+  return p;
 }
 
 /** Punti di loop senza il silenzio iniziale/finale introdotto dalla codifica AAC. */
@@ -283,7 +258,7 @@ function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: 
   return src;
 }
 
-/** Avvia un brano in dissolvenza (nelle notti dell'app con i grilli sotto). Idempotente. */
+/** Avvia un brano in dissolvenza (di notte con i grilli sotto). Idempotente. */
 export async function startMusic(track: Ambience, volume = 0.7) {
   level = volume;
   const a = audioContext();
@@ -297,7 +272,7 @@ export async function startMusic(track: Ambience, volume = 0.7) {
   const gen = ++generation;
   try {
     const night = track in MUSIC_TRACKS;
-    const [buf, crickets] = await Promise.all([loadTrack(track), night ? loadAudio(BASE + 'grilli.m4a') : null]);
+    const [buf, crickets] = await Promise.all([loadAudio(BASE + trackFile(track)), night ? loadAudio(BASE + 'grilli.m4a') : null]);
     if (gen !== generation || a !== ctx) return; // nel frattempo è stata fermata o cambiata
     if (a.state !== 'running') void a.resume();
     const gain = a.createGain();
@@ -335,37 +310,4 @@ export function stopMusic(fade = 2) {
 
 export function isMusicPlaying(track: Ambience): boolean {
   return music?.track === track;
-}
-
-/* ---------------- Musiche personali ---------------- */
-
-/** Il brano vecchio tace e si dimentica. Va fatto prima di salvare: l'elenco aggiornato fa ripartire la musica. */
-function forget(track: OwnTrack) {
-  if (isMusicPlaying(track)) stopMusic(0.3);
-  buffers.delete(ownKey(track));
-}
-
-/** Prova a decodificare il file proprio su questo telefono: se riesce qui, suona anche in partita. */
-export async function saveOwnTrack(track: OwnTrack, file: File) {
-  if (file.size > MAX_BYTES) throw new Error(`Il file è troppo grande: massimo ${MAX_BYTES / 1024 / 1024} MB.`);
-  const a = audioContext();
-  if (!a) throw new Error('Questo browser non riproduce la musica dell’app.');
-  const bytes = await file.arrayBuffer();
-  const seconds = await a.decodeAudioData(bytes.slice(0)).then(
-    (b) => b.duration,
-    () => 0,
-  );
-  if (!seconds) throw new Error('Questo file non si riesce a leggere: prova con un MP3 o un M4A.');
-  if (seconds > MAX_SECONDS + 1) throw new Error(`Il brano è troppo lungo: massimo ${MAX_SECONDS / 60} minuti.`);
-  forget(track);
-  try {
-    await putOwn(track, file.name, bytes);
-  } catch {
-    throw new Error('Non c’è abbastanza spazio per salvare il brano su questo dispositivo.');
-  }
-}
-
-export async function removeOwnTrack(track: OwnTrack) {
-  forget(track);
-  await deleteOwn(track);
 }

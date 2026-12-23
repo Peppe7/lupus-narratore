@@ -12,8 +12,7 @@ import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from '
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
 import { useScrollTop, useWakeLock } from './ui/hooks';
-import { useOwnMusic } from './ui/ownMusic';
-import { enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, trackFor, unlockAudio } from './ui/sounds';
+import { enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, unlockAudio } from './ui/sounds';
 import { Game } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RolesScreen, RulesScreen, SummaryScreen } from './ui/screens/Info';
@@ -86,11 +85,7 @@ export default function App() {
 
   useEffect(() => enableSounds(settings.sounds && !settings.muted), [settings.sounds, settings.muted]);
 
-  // In partita vale l'universo della partita; altrove quello scelto per la prossima.
-  const universe = universeOf(view !== 'setup' && inGame && game ? game.settings.universe : settings.universe).id;
-
-  // Musica: quella scelta di notte, una più tranquilla di giorno e fuori dalla partita. I brani personali hanno la precedenza.
-  const own = useOwnMusic();
+  // Musica: quella scelta di notte, una più tranquilla di giorno e fuori dalla partita.
   const scene = !inGame || !game || game.phase === 'fine' ? 'attesa' : game.phase === 'notte' ? 'notte' : 'giorno';
   const musicOn = settings.music && !settings.muted;
   const musicWasOn = useRef(false);
@@ -99,11 +94,11 @@ export default function App() {
     const v = settings.musicVolume;
     if (musicOn) {
       // Nelle opzioni si può ascoltare il brano della notte: non lo si copre con quello d'attesa.
-      if (scene === 'notte') void startMusic(trackFor(own, universe, 'notte', settings.musicTrack), v);
-      else if (!inSettings) void startMusic(scene === 'giorno' ? trackFor(own, universe, 'giorno') : scene, v * (scene === 'giorno' ? DAY_LEVEL : LOBBY_LEVEL));
+      if (scene === 'notte') void startMusic(settings.musicTrack, v);
+      else if (!inSettings) void startMusic(scene, v * (scene === 'giorno' ? DAY_LEVEL : LOBBY_LEVEL));
     } else if (!inSettings || musicWasOn.current) stopMusic(0.5);
     musicWasOn.current = musicOn;
-  }, [musicOn, settings.musicTrack, own, universe, scene, view, settings.musicVolume]);
+  }, [musicOn, settings.musicTrack, scene, view, settings.musicVolume]);
 
   // Voce del narratore: legge la frase di ogni passo, una volta sola.
   const voiceOn = settings.voice && !settings.muted && inGame;
@@ -295,6 +290,9 @@ export default function App() {
         />
       );
   }
+
+  // In partita vale l'universo della partita; altrove quello scelto per la prossima.
+  const universe = universeOf(view !== 'setup' && inGame && game ? game.settings.universe : settings.universe).id;
 
   const nav: [View, string, ReactNode][] = [
     ['partita', 'Partita', <MoonIcon size={24} />],
