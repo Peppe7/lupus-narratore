@@ -101,8 +101,15 @@ npm run build
 Il base path di Vite è `/lupus-narratore/`; il workflow lo imposta dal nome del repository tramite
 `BASE_PATH`, quindi resta corretto anche se rinomini il repository.
 
-Illustrazioni e icone sono originali (SVG disegnati a mano). I font Cinzel e Inter sono inclusi nel progetto
-(pacchetti `@fontsource`, licenza SIL OFL).
+I font Cinzel e Inter sono inclusi nel progetto (pacchetti `@fontsource`, licenza SIL OFL).
+
+### Illustrazioni
+
+- **Originali del progetto**: icona, stemmi e disegni SVG dei ruoli (usati quando manca l'immagine della carta) e
+  sfondi del gioco online, prodotti da `scripts/generate-sfondi.py`.
+- **Generate con l'IA**: carte di Villaggio e Mitologia greca; parte dei prompt è in `docs/prompt-carte.md`.
+- **Non originali**: carte di Harry Potter e Pirati, che raffigurano personaggi di opere esistenti
+  (vedi [Universi](#universi)).
 
 ### Audio
 
@@ -126,9 +133,10 @@ Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità c
 
 Villaggio, Mitologia greca, Harry Potter, Pirati e Giganti cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
 regole e frasi delle monete restano uguali. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`;
-i prompt per generarle sono in `docs/prompt-carte.md`. Le carte di Harry Potter mostrano anche il personaggio
-associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di Harry Potter appartengono
-ai rispettivi titolari: il progetto è amatoriale e non affiliato.
+in `docs/prompt-carte.md` ci sono prompt per generarne di nuove. Le carte di Harry Potter mostrano anche il personaggio
+associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di Harry Potter e i personaggi
+raffigurati nelle carte di Pirati appartengono ai rispettivi titolari: il progetto è amatoriale, non affiliato e non
+approvato da loro.
 
 ## Due versioni
 
