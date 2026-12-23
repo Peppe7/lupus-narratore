@@ -108,7 +108,7 @@ I font Cinzel e Inter sono inclusi nel progetto (pacchetti `@fontsource`, licenz
 - **Originali del progetto**: icona, stemmi e disegni SVG dei ruoli (usati quando manca l'immagine della carta) e
   sfondi del gioco online, prodotti da `scripts/generate-sfondi.py`.
 - **Generate con l'IA**: tutte le carte illustrate (parte dei prompt è in `docs/prompt-carte.md`) e lo sfondo della
-  pagina iniziale (`src/assets/bosco.webp`). Le carte di Harry Potter e Pirati raffigurano personaggi di opere
+  pagina iniziale (`src/assets/bosco.webp`). Le carte di Harry Potter e One Piece raffigurano personaggi di opere
   esistenti (vedi [Universi](#universi)).
 
 ### Audio
@@ -131,11 +131,11 @@ Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità c
 
 ## Universi
 
-Villaggio, Mitologia greca, Harry Potter, Pirati e Giganti cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
+Villaggio, Mitologia greca, Harry Potter, One Piece e Giganti cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
 regole e frasi delle monete restano uguali. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`;
-in `docs/prompt-carte.md` ci sono prompt per generarne di nuove. Le carte di Harry Potter mostrano anche il personaggio
-associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di Harry Potter e i personaggi
-raffigurati nelle carte di Pirati appartengono ai rispettivi titolari: il progetto è amatoriale, non affiliato e non
+in `docs/prompt-carte.md` ci sono prompt per generarne di nuove. Harry Potter e One Piece associano a ogni ruolo un personaggio
+(`characters`), ma la voce chiama sempre il ruolo. One Piece conserva l’id interno `pirati`, così partite salvate e backup
+restano validi. Nomi e personaggi di Harry Potter e One Piece appartengono ai rispettivi titolari: il progetto è amatoriale, non affiliato e non
 approvato da loro.
 
 ## Due versioni

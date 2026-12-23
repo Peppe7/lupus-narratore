@@ -125,7 +125,7 @@ export function RulesScreen() {
 
       <h2>Universi</h2>
       <p>
-        Prima di cominciare si sceglie l’ambientazione: Villaggio, Mitologia greca, Harry Potter, Pirati o Giganti. Cambiano
+        Prima di cominciare si sceglie l’ambientazione: Villaggio, Mitologia greca, Harry Potter, One Piece o Giganti. Cambiano
         illustrazioni, luoghi e frasi del narratore. Nomi dei ruoli, regole, poteri e frasi delle monete restano gli stessi.
       </p>
 
