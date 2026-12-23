@@ -39,10 +39,10 @@ export default defineConfig({
         theme_color: '#070b1c',
         categories: ['games', 'entertainment'],
         icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: '/icons/lupus-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/lupus-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icons/lupus-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/icons/lupus.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
       workbox: {

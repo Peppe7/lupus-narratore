@@ -79,8 +79,8 @@ Stack: Vite, React, TypeScript, Vitest, vite-plugin-pwa. Nessun backend.
 ```
 src/logic/        logica di gioco pura (reducer, regole, promemoria, statistiche) + test
 src/ui/           componenti, schermate, illustrazioni SVG, suoni Web Audio, archiviazione
-public/icons/     icona SVG originale e PNG generate
-scripts/          generazione delle icone PNG dall’SVG (npm run icons)
+public/icons/     icone delle due app: `lupus-*` (blu) e `narratore-*` (rosse)
+scripts/          disegno e generazione delle icone (npm run icons)
 .github/workflows deploy su GitHub Pages
 ```
 
