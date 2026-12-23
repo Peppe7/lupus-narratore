@@ -367,7 +367,7 @@ function AssignRoles({
         style={{ '--cols': palette.length } as CSSProperties}
       >
         {palette.map((r) => {
-          const state = have[r] === want[r] ? 'ok' : have[r] > want[r] ? 'over' : 'todo';
+          const state = have[r] === want[r] ? 'ok' : have[r] > want[r] ? 'over' : 'missing';
           return (
             <button
               key={r}

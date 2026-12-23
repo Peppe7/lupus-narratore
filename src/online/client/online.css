@@ -530,9 +530,44 @@
 @media (min-width: 960px) {
   .online {
     --top-h: 60px;
+    --main-top: 24px;
+    --main-bottom: 32px;
   }
   .online .main {
-    padding: 24px 32px 32px;
+    padding: var(--main-top) 32px var(--main-bottom);
+  }
+
+  /* Ciò che resta fermo mentre si scorre è opaco e tocca il bordo dell'area:
+     gli scarti negativi annullano il margine interno di .main, dove il contenuto si vedrebbe passare. */
+  .online .actionbar {
+    bottom: calc(-1 * var(--main-bottom));
+    background: var(--bar-solid);
+    border-radius: 18px 18px 6px 6px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .online .main > .screen > .actionbar:last-child {
+    margin-bottom: calc(-1 * var(--main-bottom));
+  }
+  /* Dentro un riquadro la barra ne è il piede: prende gli angoli dal riquadro. */
+  .online .wake {
+    overflow: clip;
+  }
+  .online .wake > .actionbar {
+    margin: 16px -14px -14px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  /* La ricevuta sta sotto la carta: al centro coprirebbe il pulsante della barra. */
+  .receipt {
+    left: 32px;
+    translate: 0;
+  }
+  .online .role-palette {
+    top: calc(-1 * var(--main-top));
+    background: var(--bar-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
   .online .topbar {
     padding-left: 32px;
@@ -540,6 +575,7 @@
   }
   .audio-menu {
     right: 32px;
+    background: var(--bar-solid);
   }
   .online .main > .screen {
     max-width: 720px;
