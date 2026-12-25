@@ -7,6 +7,7 @@ import {
   EXTRA_ROLES,
   capital,
   cleanName as tidyName,
+  MAX_PLAYERS,
   MIN_PLAYERS,
   TEST_PLAYERS,
   ROLES,
@@ -718,7 +719,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
         <h2 className="seats-title">
           Al tavolo{' '}
           <span className="muted small">
-            {playing === 1 ? '1 giocatore' : `${playing} giocatori`}
+            {playing === 1 ? '1 giocatore' : `${playing} giocatori`}{playing >= MAX_PLAYERS && ', il massimo'}
           </span>
         </h2>
         <ul className="members">

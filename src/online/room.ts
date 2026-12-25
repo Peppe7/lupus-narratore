@@ -5,6 +5,7 @@
  */
 import {
   CAST,
+  MAX_PLAYERS,
   MIN_PLAYERS,
   TEST_PLAYERS,
   ROLE_ORDER,
@@ -159,8 +160,8 @@ export interface Room {
 
 export type Rand = () => number;
 
-/** Non è una regola del gioco: protegge il server da chi riempie una stanza a raffica. */
-export const MAX_MEMBERS = 50;
+/** Tutti i giocatori, più una persona che narra. */
+export const MAX_MEMBERS = MAX_PLAYERS + 1;
 
 export function newRoom(code: string): Room {
   return {
@@ -228,6 +229,7 @@ export function startBlock(room: Room): string | null {
   const n = playingMembers(room).length;
   if (room.config.mode === 'umano' && !room.narratorId) return 'Scegli chi fa il narratore.';
   if (n < MIN_PLAYERS) return `Servono almeno ${MIN_PLAYERS} giocatori (ora ${n}).`;
+  if (n > MAX_PLAYERS) return `Si gioca al massimo in ${MAX_PLAYERS} (ora ${n}).`;
   const extras = extrasError(n, room.config.extras);
   if (extras) return extras;
   const max = maxWolves(n, room.config.extras);
@@ -502,7 +504,8 @@ function join(room: Room, rawName: string, token: string, back: boolean, now: nu
     return { room, memberId: same.id };
   }
   if (room.stage !== 'lobby') return { room, error: 'La partita è già cominciata. Se stavi giocando, torna indietro e scrivi lo stesso nome di prima.' };
-  if (room.members.length >= MAX_MEMBERS) return { room, error: 'La stanza è piena.' };
+  if (room.members.length >= (room.config.mode === 'umano' ? MAX_MEMBERS : MAX_PLAYERS))
+    return { room, error: `La stanza è piena: si gioca al massimo in ${MAX_PLAYERS}.` };
   if (same) return { room, error: `C’è già qualcuno che si chiama ${name}.` };
   const member: Member = { id: freeId(room), name, token, online: true };
   room.members.push(member);

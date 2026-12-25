@@ -7,6 +7,8 @@ import type { ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer } from
 const FIXED_ROLES: readonly Role[] = ['veggente', 'tenente'];
 /** Non c'è un minimo di gioco: con meno persone non ci starebbero un lupo e i ruoli fissi. */
 export const MIN_PLAYERS = FIXED_ROLES.length + 1;
+/** Chi narra è escluso dal conto. */
+export const MAX_PLAYERS = 30;
 /** Grandezza del tavolo nelle partite di prova: con un lupo ci stanno tutti i ruoli. */
 export const TEST_PLAYERS = 10;
 
@@ -74,6 +76,7 @@ export function validateSetup(
   const errors: string[] = [];
   const n = players.length;
   if (n < MIN_PLAYERS) errors.push(`Servono almeno ${MIN_PLAYERS} giocatori (ora ${n}).`);
+  if (n > MAX_PLAYERS) errors.push(`Si gioca al massimo in ${MAX_PLAYERS} (ora ${n}).`);
   const seen = new Set<string>();
   for (const p of players) {
     const key = p.name.trim().toLocaleLowerCase('it');

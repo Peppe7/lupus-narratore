@@ -4,6 +4,7 @@ import type { ExtraRole, Role, SetupPlayer, UniverseId } from '../../logic';
 import {
   CAST,
   EXTRA_ROLES,
+  MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
   ROLE_ORDER,
@@ -71,6 +72,7 @@ export function Setup({
 
   const selectedKeys = new Set(draft.map((p) => p.name.toLocaleLowerCase('it')));
   const n = draft.length;
+  const full = n >= MAX_PLAYERS;
 
   const toggle = (name: string) => {
     const key = name.toLocaleLowerCase('it');
@@ -80,7 +82,7 @@ export function Setup({
 
   const addName = () => {
     const name = cleanName(newName);
-    if (!name) return;
+    if (!name || full) return;
     const key = name.toLocaleLowerCase('it');
     if (!roster.some((r) => r.toLocaleLowerCase('it') === key)) {
       onRosterChange([...roster, name].sort((a, b) => a.localeCompare(b, 'it')));
@@ -102,7 +104,7 @@ export function Setup({
       <div className="screen">
         <h1 className="title">Chi gioca stasera?</h1>
         <p className="muted">
-          Tocca i nomi della rubrica o aggiungine di nuovi, narratore escluso. Giocate in quanti volete: ne bastano {MIN_PLAYERS}.
+          Tocca i nomi della rubrica o aggiungine di nuovi, narratore escluso. Si gioca da {MIN_PLAYERS} a {MAX_PLAYERS}.
         </p>
         <form
           className="add-row"
@@ -121,16 +123,18 @@ export function Setup({
             maxLength={24}
             aria-label="Nuovo nome"
           />
-          <button className="btn" type="submit" disabled={!cleanName(newName)}>
+          <button className="btn" type="submit" disabled={full || !cleanName(newName)}>
             Aggiungi
           </button>
         </form>
+        {full && <p className="muted small" role="status">Siete in {n}, il massimo: per aggiungere una persona togli prima un nome.</p>}
         <div className="chips">
           {[...roster, ...guests].map((name) => (
             <button
               key={name}
               className={`chip${selectedKeys.has(name.toLocaleLowerCase('it')) ? ' sel' : ''}`}
               aria-pressed={selectedKeys.has(name.toLocaleLowerCase('it'))}
+              disabled={full && !selectedKeys.has(name.toLocaleLowerCase('it'))}
               onClick={() => toggle(name)}
             >
               {name}
@@ -150,7 +154,7 @@ export function Setup({
           <span className={`counter${n >= MIN_PLAYERS ? ' ok' : ''}`}>{n === 1 ? '1 giocatore' : `${n} giocatori`}</span>
           <button
             className="btn primary"
-            disabled={n < MIN_PLAYERS}
+            disabled={n < MIN_PLAYERS || n > MAX_PLAYERS}
             onClick={() => setStage('modo')}
           >
             Avanti →

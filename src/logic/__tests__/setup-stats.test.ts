@@ -12,11 +12,12 @@ describe('preparazione', () => {
     expect(suggestedComposition(15).cittadino).toBe(10);
   });
 
-  it('nessun minimo e nessun massimo: finiti i ruoli, tutti cittadini', () => {
+  it('da 3 a 30 giocatori: finiti i ruoli, tutti cittadini', () => {
     const table = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `G${i}`, role: null }));
     for (const n of [3, 4, 9, 16, 30]) expect(validateSetup(table(n), { rolesLater: true })).toEqual([]);
     // Servono solo le persone per un lupo e i due ruoli fissi.
     expect(validateSetup(table(2), { rolesLater: true }).join(' ')).toMatch(/almeno 3/);
+    expect(validateSetup(table(31), { rolesLater: true }).join(' ')).toMatch(/massimo in 30 \(ora 31\)/);
     expect(suggestedComposition(3)).toMatchObject({ lupo: 1, veggente: 1, tenente: 1, cittadino: 0 });
     const g = createGame({ players: table(30), discover: true, extras: EXTRA_ROLES });
     expect(g.players).toHaveLength(30);

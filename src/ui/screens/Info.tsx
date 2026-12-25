@@ -1,7 +1,7 @@
 import { Chronicle } from '../Chronicle';
 import { useState } from 'react';
 import type { GameState } from '../../logic';
-import { CAST, EXTRA_ROLES, MIN_PLAYERS, ROLES, ROLE_ORDER, UNIVERSES, nameOf, revivesLeft, roleInGame, suggestedComposition } from '../../logic';
+import { CAST, EXTRA_ROLES, MAX_PLAYERS, MIN_PLAYERS, ROLES, ROLE_ORDER, UNIVERSES, nameOf, revivesLeft, roleInGame, suggestedComposition } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
 import { UniversePicker, useUniverse } from '../art/universe';
 import { RoleList } from './Game';
@@ -79,7 +79,7 @@ export function RulesScreen() {
 
       <h2>I giocatori e i ruoli</h2>
       <p>
-        Si gioca in quanti si vuole, narratore escluso: bastano {MIN_PLAYERS} persone per un lupo, il veggente e il
+        Si gioca da {MIN_PLAYERS} a {MAX_PLAYERS} persone, narratore escluso. In {MIN_PLAYERS} ci stanno un lupo, il veggente e il
         tenente, ma in pochi la partita può finire già alla prima alba. Il numero di lupi lo sceglie il narratore prima
         di cominciare: quelli suggeriti sono uno fino a 7 giocatori, due da 8 a 13, tre da 14 a 19 e così via, uno in più
         ogni sei. Si può giocare con più o meno lupi, sempre meno di tutti gli altri. Veggente e tenente sono sempre uno

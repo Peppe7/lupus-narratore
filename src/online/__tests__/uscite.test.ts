@@ -103,6 +103,35 @@ describe('Sala: chi esce, chi viene tolto, chi non c’è', () => {
   });
 });
 
+describe('Al massimo 30 giocatori', () => {
+  const knock = { t: 'join', name: 'Di troppo', token: 'token-di-troppo' } as const;
+
+  it('con una persona che narra si entra in 31, e si gioca in 30', () => {
+    const { t, ids, ok, send } = room(30, 'umano');
+    expect(send(null, knock).error).toMatch(/piena: si gioca al massimo in 30/);
+    // Chi è già al tavolo rientra sempre.
+    expect(send(null, { t: 'join', name: 'Nome 7', token: 'token-Nome 7' }).memberId).toBe(ids[7]);
+    ok(ids[0], { t: 'start' });
+    expect(t.room.game!.players).toHaveLength(30);
+  });
+
+  it('con il narratore automatico si entra in 30', () => {
+    const { t, ids, ok, send } = room(30);
+    expect(send(null, knock).error).toMatch(/piena/);
+    ok(ids[0], { t: 'start' });
+    expect(t.room.game!.players).toHaveLength(30);
+  });
+
+  it('se in 31 si toglie chi narra, prima di iniziare qualcuno deve uscire', () => {
+    const { ids, ok, send, view } = room(30, 'umano');
+    ok(ids[0], { t: 'config', config: { mode: 'auto' } });
+    expect(view(ids[0]).startBlock).toBe('Si gioca al massimo in 30 (ora 31).');
+    expect(send(ids[0], { t: 'start' }).error).toMatch(/massimo in 30/);
+    ok(ids[30], { t: 'leave' });
+    ok(ids[0], { t: 'start' });
+  });
+});
+
 describe('Uscita a partita in corso', () => {
   it('un bot gioca al posto di chi esce, che può rientrare dallo stesso telefono', () => {
     const { t, ids, ok, advance, view, member } = room(10);

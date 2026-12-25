@@ -14,7 +14,7 @@ in segreto e nell’app si annota chi ha quale ruolo.
 - **Carte coperte**: si inseriscono solo i nomi; nella prima notte, quando un ruolo apre gli occhi, si tocca chi è.
   I sospetti della prima notte si contano a fine notte, quando i ruoli sono noti. Chi preferisce può assegnare i
   ruoli prima di cominciare.
-- **Composizione a scelta**: nessun limite di giocatori; numero di lupi deciso dal narratore; veggente e tenente
+- **Composizione a scelta**: da 3 a 30 giocatori, narratore escluso; numero di lupi deciso dal narratore; veggente e tenente
   sempre uno; ruoli facoltativi **lupetto**, **medium**, **gufo**, **guaritrice** (riporta in vita, 2 volte a partita), **criceto mannaro**,
   **indemoniato** e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
