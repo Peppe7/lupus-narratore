@@ -40,11 +40,6 @@ function everyLine(): string[] {
 }
 const texts = [...new Set([SOMEONE, ...everyLine().flatMap((l) => split(l).flatMap((c) => ('slot' in c ? [] : [c.text])))])];
 
-/** Le battute scritte ma non ancora registrate: chiave e testo, da docs/battute-da-registrare.md. */
-const PENDING = new Map(
-  [...readFileSync('docs/battute-da-registrare.md', 'utf8').matchAll(/^\| `([0-9a-f]{8})` \| (.+?) \|/gm)].map((m) => [m[1], m[2]]),
-);
-
 // `VOCE=file.json npx vitest run voce` scrive i testi da registrare per scripts/generate-voce.py.
 if (process.env.VOCE) writeFileSync(process.env.VOCE, JSON.stringify(texts, null, 1));
 
@@ -52,9 +47,8 @@ describe('voce del narratore', () => {
   const ids = new Set(RECORDED as string[]);
   const has = (t: string) => ids.has(clipId(t));
 
-  it.skipIf(!!process.env.VOCE)('ogni frase possibile è registrata, o è nell’elenco di quelle da registrare', () => {
-    const missing = texts.filter((t) => !has(t));
-    expect([...PENDING].sort()).toEqual(missing.map((t) => [clipId(t), t]).sort());
+  it.skipIf(!!process.env.VOCE)('ogni frase possibile è registrata', () => {
+    expect(texts.filter((t) => !has(t))).toEqual([]);
     // Nessuna registrazione di frasi che non esistono più.
     const wanted = new Set(texts.map(clipId));
     const names = readFileSync('scripts/voce-nomi.txt', 'utf8').split(/\s+/).filter(Boolean);

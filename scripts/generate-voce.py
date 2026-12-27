@@ -74,6 +74,13 @@ READINGS = {
     'La legge del mare è chiara: fuori bordo…': (70721, 'La legge del mare è chiara... fuori bordo.'),
     'Il timoniere aveva altri sospetti, ma se li tiene. L’equipaggio ha eliminato…': (8568, 'Il timoniere avéva altri sospetti... ma se li tiene. L’equipaggio ha eliminato.'),
     'La nave cambia rotta, e il tesoro cambia mani.': (43655, 'La nave cambia rotta... e il tesoro cambia mani.'),
+    'oggi deve finire ogni frase con eccì.': (1000, 'Oggi deve finire ogni frase con: etcí.'),
+    'oggi deve chiamare tutti maestà.': (1003, 'Oggi deve chiamare tutti maestá.'),
+    'oggi deve parlare al rallentatore.': (1001, 'Oggi deve parlare al rallentatóre.'),
+    'Buongiorno pettegola, di chi vuoi sparlare?': (1002, 'Buongiórno pettegola... di chi vuoi sparláre?'),
+    'Due cuori saltano un battito, nello stesso istante.': (2000, 'Due cuori saltano un battito... nello stesso istante.'),
+    'Buonanotte Cupido.': (3002, 'Buonanotte, cupído.'),
+    'Buonanotte truccavoti.': (1001, 'Buonanotte, truccavóti.'),
 }
 
 

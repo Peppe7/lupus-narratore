@@ -167,8 +167,7 @@ Se una parola esce con l’accento sbagliato, scrivila accentata in `scripts/voc
 altro seme per quella battuta in `scripts/voce-semi.json`. Elimina l’audio e rilancia lo script: rifà solo quelli mancanti.
 Il ritmo è `SPEED` nello stesso script. Le pause seguono la punteggiatura e stanno in `PAUSES`: sono scritte sia nello
 script, per l’interno delle battute, sia in `src/online/voice-text.ts`, per i nomi e tra una battuta e l’altra; cambiale insieme.
-Le battute ancora da registrare, con la loro chiave, sono in `docs/battute-da-registrare.md`: per ora le legge la sintesi vocale
-del telefono. Il test `voce` controlla la copertura. Pubblica insieme gli audio in `online/voce`, il catalogo in
+Il test `voce` controlla la copertura. Pubblica insieme gli audio in `online/voce`, il catalogo in
 `src/online/client/voce.json` e i tempi in `src/online/durations.json`. Quando sostituisci file esistenti,
 aggiorna la versione della cache in `vite.voice.ts`, `src/online/client/voice.ts` e `src/site/main.tsx`.
 
