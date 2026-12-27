@@ -52,12 +52,12 @@ class Table {
   }
 }
 
-function setup(mode: 'umano' | 'auto', players = 10, extras: ExtraRole[] = ['lupetto']): Table {
+function setup(mode: 'remoto' | 'auto', players = 10, extras: ExtraRole[] = ['lupetto']): Table {
   const t = new Table();
-  const n = mode === 'umano' ? players + 1 : players;
+  const n = mode === 'remoto' ? players + 1 : players;
   for (let i = 0; i < n; i++) t.ok(null, { t: 'join', name: NAMES[i] ?? `Nome ${i}`, token: `token-${i}-xxxx` });
   t.ok(t.ids[0], { t: 'config', config: { mode, extras } });
-  if (mode === 'umano') t.ok(t.ids[0], { t: 'narrator', id: t.ids[0] });
+  if (mode === 'remoto') t.ok(t.ids[0], { t: 'narrator', id: t.ids[0] });
   t.ok(t.ids[0], { t: 'start' });
   return t;
 }
@@ -116,7 +116,7 @@ describe('stanza online', () => {
   });
 
   it('ognuno vede solo il proprio ruolo; i lupi vedono il branco; il narratore vede tutto', () => {
-    const t = setup('umano');
+    const t = setup('remoto');
     const narr = t.room.narratorId!;
     expect(t.g.players).toHaveLength(10);
     const wolf = t.withRole('lupo')[0];
@@ -240,7 +240,7 @@ describe('stanza online', () => {
   });
 
   it('partita con il narratore umano: va avanti solo lui', () => {
-    const t = setup('umano');
+    const t = setup('remoto');
     const narr = t.room.narratorId!;
     const someone = t.member(t.g.players[0].id);
     expect(t.send(someone, { t: 'next' })).toMatch(/Solo il narratore/);
@@ -297,7 +297,7 @@ describe('stanza online', () => {
     expect(open - t.now).toBe(speechMs(sayLines(t.g), NAMES));
     expect(open - t.now).toBeGreaterThan(3000);
     expect(t.room.scheduled!.at).toBeGreaterThan(open);
-    const h = setup('umano');
+    const h = setup('remoto');
     expect(viewFor(h.room, h.ids[0], h.now).game!.openAt).toBeNull();
   });
 
@@ -393,7 +393,7 @@ describe('appunti e riavvio', () => {
   });
 
   it('chi ha creato l’app ferma la partita anche con il narratore umano, pure in pausa', () => {
-    const t = setup('umano');
+    const t = setup('remoto');
     const [narr, boss, other] = t.ids;
     expect(t.send(boss, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
     t.room = setOwner(t.room, boss);
@@ -423,7 +423,7 @@ describe('appunti e riavvio', () => {
   });
 
   it('il narratore umano termina la partita da solo, ma non dà nuove carte', () => {
-    const t = setup('umano');
+    const t = setup('remoto');
     const [host, narr, other] = t.ids;
     // Chi narra può non essere chi gestisce la stanza.
     t.ok(host, { t: 'pause', paused: true });

@@ -64,7 +64,7 @@ export function RulesScreen() {
       <h1 className="title">Regolamento</h1>
 
       <ol className="quick-start">
-        <li><strong>Distribuite le carte</strong>Al tavolo, una persona guida il gioco dal telefono. Online, condividete il codice e scegliete chi narra. Potete anche far narrare l’app.</li>
+        <li><strong>Distribuite le carte</strong>Al tavolo, una persona guida il gioco dal telefono. Online, condividete il codice e scegliete chi narra: una persona da lontano, una persona al tavolo con voi o l’app.</li>
         <li><strong>Di notte</strong>Tenete segreto il vostro ruolo. Quando venite chiamati, fate la vostra scelta. I lupi decidono insieme chi attaccare.</li>
         <li><strong>Di giorno</strong>Discutete e votate. Serve più della metà dei voti disponibili per eliminare qualcuno. Online usate una chiamata di gruppo per parlarvi.</li>
       </ol>

@@ -7,13 +7,13 @@ import { OfflineStatus } from './ui/OfflineStatus';
 import { Entry } from './ui/Entry';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
-import { createGame, historyReducer, initHistory, normalizeExtras, toRecord, universeOf } from './logic';
+import { createGame, historyReducer, initHistory, normalizeExtras, universeOf } from './logic';
 import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
-import { useScrollTop, useWakeLock } from './ui/hooks';
+import { useArchive, useScrollTop, useWakeLock } from './ui/hooks';
 import { gameMusic, enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, unlockAudio } from './ui/sounds';
-import { Game } from './ui/screens/Game';
+import { Game, sceneOf } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RolesScreen, RulesScreen, SummaryScreen } from './ui/screens/Info';
 import { SettingsScreen } from './ui/screens/Settings';
@@ -24,8 +24,6 @@ import {
   loadRoster,
   loadSettings,
   loadSetup,
-  reopenFinished,
-  saveFinished,
   saveGame,
   saveRoster,
   saveSettings,
@@ -126,23 +124,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linesKey, voiceOn]);
 
-  // Salva nello storico la partita conclusa; se si annulla la fine, la toglie.
-  const finished = game?.phase === 'fine';
-  const gameId = game?.id;
-  useEffect(() => {
-    if (!game || !gameId) return;
-    if (finished) void saveFinished(toRecord(game, new Date().toISOString())).catch(() => undefined);
-    else void reopenFinished(gameId).catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId, finished]);
+  useArchive(game);
 
   const dispatch = useCallback((a: HistoryAction) => {
     setHistory((h) => (h ? historyReducer(h, a) : h));
   }, []);
 
   // Torna in cima a ogni cambio di passo o schermata.
-  const stepKey = game ? `${game.phase}-${game.nightStep}-${game.night}-${game.day?.step}-${game.day?.round}-${game.draft.suspectIndex}` : '';
-  useScrollTop(`${view}|${stage}|${stepKey}`);
+  useScrollTop(`${view}|${stage}|${game ? sceneOf(game) : ''}`);
 
   // Da un'altra scheda «Partita» riporta alla preparazione lasciata a metà.
   const go = (v: View) => {
@@ -336,7 +325,8 @@ export default function App() {
             >
               <Game
                 hidden={view !== 'partita'}
-                history={history}
+                g={history.present}
+                moves={history.past.length}
                 dispatch={dispatch}
                 sounds={settings.sounds && !settings.muted}
                 onHome={() => setInGame(false)}

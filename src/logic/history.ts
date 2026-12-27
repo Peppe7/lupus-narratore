@@ -27,7 +27,3 @@ export function historyReducer(h: GameHistory, action: HistoryAction): GameHisto
   if (past.length > HISTORY_LIMIT) past.splice(0, past.length - HISTORY_LIMIT);
   return { past, present: next };
 }
-
-export function canUndo(h: GameHistory): boolean {
-  return h.past.length > 0;
-}

@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { CoinDecision, GameHistory, GameState, Role, Player } from '../../logic';
+import type { CoinDecision, GameState, Role, Player } from '../../logic';
 import {
   CAST,
   WIN,
   alivePlayers,
-  canUndo,
   coinDeferral,
   dayCandidates,
   dayMajority,
@@ -35,21 +34,26 @@ import { DiscussionTimer } from './Timer';
 interface Props {
   /** Si sta guardando un'altra scheda. */
   hidden: boolean;
-  history: GameHistory;
+  g: GameState;
+  /** Mosse che si possono ancora annullare. */
+  moves: number;
   dispatch: Dispatch;
   sounds: boolean;
+  /** Pulsante accanto a «Nuova partita». */
+  home?: string;
   onHome: () => void;
   onNewGame: () => void;
 }
 
-export function Game({ hidden, history, dispatch, sounds, onHome, onNewGame }: Props) {
-  const g = history.present;
-  useAmbientSounds(history, sounds);
-  const undo = canUndo(history);
+/** Cambia a ogni passo: la pagina torna in cima. */
+export const sceneOf = (g: GameState) => `${g.phase}-${g.nightStep}-${g.night}-${g.day?.step}-${g.day?.round}-${g.draft.suspectIndex}`;
+
+export function Game({ hidden, g, moves, dispatch, sounds, home = 'Home', onHome, onNewGame }: Props) {
+  useAmbientSounds(g, moves, sounds);
   const key = `${g.night}-${g.phase}-${g.nightStep}-${g.day?.step ?? ''}-${g.day?.round ?? ''}`;
 
   let body: ReactNode;
-  if (g.phase === 'fine') body = <Victory g={g} onHome={onHome} onNewGame={onNewGame} />;
+  if (g.phase === 'fine') body = <Victory g={g} home={home} onHome={onHome} onNewGame={onNewGame} />;
   else if (g.phase === 'notte') body = <Night key={key} g={g} dispatch={dispatch} />;
   else if (g.phase === 'mattina') body = <Morning key={key} g={g} dispatch={dispatch} />;
   else body = <Day key={key} g={g} dispatch={dispatch} />;
@@ -59,7 +63,7 @@ export function Game({ hidden, history, dispatch, sounds, onHome, onNewGame }: P
       {g.phase !== 'fine' && <Fallen g={g} />}
       {body}
       <div className="undo-row">
-        <button className="btn ghost small" disabled={!undo} onClick={() => dispatch({ type: 'UNDO' })}>
+        <button className="btn ghost small" disabled={!moves} onClick={() => dispatch({ type: 'UNDO' })}>
           <UndoIcon size={18} /> Annulla ultima azione
         </button>
       </div>
@@ -78,11 +82,10 @@ function Fallen({ g }: { g: GameState }) {
   );
 }
 
-function useAmbientSounds(history: GameHistory, enabled: boolean) {
+function useAmbientSounds(g: GameState, moves: number, enabled: boolean) {
   const prev = useRef<{ len: number; phase: string; step: string } | null>(null);
-  const g = history.present;
   useEffect(() => {
-    const cur = { len: history.past.length, phase: g.phase, step: g.nightStep };
+    const cur = { len: moves, phase: g.phase, step: g.nightStep };
     const before = prev.current;
     prev.current = cur;
     if (!enabled || !before || cur.len <= before.len) return; // niente suoni all'avvio o dopo "Annulla"
@@ -90,7 +93,7 @@ function useAmbientSounds(history: GameHistory, enabled: boolean) {
     else if (cur.phase === 'notte' && cur.step === 'lupi' && before.step !== 'lupi') playSound('ululato', .28);
     else if (cur.phase === 'mattina' && before.phase === 'notte') playSound('gallo');
     else if (cur.phase === 'fine' && before.phase !== 'fine') playSound(g.winner === 'lupi' ? 'ululato' : 'gallo');
-  }, [history.past.length, g.phase, g.nightStep, g.winner, enabled]);
+  }, [moves, g.phase, g.nightStep, g.winner, enabled]);
 }
 
 /* ====================== MATTINA ====================== */
@@ -420,7 +423,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
 
 /* ====================== VITTORIA ====================== */
 
-function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; onNewGame: () => void }) {
+function Victory({ g, home, onHome, onNewGame }: { g: GameState; home: string; onHome: () => void; onNewGame: () => void }) {
   const wolves = g.winner === 'lupi';
   const hamster = g.winner === 'criceto';
   const day = g.day;
@@ -456,7 +459,7 @@ function Victory({ g, onHome, onNewGame }: { g: GameState; onHome: () => void; o
       <RoleList g={g} />
       <ActionBar>
         <button className="btn ghost" onClick={onHome}>
-          Home
+          {home}
         </button>
         <button className="btn primary" onClick={onNewGame}>
           Nuova partita

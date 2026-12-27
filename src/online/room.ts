@@ -20,6 +20,7 @@ import {
   compositionFor,
   copyTargetError,
   createGame,
+  currentSuspectCaller,
   dayCandidates,
   dayMajority,
   deadPlayers,
@@ -59,7 +60,7 @@ import {
 import { calledRole, sayLines } from './narration';
 import { clipId, speechPlan } from './voice-text';
 import DURATIONS from './durations.json';
-import { autoNarrating, control, manage, narratorFallbackAt, onPresence, pollPassed, pollStatus, recoveryWake, scheduleDeadline, shortDiscussion } from './recovery';
+import { atTable, autoNarrating, control, manage, narratorFallbackAt, NOT_AT_TABLE, onPresence, pollPassed, pollStatus, recoveryWake, scheduleDeadline, shortDiscussion } from './recovery';
 import type { GameAction, GameState, Player, Role } from '../logic';
 import type {
   Choice,
@@ -77,7 +78,7 @@ import type {
   WolfMsg,
   WolfPick,
 } from './protocol';
-import { ROOM_HOURS } from './protocol';
+import { hasNarrator, narratorMode, ROOM_HOURS } from './protocol';
 
 export interface Member {
   id: string;
@@ -156,7 +157,14 @@ export interface Room {
   notice?: { text: string; at: number };
   /** La partita in corso è cominciata interrompendone un'altra. */
   restarted?: boolean;
+  /** Narratore al Tavolo: com'era la partita prima di ogni mossa, per annullarla. */
+  past?: { game: GameState; notes: Room['notes'] }[];
+  /** Narratore al Tavolo: mosse registrate finora, annullamenti compresi. Non riparte mai da zero. */
+  seq?: number;
 }
+
+/** Mosse annullabili: la stanza intera deve stare nello spazio di un salvataggio. */
+const TABLE_UNDO = 60;
 
 export type Rand = () => number;
 
@@ -169,7 +177,7 @@ export function newRoom(code: string): Room {
     hostId: null,
     narratorId: null,
     members: [],
-    config: { mode: 'umano', wolves: null, extras: [], universe: 'classico', minutes: 3 },
+    config: { mode: 'remoto', wolves: null, extras: [], universe: 'classico', minutes: 3 },
     stage: 'lobby',
     game: null,
     seat: {},
@@ -182,7 +190,9 @@ export function newRoom(code: string): Room {
 
 /** Aggiorna una stanza salvata da una versione precedente del server. */
 export function upgradeRoom(saved: Room): Room {
-  const room = renameRoles(saved);
+  let room = renameRoles(saved);
+  const mode = narratorMode(room.config.mode);
+  if (mode !== room.config.mode) room = { ...room, config: { ...room.config, mode } };
   if (room.game?.version !== 1) return room;
   // Il lupetto resta anche se questo tavolo ricomincia o torna in sala.
   return { ...room, game: upgradeGame(room.game), config: { ...room.config, extras: withLupetto(room.config.extras) } };
@@ -212,10 +222,10 @@ export function stepKey(g: GameState): string {
 /* ---------------- Chi è chi ---------------- */
 
 export function isNarrator(room: Room, memberId: string): boolean {
-  return room.config.mode === 'umano' && room.narratorId === memberId;
+  return hasNarrator(room.config.mode) && room.narratorId === memberId;
 }
 
-/** Membri che giocano (il narratore umano no). */
+/** Membri che giocano (chi narra no). */
 export function playingMembers(room: Room): Member[] {
   return room.members.filter((m) => !isNarrator(room, m.id));
 }
@@ -227,7 +237,7 @@ function playerOf(room: Room, memberId: string): Player | undefined {
 
 export function startBlock(room: Room): string | null {
   const n = playingMembers(room).length;
-  if (room.config.mode === 'umano' && !room.narratorId) return 'Scegli chi fa il narratore.';
+  if (hasNarrator(room.config.mode) && !room.narratorId) return 'Scegli chi fa il narratore.';
   if (n < MIN_PLAYERS) return `Servono almeno ${MIN_PLAYERS} giocatori (ora ${n}).`;
   if (n > MAX_PLAYERS) return `Si gioca al massimo in ${MAX_PLAYERS} (ora ${n}).`;
   const extras = extrasError(n, room.config.extras);
@@ -303,7 +313,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       if (!Number.isFinite(c.minutes)) return fail('Durata non valida.');
       if (c.wolves !== null && !Number.isFinite(c.wolves)) return fail('Numero di lupi non valido.');
       room.config = {
-        mode: c.mode === 'auto' ? 'auto' : 'umano',
+        mode: narratorMode(c.mode),
         wolves: c.wolves === null ? null : Math.max(1, Math.round(c.wolves)),
         extras: normalizeExtras(Array.isArray(c.extras) ? c.extras : []),
         universe: universeOf(c.universe).id,
@@ -311,6 +321,8 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
         relaxed: c.relaxed === true,
         antiStall: c.antiStall === true,
       };
+      // Dal vivo i giocatori finti non servono: nessuno potrebbe chiamarli.
+      if (atTable(room)) room.members = room.members.filter((m) => !m.bot);
       balanceBots(room);
       return { room };
     }
@@ -330,6 +342,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
     }
     case 'bots':
       if (!host || room.stage !== 'lobby') return fail('Solo chi gestisce la stanza può farlo.');
+      if (msg.fill && atTable(room)) return fail('Al tavolo giocano solo persone vere.');
       if (msg.fill) fillBots(room);
       else room.members = room.members.filter((m) => !m.bot);
       return { room };
@@ -346,7 +359,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       return out.error ? fail(out.error) : out;
     }
     case 'lobby':
-      if (!manage(room, memberId) || (room.game && room.game.phase !== 'fine')) return fail('Solo chi gestisce la stanza può farlo, a partita finita.');
+      if (!(manage(room, memberId) || (atTable(room) && isNarrator(room, memberId))) || (room.game && room.game.phase !== 'fine')) return fail('Solo chi gestisce la stanza può farlo, a partita finita.');
       backToLobby(room);
       return { room };
     case 'restart': {
@@ -393,12 +406,17 @@ function leave(room: Room, me: Member, now: number, rand: Rand): Room {
   const seated = playerOf(room, me.id);
   onPresence(room, me.id, false, now);
   me.left = true;
-  if (seated) me.substitute = true;
-  if (isNarrator(room, me.id)) narratorGone(room, now);
-  room.notice = {
-    at: now,
-    text: `${me.name} ha lasciato la partita${seated?.alive ? ': un bot gioca al suo posto' : isNarrator(room, me.id) ? ': continua il narratore automatico' : ''}.`,
-  };
+  const narrator = isNarrator(room, me.id);
+  let then = '';
+  if (atTable(room)) then = narrator ? ': si riprende quando rientra' : '';
+  else if (narrator) {
+    narratorGone(room, now);
+    then = ': continua il narratore automatico';
+  } else if (seated) {
+    me.substitute = true;
+    if (seated.alive) then = ': un bot gioca al suo posto';
+  }
+  room.notice = { at: now, text: `${me.name} ha lasciato la partita${then}.` };
   if (pollPassed(room, me.id, now)) {
     backToLobby(room);
     return room;
@@ -433,6 +451,7 @@ function backToLobby(room: Room) {
   room.botMove = null;
   room.pending = emptyPending('');
   room.restarted = false;
+  delete room.past;
   balanceBots(room);
 }
 
@@ -504,7 +523,7 @@ function join(room: Room, rawName: string, token: string, back: boolean, now: nu
     return { room, memberId: same.id };
   }
   if (room.stage !== 'lobby') return { room, error: 'La partita è già cominciata. Se stavi giocando, torna indietro e scrivi lo stesso nome di prima.' };
-  if (room.members.length >= (room.config.mode === 'umano' ? MAX_MEMBERS : MAX_PLAYERS))
+  if (room.members.length >= (hasNarrator(room.config.mode) ? MAX_MEMBERS : MAX_PLAYERS))
     return { room, error: `La stanza è piena: si gioca al massimo in ${MAX_PLAYERS}.` };
   if (same) return { room, error: `C’è già qualcuno che si chiama ${name}.` };
   const member: Member = { id: freeId(room), name, token, online: true };
@@ -589,6 +608,7 @@ function start(room: Room, now: number, rand: Rand): Outcome {
   room.timer = null;
   room.scheduled = null;
   room.pending = emptyPending('');
+  delete room.past;
   room.stage = 'gioco';
   return { room: sync(room, now, rand) };
 }
@@ -599,8 +619,11 @@ function apply(room: Room, action: GameAction): string | null {
   const g = room.game!;
   const err = validateAction(g, action);
   if (err) return err;
-  room.game = gameReducer(g, action);
-  if (room.game.night !== g.night) {
+  const next: GameState | undefined = gameReducer(g, action);
+  if (!next) return 'Mossa sconosciuta.';
+  room.game = next;
+  noteMove(room, g, action);
+  if (next.night !== g.night) {
     room.quietCycles = g.day?.eliminated || g.morning?.dead || g.morning?.seerDead ? 0 : (room.quietCycles ?? 0) + 1;
   }
   return null;
@@ -608,6 +631,61 @@ function apply(room: Room, action: GameAction): string | null {
 
 function note(room: Room, pid: string, k: Note['k'], n: number, mark: Note['mark'], label: string, text: string, target?: string | null) {
   room.notes[pid] = [...(room.notes[pid] ?? []), { k, n, mark, label, text, target }];
+}
+
+/** Negli appunti di chi l'ha fatta va ogni mossa, che arrivi dal suo telefono o la registri chi narra. `g`: la partita prima della mossa. */
+function noteMove(room: Room, g: GameState, action: GameAction) {
+  const name = (id: string | null) => (id ? nameOf(g, id) : 'nessuno');
+  const night = (role: Role, mark: Note['mark'], label: string, text: string, target?: string | null) => {
+    const p = g.players.find((x) => x.role === role);
+    if (p) note(room, p.id, 'notte', g.night, mark, label, text, target);
+  };
+  switch (action.type) {
+    case 'SUSPECT':
+      return note(room, currentSuspectCaller(g)!.id, 'notte', g.night, 'cittadino', 'Sospetto', name(action.target), action.target);
+    case 'WOLVES':
+      for (const w of awakeWolves(g)) {
+        const { choice, falseTrail } = action;
+        if (choice.kind === 'uccidi') note(room, w.id, 'notte', g.night, 'lupo', 'Vittima', name(choice.target), choice.target);
+        else note(room, w.id, 'notte', g.night, 'lupo', 'Vittima', 'nessuna, braccia incrociate');
+        if (falseTrail) note(room, w.id, 'notte', g.night, 'lupo', 'Falsa traccia', name(falseTrail), falseTrail);
+      }
+      return;
+    case 'PROTECT':
+      return night('tenente', 'tenente', 'Hai protetto', name(action.target), action.target);
+    case 'SEE': {
+      const who = seerOfStep(g)!;
+      const res = seerResult(room.game!, who)!;
+      for (const id of res.targets) night(who, 'veggente', 'Hai guardato', `${name(id)} → ${res.results[id] ? 'SÌ, è un lupo' : 'NO, non è un lupo'}`, id);
+      return;
+    }
+    case 'OWL':
+      return night('gufo', 'gufo', 'Al ballottaggio', name(action.target), action.target);
+    case 'REVIVE':
+      return night('guaritrice', 'guaritrice', 'Riportato in vita', name(action.target));
+    case 'COPY': {
+      const { becomes } = room.game!.draft.copy!;
+      const text = becomes === 'lupo' ? 'era un lupo: lo sei anche tu' : becomes ? 'era il veggente: lo sei anche tu' : 'non cambia niente';
+      return night('mitomane', 'mitomane', 'Hai imitato', `${name(action.target)} → ${text}`, action.target);
+    }
+    case 'DAY_VOTES': {
+      const label = g.day!.round === 2 ? 'Ballottaggio' : 'Voto';
+      for (const p of alivePlayers(g)) note(room, p.id, 'giorno', g.night, 'voto', label, name(action.votes[p.id]), action.votes[p.id]);
+    }
+  }
+}
+
+/** La risposta che lupetto e medium ricevono senza scegliere: va negli appunti quando l'hanno vista. */
+function noteAnswer(room: Room, g: GameState) {
+  const p = g.phase === 'notte' && alivePlayers(g).find((x) => x.role === g.nightStep);
+  if (!p) return;
+  if (p.role === 'lupetto') {
+    const sig = lupettoSignal(g);
+    if (sig === 'si' || sig === 'no') note(room, p.id, 'notte', g.night, 'lupetto', 'Risposta', sig === 'si' ? 'SÌ, ora sei un lupo' : 'NO, resti con il villaggio');
+  } else if (p.role === 'medium') {
+    const m = mediumAnswer(g);
+    if (m) note(room, p.id, 'notte', g.night, 'medium', 'Gli spiriti', `${nameOf(g, m.id)} → ${m.wolf ? 'SÌ, era un lupo' : 'NO, non era un lupo'}`);
+  }
 }
 
 const samePick = (a?: WolfPick, b?: WolfPick) =>
@@ -632,6 +710,26 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   const g = room.game;
   if (room.stage !== 'gioco' || !g) return fail('La partita non è cominciata.');
   const narrator = isNarrator(room, memberId);
+
+  if (atTable(room) || msg.t === 'table') {
+    if (!atTable(room) || !narrator || msg.t !== 'table') return fail(NOT_AT_TABLE);
+    // Un doppio tocco, o una mossa partita prima di vedere l'ultima: vale quello che c'è già.
+    if (msg.seq !== (room.seq ?? 0)) return { room: room0 };
+    const past = room.past ?? [];
+    if (msg.action.type === 'UNDO') {
+      const before = past.pop();
+      if (!before) return fail('Non c’è niente da annullare.');
+      Object.assign(room, before);
+    } else {
+      const before = { game: g, notes: { ...room.notes } };
+      const err = apply(room, msg.action);
+      if (err) return fail(err);
+      if (msg.action.type === 'NEXT') noteAnswer(room, g);
+      room.past = [...past, before].slice(-TABLE_UNDO);
+    }
+    room.seq = (room.seq ?? 0) + 1;
+    return { room: sync(room, now, rand) };
+  }
 
   if (msg.t === 'next') {
     if (!narrator) return fail('Solo il narratore va avanti.');
@@ -708,7 +806,6 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       if (step !== 'tenente' || p.role !== 'tenente') return fail('Non è il tuo turno.');
       const err = apply(room, { type: 'PROTECT', target: msg.target });
       if (err) return fail(err);
-      note(room, p.id, 'notte', g.night, 'tenente', 'Hai protetto', nameOf(g, msg.target), msg.target);
       break;
     }
     case 'see': {
@@ -716,50 +813,33 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       if (!who || p.role !== who) return fail('Non è il tuo turno.');
       const err = apply(room, { type: 'SEE', targets: msg.targets });
       if (err) return fail(err);
-      const res = seerResult(room.game!, who)!;
-      for (const id of res.targets)
-        note(room, p.id, 'notte', g.night, 'veggente', 'Hai guardato', `${nameOf(g, id)} → ${res.results[id] ? 'SÌ, è un lupo' : 'NO, non è un lupo'}`, id);
       break;
     }
     case 'owl': {
       if (step !== 'gufo' || p.role !== 'gufo') return fail('Non è il tuo turno.');
       const err = apply(room, { type: 'OWL', target: msg.target });
       if (err) return fail(err);
-      note(room, p.id, 'notte', g.night, 'gufo', 'Al ballottaggio', msg.target ? nameOf(g, msg.target) : 'nessuno', msg.target);
       break;
     }
     case 'revive': {
       if (step !== 'guaritrice' || p.role !== 'guaritrice') return fail('Non è il tuo turno.');
       const err = apply(room, { type: 'REVIVE', target: msg.target });
       if (err) return fail(err);
-      note(room, p.id, 'notte', g.night, 'guaritrice', 'Riportato in vita', msg.target ? nameOf(g, msg.target) : 'nessuno');
       break;
     }
     case 'copy': {
       if (step !== 'mitomane' || p.role !== 'mitomane') return fail('Non è il tuo turno.');
       const err = apply(room, { type: 'COPY', target: msg.target });
       if (err) return fail(err);
-      const { becomes } = room.game!.draft.copy!;
-      note(
-        room,
-        p.id,
-        'notte',
-        g.night,
-        'mitomane',
-        'Hai imitato',
-        `${nameOf(g, msg.target)} → ${becomes === 'lupo' ? 'era un lupo: lo sei anche tu' : becomes ? 'era il veggente: lo sei anche tu' : 'non cambia niente'}`,
-        msg.target,
-      );
       break;
     }
     case 'ack': {
       if (step === 'lupetto' && p.role === 'lupetto') {
         const sig = lupettoSignal(g);
         if (sig !== 'si' && sig !== 'no') return fail('Non c’è niente da confermare.');
-        if (!pend.acks[p.id]) note(room, p.id, 'notte', g.night, 'lupetto', 'Risposta', sig === 'si' ? 'SÌ, ora sei un lupo' : 'NO, resti con il villaggio');
+        if (!pend.acks[p.id]) noteAnswer(room, g);
       } else if (step === 'medium' && p.role === 'medium') {
-        const m = mediumAnswer(g);
-        if (!pend.acks[p.id] && m) note(room, p.id, 'notte', g.night, 'medium', 'Gli spiriti', `${nameOf(g, m.id)} → ${m.wolf ? 'SÌ, era un lupo' : 'NO, non era un lupo'}`);
+        if (!pend.acks[p.id]) noteAnswer(room, g);
       } else if (step === 'mitomane' && p.role === 'mitomane' && g.draft.copy) {
         // Ha visto cosa è diventato.
       } else if (seerOfStep(g) && p.role === seerOfStep(g)) {
@@ -845,6 +925,8 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     // Mattina e votazioni condividono la stessa traccia, anche al rientro.
     const musicKey = g.id + '|' + g.night + '|' + (g.phase === 'notte' ? 'notte' : 'giorno');
     if (room.soundtrack?.key !== musicKey) room.soundtrack = { key: musicKey, since: now };
+    // Al tavolo non si aspettano scelte dai telefoni e niente va avanti da solo.
+    if (atTable(room)) return room;
     const key = stepKey(g);
     if (room.pending.key !== key) {
       room.pending = emptyPending(key);
@@ -865,11 +947,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     if (g.phase === 'notte' && g.nightStep === 'sospetti') {
       const order = g.draft.suspectOrder.slice(g.draft.suspectIndex);
       if (order.length && order.every((id) => id in pend.suspects)) {
-        for (const id of order) {
-          const target = pend.suspects[id] ?? null;
-          apply(room, { type: 'SUSPECT', target });
-          note(room, id, 'notte', g.night, 'cittadino', 'Sospetto', target ? nameOf(g, target) : 'nessuno', target);
-        }
+        for (const id of order) apply(room, { type: 'SUSPECT', target: pend.suspects[id] ?? null });
         continue;
       }
     }
@@ -913,15 +991,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
 
     // Votazione del giorno: quando hanno votato tutti i vivi.
     if (g.phase === 'giorno' && g.day?.step === 'voto' && alive.every((p) => p.id in pend.votes)) {
-      const { votes } = pend;
-      const k = g.day.round === 2 ? 'Ballottaggio' : 'Voto';
-      if (!apply(room, { type: 'DAY_VOTES', votes })) {
-        for (const p of alive) {
-          const target = votes[p.id];
-          note(room, p.id, 'giorno', g.night, 'voto', k, target ? nameOf(g, target) : 'nessuno', target);
-        }
-        continue;
-      }
+      if (!apply(room, { type: 'DAY_VOTES', votes: pend.votes })) continue;
     }
 
     // Discussione: con il narratore automatico si vota quando la maggioranza è pronta.
@@ -945,21 +1015,9 @@ export function sync(room: Room, now: number, rand: Rand): Room {
 }
 
 function commitWolves(room: Room): string | null {
-  const g = room.game!;
   const d = room.pending.wolf;
   if (!d.pick) return 'Scegliete la vittima.';
-  const err = apply(room, {
-    type: 'WOLVES',
-    choice: d.pick,
-    falseTrail: d.trail,
-  });
-  if (err) return err;
-  for (const w of awakeWolves(g)) {
-    if (d.pick.kind === 'uccidi') note(room, w.id, 'notte', g.night, 'lupo', 'Vittima', nameOf(g, d.pick.target), d.pick.target);
-    else note(room, w.id, 'notte', g.night, 'lupo', 'Vittima', 'nessuna, braccia incrociate');
-    if (d.trail) note(room, w.id, 'notte', g.night, 'lupo', 'Falsa traccia', nameOf(g, d.trail), d.trail);
-  }
-  return null;
+  return apply(room, { type: 'WOLVES', choice: d.pick, falseTrail: d.trail });
 }
 
 const duration = (text: string) => (DURATIONS as Record<string, number>)[clipId(text)];
@@ -1226,7 +1284,7 @@ function choicesOf(_g: GameState, players: Player[], reason: (id: string) => str
 }
 
 function taskFor(room: Room, g: GameState, p: Player): Task | null {
-  if (!p.alive) return null;
+  if (!p.alive || atTable(room)) return null;
   const pend = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
   if (pend.held && room.seat[pend.held.memberId] === p.id) return null;
   const alive = alivePlayers(g);
@@ -1341,6 +1399,7 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
 
 /** Avanzamento visibile a tutti (solo dove non rivela ruoli). */
 function waitingText(room: Room, g: GameState, seesAll: boolean): string | null {
+  if (atTable(room)) return null;
   const pend = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
   const alive = alivePlayers(g);
   if (g.phase === 'notte' && g.nightStep === 'sospetti') {
@@ -1390,7 +1449,9 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
   const p = playerOf(room, memberId);
   const ended = g?.phase === 'fine';
   // Finché la guaritrice può riportare in vita qualcuno, chi è fuori non scopre i ruoli: potrebbe tornare.
-  const seesAll = narrator || (!!p && !p.alive && !!g && !reviveStillPossible(g)) || !!ended;
+  // Al tavolo i telefoni fanno da carte: ognuno vede solo la sua, anche da fuori e a partita finita.
+  const table = atTable(room);
+  const seesAll = narrator || (!table && ((!!p && !p.alive && !!g && !reviveStillPossible(g)) || !!ended));
   const meWolf = !!g && !!p && isWolf(g, p);
 
   const members: MemberView[] = room.members.map((x) => ({
@@ -1415,7 +1476,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
         pub.role = x.role;
         pub.wolf = isWolf(g, x);
         pub.became = becameOf(g, x);
-      } else if (meWolf && isWolf(g, x)) {
+      } else if (meWolf && !table && isWolf(g, x)) {
         pub.role = x.role;
         pub.wolf = true;
         pub.became = becameOf(g, x);
@@ -1483,6 +1544,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     game,
     task,
     full: seesAll && g ? g : null,
+    table: table && narrator && g ? { seq: room.seq ?? 0, undo: room.past?.length ?? 0 } : null,
     reminders: narrator && g && !ended ? reminders(g) : [],
     log: seesAll && g ? g.log : [],
     claims: manage(room, m.id) ? (room.claims ?? []).map((c) => ({ id: c.id, name: room.members.find((x) => x.id === c.id)?.name ?? '' })) : [],

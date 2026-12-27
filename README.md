@@ -1,8 +1,8 @@
 # Lupus
 
 Un solo sito con due modi di giocare, stessa grafica, stessi ruoli e stesse regole:
-**https://lupus-online.giuseppe-federica.workers.dev** → «Siamo insieme» (`/narratore`, assistente) o
-«Siamo lontani» (`/online`, gioco a stanze). Codice d'ingresso: `src/site/main.tsx`. La copia dell'assistente su
+**https://lupus-online.giuseppe-federica.workers.dev** → «Gioca al tavolo» (`/narratore`, assistente) o
+«Gioca online» (`/online`, gioco a stanze). Codice d'ingresso: `src/site/main.tsx`. La copia dell'assistente su
 GitHub Pages resta attiva e rimanda al sito unico.
 
 ## Assistente del narratore
@@ -142,7 +142,7 @@ approvato da loro.
 
 | | Assistente narratore | Online |
 |---|---|---|
-| Quando | siete nella stessa stanza | siete lontani |
+| Quando | siete nella stessa stanza, con le carte vere | siete lontani, o insieme senza carte |
 | Chi ha lo schermo | solo chi narra | tutti |
 | Indirizzo | GitHub Pages (PWA, anche senza rete) | Cloudflare |
 
@@ -177,13 +177,28 @@ Discord. Gira su **Cloudflare** (piano gratuito): un piccolo server tiene la par
 quello che quella persona può sapere.
 
 - **Sala d’attesa**: chi crea la stanza riceve un codice e un link da incollare su Discord.
-- **Due modi di gioco**, a scelta di chi crea la stanza:
-  - *Narratore in carne e ossa*: una persona conduce, vede tutto, legge le frasi e decide quando andare avanti;
-  - *Narratore automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti.
+- **Tre modi di gioco**, a scelta di chi crea la stanza:
+  - *Narratore Remoto*: siete lontani e una persona conduce; vede tutto, legge le frasi e decide quando andare avanti,
+    mentre ognuno sceglie dal proprio telefono;
+  - *Narratore Automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti;
+  - *Narratore al Tavolo*: siete insieme, senza carte vere. Vedi [sotto](#narratore-al-tavolo).
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
 - I fantasmi vedono tutte le carte solo quando non possono più tornare in vita. A fine partita si rivelano tutti i ruoli.
 - La falsa traccia sul veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
   Una traccia riesce se altera almeno una visione. Altrimenti conta come sprecata.
+
+### Narratore al Tavolo
+
+L’app distribuisce le carte sui telefoni e chi narra conduce a voce, con le stesse schermate dell’assistente
+(`Game` in `src/ui/screens/Game.tsx`, usata da `src/online/client/TableNarrator.tsx`). Chi gioca vede solo la propria
+carta, da scoprire e coprire, e i propri appunti, anche quando è fuori dal gioco e a partita finita.
+
+- Ogni mossa parte dal telefono di chi narra come messaggio `table`: il server la applica con le regole dell’assistente
+  e la scrive negli appunti di chi l’ha fatta. Le mosse che arrivano dagli altri telefoni sono rifiutate.
+- **Annulla ultima azione** riporta indietro partita e appunti, fino a 60 mosse. Con il voto rapido, contato per alzata
+  di mano, i singoli voti non finiscono negli appunti.
+- Musica e versi escono solo dal telefono di chi narra. Non ci sono voce registrata, tempi, pause, bot né subentri:
+  se chi narra si scollega o esce, la partita aspetta il suo rientro.
 
 ### Come si vota
 
@@ -196,16 +211,18 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
 
 ### Tempi e recupero online
 
+Valgono per Narratore Remoto e Narratore Automatico.
+
 I sospetti e le azioni notturne durano al massimo 30 secondi, il turno del branco 90 e ciascuno
 scrutinio 45. La sala consente di raddoppiare questi tempi. Chi non risponde si astiene.
 Per le azioni obbligatorie il server sorteggia un bersaglio valido senza spendere poteri facoltativi.
 Per il branco sceglie tra le vittime proposte, oppure fra tutti i bersagli validi se mancano proposte.
 Con l’opzione antistallo, dopo due cicli senza eliminazioni e un’altra notte senza vittime, si vota entro
-un minuto anche con il narratore umano. Serve sempre la maggioranza assoluta.
+un minuto anche con il Narratore Remoto. Serve sempre la maggioranza assoluta.
 
 Chi gestisce la stanza può mettere in pausa, prolungare la discussione ordinaria e proporre di tornare
 in sala senza salvare. Per interrompere serve il sì di oltre metà delle persone, inclusi narratore e
-fantasmi, esclusi i bot. Il narratore umano può invece terminare la partita da solo, con **Termina partita**. Chi ha creato l’app può fermare o ricominciare da solo qualsiasi partita, con ↻,
+fantasmi, esclusi i bot. Chi narra può invece terminare la partita da solo, con **Termina partita**. Chi ha creato l’app può fermare o ricominciare da solo qualsiasi partita, con ↻,
 dopo aver attivato il suo codice sul dispositivo. Se chi gestisce si scollega subentra temporaneamente la prima persona connessa.
 Dopo un minuto di assenza si può affidare un posto a un bot fino al rientro.
 Chi esce di sua volontà lascia subito il posto a un bot e può rientrare dallo stesso dispositivo; da un altro

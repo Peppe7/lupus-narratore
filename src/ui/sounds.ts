@@ -3,6 +3,8 @@
  * Tutto passa dalla Web Audio API: i file sono precaricati dal service worker e funzionano offline.
  */
 
+import { crossfadeLoop, loopOffset, MUSIC_FADE } from './loop';
+
 const BASE = `${import.meta.env.BASE_URL}sounds/`;
 
 export type SoundName = 'gufo' | 'ululato' | 'gallo' | 'campana';
@@ -213,6 +215,28 @@ function loopBounds(b: AudioBuffer): [number, number] {
   return [start / b.sampleRate, (end + 1) / b.sampleRate];
 }
 
+interface Loop {
+  start: number;
+  /** Punto di ripresa dopo la dissolvenza. */
+  resume: number;
+  end: number;
+}
+const loops = new WeakMap<AudioBuffer, Loop>();
+
+/** Prepara un brano a ripetersi in dissolvenza (una volta sola: i campioni restano modificati). */
+function loopOf(b: AudioBuffer, theme: boolean): Loop {
+  let l = loops.get(b);
+  if (!l) {
+    const [start, end] = theme ? [0, Math.min(90, b.duration)] : loopBounds(b);
+    const at = (s: number) => Math.round(s * b.sampleRate);
+    const channels = Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i));
+    const n = crossfadeLoop(channels, at(start), at(end), at(MUSIC_FADE));
+    l = { start, resume: start + n / b.sampleRate, end };
+    loops.set(b, l);
+  }
+  return l;
+}
+
 /** `preview`: ascolto di prova dalle impostazioni, vale anche con i suoni spenti. */
 export async function playSound(name: SoundName, volume = 1, preview = false) {
   if (!soundsOn && !preview) return;
@@ -243,7 +267,10 @@ interface Playing {
   track: Ambience;
   epoch?: number;
   started: number;
+  /** Volume: scelta di chi ascolta, e quanto si abbassa sotto la voce. */
   gain: GainNode;
+  /** Dissolvenza d'uscita, separata dal volume e da quella d'ingresso: ognuna parte da dov'è il suono, senza salti. */
+  out: GainNode;
   sources: AudioBufferSourceNode[];
 }
 
@@ -262,17 +289,26 @@ const fixedMix: Partial<Record<Ambience, number>> = {
 };
 const target = (track: Ambience) => level * (fixedMix[track] ?? duck);
 
+/** Cambia il volume partendo da dov'è: aggiungere una curva a quella in corso non fa salti, cancellarla sì. */
+const glide = (a: AudioContext, m: Playing, constant: number) => void m.gain.gain.setTargetAtTime(target(m.track), a.currentTime, constant);
+
+function ramp(a: AudioContext, g: GainNode, from: number, to: number, seconds: number) {
+  g.gain.setValueAtTime(from, a.currentTime);
+  g.gain.linearRampToValueAtTime(to, a.currentTime + seconds);
+}
+
+/** Un brano che si ripete, con la sua dissolvenza d'ingresso. */
 function loopSource(a: AudioContext, buf: AudioBuffer, dest: AudioNode, volume: number, elapsed = 0, theme = false): AudioBufferSourceNode {
-  const [ls, le] = theme ? [0, Math.min(90, buf.duration)] : loopBounds(buf);
+  const { start, resume, end } = loopOf(buf, theme);
   const src = a.createBufferSource();
   const g = a.createGain();
-  g.gain.value = volume;
+  ramp(a, g, 0, volume, MUSIC_FADE);
   src.buffer = buf;
   src.loop = true;
-  src.loopStart = ls;
-  src.loopEnd = le;
+  src.loopStart = resume;
+  src.loopEnd = end;
   src.connect(g).connect(dest);
-  src.start(0, ls + elapsed % (le - ls));
+  src.start(0, loopOffset(start, resume, end, elapsed));
   return src;
 }
 
@@ -284,28 +320,25 @@ export async function startMusic(track: Ambience, volume = 0.7, epoch?: number) 
   const elapsed = () => epoch == null ? 0 : Math.max(0, (Date.now() - epoch) / 1000);
   // Evita riavvii per il rumore della rete, riallinea dopo una sospensione del telefono.
   if (music?.track === track && (epoch == null || Math.abs(a.currentTime - music.started - elapsed()) < 0.25)) {
-    music.gain.gain.cancelScheduledValues(a.currentTime);
-    music.gain.gain.setTargetAtTime(target(track), a.currentTime, 0.4);
+    glide(a, music, 0.4);
     return;
   }
-  stopMusic(1.5);
+  stopMusic();
   const gen = ++generation;
   try {
     const night = track in MUSIC_TRACKS;
     const [buf, crickets] = await Promise.all([loadAudio(BASE + trackFile(track)), night ? loadAudio(BASE + 'grilli.m4a') : null]);
     if (gen !== generation || a !== ctx) return; // nel frattempo è stata fermata o cambiata
     if (a.state !== 'running') void a.resume();
+    const out = a.createGain();
     const gain = a.createGain();
-    // Una rampa esponenziale non può arrivare a zero: con il volume al minimo si parte muti e si resta muti.
-    const to = target(track);
-    gain.gain.setValueAtTime(Math.min(to, 0.0001), a.currentTime);
-    if (to > 0) gain.gain.exponentialRampToValueAtTime(to, a.currentTime + 2.5);
-    gain.connect(a.destination);
+    gain.gain.setValueAtTime(target(track), a.currentTime);
+    out.connect(gain).connect(a.destination);
     const position = elapsed();
     const started = a.currentTime - position;
-    const sources = [loopSource(a, buf, gain, 1, position, track.includes('-'))];
-    if (crickets) sources.push(loopSource(a, crickets, gain, 0.45));
-    music = { track, gain, sources, epoch, started };
+    const sources = [loopSource(a, buf, out, 1, position, track.includes('-'))];
+    if (crickets) sources.push(loopSource(a, crickets, out, 0.45));
+    music = { track, gain, out, sources, epoch, started };
   } catch {
     /* audio non disponibile */
   }
@@ -315,21 +348,18 @@ export async function startMusic(track: Ambience, volume = 0.7, epoch?: number) 
 export function duckMusic(factor: number) {
   duck = factor;
   if (!music || !ctx || fixedMix[music.track] != null) return;
-  music.gain.gain.cancelScheduledValues(ctx.currentTime);
-  music.gain.gain.setTargetAtTime(target(music.track), ctx.currentTime, 0.1);
+  glide(ctx, music, 0.1);
 }
 
 /** Ferma la musica in dissolvenza (secondi). */
-export function stopMusic(fade = 2) {
+export function stopMusic(seconds = MUSIC_FADE) {
   generation++;
   const m = music;
   music = null;
   if (!m || !ctx) return;
-  const t = ctx.currentTime;
-  m.gain.gain.cancelScheduledValues(t);
-  m.gain.gain.setValueAtTime(Math.max(m.gain.gain.value, 0.0001), t);
-  m.gain.gain.exponentialRampToValueAtTime(0.0001, t + fade);
-  for (const s of m.sources) s.stop(t + fade + 0.05);
+  ramp(ctx, m.out, 1, 0, seconds);
+  for (const s of m.sources) s.stop(ctx.currentTime + seconds + 0.05);
+  m.sources[0].onended = () => m.gain.disconnect();
 }
 
 export function isMusicPlaying(track: Ambience): boolean {

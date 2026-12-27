@@ -507,6 +507,30 @@
 .only-desktop {
   display: none;
 }
+/* Il dorso della carta: sul telefono solo al tavolo, dove non c'è altro da vedere. */
+.mycard-back {
+  width: 100%;
+  aspect-ratio: 120 / 190;
+  margin: 6px 0;
+  cursor: pointer;
+  border-radius: 14px;
+  border: 2px solid #120c07;
+  outline: 1px solid rgba(227, 196, 129, 0.7);
+  outline-offset: -9px;
+  background:
+    linear-gradient(#01121e22 35%,#01121ee6 80%), url('../../assets/bosco.webp') 80% 50% / cover;
+  color: #ffe4ab;
+  padding-top: 85%;
+  font: 700 1.65rem var(--font-title);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px #000;
+  animation: reveal .5s ease-out backwards;
+  transition: filter .3s;
+}
+.mycard-back:hover {
+  filter: brightness(1.18);
+}
 .online .bots .row {
   flex-wrap: wrap;
 }
@@ -701,27 +725,6 @@
 
   .mycard-back {
     display: block;
-    width: 100%;
-    aspect-ratio: 120 / 190;
-    margin: 6px 0;
-    cursor: pointer;
-    border-radius: 14px;
-    border: 2px solid #120c07;
-    outline: 1px solid rgba(227, 196, 129, 0.7);
-    outline-offset: -9px;
-    background:
-      linear-gradient(#01121e22 35%,#01121ee6 80%), url('../../assets/bosco.webp') 80% 50% / cover;
-    color: #ffe4ab;
-    padding-top: 85%;
-    font: 700 1.65rem var(--font-title);
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    text-shadow: 0 2px 6px #000;
-    animation: reveal .5s ease-out backwards;
-    transition: filter .3s;
-  }
-  .mycard-back:hover {
-    filter: brightness(1.18);
   }
   .mycard-body {
     grid-template-columns: 1fr;
@@ -866,7 +869,7 @@
   .assistant .topbar.in-game {
     gap: 6px;
   }
-  .assistant .topbar.in-game [aria-label='Scegli i suoni'] {
+  .assistant:not(.at-table) .topbar.in-game [aria-label='Scegli i suoni'] {
     display: none;
   }
   .assistant .topbar.in-game .icon-btn {
@@ -1221,4 +1224,40 @@
 /* Mentre si scrive in chat, il pulsante in basso non copre la tastiera e il testo. */
 .wake:has(.wolf-chat input:focus) > .actionbar {
   position: static;
+}
+
+/* Narratore al Tavolo: il telefono di chi gioca è la sua carta */
+.table-card .mycard-back {
+  display: block;
+  max-width: 330px;
+  margin: 14px auto 6px;
+}
+.table-card .mycard-body {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+}
+.table-card .mycard-body .rolecard {
+  width: min(250px, 66vw);
+  height: auto;
+}
+/* Senza la scheda Opzioni i suoni restano nella barra di chi narra: sui telefoni stretti si stringe il resto. */
+@media (max-width: 430px) {
+  .at-table .topbar.in-game {
+    gap: 4px;
+    padding-inline: max(6px, var(--safe-left)) max(4px, var(--safe-right));
+  }
+  .at-table .topbar.in-game .topbar-title {
+    font-size: 0.84rem;
+  }
+  .at-table .topbar.in-game .topbar-title svg {
+    display: none;
+  }
+  .at-table .topbar.in-game .alive-count {
+    gap: 4px;
+    font-size: 0.85rem;
+  }
+  .at-table .topbar.in-game .icon-btn {
+    min-width: 34px;
+  }
 }

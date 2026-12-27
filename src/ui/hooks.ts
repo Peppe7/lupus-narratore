@@ -1,10 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { toRecord, type GameState } from '../logic';
+import { reopenFinished, saveFinished } from './storage';
 
 /** La pagina torna in cima ogni volta che `scene` cambia. */
 export function useScrollTop(scene: string) {
   useLayoutEffect(() => {
     document.querySelector('.main')?.scrollTo({ top: 0 });
   }, [scene]);
+}
+
+/** Mette nello storico la partita conclusa; se si annulla la fine, la toglie. */
+export function useArchive(game: GameState | null, enabled = true) {
+  const id = enabled ? game?.id : undefined;
+  const finished = game?.phase === 'fine';
+  useEffect(() => {
+    if (!game || !id) return;
+    if (finished) void saveFinished(toRecord(game, new Date().toISOString())).catch(() => undefined);
+    else void reopenFinished(id).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, finished]);
 }
 
 type WakeLockSentinelLike = { release: () => Promise<void>; released: boolean };

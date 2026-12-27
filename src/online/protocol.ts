@@ -1,7 +1,16 @@
-import type { ExtraRole, GameState, LogEntry, MythoRole, NightStep, Role, Team, UniverseId } from '../logic';
+import type { ExtraRole, GameAction, GameState, LogEntry, MythoRole, NightStep, Role, Team, UniverseId } from '../logic';
 
-/** Come si conduce la partita online. */
-export type NarratorMode = 'umano' | 'auto';
+/**
+ * Come si conduce la partita:
+ * - `remoto`: una persona narra a distanza, ognuno sceglie dal proprio telefono;
+ * - `auto`: narra l'app;
+ * - `tavolo`: una persona narra dal vivo e registra tutto lei, come con l'assistente; i telefoni degli altri fanno da carte.
+ */
+export type NarratorMode = 'remoto' | 'auto' | 'tavolo';
+/** Una persona conduce, e quindi non gioca. */
+export const hasNarrator = (mode: NarratorMode) => mode !== 'auto';
+/** Riconosce la modalità anche da stanze e telefoni di quando «remoto» si chiamava «umano». */
+export const narratorMode = (mode: unknown): NarratorMode => (mode === 'auto' || mode === 'tavolo' ? mode : 'remoto');
 export type CoinPower = 'doppioVoto' | 'scudo' | 'rimanda';
 
 export interface RoomConfig {
@@ -66,6 +75,8 @@ export type ClientMsg =
   | { t: 'readyToVote' }
   | { t: 'next' }
   | { t: 'timer'; action: 'start' | 'pause' | 'reset' | 'add' }
+  /** Narratore al Tavolo: la mossa che chi narra registra. `seq` è quello della vista: un doppio tocco non vale due volte. */
+  | { t: 'table'; action: GameAction | { type: 'UNDO' }; seq: number }
   | { t: 'pause'; paused: boolean }
   | { t: 'substitute'; id: string }
   | { t: 'endPoll' }
@@ -73,7 +84,7 @@ export type ClientMsg =
   | { t: 'lobby' }
   /** Codice di chi ha creato l'app: lo controlla il server (worker). */
   | { t: 'owner'; key: string }
-  /** Ferma una partita in corso: si ricomincia subito con nuove carte, o si torna in sala d'attesa. Per chi ha creato l'app; in sala può riportare tutti anche il narratore umano. */
+  /** Ferma una partita in corso: si ricomincia subito con nuove carte, o si torna in sala d'attesa. Per chi ha creato l'app; in sala può riportare tutti anche chi narra. */
   | { t: 'restart'; to: 'carte' | 'sala' }
   | { t: 'ping' };
 
@@ -251,6 +262,8 @@ export interface RoomView {
   task: Task | null;
   /** Stato completo: solo per narratore e morti. */
   full: GameState | null;
+  /** Narratore al Tavolo, solo per chi narra: numero dell'ultima mossa e quante se ne possono annullare. */
+  table: { seq: number; undo: number } | null;
   reminders: string[];
   /** Registro segreto (narratore e morti). */
   log: LogEntry[];

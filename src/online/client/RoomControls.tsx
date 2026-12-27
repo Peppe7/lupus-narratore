@@ -31,7 +31,7 @@ export function TimeSettings({ view, send }: Props) {
         Accelera in caso di stallo
       </label>
       <p className="muted small">
-        Dopo due cicli senza eliminazioni, se nessuno muore di notte si vota entro un minuto anche con il narratore umano.
+        Dopo due cicli senza eliminazioni, se nessuno muore di notte si vota entro un minuto anche con il Narratore Remoto.
         Serve sempre la maggioranza assoluta.
       </p>
     </details>
@@ -55,7 +55,9 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
 
   const now = Date.now() + offset;
   const left = (end: number) => Math.max(0, Math.ceil((end - now) / 1000));
-  const missing = away.filter((m) => m.offlineSince! + 15_000 <= now);
+  // Al tavolo i telefoni si spengono di continuo e nessun bot subentra: chi è scollegato non conta.
+  const table = view.config.mode === 'tavolo';
+  const missing = table ? [] : away.filter((m) => m.offlineSince! + 15_000 <= now);
   const voting = g.phase === 'giorno' && g.day?.step === 'voto';
   const voted = g.players.filter((p) => p.voted);
   const hasTime = !paused && deadline && now >= (g.openAt ?? 0);
@@ -69,7 +71,7 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
         </strong>
       )}
       {g.shortDiscussion && <span>Due cicli senza eliminazioni. Si vota entro un minuto.</span>}
-      {view.config.mode === 'umano' && g.autoNarrating && <span>Narratore automatico fino al rientro di chi narra.</span>}
+      {view.config.mode === 'remoto' && g.autoNarrating && <span>Narratore automatico fino al rientro di chi narra.</span>}
       {me.narrator && <button type="button" className="btn small" onClick={() => setStopping(true)}>Termina partita</button>}
       {stopping && (
         <Sheet title="Terminare la partita?" onClose={() => setStopping(false)}>
@@ -83,10 +85,12 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
         <div className="control-actions">
           {me.manages && !confirm && (
             <>
-              <button type="button" className="btn small" onClick={() => send({ t: 'pause', paused: !paused })}>
-                {paused ? 'Riprendi partita' : 'Pausa per tutti'}
-              </button>
-              {!paused && g.day?.step === 'discussione' && !g.shortDiscussion && !me.narrator &&
+              {!table && (
+                <button type="button" className="btn small" onClick={() => send({ t: 'pause', paused: !paused })}>
+                  {paused ? 'Riprendi partita' : 'Pausa per tutti'}
+                </button>
+              )}
+              {!table && !paused && g.day?.step === 'discussione' && !g.shortDiscussion && !me.narrator &&
                 <button className="btn small" onClick={() => send({ t: 'timer', action: 'add' })}>+1 min di discussione</button>}
               {!endPoll && !me.narrator && <button className="btn ghost small" onClick={() => setConfirm('interrompi')}>Proponi di interrompere</button>}
               <button className="btn ghost small" onClick={() => setConfirm('esci')}>Esci dalla partita</button>
@@ -105,7 +109,9 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
                 <p>Al tavolo non c’è nessun’altra persona: se esci, la stanza e la partita si cancellano.</p>
               ) : (
                 <p>
-                  {me.narrator ? 'Da qui continua il narratore automatico.' : me.alive ? 'Un bot gioca al tuo posto.' : 'La partita continua senza di te.'}{' '}
+                  {table
+                    ? me.narrator ? 'Senza di te la partita resta ferma.' : 'La partita continua: il tuo posto resta tuo.'
+                    : me.narrator ? 'Da qui continua il narratore automatico.' : me.alive ? 'Un bot gioca al tuo posto.' : 'La partita continua senza di te.'}{' '}
                   Finché si gioca puoi rientrare da questo dispositivo.
                 </p>
               )}

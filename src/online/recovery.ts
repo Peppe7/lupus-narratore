@@ -1,8 +1,9 @@
 import { validateAction } from '../logic';
-import type { ClientMsg } from './protocol';
+import { hasNarrator, type ClientMsg } from './protocol';
 import type { Room } from './room';
 
 const GRACE = 60_000;
+export const NOT_AT_TABLE = 'Si gioca al tavolo: la partita la porta avanti chi narra.';
 type Control = Extract<ClientMsg, { t: 'pause' | 'substitute' | 'endPoll' | 'endVote' }>;
 
 /** I permessi temporanei non danno mai accesso alle carte. */
@@ -11,11 +12,14 @@ export function manage(room: Room, id: string): boolean {
   return id === (host ?? room.members.find((m) => !m.bot && m.online))?.id;
 }
 
-export const autoNarrating = (room: Room) => room.config.mode === 'auto' || !!room.narratorAway;
+export const autoNarrating = (room: Room) => !hasNarrator(room.config.mode) || !!room.narratorAway;
+
+/** Si gioca dal vivo: fa tutto chi narra, a mano, e i telefoni degli altri mostrano solo carta e appunti. */
+export const atTable = (room: Room) => room.config.mode === 'tavolo';
 
 export function shortDiscussion(room: Room): boolean {
   const g = room.game;
-  return !!room.config.antiStall && (room.quietCycles ?? 0) >= 2 && g?.phase === 'giorno' &&
+  return !!room.config.antiStall && !atTable(room) && (room.quietCycles ?? 0) >= 2 && g?.phase === 'giorno' &&
     g.day?.step === 'discussione' && !g.morning?.dead && !g.morning?.seerDead;
 }
 
@@ -62,6 +66,7 @@ export function pollStatus(room: Room, id: string) {
 export function control(room: Room, id: string, msg: Control, now: number): string | null {
   if (!room.game || room.game.phase === 'fine') return 'Nessuna partita in corso.';
   if (msg.t !== 'endVote' && !manage(room, id)) return 'Solo chi gestisce la stanza può farlo.';
+  if (atTable(room) && (msg.t === 'pause' || msg.t === 'substitute')) return NOT_AT_TABLE;
   switch (msg.t) {
     case 'pause':
       if (msg.paused === true) room.pausedAt ??= now;
@@ -111,7 +116,8 @@ export function scheduleDeadline(room: Room, now: number) {
 }
 
 export function narratorFallbackAt(room: Room): number | undefined {
-  if (autoNarrating(room)) return;
+  // Al tavolo il telefono di chi narra può anche spegnersi: la partita lo aspetta.
+  if (autoNarrating(room) || atTable(room)) return;
   const since = room.members.find((m) => m.id === room.narratorId && !m.online)?.offlineSince;
   if (since != null) return since + GRACE;
 }

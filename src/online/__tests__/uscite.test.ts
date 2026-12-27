@@ -3,7 +3,7 @@ import type { ClientMsg } from '../protocol';
 import { dropClaim, handle, isAbandoned, newRoom, nextWake, roomLife, setOnline, tick, viewFor } from '../room';
 
 /** Una stanza con `n` persone (più il narratore, se è umano). */
-function room(n = 10, mode: 'umano' | 'auto' = 'auto') {
+function room(n = 10, mode: 'remoto' | 'auto' = 'auto') {
   const rand = () => 0.38;
   const t = { room: newRoom('TEST'), now: 100_000 };
   const send = (id: string | null, msg: ClientMsg) => {
@@ -17,9 +17,9 @@ function room(n = 10, mode: 'umano' | 'auto' = 'auto') {
     return out.memberId!;
   };
   const enter = (name: string, token = `token-${name}`) => ok(null, { t: 'join', name, token });
-  const ids = Array.from({ length: mode === 'umano' ? n + 1 : n }, (_, i) => enter(`Nome ${i}`));
+  const ids = Array.from({ length: mode === 'remoto' ? n + 1 : n }, (_, i) => enter(`Nome ${i}`));
   ok(ids[0], { t: 'config', config: { mode } });
-  if (mode === 'umano') ok(ids[0], { t: 'narrator', id: ids[1] });
+  if (mode === 'remoto') ok(ids[0], { t: 'narrator', id: ids[1] });
   const away = (id: string) => { t.room = setOnline(t.room, id, false, t.now, rand); };
   const back = (id: string) => { t.room = setOnline(t.room, id, true, t.now, rand); };
   const advance = () => {
@@ -107,7 +107,7 @@ describe('Al massimo 30 giocatori', () => {
   const knock = { t: 'join', name: 'Di troppo', token: 'token-di-troppo' } as const;
 
   it('con una persona che narra si entra in 31, e si gioca in 30', () => {
-    const { t, ids, ok, send } = room(30, 'umano');
+    const { t, ids, ok, send } = room(30, 'remoto');
     expect(send(null, knock).error).toMatch(/piena: si gioca al massimo in 30/);
     // Chi è già al tavolo rientra sempre.
     expect(send(null, { t: 'join', name: 'Nome 7', token: 'token-Nome 7' }).memberId).toBe(ids[7]);
@@ -123,7 +123,7 @@ describe('Al massimo 30 giocatori', () => {
   });
 
   it('se in 31 si toglie chi narra, prima di iniziare qualcuno deve uscire', () => {
-    const { ids, ok, send, view } = room(30, 'umano');
+    const { ids, ok, send, view } = room(30, 'remoto');
     ok(ids[0], { t: 'config', config: { mode: 'auto' } });
     expect(view(ids[0]).startBlock).toBe('Si gioca al massimo in 30 (ora 31).');
     expect(send(ids[0], { t: 'start' }).error).toMatch(/massimo in 30/);
@@ -152,7 +152,7 @@ describe('Uscita a partita in corso', () => {
   });
 
   it('se esce chi narra continua subito il narratore automatico', () => {
-    const { t, ids, ok, view } = room(10, 'umano');
+    const { t, ids, ok, view } = room(10, 'remoto');
     ok(ids[0], { t: 'start' });
     ok(ids[1], { t: 'leave' });
     expect(t.room.narratorAway).toBe(true);
@@ -194,7 +194,7 @@ describe('Stanze senza nessuno', () => {
   });
 
   it('a partita in corso è abbandonata solo se sono usciti tutti, narratore compreso', () => {
-    const { t, ids, ok } = room(10, 'umano');
+    const { t, ids, ok } = room(10, 'remoto');
     ok(ids[0], { t: 'start' });
     for (const id of ids.filter((x) => x !== ids[1])) ok(id, { t: 'leave' });
     expect(isAbandoned(t.room)).toBe(false);

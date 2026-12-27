@@ -20,29 +20,29 @@ import {
   roleCall,
   wakeTitle,
 } from '../../logic';
-import type { NightStep, Role, UniverseId } from '../../logic';
+import type { NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
-import { UniverseContext, UniversePicker, useUniverse } from '../../ui/art/universe';
+import { UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { EXTRA_TEXT } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
-import type { Choice, ClientMsg, PlayerPublic, RoomView, Task } from '../protocol';
+import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
 import { Notes } from '../../ui/Notes';
 import { Chronicle } from '../../ui/Chronicle';
 import { NightRecap } from '../../ui/NightRecap';
 import { Entry } from '../../ui/Entry';
 import { Guide } from '../../ui/Guide';
-import { useScrollTop } from '../../ui/hooks';
 import { saveFinished } from '../../ui/storage';
-import { Backdrop } from './Backdrop';
 import { isLastHere, RoomControls, TimeSettings } from './RoomControls';
 import { calledRole } from '../narration';
 import { lineStarts, MUSIC_VOLUME, speak, stopVoice } from './voice';
 import { looksLikeOwnerKey, saveOwnerKey } from './owner';
 import { Sheet } from './Sheet';
+import { Shell, type SkyMode } from './Shell';
+import { TableNarrator } from './TableNarrator';
 import { createRoomCode, forgetRoom, GUEST, guestKey, lastRoom, openGuest, rememberRoom, pageUrl, saveName, savedName, useRoom } from './connection';
 
 type Send = (msg: ClientMsg) => void;
@@ -133,38 +133,6 @@ export function OnlineApp() {
   );
 }
 
-function Shell({
-  sky,
-  top,
-  universe = 'classico',
-  scene = '',
-  children,
-}: {
-  sky: 'notte' | 'giorno' | 'sangue';
-  top?: ReactNode;
-  universe?: UniverseId;
-  /** Quando cambia, la pagina torna in cima. */
-  scene?: string;
-  children: ReactNode;
-}) {
-  useScrollTop(scene);
-  return (
-    <UniverseContext.Provider value={universe}>
-      <div className={`app online theme-${sky}`} data-universe={universe}>
-        <Backdrop mode={sky} />
-        {top ?? (
-          <header className="topbar">
-            <span className="topbar-title">
-              <MoonIcon size={20} /> Lupus
-            </span>
-          </header>
-        )}
-        <main className="main">{children}</main>
-      </div>
-    </UniverseContext.Provider>
-  );
-}
-
 /* ====================== Ingresso ====================== */
 
 function Home({
@@ -202,7 +170,7 @@ function Home({
   };
 
   return (
-    <Entry title="Gioco online" text="Ognuno gioca dal proprio schermo. Per parlarvi, aprite una chiamata di gruppo.">
+    <Entry title="Gioco online" text="Ognuno ha la sua carta sul proprio schermo. Da lontano aprite una chiamata di gruppo; dal vivo scegliete «Narratore al Tavolo».">
         <label className="field">
           <span>Il tuo nome</span>
           <input value={n} onChange={(e) => setN(e.target.value)} maxLength={24} autoComplete="nickname" placeholder="Come ti chiamano" />
@@ -352,12 +320,13 @@ function Room({
   }
 
   const g = view.game;
-  const sky: 'notte' | 'giorno' | 'sangue' =
+  const table = view.config.mode === 'tavolo';
+  const sky: SkyMode =
     view.stage !== 'gioco' || !g
       ? 'notte'
       : g.phase === 'notte'
         ? 'notte'
-        : g.phase === 'fine' && g.winner === 'lupi'
+        : g.phase === 'fine' && g.winner === 'lupi' && !(table && !view.me.narrator)
           ? 'sangue'
           : 'giorno';
   /** Uscire libera il posto (o lo passa a un bot): gli altri non restano ad aspettare. */
@@ -368,7 +337,37 @@ function Room({
   };
   // Chi guarda da fuori ha in mano l'elenco delle carte: a ogni passo della notte resta dov'è.
   const watching = view.me.seesAll && !view.me.narrator;
-  const scene = !g ? view.stage : `${g.id}|${g.night}|${g.phase}|${g.day?.step}|${g.day?.round}|${watching ? '' : g.nightStep}`;
+  const scene = !g ? view.stage : table ? g.id : `${g.id}|${g.night}|${g.phase}|${g.day?.step}|${g.day?.round}|${watching ? '' : g.nightStep}`;
+
+  const banners = (
+    <>
+      {status !== 'online' ? (
+        <p className="notice toast" role="status">Riconnessione in corso. Attendi prima di scegliere.</p>
+      ) : conn.feedback && <div className="receipt" role="status">{conn.feedback}</div>}
+      {view.error && <p className="blocked-inline toast">{view.error}</p>}
+      <Notice view={view} />
+      <Claims view={view} send={send} />
+    </>
+  );
+  if (view.stage === 'gioco' && view.table && view.full) {
+    return (
+      <TableNarrator
+        key={view.full.id}
+        view={view}
+        send={send}
+        offset={conn.offset}
+        sky={sky}
+        banners={banners}
+        tools={
+          <>
+            {view.me.canRestart && <RestartButton send={send} />}
+            <OnlineAudio audio={audio} setAudio={setAudio} voice={false} />
+          </>
+        }
+        onLeave={leave}
+      />
+    );
+  }
 
   return (
     <Shell
@@ -377,12 +376,7 @@ function Room({
       universe={universeOf(view.config.universe).id}
       top={<RoomBar view={view} send={send} status={status} latency={conn.latency} audio={audio} setAudio={setAudio} />}
     >
-      {status !== 'online' ? (
-        <p className="notice toast" role="status">Riconnessione in corso. Attendi prima di scegliere.</p>
-      ) : conn.feedback && <div className="receipt" role="status">{conn.feedback}</div>}
-      {view.error && <p className="blocked-inline toast">{view.error}</p>}
-      <Notice view={view} />
-      <Claims view={view} send={send} />
+      {banners}
       {view.stage === 'lobby' || !g ? (
         <Lobby view={view} send={send} onLeave={leave} />
       ) : (
@@ -434,16 +428,28 @@ function Notice({ view }: { view: RoomView }) {
   ) : null;
 }
 
-function OnlineAudio({ audio, setAudio }: { audio: AudioPrefs; setAudio: (a: AudioPrefs) => void }) {
+function OnlineAudio({ audio, setAudio, voice }: { audio: AudioPrefs; setAudio: (a: AudioPrefs) => void; voice?: boolean }) {
   const change = (patch: Partial<AudioPrefs>) => {
     // Sblocca l'audio solo quando si accende qualcosa.
     if (patch.muted === false || patch.music || patch.sounds || patch.voice) unlockAudio();
     setAudio({ ...audio, ...patch });
   };
-  return <AudioMenu prefs={audio} onChange={change} note="Su iPhone conta anche l’interruttore laterale del silenzioso." />;
+  return <AudioMenu prefs={audio} onChange={change} voice={voice} note="Su iPhone conta anche l’interruttore laterale del silenzioso." />;
 }
 
 /** Solo per chi ha creato l'app: ferma la partita o ricomincia. */
+function RestartButton({ send }: { send: Send }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="icon-btn" aria-label="Ferma o ricomincia la partita" onClick={() => setOpen(true)}>
+        ↻
+      </button>
+      {open && <RestartSheet send={send} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 function RestartSheet({ send, onClose }: { send: Send; onClose: () => void }) {
   const go = (to: 'carte' | 'sala') => {
     send({ t: 'restart', to });
@@ -527,15 +533,15 @@ function RoomBar({
 }) {
   const g = view.game;
   const [guide, setGuide] = useState(false);
-  const label = !g ? `Stanza ${view.code}` : g.phase === 'fine' ? 'Fine' : g.phase === 'notte' ? `Notte ${g.night}` : `Giorno ${g.night}`;
-  const [restart, setRestart] = useState(false);
+  // Al tavolo il telefono di chi gioca è solo la sua carta: a che punto siamo lo dice chi narra.
+  const label = !g || isCard(view) ? `Stanza ${view.code}` : g.phase === 'fine' ? 'Fine' : g.phase === 'notte' ? `Notte ${g.night}` : `Giorno ${g.night}`;
   return (
     <header className="topbar">
       <span className="topbar-title">
-        {g && g.phase !== 'notte' ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+        {g && g.phase !== 'notte' && !isCard(view) ? <SunIcon size={20} /> : <MoonIcon size={20} />}
         {label}
       </span>
-      {g && (
+      {g && !isCard(view) && (
         <span className="coins-mini" aria-label={`Monete: ${g.coins}`}>
           {Array.from({ length: g.coins }, (_, i) => (
             <CoinIcon key={i} size={20} />
@@ -547,21 +553,19 @@ function RoomBar({
       <button className="icon-btn" aria-label="Ruoli e regole" onClick={() => setGuide(true)}>
         ?
       </button>
-      {view.me.canRestart && (
-        <button className="icon-btn" aria-label="Ferma o ricomincia la partita" onClick={() => setRestart(true)}>
-          ↻
-        </button>
-      )}
-      <OnlineAudio audio={audio} setAudio={setAudio} />
-      {restart && view.me.canRestart && <RestartSheet send={send} onClose={() => setRestart(false)} />}
+      {view.me.canRestart && <RestartButton send={send} />}
+      {!isCard(view) && <OnlineAudio audio={audio} setAudio={setAudio} voice={view.config.mode === 'tavolo' ? false : undefined} />}
       {guide && createPortal(<Guide onClose={() => setGuide(false)} />, document.querySelector('.app')!)}
     </header>
   );
 }
 
-/** Musica, versi e voce, uguali su tutti i telefoni. */
+/** Narratore al Tavolo, visto da chi gioca: il telefono fa solo da carta. */
+const isCard = (view: RoomView) => view.config.mode === 'tavolo' && !view.me.narrator;
+
+/** Musica, versi e voce, uguali su tutti i telefoni. Al tavolo suona solo quello di chi narra. */
 function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number): boolean {
-  const audio = prefs.muted ? { music: false, sounds: false, voice: false } : prefs;
+  const audio = prefs.muted || (view && isCard(view)) ? { music: false, sounds: false, voice: false } : prefs;
   const g = view?.game;
   const phase = g?.phase;
   const step = g?.nightStep;
@@ -631,6 +635,24 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number):
 
 /* ====================== Sala d'attesa ====================== */
 
+const MODES: { mode: NarratorMode; label: string; text: string }[] = [
+  {
+    mode: 'remoto',
+    label: 'Narratore Remoto',
+    text: 'Siete lontani: una persona conduce in chiamata, ognuno sceglie dal proprio telefono. Indica dall’elenco chi narra: vede tutte le carte e non gioca.',
+  },
+  {
+    mode: 'auto',
+    label: 'Narratore Automatico',
+    text: 'L’app chiama i ruoli da sola, con voce, suoni e tempi. Giocano tutti.',
+  },
+  {
+    mode: 'tavolo',
+    label: 'Narratore al Tavolo',
+    text: 'Siete insieme, senza carte vere: una persona chiama i ruoli a voce e registra tutto dal suo telefono. Sugli altri ci sono solo la propria carta e gli appunti. Indica dall’elenco chi narra.',
+  },
+];
+
 function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: () => void }) {
   const { config, me } = view;
   const u = useUniverse();
@@ -693,28 +715,19 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
 
         <h2>Chi narra?</h2>
         <div className="seg wide-seg" role="group" aria-label="Narratore">
-          <button
-            className={`seg-btn${config.mode === 'umano' ? ' sel' : ''}`}
-            aria-pressed={config.mode === 'umano'}
-            disabled={!host}
-            onClick={() => send({ t: 'config', config: { mode: 'umano' } })}
-          >
-            Una persona
-          </button>
-          <button
-            className={`seg-btn${config.mode === 'auto' ? ' sel' : ''}`}
-            aria-pressed={config.mode === 'auto'}
-            disabled={!host}
-            onClick={() => send({ t: 'config', config: { mode: 'auto' } })}
-          >
-            Narratore automatico
-          </button>
+          {MODES.map(({ mode, label }) => (
+            <button
+              key={mode}
+              className={`seg-btn${config.mode === mode ? ' sel' : ''}`}
+              aria-pressed={config.mode === mode}
+              disabled={!host}
+              onClick={() => send({ t: 'config', config: { mode } })}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <p className="muted small">
-          {config.mode === 'umano'
-            ? 'Scegli dall’elenco chi conduce. Il narratore vede tutte le carte e non gioca.'
-            : 'L’app chiama i ruoli da sola, con voce, suoni e tempi. Giocano tutti.'}
-        </p>
+        <p className="muted small">{MODES.find((m) => m.mode === config.mode)?.text}</p>
 
         <h2 className="seats-title">
           Al tavolo{' '}
@@ -732,7 +745,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
               </span>
               {m.host && <span className="badge">host</span>}
               {m.narrator && <span className="badge narr">narratore</span>}
-              {host && config.mode === 'umano' && !m.narrator && !m.bot && (
+              {host && hasNarrator(config.mode) && !m.narrator && !m.bot && (
                 <button className="btn ghost small" onClick={() => send({ t: 'narrator', id: m.id })}>
                   Narratore
                 </button>
@@ -746,7 +759,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           ))}
         </ul>
 
-        {host && (playing < TEST_PLAYERS || bots > 0) && (
+        {host && config.mode !== 'tavolo' && (playing < TEST_PLAYERS || bots > 0) && (
           <section className="bots card-panel">
             <p>
               {bots > 0
@@ -850,7 +863,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
             </button>
           </div>
         </div>
-        <TimeSettings view={view} send={send} />
+        {config.mode !== 'tavolo' && <TimeSettings view={view} send={send} />}
       </section>
 
       {leaving && isLastHere(view) && (
@@ -946,6 +959,7 @@ function GameScreen({
     if (taskKey && !g.paused) navigator.vibrate?.(g.phase === 'notte' ? 200 : 80);
   }, [taskKey, g.phase, g.paused]);
 
+  if (isCard(view)) return <TableCard view={view} send={send} onLeave={onLeave} />;
   if (g.phase === 'fine') return <Victory view={view} send={send} onLeave={onLeave} />;
   if (narrator) return <NarratorPanel view={view} send={send} offset={offset} />;
 
@@ -976,6 +990,30 @@ function GameScreen({
         )}
       </div>
       <aside className="t-players">{ghost && me.seesAll ? <SeeAll view={view} /> : <Roster view={view} />}</aside>
+    </div>
+  );
+}
+
+/** Narratore al Tavolo, per chi gioca: la carta e gli appunti, dall'inizio alla fine. */
+function TableCard({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: () => void }) {
+  return (
+    <div className="screen table-card">
+      <MyCard view={view} />
+      {view.game!.phase === 'fine' && (
+        <>
+          <p className="muted small" role="status">La partita è finita.{!view.me.manages && ' Per la prossima, aspetta che si torni in sala d’attesa.'}</p>
+          <div className="actionbar">
+            <button className={`btn ghost${view.me.manages ? '' : ' wide'}`} onClick={onLeave}>
+              {view.me.manages ? 'Esci' : 'Esci dalla stanza'}
+            </button>
+            {view.me.manages && (
+              <button className="btn primary" onClick={() => send({ t: 'lobby' })}>
+                Torna in sala d’attesa
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
