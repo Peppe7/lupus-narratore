@@ -98,7 +98,7 @@ describe('Sala: chi esce, chi viene tolto, chi non c’è', () => {
     expect(bad({ wolves: 'abc' })).toBeTruthy();
     expect(bad({ minutes: 'x' })).toBeTruthy();
     expect(bad({ extras: 'x', altro: 1 })).toBeUndefined();
-    expect(t.room.config).toEqual({ mode: 'auto', wolves: null, extras: [], universe: 'classico', minutes: 3, relaxed: false, antiStall: false });
+    expect(t.room.config).toEqual({ mode: 'auto', wolves: null, extras: [], universe: 'classico', coins: true, minutes: 3, relaxed: false, antiStall: false });
     for (const name of [7, '\u200B', '   ']) expect(send(null, { t: 'join', name, token: 'token-strano' } as ClientMsg).error).toBe('Scrivi il tuo nome.');
   });
 });

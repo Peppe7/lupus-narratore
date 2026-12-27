@@ -337,6 +337,30 @@ export const ROLES: Record<Role, RoleInfo> = {
   },
 };
 
+/** Righe delle schede che senza monete cambiano; le altre che ne parlano spariscono. */
+const WITHOUT_COINS: Record<string, string> = {
+  [ROLES.lupo.power]: 'Ogni notte i lupi si svegliano insieme e scelgono una vittima da sbranare.',
+  [ROLES.lupetto.limits[0]]: 'Se il tenente lo protegge, l’attacco non ha effetto e resta lupetto.',
+  [ROLES.lupetto.limits[1]]: 'Finché non è trasformato non conta come lupo per la vittoria.',
+  [ROLES.lupetto.special[2]]: 'Nella notte in cui si trasforma il veggente lo vede ancora innocente.',
+  'Il tenente e lo scudo salvano solo dall’attacco dei lupi, non dal legame.': 'Il tenente salva solo dall’attacco dei lupi, non dal legame.',
+};
+
+/** Scheda di un ruolo, adatta alla partita: con o senza le monete del villaggio. */
+export function roleInfo(role: Role, coins = true): RoleInfo {
+  const info = ROLES[role];
+  if (coins) return info;
+  if (role === 'cittadino')
+    return {
+      ...info,
+      power: 'Di notte dorme. Di giorno discute e vota per trovare i lupi.',
+      limits: ['Non ha poteri: la sua forza è il voto.'],
+      special: [],
+    };
+  const adapt = (lines: string[]) => lines.map((l) => WITHOUT_COINS[l] ?? l).filter((l) => !/monet/.test(l));
+  return { ...info, power: WITHOUT_COINS[info.power] ?? info.power, limits: adapt(info.limits), special: adapt(info.special) };
+}
+
 export function roleName(role: Role): string {
   return ROLES[role].name;
 }

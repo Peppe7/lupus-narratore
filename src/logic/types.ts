@@ -197,8 +197,8 @@ export interface GameState {
   id: string;
   startedAt: string;
   endedAt: string | null;
-  /** wolves: numero di lupi scelto; se manca vale la composizione suggerita. */
-  settings: { wolves?: number; extras?: ExtraRole[]; universe?: UniverseId };
+  /** wolves: numero di lupi scelto; se manca vale la composizione suggerita. coins: c'è solo se si gioca senza monete. */
+  settings: { wolves?: number; extras?: ExtraRole[]; universe?: UniverseId; coins?: false };
   players: Player[];
   /** Prima notte con le carte coperte: i ruoli si scoprono man mano che si svegliano. */
   discovering?: boolean;

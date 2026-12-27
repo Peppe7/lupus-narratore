@@ -32,6 +32,8 @@ export interface Settings {
   extras: ExtraRole[];
   /** Universo scelto per la prossima partita. */
   universe: UniverseId;
+  /** Monete del villaggio nella prossima partita. */
+  coins: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -47,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wolves: null,
   extras: [],
   universe: 'classico',
+  coins: true,
 };
 
 function readJSON<T>(key: string): T | null {

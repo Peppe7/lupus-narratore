@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { universeOf } from '../../logic';
+import { coinsOn, universeOf } from '../../logic';
 import { BookIcon, CardsIcon, MoonIcon, ScrollIcon } from '../../ui/art/icons';
 import { Cover, TopBar } from '../../ui/components';
 import { useArchive, useWakeLock } from '../../ui/hooks';
@@ -104,9 +104,9 @@ export function TableNarrator({
         />
       </PrefsContext.Provider>
       {tab === 'partita' && !over && <RoomControls view={view} send={send} offset={offset} onLeave={onLeave} />}
-      {tab === 'ruoli' && <RolesScreen />}
+      {tab === 'ruoli' && <RolesScreen coins={coinsOn(g)} />}
       {tab === 'riepilogo' && <SummaryScreen game={g} />}
-      {tab === 'regole' && <RulesScreen />}
+      {tab === 'regole' && <RulesScreen coins={coinsOn(g)} />}
     </Shell>
   );
 }

@@ -98,7 +98,11 @@ export interface Availability {
   reason?: string;
 }
 
+/** Si gioca con le monete? Senza, saltano anche i sospetti di ogni notte e le braccia incrociate. */
+export const coinsOn = (state: GameState): boolean => state.settings.coins !== false;
+
 export function bracciaAvailability(state: GameState): Availability {
+  if (!coinsOn(state)) return { ok: false, reason: 'Si gioca senza monete: niente braccia incrociate.' };
   if (state.used.braccia) return { ok: false, reason: 'Le braccia incrociate sono già state usate.' };
   if (state.coins < 1) return { ok: false, reason: 'Braccia incrociate non disponibili: il villaggio ha 0 monete.' };
   return { ok: true };
@@ -463,13 +467,15 @@ const STEP_ORDER: NightStep[] = [
 ];
 
 /**
- * Passi di questa notte. I ruoli facoltativi solo se sono in partita; criceto mannaro, scemo e
+ * Passi di questa notte. I sospetti solo se si gioca con le monete; i ruoli facoltativi solo se sono in partita; criceto mannaro, scemo e
  * indemoniato si svegliano solo nella prima notte a carte coperte, per farsi riconoscere; medium e
  * guaritrice non hanno niente da fare finché non c'è un morto, quindi cominciano dalla seconda.
  */
 export function nightSteps(state: GameState): NightStep[] {
   return STEP_ORDER.filter((s) => {
     switch (s) {
+      case 'sospetti':
+        return coinsOn(state);
       case 'lupetto':
       case 'gufo':
       case 'burattinaio':

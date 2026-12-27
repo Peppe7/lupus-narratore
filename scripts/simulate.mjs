@@ -16,9 +16,11 @@ const scenarios = [
   ['lupetto', 'medium', 'guaritrice', 'mitomane', 'indemoniato'],
   ['burattinaio', 'pettegola', 'fantasma', 'cupido', 'scemo', 'truccavoti'],
   EXTRA_ROLES,
-];
+].map((extras) => ({ extras, coins: true }));
+// Senza le monete del villaggio: né sospetti di notte né braccia incrociate.
+scenarios.push({ extras: [], coins: false }, { extras: EXTRA_ROLES, coins: false });
 
-function simulate(extras, seed) {
+function simulate({ extras, coins }, seed) {
   let s = seed;
   const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
   let now = 1000;
@@ -29,7 +31,7 @@ function simulate(extras, seed) {
     room = out.room;
   };
   send({ t: 'join', name: 'Anna', token: 'simulation-1' });
-  send({ t: 'config', config: { mode: 'auto', extras } });
+  send({ t: 'config', config: { mode: 'auto', extras, coins } });
   send({ t: 'bots', fill: true });
   room.members[0].bot = true;
   send({ t: 'start' });
@@ -43,14 +45,15 @@ function simulate(extras, seed) {
 }
 
 console.log(`10 bot, 16 con tutti i ruoli · ${games} partite per scenario · semi da ${firstSeed} a ${firstSeed + games - 1}`);
-console.table(scenarios.map((extras) => {
+console.table(scenarios.map((scenario) => {
+  const { extras, coins } = scenario;
   const wins = { lupi: 0, villaggio: 0, criceto: 0 };
   const stalls = [];
   let nights = 0;
   let transformations = 0;
   let fools = 0;
   for (let seed = firstSeed; seed < firstSeed + games; seed++) {
-    const g = simulate(extras, seed);
+    const g = simulate(scenario, seed);
     if (!g.winner) {
       stalls.push(seed);
       continue;
@@ -62,9 +65,9 @@ console.table(scenarios.map((extras) => {
   }
   const done = games - stalls.length;
   const pct = (n) => done ? (100 * n / done).toFixed(1) + '%' : '—';
-  if (stalls.length) console.warn('Stalli', extras, stalls);
+  if (stalls.length) console.warn('Stalli', extras, coins ? '' : 'senza monete', stalls);
   return {
-    extra: extras === EXTRA_ROLES ? 'tutti' : extras.join(', ') || 'nessuno',
+    extra: (extras === EXTRA_ROLES ? 'tutti' : extras.join(', ') || 'nessuno') + (coins ? '' : ' (senza monete)'),
     lupi: pct(wins.lupi),
     villaggio: pct(wins.villaggio),
     criceto: pct(wins.criceto),

@@ -21,6 +21,8 @@ export interface RoomConfig {
   universe: UniverseId;
   /** Minuti di discussione (con il narratore automatico il voto parte alla fine). */
   minutes: number;
+  /** Monete del villaggio, con i sospetti di ogni notte (se manca: sì, come nelle stanze di prima). */
+  coins?: boolean;
   /** Raddoppia i limiti di scelta per tutto il tavolo. */
   relaxed?: boolean;
   /** Dopo due cicli senza eliminazioni, discussione di un minuto e voto obbligatorio. */

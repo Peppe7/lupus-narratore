@@ -22,7 +22,7 @@ import {
 } from '../../logic';
 import { RoleIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
-import { EXTRA_TEXT, GhostCount } from './shared';
+import { CoinsSwitch, EXTRA_TEXT, GhostCount } from './shared';
 import { UniversePicker, useUniverse } from '../art/universe';
 
 /** Passo della preparazione. */
@@ -43,6 +43,9 @@ interface Props {
   /** Ruoli facoltativi scelti l'ultima volta. */
   extras: ExtraRole[];
   onExtrasChange: (e: ExtraRole[]) => void;
+  /** Si gioca con le monete del villaggio. */
+  coins: boolean;
+  onCoinsChange: (on: boolean) => void;
   onUniverseChange: (u: UniverseId) => void;
 }
 
@@ -68,6 +71,8 @@ export function Setup({
   onWolvesPrefChange,
   extras,
   onExtrasChange,
+  coins,
+  onCoinsChange,
   onUniverseChange,
 }: Props) {
   const u = useUniverse();
@@ -239,6 +244,7 @@ export function Setup({
           {tooMany && <p className="blocked-inline">{tooMany}</p>}
           <p className="muted small">Ogni ruolo in più prende il posto di un cittadino: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}. Le regole sono nella scheda Ruoli.</p>
         </section>
+        <CoinsSwitch on={coins} onChange={onCoinsChange} />
         <p className="muted">Carte da distribuire ({n} giocatori):</p>
         <ul className={`deal-list${u.id === 'classico' && shown.length <= 6 ? '' : ' long'}`} style={{ '--cols': shown.length } as CSSProperties}>
           {shown.map((r, i) => (
@@ -268,7 +274,7 @@ export function Setup({
           <strong>Carte coperte: scopro i ruoli di notte</strong>
           <span>
             Dai le carte senza guardarle e comincia. Nella prima notte, quando chiami un ruolo, tocchi chi apre gli occhi.
-            I sospetti li conta l’app a fine notte.
+            {coins && ' I sospetti li conta l’app a fine notte.'}
           </span>
           <span className="mode-go">Inizia la partita →</span>
         </button>

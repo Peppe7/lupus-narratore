@@ -332,6 +332,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
         extras: normalizeExtras(Array.isArray(c.extras) ? c.extras : []),
         universe: universeOf(c.universe).id,
         minutes: Math.min(20, Math.max(1, Math.round(c.minutes))),
+        coins: c.coins !== false,
         relaxed: c.relaxed === true,
         antiStall: c.antiStall === true,
       };
@@ -613,6 +614,7 @@ function start(room: Room, now: number, rand: Rand): Outcome {
     wolves: room.config.wolves,
     extras: room.config.extras,
     universe: room.config.universe,
+    coins: room.config.coins,
     seed: Math.floor(rand() * 2 ** 31) + 1,
     id: `o-${room.code}-${now.toString(36)}`,
     now: new Date(now).toISOString(),

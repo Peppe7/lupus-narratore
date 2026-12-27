@@ -199,6 +199,8 @@ export interface CreateGameOptions {
   extras?: readonly ExtraRole[];
   /** Universo: nomi, luoghi e frasi (predefinito: classico). */
   universe?: UniverseId;
+  /** Monete del villaggio, con i sospetti di ogni notte (predefinito: sì). */
+  coins?: boolean;
 }
 
 export function createGame(opts: CreateGameOptions): GameState {
@@ -222,6 +224,7 @@ export function createGame(opts: CreateGameOptions): GameState {
       ...(opts.wolves != null ? { wolves: opts.wolves } : {}),
       ...(extras.length ? { extras } : {}),
       ...(opts.universe && opts.universe !== 'classico' ? { universe: universeOf(opts.universe).id } : {}),
+      ...(opts.coins === false ? { coins: false as const } : {}),
     },
     players,
     ...(discover ? { discovering: true } : {}),

@@ -8,6 +8,7 @@ import {
   nightIntroLine,
   nightSteps,
   roleCall,
+  coinsOn,
   currentSuspectCaller,
   victoryLines,
   wakeCall,
@@ -173,7 +174,7 @@ export function sayLines(g: GameState, flavor = true): string[] {
       return [...LA_PORTA];
     if (g.nightStep === 'intro') return [nightIntroLine(g, flavor)];
     if (g.nightStep === 'sospetti') return [...nightCall(g, flavor), SUSPECTS];
-    return [...(g.nightStep === 'lupi' ? [SUSPECTS_END] : []), ...nightCall(g, flavor)];
+    return [...(g.nightStep === 'lupi' && coinsOn(g) ? [SUSPECTS_END] : []), ...nightCall(g, flavor)];
   }
   if (g.phase === 'mattina') return morningLinesFlavored(g, flavor);
   const day = g.day!;

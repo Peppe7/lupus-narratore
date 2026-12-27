@@ -21,6 +21,8 @@ in segreto e nell’app si annota chi ha quale ruolo.
   **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
+- **Monete del villaggio** facoltative: un interruttore, prima di distribuire le carte, toglie i sospetti di notte, il doppio
+  voto, lo scudo e le braccia incrociate.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.
 - **Annulla ultima azione**, **Riprendi partita** (la partita è salvata sul telefono), **copri schermo**.
 - Storico, statistiche, indicatore di equilibrio, backup JSON condivisibile.
@@ -243,7 +245,7 @@ il subentro è automatico. Se si scollegano tutti, la partita si ferma fino al p
 
 ### Simulazioni locali
 
-Con `npm run simulate -- 125 1` si simulano 2.250 partite in diciotto configurazioni da dieci bot (sedici con tutti i ruoli).
+Con `npm run simulate -- 125 1` si simulano 2.500 partite in venti configurazioni da dieci bot (sedici con tutti i ruoli), due senza monete.
 Il primo numero indica le partite per scenario, il secondo è il seme iniziale. Il comando usa
 il motore delle stanze, anticipando l’orologio alla prossima azione. Non contatta il sito.
 Vittorie, notti medie e trasformazioni si riferiscono alle sole partite concluse. Una partita senza

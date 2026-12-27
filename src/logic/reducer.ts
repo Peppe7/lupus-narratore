@@ -3,6 +3,7 @@ import {
   checkWinner,
   coinDeferral,
   coinTargetError,
+  coinsOn,
   currentSuspectCaller,
   copyTargetError,
   dayCandidates,
@@ -617,10 +618,12 @@ function identify(state: GameState, role: SpecialRole, ids: string[]): GameState
   if (!rolesToIdentify(s).length) {
     s = { ...s, discovering: false, players: s.players.map((p) => (p.hidden ? { ...p, hidden: false } : p)) };
     s = addLog(s, 'notte', 'Tutti gli altri sono cittadini.');
-    const parts = Object.entries(tallySuspicions(s))
-      .sort((a, b) => b[1] - a[1])
-      .map(([id, v]) => `${nameOf(s, id)} ${v}`);
-    s = addLog(s, 'notte', `Sospetti validi: ${parts.length ? parts.join(', ') : 'nessuno'}.`, undefined, suspectVotes(s));
+    if (coinsOn(s)) {
+      const parts = Object.entries(tallySuspicions(s))
+        .sort((a, b) => b[1] - a[1])
+        .map(([id, v]) => `${nameOf(s, id)} ${v}`);
+      s = addLog(s, 'notte', `Sospetti validi: ${parts.length ? parts.join(', ') : 'nessuno'}.`, undefined, suspectVotes(s));
+    }
   }
   // Nella prima notte questi ruoli si svegliano solo per farsi riconoscere: si passa subito oltre.
   if (WAKES_TO_BE_KNOWN.includes(role))
@@ -674,7 +677,7 @@ function applyNext(state: GameState): GameState {
   if (state.phase === 'notte') {
     switch (state.nightStep) {
       case 'intro':
-        return setStep(state, 'sospetti');
+        return setStep(state, stepAfter(state, 'intro'));
       case 'tenente':
         return setStep(addLog(state, 'notte', 'Tenente morto: chiamato per copertura.'), stepAfter(state, 'tenente'));
       case 'veggente':

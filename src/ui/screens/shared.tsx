@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ExtraRole, GameAction, GameState } from '../../logic';
 import { MAX_GHOSTS, ghostCount, validateAction, withExtra } from '../../logic';
+import { CoinIcon } from '../art/icons';
 
 export type Dispatch = (a: GameAction | { type: 'UNDO' }) => void;
 
@@ -70,6 +71,24 @@ export const EXTRA_TEXT: Record<ExtraRole, string> = {
   indemoniato: 'Umano, ma vince con i lupi',
   mitomane: 'La prima notte imita qualcuno',
 };
+
+/** Si gioca con le monete del villaggio? */
+export function CoinsSwitch({ on, disabled = false, onChange }: { on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className={`coins-switch${on ? ' on' : ''}`}>
+      <CoinIcon size={34} />
+      <span>
+        <strong>Monete del villaggio</strong>
+        <span className="muted small">
+          {on
+            ? 'Ogni notte tutti indicano un sospettato: se il più indicato è un lupo si guadagna una moneta. Con due si compra un doppio voto o uno scudo.'
+            : 'Spente: niente sospetti di notte, niente doppio voto né scudo, e i lupi non possono incrociare le braccia.'}
+        </span>
+      </span>
+      <input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
 
 /** Quanti fantasmi mettere in partita: è l'unico ruolo facoltativo che può esserci più volte. */
 export function GhostCount({

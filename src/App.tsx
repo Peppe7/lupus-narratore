@@ -7,7 +7,7 @@ import { OfflineStatus } from './ui/OfflineStatus';
 import { Entry } from './ui/Entry';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
-import { createGame, historyReducer, initHistory, normalizeExtras, universeOf } from './logic';
+import { coinsOn, createGame, historyReducer, initHistory, normalizeExtras, universeOf } from './logic';
 import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
@@ -164,6 +164,7 @@ export default function App() {
       game.settings.wolves,
       game.settings.extras ?? [],
       game.settings.universe ?? 'classico',
+      coinsOn(game),
     );
   };
 
@@ -183,6 +184,7 @@ export default function App() {
     wolves?: number,
     extras: ExtraRole[] = [],
     universe: UniverseId = universeOf(settings.universe).id,
+    coins = settings.coins,
   ) => {
     const g = createGame({
       players,
@@ -190,6 +192,7 @@ export default function App() {
       wolves,
       extras,
       universe,
+      coins,
       seed: randomSeed(),
       id: newId(),
       now: new Date().toISOString(),
@@ -210,6 +213,8 @@ export default function App() {
           : 'giorno'
         : 'giorno';
 
+  // Schede e regole seguono la partita aperta; altrimenti quella che si sta per preparare.
+  const withCoins = inGame && game ? coinsOn(game) : settings.coins;
   let screen: ReactNode;
   switch (view) {
     case 'setup':
@@ -226,6 +231,8 @@ export default function App() {
           onWolvesPrefChange={(w) => setSettings((s) => ({ ...s, wolves: w }))}
           extras={normalizeExtras(settings.extras)}
           onExtrasChange={(e) => setSettings((s) => ({ ...s, extras: e }))}
+          coins={settings.coins}
+          onCoinsChange={(coins) => setSettings((s) => ({ ...s, coins }))}
           onUniverseChange={(universe) => setSettings((s) => ({ ...s, universe }))}
           onCancel={() => {
             setStage(null);
@@ -235,10 +242,10 @@ export default function App() {
       );
       break;
     case 'ruoli':
-      screen = <RolesScreen />;
+      screen = <RolesScreen coins={withCoins} />;
       break;
     case 'regole':
-      screen = <RulesScreen />;
+      screen = <RulesScreen coins={withCoins} />;
       break;
     case 'riepilogo':
       screen = <SummaryScreen game={game} />;

@@ -7,6 +7,7 @@ import {
   alivePlayers,
   coinDeferral,
   coinTargetError,
+  coinsOn,
   dayCandidates,
   dayMajority,
   dayOutcomeLines,
@@ -282,13 +283,17 @@ function SecretNight({ g }: { g: GameState }) {
         {m.owl && <li>Indicato dal gufo: {nameOf(g, m.owl)}</li>}
         {g.lovers && <li>Legati da Cupido: {listNames(g.lovers.map((id) => nameOf(g, id)))}</li>}
         {g.rigged && <li>Scelti dal truccavoti: {listNames(g.rigged.map((id) => nameOf(g, id)))}</li>}
-        <li>
-          Sospetti validi: {tally.length ? tally.map(([id, v]) => `${nameOf(g, id)} ${v}`).join(', ') : 'nessuno'}
-        </li>
-        <li>
-          Monete: {m.coinsBefore} → {m.coinsAfter}
-          {m.capped ? ' (già al massimo)' : ''}
-        </li>
+        {coinsOn(g) && (
+          <>
+            <li>
+              Sospetti validi: {tally.length ? tally.map(([id, v]) => `${nameOf(g, id)} ${v}`).join(', ') : 'nessuno'}
+            </li>
+            <li>
+              Monete: {m.coinsBefore} → {m.coinsAfter}
+              {m.capped ? ' (già al massimo)' : ''}
+            </li>
+          </>
+        )}
       </ul>
     </details>
   );

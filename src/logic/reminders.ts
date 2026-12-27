@@ -1,6 +1,7 @@
 import {
   awakeWolves,
   bracciaAvailability,
+  coinsOn,
   identifyRole,
   isLupettoTransformed,
   lupettoWillTransform,
@@ -37,7 +38,8 @@ function deadRoleLine(state: GameState, role: Role, label: string): string | nul
   return null;
 }
 
-export function bracciaLine(state: GameState): string {
+export function bracciaLine(state: GameState): string | null {
+  if (!coinsOn(state)) return null;
   if (state.used.braccia) return 'Braccia incrociate: già usate.';
   const a = bracciaAvailability(state);
   return a.ok ? `Braccia incrociate: disponibili (${state.coins} monete).` : 'Braccia incrociate: non disponibili (0 monete).';

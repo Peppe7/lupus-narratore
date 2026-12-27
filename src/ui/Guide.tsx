@@ -4,7 +4,7 @@ import { RolesScreen, RulesScreen } from './screens/Info';
 type Tab = 'ruoli' | 'regole';
 
 /** Il dialogo nativo tiene il focus nella guida e lo restituisce al pulsante di apertura. */
-export function Guide({ onClose, initial = 'ruoli' }: { onClose: () => void; initial?: Tab }) {
+export function Guide({ onClose, initial = 'ruoli', coins }: { onClose: () => void; initial?: Tab; coins?: boolean }) {
   const [tab, setTab] = useState<Tab>(initial);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -24,7 +24,7 @@ export function Guide({ onClose, initial = 'ruoli' }: { onClose: () => void; ini
         </div>
         <button className="btn small" onClick={onClose}>Chiudi</button>
       </div>
-      <div key={tab} className="guide-body">{tab === 'ruoli' ? <RolesScreen /> : <RulesScreen />}</div>
+      <div key={tab} className="guide-body">{tab === 'ruoli' ? <RolesScreen coins={coins} /> : <RulesScreen coins={coins} />}</div>
     </dialog>
   );
 }

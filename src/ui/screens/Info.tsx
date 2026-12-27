@@ -8,14 +8,15 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   PENANCES,
-  ROLES,
   ROLE_ORDER,
   UNIVERSES,
+  coinsOn,
   listNames,
   maxExtras,
   nameOf,
   revivesLeft,
   roleInGame,
+  roleInfo,
 } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
 import { UniversePicker, useUniverse } from '../art/universe';
@@ -23,10 +24,10 @@ import { RoleList } from './Game';
 
 /* ---------- Scheda Ruoli ---------- */
 
-export function RolesScreen() {
+export function RolesScreen({ coins = true }: { coins?: boolean }) {
   const [id, setId] = useState(useUniverse().id);
   const [role, setRole] = useState(ROLE_ORDER[0]);
-  const info = ROLES[role];
+  const info = roleInfo(role, coins);
   const character = UNIVERSES[id].characters?.[role];
   return (
     <div className="screen">
@@ -59,12 +60,16 @@ export function RolesScreen() {
             <li key={t}>{t}</li>
           ))}
         </ul>
-        <h3>Casi particolari</h3>
-        <ul>
-          {info.special.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
+        {info.special.length > 0 && (
+          <>
+            <h3>Casi particolari</h3>
+            <ul>
+              {info.special.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </>
+        )}
       </article>
     </div>
   );
@@ -72,11 +77,16 @@ export function RolesScreen() {
 
 /* ---------- Regolamento ---------- */
 
-export function RulesScreen() {
+export function RulesScreen({ coins = true }: { coins?: boolean }) {
   const all = EXTRA_ROLES.length;
   return (
     <div className="screen prose">
       <h1 className="title">Regolamento</h1>
+      {!coins && (
+        <p className="callout">
+          Monete spente: non valgono le regole su sospetti, monete, doppio voto, scudo e braccia incrociate.
+        </p>
+      )}
 
       <ol className="quick-start">
         <li><strong>Distribuite le carte</strong>Al tavolo, una persona guida il gioco dal telefono. Online, condividete il codice e scegliete chi narra: una persona da lontano, una persona al tavolo con voi o l’app.</li>
@@ -273,6 +283,10 @@ export function RulesScreen() {
 
       <h2>Le monete</h2>
       <p>
+        Si possono togliere prima di distribuire le carte. Senza monete la notte comincia dai lupi: non ci sono sospetti da
+        indicare, doppio voto, scudo né braccia incrociate, e i cittadini dormono fino al mattino. Il resto non cambia.
+      </p>
+      <p>
         Con due monete si sceglie prima il potere e poi chi lo riceve. Ogni scelta richiede la maggioranza
         assoluta dei vivi. Se la maggioranza decide di rimandare o manca dopo un ballottaggio, le due monete
         restano fino al mattino successivo. Il doppio voto vale in entrambi i turni di eliminazione del giorno.
@@ -309,6 +323,7 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
     );
   }
   const g = game;
+  const coins = coinsOn(g);
   return (
     <div className="screen">
       <h1 className="title">Riepilogo segreto</h1>
@@ -317,7 +332,7 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
       <RoleList g={g} />
       <h2>Stato</h2>
       <ul className="facts">
-        <li>Monete: {g.coins}{g.coinsHeld ? ' (rimandate)' : ''}</li>
+        <li>Monete: {coins ? `${g.coins}${g.coinsHeld ? ' (rimandate)' : ''}` : 'non si usano'}</li>
         {roleInGame(g, 'lupetto') && (
           <li>
             Lupetto:{' '}
@@ -325,9 +340,13 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
           </li>
         )}
         <li>Ultimo protetto dal tenente: {g.lastProtected ? nameOf(g, g.lastProtected) : 'nessuno'}</li>
-        <li>Doppio voto: {g.doubleVote ? nameOf(g, g.doubleVote) : 'nessuno'}</li>
-        <li>Scudo: {g.shield ? nameOf(g, g.shield) : 'nessuno'}</li>
-        <li>Braccia incrociate: {g.used.braccia ? 'usate' : 'disponibili'}</li>
+        {coins && (
+          <>
+            <li>Doppio voto: {g.doubleVote ? nameOf(g, g.doubleVote) : 'nessuno'}</li>
+            <li>Scudo: {g.shield ? nameOf(g, g.shield) : 'nessuno'}</li>
+            <li>Braccia incrociate: {g.used.braccia ? 'usate' : 'disponibili'}</li>
+          </>
+        )}
         <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>
         {roleInGame(g, 'guaritrice') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
         {roleInGame(g, 'pettegola') && <li>Ultima indicata dalla pettegola: {g.lastGossip ? nameOf(g, g.lastGossip) : 'nessuna'}</li>}

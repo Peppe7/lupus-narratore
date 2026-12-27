@@ -23,6 +23,7 @@ import {
   toRecord,
   universeOf,
   roleCall,
+  roleInfo,
   wakeTitle,
   withExtra,
 } from '../../logic';
@@ -32,7 +33,7 @@ import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
-import { EXTRA_TEXT, GhostCount } from '../../ui/screens/shared';
+import { CoinsSwitch, EXTRA_TEXT, GhostCount } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
@@ -546,7 +547,7 @@ function RoomBar({
         {g && g.phase !== 'notte' && !isCard(view) ? <SunIcon size={20} /> : <MoonIcon size={20} />}
         {label}
       </span>
-      {g && !isCard(view) && (
+      {g && !isCard(view) && withCoins(view) && (
         <span className="coins-mini" aria-label={`Monete: ${g.coins}`}>
           {Array.from({ length: g.coins }, (_, i) => (
             <CoinIcon key={i} size={20} />
@@ -560,10 +561,13 @@ function RoomBar({
       </button>
       {view.me.canRestart && <RestartButton send={send} />}
       {!isCard(view) && <OnlineAudio audio={audio} setAudio={setAudio} voice={view.config.mode === 'tavolo' ? false : undefined} />}
-      {guide && createPortal(<Guide onClose={() => setGuide(false)} />, document.querySelector('.app')!)}
+      {guide && createPortal(<Guide coins={withCoins(view)} onClose={() => setGuide(false)} />, document.querySelector('.app')!)}
     </header>
   );
 }
+
+/** Si gioca con le monete del villaggio? */
+const withCoins = (view: RoomView) => view.config.coins !== false;
 
 /** Narratore al Tavolo, visto da chi gioca: il telefono fa solo da carta. */
 const isCard = (view: RoomView) => view.config.mode === 'tavolo' && !view.me.narrator;
@@ -855,6 +859,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           disabled={!host}
           onChange={(extras) => send({ t: 'config', config: { extras } })}
         />
+        <CoinsSwitch on={withCoins(view)} disabled={!host} onChange={(coins) => send({ t: 'config', config: { coins } })} />
 
         <div className="opt-row">
           <span>Minuti di discussione</span>
@@ -1084,7 +1089,7 @@ function MyCard({ view }: { view: RoomView }) {
             <p className="mycard-role">
               Sei {became ? `${CAST[role].the}, ormai ${became === 'lupo' ? FOE : 'veggente'}` : role === 'lupo' ? FOE : CAST[role].the}
             </p>
-            <p className="small">{ROLES[shown].power}</p>
+            <p className="small">{roleInfo(shown, withCoins(view)).power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
           </div>
           {/* Al tavolo i vicini vedono lo schermo: si legge solo a carta scoperta. */}
@@ -1969,7 +1974,7 @@ function SeeAll({ view }: { view: RoomView }) {
                   <strong>
                     {picked.name}, {CAST[picked.role!].name}.
                   </strong>{' '}
-                  {ROLES[picked.became ?? picked.role!].power}
+                  {roleInfo(picked.became ?? picked.role!, withCoins(view)).power}
                 </p>
               )}
             </div>

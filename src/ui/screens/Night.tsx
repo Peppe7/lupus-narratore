@@ -7,6 +7,7 @@ import {
   awakeWolves,
   bracciaAvailability,
   capital,
+  coinsOn,
   currentSuspectCaller,
   copyTargetError,
   deadPlayers,
@@ -428,7 +429,7 @@ function Wolves({ g, dispatch }: StepProps) {
             next();
           }}
         />
-        {!bra.ok && <p className="hint">{bra.reason}</p>}
+        {!bra.ok && coinsOn(g) && <p className="hint">{bra.reason}</p>}
         {bra.ok && (
           <button
             className={`btn wide option${choice?.kind === 'braccia' ? ' sel' : ''}`}

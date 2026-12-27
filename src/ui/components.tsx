@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameState, Player } from '../logic';
-import { aliveCounts, isWolf } from '../logic';
+import { aliveCounts, coinsOn, isWolf } from '../logic';
 import {
   BracciaIcon,
   CoinIcon,
@@ -70,8 +70,9 @@ export function TopBar({ game, onCover, children }: { game: GameState | null; on
   const isNight = game.phase === 'notte';
   const label = game.phase === 'fine' ? 'Fine' : isNight ? `Notte ${game.night}` : `Giorno ${game.night}`;
   const vanish = game.phase === 'mattina' && game.morning?.outcome === 'sparite';
+  const coins = coinsOn(game);
   const once: [boolean, ReactNode, string][] = [
-    [game.used.braccia, <BracciaIcon size={18} />, 'Braccia incrociate'],
+    ...(coins ? [[game.used.braccia, <BracciaIcon size={18} />, 'Braccia incrociate'] as [boolean, ReactNode, string]] : []),
     [game.used.falsaTraccia, <PawIcon size={18} />, 'Falsa traccia'],
   ];
   return (
@@ -80,7 +81,7 @@ export function TopBar({ game, onCover, children }: { game: GameState | null; on
         {isNight ? <MoonIcon size={20} /> : <SunIcon size={20} />}
         {label}
       </span>
-      <Coins count={game.coins} vanish={vanish} />
+      {coins && <Coins count={game.coins} vanish={vanish} />}
       <span className="alive-count" aria-label={`Vivi: ${wolves} lupi, ${village} villaggio`}>
         <span className="ac-wolf">
           <WolfIcon size={16} />
