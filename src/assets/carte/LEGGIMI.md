@@ -3,4 +3,4 @@ Universi: classico, harrypotter, pirati (One Piece). Ruoli: lupo, veggente, lupe
 Le carte di `harrypotter` sono 3:4 con cornice e nome già disegnati: si mostrano intere, con il ritaglio delle scene in `src/ui/art/photos.ts`.
 Quelle di `pirati` hanno già disegnati ruolo e personaggio: anche queste si mostrano intere.
 Le immagini mancanti sono sostituite dal disegno (classico) o dallo stemma del ruolo (altri universi).
-`pirati` è completo. In `classico` e `harrypotter` mancano ancora burattinaio, pettegola, fantasma, cupido, scemo e truccavoti: basta aggiungere il file con il nome del ruolo. Per Harry Potter il personaggio si aggiunge in `src/logic/universes.ts` (`characters`). I prompt per il classico sono in `docs/prompt-carte.md`.
+`classico` e `pirati` sono completi. In `harrypotter` mancano ancora burattinaio, pettegola, fantasma, cupido, scemo e truccavoti: basta aggiungere il file con il nome del ruolo. Per Harry Potter il personaggio si aggiunge in `src/logic/universes.ts` (`characters`). I prompt per il classico sono in `docs/prompt-carte.md`.

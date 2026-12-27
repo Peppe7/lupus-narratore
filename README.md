@@ -140,9 +140,9 @@ associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e per
 raffigurati nelle carte di One Piece appartengono ai rispettivi titolari: il progetto è amatoriale, non affiliato e non
 approvato da loro.
 
-I sei ruoli più recenti (burattinaio, pettegola, fantasma, Cupido, scemo del villaggio e truccavoti) hanno l'illustrazione in
-One Piece; per ora usano un disegno SVG nel villaggio e lo stemma del ruolo in Harry Potter: basta aggiungere l'immagine nella
-cartella dell'universo e la carta la usa da sola. Per Harry Potter il nome del personaggio si aggiunge in `characters`.
+I sei ruoli più recenti (burattinaio, pettegola, fantasma, Cupido, scemo del villaggio e truccavoti) hanno l'illustrazione nel
+villaggio e in One Piece; in Harry Potter usano per ora lo stemma del ruolo: basta aggiungere l'immagine nella cartella
+`harrypotter` e la carta la usa da sola. Il nome del personaggio si aggiunge in `characters`.
 
 ## Due versioni
 
