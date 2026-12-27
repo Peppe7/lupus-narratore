@@ -243,6 +243,14 @@ dispositivo, a partita iniziata, serve la conferma di chi gestisce. La stanza si
 sono usciti tutti; se invece si scollegano senza uscire, dopo dodici ore. Per il narratore assente
 il subentro è automatico. Se si scollegano tutti, la partita si ferma fino al primo rientro.
 
+### Manutenzione
+
+Chi ha attivato il codice capo sul proprio dispositivo trova nella pagina iniziale l’interruttore **App in manutenzione**.
+Quando è acceso tutti gli altri vedono un avviso al posto dell’app, entro un minuto anche se stavano giocando: vale per il
+gioco online, per l’assistente e per la copia su GitHub Pages. Le partite restano ferme e si riprendono alla riapertura.
+Lo stato sta nel server (`SiteDO` in `worker/index.ts`), che rifiuta stanze e ingressi a chi non ha il codice. Chi è senza
+rete resta all’ultimo stato conosciuto. La pagina è in `src/site/Maintenance.tsx`.
+
 ### Simulazioni locali
 
 Con `npm run simulate -- 125 1` si simulano 2.500 partite in venti configurazioni da dieci bot (sedici con tutti i ruoli), due senza monete.

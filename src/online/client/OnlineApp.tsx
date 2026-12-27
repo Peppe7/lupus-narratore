@@ -46,7 +46,7 @@ import { saveFinished } from '../../ui/storage';
 import { isLastHere, RoomControls, TimeSettings } from './RoomControls';
 import { calledRole } from '../narration';
 import { lineStarts, MUSIC_VOLUME, speak, stopVoice } from './voice';
-import { looksLikeOwnerKey, saveOwnerKey } from './owner';
+import { activateOwner, looksLikeOwnerKey } from './owner';
 import { Sheet } from './Sheet';
 import { Shell, type SkyMode } from './Shell';
 import { TableNarrator } from './TableNarrator';
@@ -214,10 +214,11 @@ function Home({
               {looksLikeOwnerKey(c) ? (
                 <button
                   className="btn"
-                  onClick={() => {
-                    saveOwnerKey(c);
-                    setC('');
-                    setOwner(true);
+                  onClick={async () => {
+                    const ok = await activateOwner(c);
+                    setOwner(ok);
+                    setErr(ok ? null : 'Codice non valido.');
+                    if (ok) setC('');
                   }}
                 >
                   Attiva
@@ -230,7 +231,7 @@ function Home({
             </div>
             {cleanCode.length >= 4 && !looksLikeOwnerKey(c) && !/^[A-Z2-9]{4,8}$/.test(cleanCode) &&
               <p className="hint">Controlla il codice. Usa da 4 a 8 lettere o cifre da 2 a 9.</p>}
-            {owner && <p className="muted small">Fatto: da questo dispositivo puoi fermare o ricominciare le partite in corso con il tasto ↻.</p>}
+            {owner && <p className="muted small">Fatto: da questo dispositivo puoi fermare o ricominciare le partite in corso con il tasto ↻ e, dalla pagina iniziale, mettere l’app in manutenzione.</p>}
           </>
         )}
         {err && <p className="blocked-inline">{err}</p>}

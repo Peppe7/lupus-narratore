@@ -796,7 +796,7 @@ h3 {
 .ghost-count .wolf-num {
   color: var(--primary);
 }
-.coins-switch {
+.switch-row {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -807,23 +807,23 @@ h3 {
   border: 1px solid var(--border);
   cursor: pointer;
 }
-.coins-switch.on {
+.switch-row.on {
   border-color: var(--primary);
 }
-.coins-switch > svg {
+.switch-row > svg {
   flex: none;
 }
-.coins-switch:not(.on) > svg {
+.switch-row:not(.on) > svg {
   filter: grayscale(1);
   opacity: 0.5;
 }
-.coins-switch > span {
+.switch-row > span {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
 }
-.coins-switch input {
+.switch-row input {
   position: relative;
   flex: none;
   width: 50px;
@@ -835,7 +835,7 @@ h3 {
   cursor: inherit;
   transition: background 0.2s;
 }
-.coins-switch input::after {
+.switch-row input::after {
   content: '';
   position: absolute;
   top: 3px;
@@ -846,18 +846,18 @@ h3 {
   background: #fff;
   transition: transform 0.2s;
 }
-.coins-switch input:checked {
+.switch-row input:checked {
   background: var(--primary);
 }
-.coins-switch input:checked::after {
+.switch-row input:checked::after {
   transform: translateX(20px);
 }
-.coins-switch:has(input:disabled) {
+.switch-row:has(input:disabled) {
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
-  .coins-switch input,
-  .coins-switch input::after {
+  .switch-row input,
+  .switch-row input::after {
     transition: none;
   }
 }

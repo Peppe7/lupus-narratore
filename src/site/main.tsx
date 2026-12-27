@@ -9,11 +9,12 @@ import '../styles.css';
 import '../online/client/online.css';
 import '../atmosphere.css';
 import { NARRATOR_PATH, ONLINE_PATH } from '../links';
-import { ownerKey, takeOwnerLink } from '../online/client/owner';
+import { checkOwner } from '../online/client/owner';
 import { registerServiceWorker } from '../pwa';
 import { unlockAudio } from '../ui/sounds';
 import { installViewportFix } from '../ui/viewport';
 import { Landing } from './Landing';
+import { Gate } from './Maintenance';
 
 /**
  * Sito unico: "/" è la scelta, "/narratore" l'assistente, "/online" (o un invito "?s=CODICE") il gioco a distanza.
@@ -22,10 +23,9 @@ import { Landing } from './Landing';
 const Narrator = lazy(() => import('../App'));
 const Online = lazy(() => import('../online/client/OnlineApp').then((m) => ({ default: m.OnlineApp })));
 
-takeOwnerLink();
-const owner = !!ownerKey();
+void checkOwner();
 const path = location.pathname.replace(/\/+$/, '');
-const page = new URLSearchParams(location.search).has('s') || path === ONLINE_PATH ? <Online /> : path === NARRATOR_PATH ? <Narrator /> : <Landing owner={owner} />;
+const page = new URLSearchParams(location.search).has('s') || path === ONLINE_PATH ? <Online /> : path === NARRATOR_PATH ? <Narrator /> : <Landing />;
 
 installViewportFix();
 // iOS sblocca l'audio solo dentro un tocco.
@@ -33,7 +33,9 @@ window.addEventListener('pointerup', () => unlockAudio(), { once: true, capture:
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Suspense fallback={null}>{page}</Suspense>
+    <Gate>
+      <Suspense fallback={null}>{page}</Suspense>
+    </Gate>
   </StrictMode>,
 );
 

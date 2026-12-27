@@ -388,8 +388,6 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       out.room.restarted = true;
       return out;
     }
-    case 'owner':
-      return { room: room0 }; // lo gestisce il worker, che può verificare il codice
     default:
       return play(room, room0, memberId, msg, now, rand);
   }

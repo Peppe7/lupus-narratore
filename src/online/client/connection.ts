@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { checkMaintenance } from './maintenance';
 import { ownerKey } from './owner';
 import { ROOM_HOURS, type ClientMsg, type RoomView, type ServerMsg } from '../protocol';
 
@@ -51,6 +52,14 @@ export function lastRoom(): string | null {
 }
 export const rememberRoom = (code: string) => localStorage.setItem(KEY_ROOM, JSON.stringify({ code, at: Date.now() }));
 export const forgetRoom = () => localStorage.removeItem(KEY_ROOM);
+
+const joinMsg = (name: string, back: boolean): ClientMsg => ({
+  t: 'join',
+  name,
+  token: deviceToken(),
+  back: back || undefined,
+  key: ownerKey() ?? undefined,
+});
 
 export type Status = 'connessione' | 'online' | 'offline';
 
@@ -128,9 +137,7 @@ export function useRoom(code: string, name: string): RoomConn {
         if (ws !== wsRef.current) return ws.close();
         retry = 0;
         window.clearTimeout(proof);
-        ws.send(JSON.stringify({ t: 'join', name, token: deviceToken(), back: claiming.current || undefined } satisfies ClientMsg));
-        const key = ownerKey();
-        if (key) ws.send(JSON.stringify({ t: 'owner', key } satisfies ClientMsg));
+        ws.send(JSON.stringify(joinMsg(name, claiming.current)));
         measure(ws);
         ping = window.setInterval(() => measure(ws), 25_000);
       };
@@ -164,7 +171,8 @@ export function useRoom(code: string, name: string): RoomConn {
           window.clearTimeout(proof);
           forgetRoom();
           setOut(msg.message);
-        } else if (msg.t === 'check') ws.send(JSON.stringify({ t: 'ping' }));
+        } else if (msg.t === 'maintenance') void checkMaintenance();
+        else if (msg.t === 'check') ws.send(JSON.stringify({ t: 'ping' }));
       };
       ws.onclose = () => {
         if (closed || ws !== wsRef.current) return;
@@ -223,16 +231,18 @@ export function useRoom(code: string, name: string): RoomConn {
   const takeSeat = useCallback(() => {
     setJoinError(null);
     claiming.current = true;
-    send({ t: 'join', name, token: deviceToken(), back: true });
-    const key = ownerKey();
-    if (key) send({ t: 'owner', key });
+    send(joinMsg(name, true));
   }, [send, name]);
 
   return { view, status, latency, feedback, joinError, canReturn, takeSeat, waiting, out, offset, send };
 }
 
 export async function createRoomCode(): Promise<string> {
-  const r = await fetch('/api/nuova', { method: 'POST' }).catch(() => null);
+  const r = await fetch('/api/nuova', { method: 'POST', body: JSON.stringify({ key: ownerKey() }) }).catch(() => null);
+  if (r?.status === 423) {
+    void checkMaintenance();
+    throw new Error('L’app è in manutenzione. Riprova più tardi.');
+  }
   if (r?.status === 429) throw new Error('Hai creato troppe stanze. Riprova tra un minuto.');
   if (!r?.ok) throw new Error('Il server non risponde. Controlla la connessione e riprova.');
   return ((await r.json()) as { code: string }).code;

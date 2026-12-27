@@ -75,7 +75,7 @@ export const EXTRA_TEXT: Record<ExtraRole, string> = {
 /** Si gioca con le monete del villaggio? */
 export function CoinsSwitch({ on, disabled = false, onChange }: { on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className={`coins-switch${on ? ' on' : ''}`}>
+    <label className={`switch-row${on ? ' on' : ''}`}>
       <CoinIcon size={34} />
       <span>
         <strong>Monete del villaggio</strong>

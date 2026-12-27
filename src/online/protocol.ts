@@ -47,7 +47,7 @@ export interface WolfDraft {
 /** Messaggi dal telefono al server. */
 export type ClientMsg =
   /** `back`: «sono io», per riprendersi il posto da un altro dispositivo. */
-  | { t: 'join'; name: string; token: string; back?: boolean }
+  | { t: 'join'; name: string; token: string; back?: boolean; key?: string }
   | { t: 'config'; config: Partial<RoomConfig> }
   | { t: 'narrator'; id: string | null }
   | { t: 'kick'; id: string }
@@ -90,8 +90,6 @@ export type ClientMsg =
   | { t: 'endPoll' }
   | { t: 'endVote'; yes: boolean }
   | { t: 'lobby' }
-  /** Codice di chi ha creato l'app: lo controlla il server (worker). */
-  | { t: 'owner'; key: string }
   /** Ferma una partita in corso: si ricomincia subito con nuove carte, o si torna in sala d'attesa. Per chi ha creato l'app; in sala può riportare tutti anche chi narra. */
   | { t: 'restart'; to: 'carte' | 'sala' }
   | { t: 'ping' };
@@ -302,5 +300,7 @@ export type ServerMsg =
   | { t: 'error'; message: string; back?: boolean; waiting?: boolean }
   /** Non si è più in questa stanza: la connessione si chiude qui. */
   | { t: 'out'; message: string }
+  /** L'app è in manutenzione: entra solo chi l'ha creata. */
+  | { t: 'maintenance' }
   | { t: 'pong' }
   | { t: 'check' };

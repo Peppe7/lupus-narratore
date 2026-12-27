@@ -10,6 +10,7 @@ import { dropClaim, handle, isAbandoned, MAX_MEMBERS, newRoom, nextWake, roomLif
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
+  SITE: DurableObjectNamespace<SiteDO>;
   ASSETS: Fetcher;
   /** Limiti per indirizzo, contro chi crea stanze o connessioni a raffica. */
   LIMIT_CREATE?: RateLimit;
@@ -43,6 +44,29 @@ function tell(ws: WebSocket, msg: ServerMsg) {
     ws.send(JSON.stringify(msg));
   } catch {
     /* connessione chiusa */
+  }
+}
+
+/** Quello che vale per tutto il sito: per ora, solo se è in manutenzione. */
+export class SiteDO extends DurableObject<Env> {
+  async maintenance(): Promise<boolean> {
+    return (await this.ctx.storage.get<boolean>('manutenzione')) ?? false;
+  }
+
+  async setMaintenance(on: boolean) {
+    await this.ctx.storage.put('manutenzione', on);
+  }
+}
+
+const site = (env: Env) => env.SITE.get(env.SITE.idFromName('sito'));
+
+/** Se lo stato del sito non si riesce a leggere, si gioca. */
+async function inMaintenance(env: Env): Promise<boolean> {
+  try {
+    return await site(env).maintenance();
+  } catch (e) {
+    console.error('Stato del sito non disponibile', e);
+    return false;
   }
 }
 
@@ -96,19 +120,22 @@ export class RoomDO extends DurableObject<Env> {
     }
     if (!msg || typeof msg.t !== 'string') return;
     if (msg.t === 'ping') return tell(ws, { t: 'pong' });
+    let owner = false;
+    if (msg.t === 'join') {
+      owner = await isOwnerKey(msg.key);
+      if (!owner && (await inMaintenance(this.env))) {
+        tell(ws, { t: 'maintenance' });
+        return ws.close(4003, 'manutenzione');
+      }
+      // Nell'attesa può aver già chiuso: non deve risultare collegato.
+      if (ws.readyState !== WebSocket.OPEN) return;
+    }
     const room = await this.load();
     if (!room) {
       if (msg.t === 'join') tell(ws, { t: 'error', message: NO_ROOM });
       return;
     }
     const att = attachment(ws);
-    if (msg.t === 'owner') {
-      if (!att.memberId || !(await isOwnerKey(msg.key))) return;
-      const current = await this.load();
-      if (current) await this.save(setOwner(current, att.memberId));
-      this.broadcast({});
-      return;
-    }
     let base = room;
     let out: Outcome;
     try {
@@ -123,6 +150,7 @@ export class RoomDO extends DurableObject<Env> {
       console.error('Messaggio non valido', msg.t, e);
       out = { room: base, error: 'Richiesta non valida.' };
     }
+    if (owner && out.memberId) out = { ...out, room: setOwner(out.room, out.memberId) };
     // Durante l'attesa la stanza può essere stata cancellata: non va salvata di nuovo.
     if (!this.room) return tell(ws, { t: 'error', message: NO_ROOM });
     if (out.memberId && out.memberId !== att.memberId) {
@@ -224,10 +252,12 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   async alarm() {
+    // In manutenzione nessuno può rientrare: le stanze ferme non scadono.
+    const keep = !this.ctx.getWebSockets().length && (await inMaintenance(this.env));
     const room = await this.load();
     if (!room) return;
     const now = Date.now();
-    if (!this.ctx.getWebSockets().length && now >= (room.usedAt ?? now) + roomLife(room)) return this.erase();
+    if (!this.ctx.getWebSockets().length && now >= (room.usedAt ?? now) + roomLife(room)) return keep ? this.save(room) : this.erase();
     let next = tick(room, now, rand);
     if (next === room) next = sync(structuredClone(room), now, rand);
     await this.save(next, false);
@@ -255,6 +285,12 @@ export class RoomDO extends DurableObject<Env> {
   }
 }
 
+/** Il contenuto di una richiesta, vuoto se manca o non è valido. */
+const body = async (request: Request): Promise<Record<string, unknown>> => {
+  const data: unknown = await request.json().catch(() => null);
+  return data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
+};
+
 const slow = () => new Response('Troppe richieste. Riprova tra un minuto.', { status: 429 });
 
 export default {
@@ -263,6 +299,7 @@ export default {
     const key = request.headers.get('cf-connecting-ip') ?? 'locale';
     if (url.pathname === '/api/nuova' && request.method === 'POST') {
       if (env.LIMIT_CREATE && !(await env.LIMIT_CREATE.limit({ key })).success) return slow();
+      if (!(await isOwnerKey((await body(request)).key)) && (await inMaintenance(env))) return new Response('App in manutenzione.', { status: 423 });
       for (let i = 0; i < 5; i++) {
         const code = newCode();
         if (await env.ROOMS.get(env.ROOMS.idFromName(code)).create(code)) return Response.json({ code });
@@ -275,6 +312,17 @@ export default {
       if (!CODE_RE.test(code)) return new Response('Codice non valido.', { status: 400 });
       if (env.LIMIT_JOIN && !(await env.LIMIT_JOIN.limit({ key })).success) return slow();
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
+    }
+    if (url.pathname === '/api/stato') {
+      if (request.method === 'POST') {
+        if (env.LIMIT_CREATE && !(await env.LIMIT_CREATE.limit({ key })).success) return slow();
+        const wanted = await body(request);
+        if (!(await isOwnerKey(wanted.key))) return new Response('Codice non valido.', { status: 403 });
+        if (typeof wanted.maintenance !== 'boolean') return new Response('Richiesta non valida.', { status: 400 });
+        await site(env).setMaintenance(wanted.maintenance);
+      } else if (env.LIMIT_JOIN && !(await env.LIMIT_JOIN.limit({ key })).success) return slow();
+      // Lo legge anche la copia dell'assistente su GitHub Pages, che sta a un altro indirizzo.
+      return Response.json({ maintenance: await site(env).maintenance() }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
     }
     if (url.pathname.startsWith('/api/')) return new Response('Non trovato.', { status: 404 });
     return env.ASSETS.fetch(request);
