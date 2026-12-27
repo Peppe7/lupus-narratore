@@ -1,7 +1,22 @@
 import { Chronicle } from '../Chronicle';
 import { useState } from 'react';
 import type { GameState } from '../../logic';
-import { CAST, EXTRA_ROLES, MAX_PLAYERS, MIN_PLAYERS, ROLES, ROLE_ORDER, UNIVERSES, nameOf, revivesLeft, roleInGame, suggestedComposition } from '../../logic';
+import {
+  CAST,
+  EXTRA_ROLES,
+  MAX_GHOSTS,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  PENANCES,
+  ROLES,
+  ROLE_ORDER,
+  UNIVERSES,
+  listNames,
+  maxExtras,
+  nameOf,
+  revivesLeft,
+  roleInGame,
+} from '../../logic';
 import { RoleCard } from '../art/RoleCard';
 import { UniversePicker, useUniverse } from '../art/universe';
 import { RoleList } from './Game';
@@ -32,7 +47,7 @@ export function RolesScreen() {
             {character && <p><strong>{character.name}</strong></p>}
             <p className="role-who">{(character ?? CAST[role]).who}</p>
             <p className="muted">
-              Squadra: <strong>{info.team === 'lupi' ? 'lupi' : info.team === 'criceto' ? 'gioca da solo' : 'villaggio'}</strong>
+              Squadra: <strong>{info.team === 'lupi' ? 'lupi' : info.team === 'villaggio' ? 'villaggio' : 'gioca da solo'}</strong>
               {info.optional && ' · facoltativo'}
             </p>
             <p>{info.power}</p>
@@ -58,7 +73,7 @@ export function RolesScreen() {
 /* ---------- Regolamento ---------- */
 
 export function RulesScreen() {
-  const c10 = suggestedComposition(10);
+  const all = EXTRA_ROLES.length;
   return (
     <div className="screen prose">
       <h1 className="title">Regolamento</h1>
@@ -88,9 +103,9 @@ export function RulesScreen() {
 
       <h2>Ruoli facoltativi</h2>
       <p>
-        Prima di distribuire le carte si possono aggiungere lupetto, medium, gufo, guaritrice, criceto mannaro,
-        indemoniato e mitomane; ognuno prende il posto di un cittadino. Con 10 giocatori e 2 lupi puoi sceglierne fino
-        a {c10.cittadino}, con 10 giocatori e un solo lupo puoi usarli tutti e {EXTRA_ROLES.length}.
+        Prima di distribuire le carte si possono aggiungere {listNames(EXTRA_ROLES.map((r) => (r === 'cupido' ? CAST[r].name : CAST[r].name.toLowerCase())))}.
+        Ognuno prende il posto di un cittadino. Con 10 giocatori e 2 lupi puoi sceglierne fino a {maxExtras(10, 2)}; per
+        averli tutti e {all} bisogna essere almeno in {all + 3}. All’inizio è meglio aggiungerne pochi alla volta.
       </p>
       <p>
         Il lupetto gioca con il villaggio finché i lupi non lo attaccano: allora non muore, diventa un lupo e dalla notte
@@ -127,9 +142,67 @@ export function RulesScreen() {
         prima notte, per farsi riconoscere.
       </p>
 
+      <h3>Burattinaio</h3>
+      <p>
+        Gioca con il villaggio. Ogni notte indica una persona, mai se stesso, e l’app estrae la penitenza che dovrà fare il
+        giorno dopo, per tutta la discussione. Al mattino il narratore dice a tutti chi la fa e quale, ma non chi è il
+        burattinaio. Se la persona scelta muore nella notte, la penitenza si perde. Le penitenze possibili sono:{' '}
+        {PENANCES.join('; ')}.
+      </p>
+      <h3>Pettegola</h3>
+      <p>
+        Gioca con il villaggio. Ogni notte indica una persona, mai se stessa né quella della notte prima. La prima notte non
+        succede altro; dalla seconda il nome nuovo si confronta con quello della notte precedente, e al mattino il narratore
+        dice a tutti i due nomi e se stanno nella stessa fazione. Le fazioni sono lupi (con indemoniato e truccavoti),
+        villaggio, criceto mannaro e scemo del villaggio. Lupetto e mitomane contano per quello che sono quel mattino. Il
+        confronto si annuncia anche se nella notte muore una delle due persone, o la pettegola.
+      </p>
+      <h3>Fantasma</h3>
+      <p>
+        Gioca con il villaggio e continua anche dopo essere uscito. Ogni notte, da vivo o da morto, indica una persona viva da
+        spaventare: al mattino il narratore lo annuncia e per quel giorno quella persona non vota, nemmeno al ballottaggio.
+        Può parlare, può essere votata e sceglie ancora sulle monete. Chi non vota non si conta nella maggioranza. In partita
+        possono esserci fino a {MAX_GHOSTS} fantasmi: si svegliano insieme e indicano una persona sola, mai un altro fantasma.
+        Da morto il fantasma non parla e non scopre i ruoli degli altri.
+      </p>
+      <h3>Cupido</h3>
+      <p>
+        Gioca con il villaggio. Una volta sola, nella notte che preferisce, lega due persone diverse da lui. I due scoprono di
+        essere stati frecciati, ma non da chi né con chi: online lo leggono sulla loro carta, con le carte vere il narratore
+        li tocca sulla spalla mentre tutti dormono. Se uno dei due muore, di notte o al voto, muore anche l’altro, e né il
+        tenente né lo scudo possono evitarlo. Il legame non cambia le squadre e finisce con la morte dei due.
+      </p>
+      <h3>Scemo del villaggio</h3>
+      <p>
+        Gioca da solo e vuole farsi eliminare: se esce al voto del giorno ha vinto, e il narratore lo annuncia. La partita
+        continua per tutti gli altri, che possono ancora vincere. Se invece muore di notte, o per il legame di Cupido, ha
+        perso. Di notte non si sveglia; con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.
+      </p>
+      <h3>Truccavoti</h3>
+      <p>
+        Vince con i lupi, ma non è un lupo: per veggente e medium risulta NO, e lui e i lupi non si conoscono. Una volta sola,
+        di notte, sceglie due persone. Quando si trovano insieme al ballottaggio, i voti dell’una passano all’altra: se finisce
+        25 a 0, esce chi aveva zero voti. Il narratore svela lo scambio solo dopo il voto. Se i due non arrivano mai insieme al
+        ballottaggio, il trucco va perso.
+      </p>
+
+      <h2>Quando i ruoli si incontrano</h2>
+      <ul>
+        <li>Lo scemo che esce perché il truccavoti ha scambiato i voti ha vinto lo stesso: conta chi viene eliminato.</li>
+        <li>Se al voto esce uno dei due legati da Cupido, muore anche l’altro. Se l’altro è lo scemo, non vince.</li>
+        <li>Se i lupi attaccano un frecciato protetto dal tenente o con lo scudo, non muore nessuno dei due.</li>
+        <li>Il lupetto attaccato si trasforma e non muore: il suo legame resta.</li>
+        <li>Il criceto visto dal veggente porta con sé la persona a cui è legato.</li>
+        <li>Chi è spaventato non vota neanche se il burattinaio gli ha dato una penitenza o i voti sono truccati.</li>
+        <li>Il doppio voto non si può dare a chi quel giorno è spaventato. Con lo scambio si spostano anche i voti doppi.</li>
+        <li>Chi è indicato dal gufo può finire al ballottaggio anche se è spaventato, e lì il truccavoti vale come sempre.</li>
+        <li>Chi torna in vita grazie alla guaritrice non è più legato, ma se era il fantasma, Cupido o il truccavoti riprende il suo ruolo; i poteri già usati non tornano.</li>
+        <li>Il mitomane che imita uno di questi ruoli non ne prende i poteri.</li>
+      </ul>
+
       <h2>Universi</h2>
       <p>
-        Prima di cominciare si sceglie l’ambientazione: Villaggio, Mitologia greca, Harry Potter o One Piece. Cambiano
+        Prima di cominciare si sceglie l’ambientazione: Villaggio, Harry Potter o One Piece. Cambiano
         illustrazioni, luoghi e frasi del narratore. Nomi dei ruoli, regole, poteri e frasi delle monete restano gli stessi.
       </p>
 
@@ -139,11 +212,16 @@ export function RulesScreen() {
         un lupo. I lupi vincono quando i lupi vivi, compreso il lupetto trasformato, sono almeno quanti tutti gli altri
         vivi. La vittoria si controlla dopo ogni mattina e dopo ogni votazione.
       </p>
+      <p>
+        Il criceto mannaro ruba la vittoria se è ancora vivo alla fine. Lo scemo del villaggio invece vince da solo quando esce
+        al voto: la partita va avanti e alla fine vince anche una delle altre squadre.
+      </p>
 
       <h2>La notte</h2>
       <p>
         Il narratore dice «Buonanotte villaggio, chiudete gli occhi». Poi chiama tutti i vivi, in ordine casuale, a indicare un sospettato. Lo fanno tutti
-        per non tradire il proprio ruolo, ma contano soltanto le indicazioni di cittadini, medium, gufo e guaritrice.
+        per non tradire il proprio ruolo, ma contano soltanto le indicazioni di cittadini, medium, gufo, guaritrice, burattinaio,
+        pettegola, fantasma e Cupido.
       </p>
       <p>
         Poi si svegliano i lupi e scelgono una vittima, che non può essere un altro lupo. In alternativa, una sola
@@ -158,7 +236,8 @@ export function RulesScreen() {
       </p>
       <p>
         I ruoli morti vanno chiamati comunque: il narratore li chiama, aspetta qualche secondo e chiude, così nessuno
-        capisce chi è uscito di scena.
+        capisce chi è uscito di scena. Solo il fantasma sceglie davvero anche da morto. Cupido e truccavoti si chiamano ogni
+        notte anche dopo aver usato il loro potere.
       </p>
 
       <h2>Cosa succede all’alba</h2>
@@ -169,7 +248,10 @@ export function RulesScreen() {
         branco. Il criceto sopravvive al morso, ma se viene visto dal veggente muore anche con lo scudo o la protezione del tenente. Negli altri casi la vittima muore.
       </p>
       <p>
-        Poi si contano i sospetti di cittadini, medium, gufo e guaritrice vivi all’inizio della notte, anche di chi è morto proprio
+        Se muore uno dei due legati da Cupido, muore anche l’altro.
+      </p>
+      <p>
+        Poi si contano i sospetti di chi vale per le monete ed era vivo all’inizio della notte, anche di chi è morto proprio
         quella notte. Se il più indicato è uno solo ed è un lupo, il villaggio guadagna una moneta (al massimo due).
         Se c’è parità al primo posto il villaggio è diviso e non guadagna nulla. Se il più indicato è innocente (e il
         lupetto trasformato quella stessa notte conta come innocente) o nessuno ha indicato, non si dice niente.
@@ -177,7 +259,8 @@ export function RulesScreen() {
       <p>
         Il narratore annuncia chi ci ha lasciato, oppure che non è morto nessuno, senza mai spiegare il motivo. Poi,
         a seconda dei casi, dice «Il villaggio ha fiutato qualcosa», «Il villaggio è diviso» o «Le monete sono
-        sparite».
+        sparite». Alla fine annuncia l’indicato dal gufo, il confronto della pettegola, chi è spaventato dal fantasma e la
+        penitenza del burattinaio.
       </p>
 
       <h2>La maggioranza assoluta</h2>
@@ -185,7 +268,7 @@ export function RulesScreen() {
         Per le monete e le eliminazioni servono più della metà dei voti disponibili. Con 10 voti ne servono
         6, con 9 ne servono 5. Astenersi non abbassa la soglia. Se nessuno la raggiunge, si rivota una sola
         volta fra i due più votati, includendo i pari merito. Se c’è un solo nome si vota per confermarlo.
-        Senza voti si chiude subito, salvo l’indicazione del Gufo.
+        Senza voti si chiude subito, salvo l’indicazione del Gufo. Chi è spaventato dal fantasma non vota e non si conta.
       </p>
 
       <h2>Le monete</h2>
@@ -201,7 +284,8 @@ export function RulesScreen() {
       <p>
         Il villaggio discute e poi vota. Chi riceve la maggioranza assoluta è eliminato, salvo l’intervento del Gufo.
         Il doppio voto conta due volte anche nel calcolo della soglia. Se manca la maggioranza al ballottaggio non
-        esce nessuno. Dopo la votazione si controlla la vittoria, il doppio voto si azzera e scende una nuova notte.
+        esce nessuno. Se al ballottaggio ci sono i due scelti dal truccavoti, i loro voti si scambiano prima di decidere chi esce.
+        Dopo la votazione si controlla la vittoria, il doppio voto si azzera e scende una nuova notte.
       </p>
 
       <h2>Taratura</h2>
@@ -246,6 +330,10 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
         <li>Braccia incrociate: {g.used.braccia ? 'usate' : 'disponibili'}</li>
         <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>
         {roleInGame(g, 'guaritrice') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
+        {roleInGame(g, 'pettegola') && <li>Ultima indicata dalla pettegola: {g.lastGossip ? nameOf(g, g.lastGossip) : 'nessuna'}</li>}
+        {roleInGame(g, 'cupido') && <li>Legati da Cupido: {g.lovers ? listNames(g.lovers.map((id) => nameOf(g, id))) : g.used.cupido ? 'nessuno, legame finito' : 'nessuno'}</li>}
+        {roleInGame(g, 'truccavoti') && <li>Scelti dal truccavoti: {g.rigged ? listNames(g.rigged.map((id) => nameOf(g, id))) : g.used.truccavoti ? 'nessuno, trucco finito' : 'nessuno'}</li>}
+        {g.fool && <li>Scemo del villaggio: ha vinto</li>}
       </ul>
       <h2>Cronaca</h2>
       <Chronicle log={g.log} />

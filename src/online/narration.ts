@@ -1,13 +1,15 @@
 import {
   dayCandidates,
-  dayOutcomeLine,
+  dayOutcomeLines,
+  listNames,
+  roleCount,
   rotatingLine,
   morningLinesFlavored,
   nightIntroLine,
   nightSteps,
   roleCall,
   currentSuspectCaller,
-  victoryLine,
+  victoryLines,
   wakeCall,
   type GameState,
   type NightStep,
@@ -63,17 +65,41 @@ const MOOD: Partial<Record<NightStep, readonly string[]>> = {
     'Qualcosa sfiora il tetto. Una piuma scivola sotto la porta.',
     'Due occhi gialli passano da una finestra all’altra.',
   ],
+  burattinaio: [
+    'Un filo pende dal soffitto. All’altro capo, qualcosa si muove.',
+    'In soffitta una marionetta gira la testa. Nessuno tiene i fili.',
+  ],
+  pettegola: [
+    'Una tenda si scosta di un dito. Qualcuno prende nota.',
+    'Due finestre bisbigliano tra loro, da un lato all’altro della strada.',
+  ],
+  fantasma: [
+    'Una candela si spegne. Poi si riaccende da sola.',
+    'Nel corridoio vuoto, un passo trascina una catena.',
+  ],
   guaritrice: [
     'Sotto la terra fredda si sente battere un cuore.',
     'Al cancello del cimitero qualcuno aspetta una mano.',
+  ],
+  cupido: [
+    'Una corda si tende nel buio. Il fischio arriva dopo.',
+    'Due cuori saltano un battito, nello stesso istante.',
   ],
   criceto: [
     'Piccoli denti rosicchiano il bordo di una trappola.',
     'Sotto il pavimento, minuscole zampe corrono verso il buio.',
   ],
+  scemo: [
+    'In piazza qualcuno ride da solo, e saluta il pozzo.',
+    'Un sonaglio tintinna per strada. A quest’ora non c’è nessuno.',
+  ],
   indemoniato: [
     'Dalla cappella arriva una risata. La porta è murata da anni.',
     'La campana suona da sola. La corda giace a terra.',
+  ],
+  truccavoti: [
+    'Nell’urna vuota si sente frusciare la carta.',
+    'Una mano cancella un nome. Un’altra lo riscrive.',
   ],
   mitomane: [
     'Allo specchio il sorriso arriva un istante in ritardo.',
@@ -100,7 +126,7 @@ const VOTE = [
 ];
 
 export const ASK_TRAIL = 'Volete lasciare una falsa traccia su qualcuno?';
-export const goodnight = (role: Role) => `Buonanotte ${roleCall(role)}.`;
+export const goodnight = (role: Role, many = false) => `Buonanotte ${roleCall(role, many)}.`;
 
 /** Ruolo chiamato in un passo della notte (null per i passi di tutti). */
 export function calledRole(step: NightStep): Role | null {
@@ -132,15 +158,16 @@ function nightCall(g: GameState, flavor: boolean): string[] {
   const before = calledRole(steps[steps.indexOf(g.nightStep) - 1] ?? 'intro');
   const now = calledRole(g.nightStep);
   const mood = nightMood(g, flavor);
+  const ghosts = roleCount(g, 'fantasma') > 1;
   return [
-    ...(before ? [goodnight(before)] : []),
+    ...(before ? [goodnight(before, ghosts)] : []),
     ...(mood ? [mood] : []),
-    ...(now ? [wakeCall(now)] : []),
+    ...(now ? [wakeCall(now, ghosts)] : []),
   ];
 }
 
 export function sayLines(g: GameState, flavor = true): string[] {
-  if (g.phase === 'fine') return [victoryLine(g, flavor)];
+  if (g.phase === 'fine') return victoryLines(g, flavor);
   if (g.phase === 'notte') {
     if (g.nightStep === 'intro' && flavor && g.night === 1 && (g.settings.universe ?? 'classico') === 'classico')
       return [...LA_PORTA];
@@ -154,13 +181,10 @@ export function sayLines(g: GameState, flavor = true): string[] {
   if (day.step === 'voto')
     return [
       day.round === 2 && day.candidates?.length !== 1
-        ? `Ballottaggio tra ${dayCandidates(g)
-            .map((p) => p.name)
-            .join(', ')
-            .replace(/, ([^,]*)$/, ' e $1')}.`
+        ? `Ballottaggio tra ${listNames(dayCandidates(g).map((p) => p.name))}.`
         : rotatingLine(g, 'voto', VOTE, flavor),
     ];
-  return [dayOutcomeLine(g, flavor)];
+  return dayOutcomeLines(g, flavor);
 }
 
 /** Al tavolo, con l'assistente: per i sospetti ci si chiama uno alla volta. */

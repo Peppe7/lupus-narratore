@@ -158,6 +158,92 @@ export function MitomaneIcon(p: P) {
   );
 }
 
+/** Croce di legno con i fili e la marionetta: il burattinaio. */
+export function BurattinaioIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path fill="currentColor" d="M6 10 L58 4 V11 L36 13.5 V18 H28 V14.5 L6 17 Z" />
+      <path d="M10 16 L18 45 M54 11 L46 45 M32 18 V28" stroke="currentColor" strokeWidth="1.8" fill="none" />
+      <circle cx="32" cy="32" r="7" fill="currentColor" />
+      <path d="M32 40 V50 M32 41 L18 45 M32 41 L46 45 M32 50 L24 61 M32 50 L40 61" stroke="currentColor" strokeWidth="5" fill="none" strokeLinecap="round" />
+      <circle cx="29.5" cy="31" r="1.4" fill="var(--icon-cut, #0b1430)" />
+      <circle cx="34.5" cy="31" r="1.4" fill="var(--icon-cut, #0b1430)" />
+    </Svg>
+  );
+}
+
+/** Due nuvolette che si parlano: la pettegola. */
+export function PettegolaIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path fill="currentColor" d="M10 6 H40 Q46 6 46 12 V28 Q46 34 40 34 H22 L12 44 V34 H10 Q4 34 4 28 V12 Q4 6 10 6 Z" />
+      <path fill="currentColor" opacity=".6" d="M50 22 H54 Q60 22 60 28 V44 Q60 50 54 50 H52 V60 L42 50 H30 Q24 50 24 44 V38 H42 Q50 38 50 30 Z" />
+      <path d="M13 16 H37 M13 24 H30" stroke="var(--icon-cut, #0b1430)" strokeWidth="3.4" strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/** Spettro con le braccia alzate: il fantasma. */
+export function FantasmaIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path
+        fill="currentColor"
+        d="M18 30 Q17 6 33 6 Q49 6 48 28 Q54 26 56 19 Q62 22 60 30 Q57 38 49 40 Q50 52 60 58 Q48 63 40 56 Q33 64 27 56 Q18 62 10 56 Q18 50 17 41 Q8 40 4 31 Q4 24 9 21 Q11 29 18 30 Z"
+      />
+      <ellipse cx="27" cy="25" rx="3.4" ry="4.6" fill="var(--icon-cut, #0b1430)" />
+      <ellipse cx="39" cy="25" rx="3.4" ry="4.6" fill="var(--icon-cut, #0b1430)" />
+      <ellipse cx="33" cy="37" rx="4" ry="5.4" fill="var(--icon-cut, #0b1430)" />
+    </Svg>
+  );
+}
+
+/** Cuore trafitto da una freccia: Cupido. */
+export function CupidoIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path fill="currentColor" d="M32 56 Q6 38 8 21 Q11 9 22 10 Q29 11 32 18 Q35 11 42 10 Q53 9 56 21 Q58 38 32 56 Z" />
+      <path d="M4 50 L60 12" stroke="var(--icon-cut, #0b1430)" strokeWidth="7" />
+      <path d="M4 50 L56 15" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <path fill="currentColor" d="M62 10 L58 22 L50 11 Z M10 45 L2 44 L1 51 L5 57 L10 53 Z" />
+    </Svg>
+  );
+}
+
+/** Berretto a sonagli: lo scemo del villaggio. */
+export function ScemoIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path fill="currentColor" d="M14 46 Q14 30 8 28 Q18 14 28 30 Q28 14 32 8 Q36 14 36 30 Q46 14 56 28 Q50 30 50 46 Z" />
+      <circle cx="8" cy="33" r="5" fill="currentColor" />
+      <circle cx="56" cy="33" r="5" fill="currentColor" />
+      <circle cx="32" cy="7" r="5" fill="currentColor" />
+      <rect x="11" y="49" width="42" height="9" rx="4.5" fill="currentColor" />
+      <path d="M26 45 Q25 33 28 30 M38 45 Q39 33 36 30" stroke="var(--icon-cut, #0b1430)" strokeWidth="2.6" fill="none" />
+    </Svg>
+  );
+}
+
+/** Urna con due schede che si scambiano: il truccavoti. */
+export function TruccavotiIcon(p: P) {
+  return (
+    <Svg {...p}>
+      <path fill="currentColor" d="M8 30 H56 L53 60 H11 Z" />
+      <path fill="currentColor" d="M5 23 H59 V29 H5 Z" />
+      <path fill="currentColor" d="M20 3 H44 V20 H20 Z" />
+      <path d="M26 11.5 L30.5 16 L39 7" stroke="var(--icon-cut, #0b1430)" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M20 40 H42 M37 35 L43 40 L37 45 M44 51 H22 M27 46 L21 51 L27 56"
+        stroke="var(--icon-cut, #0b1430)"
+        strokeWidth="3"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export function RoleIcon({ role, ...p }: P & { role: Role }) {
   switch (role) {
     case 'lupo':
@@ -180,6 +266,18 @@ export function RoleIcon({ role, ...p }: P & { role: Role }) {
       return <IndemoniatoIcon {...p} />;
     case 'mitomane':
       return <MitomaneIcon {...p} />;
+    case 'burattinaio':
+      return <BurattinaioIcon {...p} />;
+    case 'pettegola':
+      return <PettegolaIcon {...p} />;
+    case 'fantasma':
+      return <FantasmaIcon {...p} />;
+    case 'cupido':
+      return <CupidoIcon {...p} />;
+    case 'scemo':
+      return <ScemoIcon {...p} />;
+    case 'truccavoti':
+      return <TruccavotiIcon {...p} />;
     case 'cittadino':
       return <CittadinoIcon {...p} />;
   }

@@ -1,10 +1,14 @@
 import { serialize } from 'node:v8';
 import { describe, expect, it } from 'vitest';
 import {
+  EXTRA_ROLES,
   alivePlayers,
+  dayVoters,
   deadPlayers,
   historyReducer,
   initHistory,
+  randomMove,
+  randomVote,
   validateAction,
   type ExtraRole,
   type GameAction,
@@ -12,7 +16,7 @@ import {
   type HistoryAction,
 } from '../../logic';
 import type { ClientMsg } from '../protocol';
-import { handle, newRoom, nextWake, setOnline, tick, upgradeRoom, viewFor, type Room } from '../room';
+import { handle, newRoom, nextWake, playingMembers, setOnline, tick, upgradeRoom, viewFor, type Room } from '../room';
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -20,6 +24,8 @@ function seeded(seed: number) {
 }
 
 const ALL: ExtraRole[] = ['lupetto', 'medium', 'gufo', 'guaritrice', 'criceto', 'indemoniato', 'mitomane'];
+/** Tutti i ruoli in più, con due fantasmi: servono almeno 17 persone. */
+const FULL: ExtraRole[] = [...EXTRA_ROLES, 'fantasma'];
 
 /** Una stanza con chi gestisce al tavolo (m1) e un'altra persona che narra (m2). */
 function table(players = 10, extras: ExtraRole[] = ['lupetto'], seed = 5) {
@@ -61,7 +67,7 @@ function table(players = 10, extras: ExtraRole[] = ['lupetto'], seed = 5) {
 function anyMove(g: GameState, rand: () => number): GameAction {
   const mix = <T,>(xs: T[]) => xs.map((x) => [rand(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   const alive = mix(alivePlayers(g).map((p) => p.id));
-  const votes = Object.fromEntries(alivePlayers(g).map((p) => [p.id, (g.day?.candidates ?? alive).find((x) => x !== p.id) ?? null]));
+  const votes = Object.fromEntries(dayVoters(g).map((p) => [p.id, (g.day?.candidates ?? alive).find((x) => x !== p.id) ?? null]));
   const options: GameAction[] = [
     ...alive.map((target): GameAction => ({ type: 'SUSPECT', target })),
     ...alive.map((target): GameAction => ({ type: 'WOLVES', choice: { kind: 'uccidi', target }, falseTrail: g.used.falsaTraccia ? null : alive[0] })),
@@ -71,6 +77,8 @@ function anyMove(g: GameState, rand: () => number): GameAction {
     ...alive.map((target): GameAction => ({ type: 'SEE', targets: [target] })),
     ...alive.map((target): GameAction => ({ type: 'OWL', target })),
     ...deadPlayers(g).map((p): GameAction => ({ type: 'REVIVE', target: p.id })),
+    ...(['PUPPET', 'GOSSIP', 'SCARE'] as const).flatMap((type) => alive.map((target): GameAction => ({ type, target }))),
+    ...(['CUPID', 'RIG'] as const).flatMap((type): GameAction[] => [{ type, pair: [alive[0], alive[1]] }, { type, pair: null }]),
     { type: 'COINS', decision: { kind: 'scudo', target: alive[0] } },
     { type: 'DAY_VOTES', votes },
     { type: 'NEXT' },
@@ -81,7 +89,7 @@ function anyMove(g: GameState, rand: () => number): GameAction {
 describe('Narratore al Tavolo', () => {
   it('la partita è la stessa dell’assistente: stesse mosse, stesso stato, annullamenti compresi', () => {
     for (let seed = 1; seed <= 12; seed++) {
-      const t = table(10, seed % 2 ? ALL : ['lupetto'], seed);
+      const t = seed % 3 ? table(10, seed % 2 ? ALL : ['lupetto'], seed) : table(18, FULL, seed);
       let offline = initHistory(structuredClone(t.g));
       const both = (a: HistoryAction) => {
         t.move(a as GameAction);
@@ -95,10 +103,10 @@ describe('Narratore al Tavolo', () => {
       expect(t.g.phase, `seme ${seed}`).toBe('fine');
       expect(t.view(t.narr).full).toEqual(t.g);
     }
-  });
+  }, 60_000);
 
   it('chi gioca riceve solo la propria carta e i propri appunti, anche da fuori e a partita finita', () => {
-    const t = table(12, ALL);
+    const t = table(18, FULL);
     const check = () => {
       for (const p of t.g.players) {
         const v = t.view(t.member(p.id));
@@ -115,7 +123,7 @@ describe('Narratore al Tavolo', () => {
       check();
     }
     expect(t.g.players.some((p) => !p.alive)).toBe(true);
-  });
+  }, 60_000);
 
   it('dai telefoni di chi gioca non parte nessuna mossa', () => {
     const t = table();
@@ -131,6 +139,10 @@ describe('Narratore al Tavolo', () => {
       { t: 'revive', target },
       { t: 'copy', target },
       { t: 'owl', target },
+      { t: 'puppet', target },
+      { t: 'gossip', target },
+      { t: 'scare', target },
+      { t: 'pair', pair: null },
       { t: 'ack' },
       { t: 'coinPower', power: 'scudo' },
       { t: 'coinTarget', target },
@@ -228,24 +240,90 @@ describe('Narratore al Tavolo', () => {
     expect(t.room.botMove).toBeFalsy();
   });
 
-  it('in sala: niente giocatori finti, serve chi narra, che a fine partita riporta tutti in sala', () => {
+  it('in sala serve chi narra, che a fine partita riporta tutti in sala', () => {
     const t = table(3, []);
     while (t.g.phase !== 'fine') t.move(anyMove(t.g, t.rand));
     expect(t.view(t.narr).me.manages).toBe(false);
     t.ok(t.narr, { t: 'lobby' });
     expect(t.room).toMatchObject({ stage: 'lobby', game: null });
     expect(t.room.past).toBeUndefined();
-    expect(t.send(t.host, { t: 'bots', fill: true })).toBeTruthy();
-    t.ok(t.host, { t: 'config', config: { mode: 'auto' } });
-    t.ok(t.host, { t: 'bots', fill: true });
-    t.ok(t.host, { t: 'config', config: { mode: 'tavolo' } });
-    expect(t.room.members.some((m) => m.bot)).toBe(false);
     t.ok(t.host, { t: 'narrator', id: null });
     expect(t.view(t.host).startBlock).toBe('Scegli chi fa il narratore.');
   });
 
+  it('da soli, con i giocatori finti: chi narra porta la partita dall’inizio alla fine da un telefono solo', () => {
+    for (const extras of [[], FULL] as ExtraRole[][]) {
+      for (let seed = 1; seed <= 3; seed++) {
+        const rand = seeded(seed);
+        let room = newRoom('PROVA');
+        const send = (id: string | null, msg: ClientMsg) => {
+          const out = handle(room, id, msg, 1000, rand);
+          room = out.room;
+          return out;
+        };
+        const me = send(null, { t: 'join', name: 'Anna', token: 'token-anna-xx' }).memberId!;
+        send(me, { t: 'config', config: { mode: 'tavolo', extras } });
+        send(me, { t: 'narrator', id: me });
+        expect(send(me, { t: 'bots', fill: true }).error).toBeUndefined();
+        // Il tavolo cresce se i ruoli scelti non ci stanno.
+        expect(playingMembers(room)).toHaveLength(Math.max(10, 3 + extras.length));
+        expect(send(me, { t: 'start' }).error).toBeUndefined();
+        const move = (action: GameAction | { type: 'UNDO' }) =>
+          expect(send(me, { t: 'table', action, seq: viewFor(room, me, 1000).table!.seq }).error).toBeUndefined();
+        const bots = new Set(room.members.filter((m) => m.bot).map((m) => m.name));
+        expect(room.game!.players.every((p) => bots.has(p.name))).toBe(true);
+        for (let i = 0; i < 1500 && room.game!.phase !== 'fine'; i++) {
+          const g = room.game!;
+          // I bot non fanno niente finché chi narra non lo chiede.
+          expect(nextWake(room)).toBeNull();
+          move(
+            g.phase === 'giorno' && g.day!.step === 'voto'
+              ? { type: 'DAY_VOTES', votes: Object.fromEntries(dayVoters(g).map((p) => [p.id, randomVote(g, p.id, rand)])) }
+              : randomMove(g, rand) ?? { type: 'NEXT' },
+          );
+          if (rand() < 0.05) move({ type: 'UNDO' });
+        }
+        expect(room.game!.phase, `seme ${seed}`).toBe('fine');
+      }
+    }
+  }, 60_000);
+
+  it('le persone vere prendono il posto dei giocatori finti, che restano anche cambiando modalità', () => {
+    const t = table(3, []);
+    t.ok(t.narr, { t: 'restart', to: 'sala' });
+    t.ok(t.host, { t: 'bots', fill: true });
+    const bots = () => t.room.members.filter((m) => m.bot).length;
+    expect(bots()).toBe(7);
+    t.ok(t.host, { t: 'config', config: { mode: 'auto' } });
+    t.ok(t.host, { t: 'config', config: { mode: 'tavolo' } });
+    expect(bots()).toBe(7);
+    t.ok(null, { t: 'join', name: 'Nuova', token: 'token-nuova-x' });
+    expect(bots()).toBe(6);
+    expect(t.send(t.host, { t: 'narrator', id: t.room.members.find((m) => m.bot)!.id })).toBeTruthy();
+    t.ok(t.host, { t: 'bots', fill: false });
+    expect(bots()).toBe(0);
+  });
+
+  it('i due frecciati lo sanno, ma non con chi; nessun altro telefono lo dice', () => {
+    const t = table(12, ['cupido', 'truccavoti']);
+    const cupid = t.g.players.find((p) => p.role === 'cupido')!;
+    const pair = t.g.players.filter((p) => p.role === 'cittadino').slice(0, 2).map((p) => p.id) as [string, string];
+    while (t.g.nightStep !== 'cupido') t.move(anyMove(t.g, t.rand));
+    t.move({ type: 'CUPID', pair });
+    for (const p of t.g.players) {
+      const v = t.view(t.member(p.id));
+      expect(v.me.struck).toBe(pair.includes(p.id));
+      expect(v.me.notes.some((n) => n.label === 'Frecciato')).toBe(pair.includes(p.id));
+      const other = t.g.players.find((x) => x.id === pair.find((id) => id !== p.id))!.name;
+      if (pair.includes(p.id)) expect(JSON.stringify(v.me)).not.toContain(other);
+      if (p.id !== cupid.id) expect(JSON.stringify([v.me.notes, v.game])).not.toContain('Hai legato');
+    }
+    t.move({ type: 'UNDO' });
+    expect(t.view(t.member(pair[0])).me).toMatchObject({ struck: false });
+  });
+
   it('anche il tavolo più grande sta in un salvataggio (2 MB)', () => {
-    const t = table(30, ALL);
+    const t = table(30, FULL);
     let most = 0;
     for (let i = 0; i < 1200 && t.g.phase !== 'fine'; i++) {
       t.move(anyMove(t.g, t.rand));
@@ -253,7 +331,7 @@ describe('Narratore al Tavolo', () => {
     }
     expect(t.room.past!.length).toBe(60);
     expect(most).toBeLessThan(1_000_000);
-  });
+  }, 60_000);
 });
 
 describe('nomi di prima', () => {
@@ -266,5 +344,11 @@ describe('nomi di prima', () => {
     t.ok(t.narr, { t: 'restart', to: 'sala' });
     t.ok(t.host, { t: 'config', config: { mode: 'umano' } as unknown as Partial<Room['config']> });
     expect(t.room.config.mode).toBe('remoto');
+  });
+
+  it('un universo che non c’è più diventa quello classico', () => {
+    const now = newRoom('GRECIA');
+    const old = { ...now, config: { ...now.config, universe: 'grecia' } } as unknown as Room;
+    expect(upgradeRoom(old).config.universe).toBe('classico');
   });
 });

@@ -1,6 +1,6 @@
 import { SUSPECT_ROLES } from './roles';
 import { compositionFor, normalizeExtras } from './setup';
-import type { ExtraRole, GameState, MythoRole, NightStep, Player, Role, SpecialRole, Team } from './types';
+import type { ExtraRole, GameState, MythoRole, NightStep, Pair, Player, Role, SpecialRole, Team, Winner } from './types';
 
 export function playerById(state: GameState, id: string | null | undefined): Player | undefined {
   if (!id) return undefined;
@@ -36,9 +36,9 @@ export function becameOf(state: GameState, p: Player): MythoRole | null {
 }
 
 export function teamOf(state: GameState, p: Player): Team {
-  // L'indemoniato non è un lupo, ma vince con loro.
-  if (isWolf(state, p) || p.role === 'indemoniato') return 'lupi';
-  return p.role === 'criceto' ? 'criceto' : 'villaggio';
+  // Indemoniato e truccavoti non sono lupi, ma vincono con loro.
+  if (isWolf(state, p) || p.role === 'indemoniato' || p.role === 'truccavoti') return 'lupi';
+  return p.role === 'criceto' || p.role === 'scemo' ? p.role : 'villaggio';
 }
 
 /** Ruoli facoltativi scelti per questa partita. */
@@ -82,11 +82,11 @@ export function aliveCounts(state: GameState): { wolves: number; village: number
 
 /**
  * Chi vince adesso (null = si continua). Il criceto mannaro conta tra i non lupi;
- * se è vivo quando la partita finisce, la vittoria è sua.
+ * se è vivo quando la partita finisce, la vittoria è sua. Lo scemo del villaggio non chiude mai la partita.
  */
-export function checkWinner(state: GameState): Team | null {
+export function checkWinner(state: GameState): Winner | null {
   const { wolves, village } = aliveCounts(state);
-  let team: Team | null = null;
+  let team: Winner | null = null;
   if (wolves === 0) team = 'villaggio';
   else if (wolves >= village) team = 'lupi';
   if (team && roleAlive(state, 'criceto')) return 'criceto';
@@ -197,6 +197,86 @@ export function owlTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
+export function puppetTargetError(state: GameState, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (!p.alive) return `${p.name} è già morto.`;
+  if (p.role === 'burattinaio') return 'Il burattinaio non può scegliere se stesso.';
+  return null;
+}
+
+export function gossipTargetError(state: GameState, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (!p.alive) return `${p.name} è già morto.`;
+  if (p.role === 'pettegola') return 'La pettegola non può indicare se stessa.';
+  if (state.lastGossip === id) return `La pettegola ha già indicato ${p.name} la notte scorsa: serve un altro nome.`;
+  return null;
+}
+
+/** Un fantasma continua a spaventare anche da morto. */
+export function scareTargetError(state: GameState, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (!p.alive) return `${p.name} è già morto.`;
+  if (p.role === 'fantasma') return 'Un fantasma non può spaventare un fantasma.';
+  return null;
+}
+
+/** Cupido e il truccavoti agiscono una volta sola in tutta la partita. */
+export type PairRole = 'cupido' | 'truccavoti';
+export const pairLeft = (state: GameState, role: PairRole): boolean => !state.used[role];
+
+export function pairTargetError(state: GameState, role: PairRole, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (!p.alive) return `${p.name} è già morto.`;
+  // I due non devono sapere con chi sono legati: Cupido saprebbe di sé.
+  if (role === 'cupido' && p.role === 'cupido') return 'Cupido non può legare se stesso.';
+  return null;
+}
+
+export function pairError(state: GameState, role: PairRole, pair: Pair): string | null {
+  if (pair.length !== 2 || pair[0] === pair[1]) return 'Servono due persone diverse.';
+  return pairTargetError(state, role, pair[0]) ?? pairTargetError(state, role, pair[1]);
+}
+
+/** Legato da Cupido a qualcuno, e il legame è ancora vivo. */
+export const isStruck = (state: GameState, id: string): boolean => !!state.lovers?.includes(id);
+
+/** Chi muore per il legame, quando almeno uno dei due è già morto (null = nessuno). */
+export function heartbroken(state: GameState): Player | null {
+  const [a, b] = (state.lovers ?? []).map((id) => playerById(state, id));
+  if (!a || !b || a.alive === b.alive) return null;
+  return a.alive ? a : b;
+}
+
+export const scaredLine = (name: string): string => `${name} ha visto un fantasma: oggi non vota.`;
+
+/** Chi oggi non vota perché i fantasmi l'hanno spaventato. */
+export const scaredToday = (state: GameState): string | null => state.morning?.scared ?? null;
+
+/** Chi vota oggi: i vivi, tranne chi è spaventato. */
+export function dayVoters(state: GameState): Player[] {
+  const scared = scaredToday(state);
+  return alivePlayers(state).filter((p) => p.id !== scared);
+}
+
+/** I due che si scambiano i voti: solo al ballottaggio, e solo se ci sono entrambi. */
+export function swappedPair(state: GameState): Pair | null {
+  const c = state.day?.round === 2 ? state.day.candidates : null;
+  return c && state.rigged?.every((id) => c.includes(id)) ? state.rigged : null;
+}
+
+/** Motivo per cui un giocatore non può ricevere un potere delle monete (null = valido). */
+export function coinTargetError(state: GameState, power: 'doppioVoto' | 'scudo', id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (!p.alive) return `${p.name} è morto.`;
+  if (power === 'doppioVoto' && scaredToday(state) === id) return scaredLine(p.name);
+  return null;
+}
+
 export function seerTargetError(state: GameState, id: string, who: SeerKind = 'veggente'): string | null {
   const p = playerById(state, id);
   if (!p) return 'Giocatore sconosciuto.';
@@ -292,31 +372,39 @@ export function ballot<T extends string>(scores: [T, number][], needed: number) 
 
 /** Anche chi si astiene partecipa al calcolo della soglia. */
 export function dayMajority(state: GameState): number {
-  const weight = alivePlayers(state).reduce((n, p) => n + (p.id === state.doubleVote ? 2 : 1), 0);
+  const weight = dayVoters(state).reduce((n, p) => n + (p.id === state.doubleVote ? 2 : 1), 0);
   return majorityNeeded(weight);
 }
 
 /** Anche il conteggio a voce esclude il voto per se stessi. */
 export function manualMajorityError(state: GameState, target: string): string | null {
-  const others = alivePlayers(state).filter((p) => p.id !== target);
+  const others = dayVoters(state).filter((p) => p.id !== target);
   const max = others.length + Number(others.some((p) => p.id === state.doubleVote));
   const needed = dayMajority(state);
   return max < needed ? `Può ricevere al massimo ${max} voti. Per la maggioranza ne servono ${needed}.` : null;
 }
 
-/** Nel voto rapido il narratore comunica la maggioranza già verificata al tavolo. */
+/**
+ * Nel voto rapido il narratore comunica la maggioranza già verificata al tavolo.
+ * `tally` e `confirmed` sono i voti veri: lo scambio del truccavoti si applica qui.
+ */
 export function dayVoteResult(state: GameState, tally: Record<string, number> | null, confirmed: string | null = null) {
+  const swapped = swappedPair(state);
+  const other = (id: string) => (swapped?.includes(id) ? swapped.find((x) => x !== id)! : id);
   const { top, winner, runoff } = tally
-    ? ballot(Object.entries(tally), dayMajority(state))
-    : { top: confirmed ? [confirmed] : [], winner: confirmed, runoff: [] };
+    ? ballot(
+        Object.entries(tally).map(([id, n]): [string, number] => [other(id), n]),
+        dayMajority(state),
+      )
+    : { top: confirmed ? [other(confirmed)] : [], winner: confirmed && other(confirmed), runoff: [] };
   const tie = top.length > 1;
-  if (state.day?.round === 2) return { winner, tie, runoff: [] };
+  if (state.day?.round === 2) return { winner, tie, runoff: [], swapped };
   const owl = state.owlToday;
   if (owl && playerById(state, owl)?.alive && !top.includes(owl)) {
     // Anche se tutti si astengono, si vota per confermare o salvare l'indicato.
-    return { winner: null, tie, runoff: [...top, owl] };
+    return { winner: null, tie, runoff: [...top, owl], swapped };
   }
-  return { winner, tie, runoff };
+  return { winner, tie, runoff, swapped };
 }
 
 export const coinDeferral = {
@@ -338,9 +426,15 @@ export const ROLE_STEP: Record<SpecialRole, NightStep> = {
   veggente: 'veggente',
   medium: 'medium',
   gufo: 'gufo',
+  burattinaio: 'burattinaio',
+  pettegola: 'pettegola',
+  fantasma: 'fantasma',
   guaritrice: 'guaritrice',
+  cupido: 'cupido',
   criceto: 'criceto',
+  scemo: 'scemo',
   indemoniato: 'indemoniato',
+  truccavoti: 'truccavoti',
   // Per ultimo: imita ruoli che a questo punto sono già noti.
   mitomane: 'mitomane',
 };
@@ -355,26 +449,38 @@ const STEP_ORDER: NightStep[] = [
   'veggente',
   'medium',
   'gufo',
+  'burattinaio',
+  'pettegola',
+  'fantasma',
   'guaritrice',
+  'cupido',
   'criceto',
+  'scemo',
   'indemoniato',
+  'truccavoti',
   'mitomane',
   'giro',
 ];
 
 /**
- * Passi di questa notte. I ruoli facoltativi solo se sono in partita; criceto mannaro e indemoniato
- * si svegliano solo nella prima notte a carte coperte, per farsi riconoscere; medium e guaritrice
- * non hanno niente da fare finché non c'è un morto, quindi cominciano dalla seconda.
+ * Passi di questa notte. I ruoli facoltativi solo se sono in partita; criceto mannaro, scemo e
+ * indemoniato si svegliano solo nella prima notte a carte coperte, per farsi riconoscere; medium e
+ * guaritrice non hanno niente da fare finché non c'è un morto, quindi cominciano dalla seconda.
  */
 export function nightSteps(state: GameState): NightStep[] {
   return STEP_ORDER.filter((s) => {
     switch (s) {
       case 'lupetto':
       case 'gufo':
+      case 'burattinaio':
+      case 'pettegola':
+      case 'fantasma':
+      case 'cupido':
+      case 'truccavoti':
       case 'mitomane':
         return roleInGame(state, s);
       case 'criceto':
+      case 'scemo':
       case 'indemoniato':
         return roleInGame(state, s) && !!state.discovering;
       case 'medium':

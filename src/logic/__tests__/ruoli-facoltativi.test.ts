@@ -6,7 +6,7 @@ import { compositionFor, createGame, maxWolves, validateSetup } from '../setup';
 import { toRecord } from '../stats';
 import { buildStory } from '../story';
 import type { ExtraRole, GameState, Role, WolfChoice } from '../types';
-import { act, killOff } from './helpers';
+import { NONE, act, killOff } from './helpers';
 
 /**
  * Tavolo di prova con i ruoli facoltativi (11 giocatori):
@@ -56,7 +56,7 @@ function night(state: GameState, plan: Plan): GameState {
 
 describe('ruoli facoltativi: composizione', () => {
   it('ogni ruolo in più prende il posto di un cittadino', () => {
-    expect(compositionFor(11, 2, EXTRAS)).toEqual({ lupo: 2, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 1, guaritrice: 0, criceto: 1, indemoniato: 0, mitomane: 0, cittadino: 4 });
+    expect(compositionFor(11, 2, EXTRAS)).toEqual({ ...NONE, lupo: 2, veggente: 1, lupetto: 1, tenente: 1, gufo: 1, criceto: 1, cittadino: 4 });
     expect(compositionFor(10, null, ['gufo']).cittadino).toBe(5);
     // Senza lupetto si perde al massimo una persona a notte: ci sta un lupo in più.
     expect(maxWolves(10, EXTRAS)).toBe(3);

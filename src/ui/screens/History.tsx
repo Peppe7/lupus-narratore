@@ -32,6 +32,9 @@ export function HistoryScreen({
 
   const stats = useMemo(() => computeStats(records ?? []), [records]);
 
+  /** Vittorie del criceto mannaro e dello scemo del villaggio. */
+  const solo = stats.hamsterWins > 0 || stats.foolWins > 0;
+
   const exportJSON = async () => {
     const data = { app: 'lupus-narratore', version: 1, exportedAt: new Date().toISOString(), games: records ?? [], roster: loadRoster() };
     const text = JSON.stringify(data, null, 2);
@@ -102,6 +105,7 @@ export function HistoryScreen({
         </div>
         <p className="muted">
           {stats.games === 1 ? '1 partita' : `${stats.games} partite`} · durata media {stats.avgNights} notti
+          {stats.foolWins > 0 && ` · lo scemo del villaggio ha vinto ${stats.foolWins === 1 ? '1 volta' : `${stats.foolWins} volte`}`}
         </p>
       </section>
 
@@ -131,7 +135,7 @@ export function HistoryScreen({
                 <th>Vinte</th>
                 <th>da lupo</th>
                 <th>da villaggio</th>
-                {stats.hamsterWins > 0 && <th>da criceto</th>}
+                {solo && <th>da solo</th>}
               </tr>
             </thead>
             <tbody>
@@ -142,7 +146,7 @@ export function HistoryScreen({
                   <td>{p.won}</td>
                   <td>{p.wonAsWolf}</td>
                   <td>{p.wonAsVillage}</td>
-                  {stats.hamsterWins > 0 && <td>{p.won - p.wonAsWolf - p.wonAsVillage}</td>}
+                  {solo && <td>{p.won - p.wonAsWolf - p.wonAsVillage}</td>}
                 </tr>
               ))}
             </tbody>
@@ -196,7 +200,10 @@ export function HistoryScreen({
         {records.map((r) => (
           <li key={r.id} className={`card-panel game-row ${r.winner === 'lupi' ? 'w-wolves' : r.winner === 'criceto' ? 'w-hamster' : 'w-village'}`}>
             <button className="game-row-head" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
-              <strong>{WIN[r.winner]}</strong>
+              <strong>
+                {WIN[r.winner]}
+                {r.fool && ' (e lo scemo)'}
+              </strong>
               <span>{formatDate(r.endedAt || r.date)}</span>
               <span className="muted">
                 {r.players.length} giocatori · {r.nights} notti

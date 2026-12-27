@@ -63,7 +63,7 @@ describe('universi', () => {
       for (const l of death) expect(l).toContain('stanotte ci ha lasciato'.slice(1));
       for (const l of none) expect(l).toContain('non ci ha lasciato nessuno');
       // Stesse voci di racconto in tutti gli universi.
-      expect(Object.keys(u.story!.lines).sort()).toEqual(Object.keys(UNIVERSES.grecia.story!.lines).sort());
+      expect(Object.keys(u.story!.lines).sort()).toEqual(Object.keys(UNIVERSES.pirati.story!.lines).sort());
     }
   });
 

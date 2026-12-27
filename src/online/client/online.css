@@ -293,6 +293,24 @@
 .wake.accent-mitomane {
   --role: #f0c987;
 }
+.wake.accent-burattinaio {
+  --role: #c3b1ff;
+}
+.wake.accent-pettegola {
+  --role: #ff9fb8;
+}
+.wake.accent-fantasma {
+  --role: #a8e4f0;
+}
+.wake.accent-cupido {
+  --role: #ff86ab;
+}
+.wake.accent-scemo {
+  --role: #ffc560;
+}
+.wake.accent-truccavoti {
+  --role: #e58a8a;
+}
 .wake-head {
   display: flex;
   align-items: center;
@@ -936,6 +954,24 @@
   font-weight: 600;
   cursor: pointer;
 }
+.struck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #ff86ab;
+  background: color-mix(in srgb, #ff86ab 16%, transparent);
+  font-size: 0.92rem;
+}
+.struck svg {
+  flex: none;
+  color: #ff86ab;
+}
+.mycard-body .struck {
+  grid-column: 1 / -1;
+}
 .mycard-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -963,7 +999,7 @@
 .who-lupi {
   --side: #ff7d6b;
 }
-.who-criceto {
+.who-solo {
   --side: #e8c36a;
 }
 .who h4 {

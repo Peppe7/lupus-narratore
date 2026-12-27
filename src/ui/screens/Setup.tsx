@@ -4,6 +4,7 @@ import type { ExtraRole, Role, SetupPlayer, UniverseId } from '../../logic';
 import {
   CAST,
   EXTRA_ROLES,
+  FULL_TEST_PLAYERS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROLES,
@@ -17,10 +18,11 @@ import {
   maxWolves,
   suggestedComposition,
   validateSetup,
+  withExtra,
 } from '../../logic';
 import { RoleIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
-import { EXTRA_TEXT } from './shared';
+import { EXTRA_TEXT, GhostCount } from './shared';
 import { UniversePicker, useUniverse } from '../art/universe';
 
 /** Passo della preparazione. */
@@ -47,10 +49,11 @@ interface Props {
 /** Nome corto per le tessere piccole. */
 function shortName(r: Role, plural = false): string {
   if (r === 'criceto') return plural ? 'Criceti' : 'Criceto';
+  if (r === 'scemo') return 'Scemo';
   return plural ? ROLES[r].plural : ROLES[r].name;
 }
 
-const TEST_NAMES = Array.from({ length: TEST_PLAYERS }, (_, i) => `Prova ${i + 1}`);
+const TEST_NAMES = Array.from({ length: FULL_TEST_PLAYERS }, (_, i) => `Prova ${i + 1}`);
 
 export function Setup({
   stage,
@@ -94,9 +97,11 @@ export function Setup({
   // Nomi finti per provare l'app: non finiscono nella rubrica.
   const rosterKeys = new Set(roster.map((r) => r.toLocaleLowerCase('it')));
   const guests = draft.map((p) => p.name).filter((x) => !rosterKeys.has(x.toLocaleLowerCase('it')));
+  // Prima un tavolo piccolo, poi uno in cui ci stanno tutti i ruoli in più.
+  const testSize = n < TEST_PLAYERS ? TEST_PLAYERS : FULL_TEST_PLAYERS;
   const fillTest = () => {
     const free = TEST_NAMES.filter((x) => !selectedKeys.has(x.toLocaleLowerCase('it')));
-    onDraftChange([...draft, ...free.slice(0, TEST_PLAYERS - n).map((name) => ({ name, role: null }))]);
+    onDraftChange([...draft, ...free.slice(0, testSize - n).map((name) => ({ name, role: null }))]);
   };
 
   if (stage === 'nomi') {
@@ -142,9 +147,9 @@ export function Setup({
           ))}
           {!roster.length && !guests.length && <p className="muted">La rubrica è vuota: i nomi che aggiungi verranno salvati qui.</p>}
         </div>
-        {n < TEST_PLAYERS && (
+        {(n < TEST_PLAYERS || (guests.length > 0 && n < FULL_TEST_PLAYERS)) && (
           <button className="btn ghost wide" onClick={fillTest}>
-            Solo una prova? Riempi con nomi finti
+            {n < TEST_PLAYERS ? 'Solo una prova? Riempi con nomi finti' : `Aggiungi nomi finti fino a ${FULL_TEST_PLAYERS}, per provare tutti i ruoli`}
           </button>
         )}
         <div className="actionbar">
@@ -172,8 +177,7 @@ export function Setup({
     const want = compositionFor(n, wolves, extras);
     const tooMany = extrasError(n, extras);
     const shown = ROLE_ORDER.filter((r) => want[r] > 0);
-    const toggleExtra = (r: ExtraRole) =>
-      onExtrasChange(extras.includes(r) ? extras.filter((x) => x !== r) : EXTRA_ROLES.filter((x) => x === r || extras.includes(x)));
+    const toggleExtra = (r: ExtraRole) => onExtrasChange(withExtra(extras, r, extras.includes(r) ? 0 : 1));
     const setWolves = (w: number) => onWolvesPrefChange(w === suggested ? null : w);
     return (
       <div className="screen">
@@ -231,11 +235,12 @@ export function Setup({
               );
             })}
           </div>
+          <GhostCount extras={extras} room={maxExtras(n, wolves) - extras.length} onChange={onExtrasChange} />
           {tooMany && <p className="blocked-inline">{tooMany}</p>}
           <p className="muted small">Ogni ruolo in più prende il posto di un cittadino: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}. Le regole sono nella scheda Ruoli.</p>
         </section>
         <p className="muted">Carte da distribuire ({n} giocatori):</p>
-        <ul className={`deal-list${u.id === 'classico' ? '' : ' long'}`} style={{ '--cols': shown.length } as CSSProperties}>
+        <ul className={`deal-list${u.id === 'classico' && shown.length <= 6 ? '' : ' long'}`} style={{ '--cols': shown.length } as CSSProperties}>
           {shown.map((r, i) => (
             <li key={r} className={`role-${r}`} style={{ animationDelay: `${i * 70}ms` }}>
               <RoleScene role={r} width={44} />

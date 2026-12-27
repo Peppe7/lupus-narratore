@@ -1,15 +1,18 @@
 import {
-  alivePlayers,
   bracciaAvailability,
   checkWinner,
   coinDeferral,
+  coinTargetError,
   currentSuspectCaller,
   copyTargetError,
   dayCandidates,
   dayVoteResult,
+  dayVoters,
   deadPlayers,
   falseTrailAvailability,
   falseTrailTargetError,
+  gossipTargetError,
+  heartbroken,
   identifyRole,
   identifyTargetError,
   isWolf,
@@ -20,14 +23,21 @@ import {
   needsCoinDecision,
   needsIdentify,
   owlTargetError,
+  pairError,
+  pairLeft,
   playerById,
+  playersWithRole,
   protectTargetError,
+  puppetTargetError,
   ROLE_STEP,
   reviveTargetError,
   revivesLeft,
   roleAlive,
   roleCount,
   rolesToIdentify,
+  scaredToday,
+  scareTargetError,
+  scaredLine,
   seerAnswer,
   seerOfStep,
   seerResult,
@@ -35,9 +45,11 @@ import {
   stepAfter,
   tallyDayVotes,
   tallySuspicions,
+  teamOf,
   topOf,
   victimError,
 } from './rules';
+import { drawPenance, penanceLine } from './penances';
 import { ROLES, SUSPECT_ROLES } from './roles';
 import { makeDraft } from './setup';
 import type {
@@ -50,8 +62,8 @@ import type {
   NightStep,
   SpecialRole,
   StoryEvent,
-  Team,
   VictimFate,
+  Winner,
 } from './types';
 
 export const MAX_COINS = 2;
@@ -155,27 +167,55 @@ export function validateAction(state: GameState, action: GameAction): string | n
       return owlTargetError(state, action.target);
     }
 
+    case 'PUPPET': {
+      if (state.phase !== 'notte' || state.nightStep !== 'burattinaio') return 'Non è il turno del burattinaio.';
+      if (needsIdentify(state, 'burattinaio')) return 'Prima indica chi è il burattinaio.';
+      if (!roleAlive(state, 'burattinaio')) return 'Il burattinaio è morto: chiama e chiudi senza scegliere.';
+      return puppetTargetError(state, action.target);
+    }
+
+    case 'GOSSIP': {
+      if (state.phase !== 'notte' || state.nightStep !== 'pettegola') return 'Non è il turno della pettegola.';
+      if (needsIdentify(state, 'pettegola')) return 'Prima indica chi è la pettegola.';
+      if (!roleAlive(state, 'pettegola')) return 'La pettegola è morta: chiama e chiudi senza scegliere.';
+      return gossipTargetError(state, action.target);
+    }
+
+    case 'SCARE': {
+      if (state.phase !== 'notte' || state.nightStep !== 'fantasma') return 'Non è il turno del fantasma.';
+      if (needsIdentify(state, 'fantasma')) return `Prima indica ${identifyWho(state, 'fantasma')}.`;
+      return scareTargetError(state, action.target);
+    }
+
+    case 'CUPID':
+    case 'RIG': {
+      const role = action.type === 'CUPID' ? 'cupido' : 'truccavoti';
+      const the = role === 'cupido' ? 'Cupido' : 'Il truccavoti';
+      if (state.phase !== 'notte' || state.nightStep !== role) return `Non è il turno ${role === 'cupido' ? 'di Cupido' : 'del truccavoti'}.`;
+      if (needsIdentify(state, role)) return `Prima indica ${IDENTIFY_WHO[role]}.`;
+      if (!roleAlive(state, role)) return `${the} è morto: chiama e chiudi senza scegliere.`;
+      if (!pairLeft(state, role)) return `${the} ha già usato il suo potere.`;
+      return action.pair && pairError(state, role, action.pair);
+    }
+
     case 'COINS': {
       if (state.phase !== 'mattina') return 'Le monete si usano al mattino.';
       if (state.coins < MAX_COINS) return 'Servono 2 monete per usare un potere.';
       if (state.morning?.coinDecision) return 'Le monete sono già state usate stamattina.';
       const d = action.decision;
-      if (d.kind === 'rimanda') return null;
-      const p = playerById(state, d.target);
-      if (!p) return 'Giocatore sconosciuto.';
-      if (!p.alive) return `${p.name} è morto.`;
-      return null;
+      return d.kind === 'rimanda' ? null : coinTargetError(state, d.kind, d.target);
     }
 
     case 'DAY_VOTES': {
       if (state.phase !== 'giorno' || state.day?.step !== 'voto') return 'Non è il momento della votazione.';
       const cands = new Set(dayCandidates(state).map((p) => p.id));
-      for (const p of alivePlayers(state)) {
+      for (const p of dayVoters(state)) {
         if (!(p.id in action.votes)) return `Manca il voto di ${p.name}.`;
       }
       for (const [voter, target] of Object.entries(action.votes)) {
         const v = playerById(state, voter);
         if (!v || !v.alive) return 'Può votare solo chi è vivo.';
+        if (voter === scaredToday(state)) return scaredLine(v.name);
         if (target === null) continue;
         if (target === voter) return `${v.name} non può votare se stesso.`;
         if (!cands.has(target)) return `${nameOf(state, target)} non è votabile in questo turno.`;
@@ -194,7 +234,7 @@ export function validateAction(state: GameState, action: GameAction): string | n
 
 function validateNext(state: GameState): string | null {
   const unknown = identifyRole(state);
-  if (unknown) return `Prima indica ${IDENTIFY_WHO[unknown]}.`;
+  if (unknown) return `Prima indica ${identifyWho(state, unknown)}.`;
   if (state.phase === 'notte') {
     switch (state.nightStep) {
       case 'intro':
@@ -211,6 +251,16 @@ function validateNext(state: GameState): string | null {
         return roleAlive(state, 'veggente') && !state.draft.seer ? 'Scegli chi interroga il veggente.' : null;
       case 'gufo':
         return roleAlive(state, 'gufo') ? 'Scegli chi indica il gufo (o nessuno).' : null;
+      case 'burattinaio':
+        return roleAlive(state, 'burattinaio') ? 'Scegli a chi tocca la penitenza.' : null;
+      case 'pettegola':
+        return roleAlive(state, 'pettegola') ? 'Scegli chi indica la pettegola.' : null;
+      case 'fantasma':
+        return 'Scegli chi viene spaventato.';
+      case 'cupido':
+        return roleAlive(state, 'cupido') && pairLeft(state, 'cupido') ? 'Scegli chi lega Cupido (o nessuno).' : null;
+      case 'truccavoti':
+        return roleAlive(state, 'truccavoti') && pairLeft(state, 'truccavoti') ? 'Scegli a chi scambiare i voti (o a nessuno).' : null;
       case 'guaritrice':
         return roleAlive(state, 'guaritrice') && revivesLeft(state) && deadPlayers(state).length
           ? 'Scegli chi riporta in vita la guaritrice (o nessuno).'
@@ -222,6 +272,7 @@ function validateNext(state: GameState): string | null {
           : null;
       case 'medium':
       case 'criceto':
+      case 'scemo':
       case 'indemoniato':
         return null;
     }
@@ -379,6 +430,61 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return setStep(logged, stepAfter(logged, 'gufo'));
     }
 
+    case 'PUPPET': {
+      const [what, rngSeed] = drawPenance(state.rngSeed, state.lastPenance);
+      const who = nameOf(state, action.target);
+      const s = addLog(
+        { ...state, rngSeed, lastPenance: what, draft: { ...state.draft, puppet: { id: action.target, what } } },
+        'notte',
+        `Il burattinaio sceglie ${who}: ${what}.`,
+      );
+      return setStep(s, stepAfter(s, 'burattinaio'));
+    }
+
+    case 'GOSSIP': {
+      const s = addLog(
+        { ...state, draft: { ...state.draft, gossip: action.target } },
+        'notte',
+        `La pettegola indica ${nameOf(state, action.target)}.`,
+      );
+      return setStep(s, stepAfter(s, 'pettegola'));
+    }
+
+    case 'SCARE': {
+      const who = nameOf(state, action.target);
+      const s = addLog(
+        { ...state, draft: { ...state.draft, scare: action.target } },
+        'notte',
+        playersWithRole(state, 'fantasma').length > 1 ? `I fantasmi spaventano ${who}.` : `Il fantasma spaventa ${who}.`,
+      );
+      return setStep(s, stepAfter(s, 'fantasma'));
+    }
+
+    case 'CUPID': {
+      const [who, other] = (action.pair ?? []).map((id) => nameOf(state, id));
+      const s = action.pair
+        ? addLog({ ...state, lovers: action.pair, used: { ...state.used, cupido: true } }, 'notte', `Cupido lega ${who} e ${other}.`, {
+            k: 'frecce',
+            who,
+            other,
+          })
+        : addLog(state, 'notte', 'Cupido non scocca le frecce.');
+      return setStep(s, stepAfter(s, 'cupido'));
+    }
+
+    case 'RIG': {
+      const [who, other] = (action.pair ?? []).map((id) => nameOf(state, id));
+      const s = action.pair
+        ? addLog(
+            { ...state, rigged: action.pair, used: { ...state.used, truccavoti: true } },
+            'notte',
+            `Il truccavoti sceglie ${who} e ${other}.`,
+            { k: 'trucco', who, other },
+          )
+        : addLog(state, 'notte', 'Il truccavoti non sceglie nessuno.');
+      return setStep(s, stepAfter(s, 'truccavoti'));
+    }
+
     case 'COINS': {
       const d = action.decision;
       const morning = { ...state.morning!, coinDecision: d };
@@ -431,7 +537,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 }
 
 function finishVote(state: GameState, tally: Record<string, number> | null, confirmed?: string | null): GameState {
-  const { winner, tie, runoff } = dayVoteResult(state, tally, confirmed);
+  const { winner, tie, runoff, swapped } = dayVoteResult(state, tally, confirmed);
+  if (swapped) {
+    // Il trucco si scopre solo adesso, e vale una volta sola.
+    const [who, other] = swapped.map((id) => nameOf(state, id));
+    state = addLog(state, 'giorno', `Voti truccati: ${who} e ${other} si scambiano i voti.`, { k: 'scambio', who, other });
+    state = { ...state, rigged: null, day: { ...state.day!, swapped } };
+  }
   if (winner) return eliminate(state, winner, tally);
   if (runoff.length) {
     const names = runoff.map((id) => nameOf(state, id)).join(', ');
@@ -470,11 +582,23 @@ export const IDENTIFY_WHO: Record<SpecialRole, string> = {
   veggente: 'chi è il veggente',
   medium: 'chi è il medium',
   gufo: 'chi è il gufo',
+  burattinaio: 'chi è il burattinaio',
+  pettegola: 'chi è la pettegola',
+  fantasma: 'chi è il fantasma',
   guaritrice: 'chi è la guaritrice',
+  cupido: 'chi è Cupido',
+  scemo: 'chi è lo scemo del villaggio',
+  truccavoti: 'chi è il truccavoti',
   indemoniato: 'chi è l’indemoniato',
   mitomane: 'chi è il mitomane',
   criceto: 'chi è il criceto mannaro',
 };
+
+/** Ruoli che nella prima notte non fanno altro che farsi riconoscere. */
+export const WAKES_TO_BE_KNOWN: readonly SpecialRole[] = ['criceto', 'scemo', 'indemoniato', 'medium', 'guaritrice'];
+
+export const identifyWho = (state: GameState, role: SpecialRole): string =>
+  role === 'fantasma' && roleCount(state, role) > 1 ? 'chi sono i fantasmi' : IDENTIFY_WHO[role];
 
 /**
  * Carte coperte: il narratore indica chi ha aperto gli occhi.
@@ -486,7 +610,7 @@ function identify(state: GameState, role: SpecialRole, ids: string[]): GameState
     players: state.players.map((p) => (ids.includes(p.id) ? { ...p, role, hidden: false } : p)),
   };
   const names = ids.map((id) => nameOf(s, id)).join(', ');
-  s = addLog(s, 'notte', role === 'lupo' ? `I lupi sono: ${names}.` : `${ROLES[role].name}: ${names}.`);
+  s = addLog(s, 'notte', role === 'lupo' ? `I lupi sono: ${names}.` : `${ids.length > 1 ? ROLES[role].plural : ROLES[role].name}: ${names}.`);
   if (role === 'veggente' && s.draft.falseTrail && ids.includes(s.draft.falseTrail)) {
     s = wasteTrailOnSeer(s, s.draft.falseTrail);
   }
@@ -499,7 +623,7 @@ function identify(state: GameState, role: SpecialRole, ids: string[]): GameState
     s = addLog(s, 'notte', `Sospetti validi: ${parts.length ? parts.join(', ') : 'nessuno'}.`, undefined, suspectVotes(s));
   }
   // Nella prima notte questi ruoli si svegliano solo per farsi riconoscere: si passa subito oltre.
-  if (role === 'criceto' || role === 'indemoniato' || role === 'medium' || role === 'guaritrice')
+  if (WAKES_TO_BE_KNOWN.includes(role))
     s = setStep(s, stepAfter(s, ROLE_STEP[role]));
   return s;
 }
@@ -511,12 +635,33 @@ function eliminate(state: GameState, id: string, tally: Record<string, number> |
   let s: GameState = { ...state, players };
   s = addLog(s, 'giorno', `Il villaggio elimina ${nameOf(s, id)}.`, { k: 'eliminato', who: nameOf(s, id) });
   s = { ...s, day: { ...s.day!, step: 'esito', eliminated: id, lastTally: tally, finalTie: false } };
+  if (playerById(s, id)!.role === 'scemo') {
+    s = addLog({ ...s, fool: id, day: { ...s.day!, fool: true } }, 'giorno', `${nameOf(s, id)}, lo scemo del villaggio, vince: voleva farsi eliminare.`, {
+      k: 'scemo',
+      who: nameOf(s, id),
+    });
+  }
+  const [chained, lover] = breakHearts(s, 'giorno');
+  s = lover ? { ...chained, day: { ...chained.day!, heartbroken: lover } } : chained;
   const winner = checkWinner(s);
   if (winner) return endGame(s, winner);
   return s;
 }
 
-function endGame(state: GameState, winner: Team): GameState {
+/** Se è morto uno dei due legati da Cupido muore anche l'altro; con loro finisce il legame. */
+function breakHearts(state: GameState, phase: 'notte' | 'giorno'): [GameState, string | null] {
+  const next = heartbroken(state);
+  if (!next) return [state.lovers?.every((id) => !playerById(state, id)?.alive) ? { ...state, lovers: null } : state, null];
+  const other = nameOf(state, state.lovers!.find((id) => id !== next.id));
+  const s: GameState = {
+    ...state,
+    lovers: null,
+    players: state.players.map((p) => (p.id === next.id ? { ...p, alive: false, death: { phase, n: state.night } } : p)),
+  };
+  return [addLog(s, phase, `${next.name} muore con ${other}: Cupido li aveva legati.`, { k: 'cuore', who: next.name, other }), next.id];
+}
+
+function endGame(state: GameState, winner: Winner): GameState {
   const text = winner === 'lupi' ? 'Vincono i lupi.' : winner === 'criceto' ? 'Vince il criceto mannaro.' : 'Vince il villaggio.';
   const s = addLog(state, state.phase === 'giorno' ? 'giorno' : 'mattina', text, {
     k: 'vittoria',
@@ -541,6 +686,10 @@ function applyNext(state: GameState): GameState {
         );
       case 'gufo':
         return setStep(addLog(state, 'notte', 'Gufo morto: chiamato per copertura.'), stepAfter(state, 'gufo'));
+      case 'burattinaio':
+        return setStep(addLog(state, 'notte', 'Burattinaio morto: chiamato per copertura.'), stepAfter(state, 'burattinaio'));
+      case 'pettegola':
+        return setStep(addLog(state, 'notte', 'Pettegola morta: chiamata per copertura.'), stepAfter(state, 'pettegola'));
       case 'medium': {
         const m = mediumAnswer(state);
         const s =
@@ -555,8 +704,11 @@ function applyNext(state: GameState): GameState {
       }
       case 'lupetto':
       case 'guaritrice':
+      case 'cupido':
       case 'criceto':
+      case 'scemo':
       case 'indemoniato':
+      case 'truccavoti':
       case 'mitomane':
         return setStep(state, stepAfter(state, state.nightStep));
       case 'giro':
@@ -692,6 +844,10 @@ export function resolveNight(state: GameState): GameState {
     s = addLog(s, 'notte', `Il veggente ha guardato ${hamster.name}, il criceto mannaro: muore.`, { k: 'smascherato', who: hamster.name });
   }
 
+  // Il legame di Cupido vale per tutte le morti di stanotte.
+  let lover: string | null;
+  [s, lover] = breakHearts(s, 'notte');
+
   // Chi torna in vita era già fuori prima di stanotte: la risurrezione vale anche se la guaritrice muore adesso.
   const back = playerById(s, d.revive);
   if (back) {
@@ -718,13 +874,36 @@ export function resolveNight(state: GameState): GameState {
   // 4. Lo scudo scade a fine notte; la falsa traccia vale solo stanotte (resta nella bozza della notte).
   s = { ...s, shield: null, lastProtected: d.protect };
 
-  const owlAlive = d.owl && playerById(s, d.owl)?.alive ? d.owl : null;
+  // La pettegola confronta le fazioni di stamattina: il lupetto trasformato stanotte è già con i lupi.
+  let gossip: MorningState['gossip'] = null;
+  const [first, second] = [playerById(s, s.lastGossip), playerById(s, d.gossip)];
+  if (first && second) {
+    gossip = { pair: [first.id, second.id], same: teamOf(s, first) === teamOf(s, second) };
+    s = addLog(s, 'notte', `La pettegola confronta ${first.name} e ${second.name}: ${gossip.same ? 'stessa fazione' : 'fazioni diverse'}.`, {
+      k: 'pettegolezzo',
+      who: first.name,
+      other: second.name,
+      same: gossip.same,
+    });
+  }
+  s = { ...s, lastGossip: d.gossip ?? null };
+
+  const ifAlive = (id: string | null | undefined) => (id && playerById(s, id)?.alive ? id : null);
+  const owlAlive = ifAlive(d.owl);
+  const penance = ifAlive(d.puppet?.id) ? d.puppet! : null;
+  if (penance) s = addLog(s, 'notte', penanceLine(nameOf(s, penance.id), penance.what), { k: 'penitenza', who: nameOf(s, penance.id), what: penance.what });
+  const scared = ifAlive(d.scare);
+  if (scared) s = addLog(s, 'notte', scaredLine(nameOf(s, scared)), { k: 'spavento', who: nameOf(s, scared) });
   const morning: MorningState = {
     night: n,
     dead,
     seerDead,
     owl: owlAlive,
     revived: back?.id ?? null,
+    heartbroken: lover,
+    penance,
+    gossip,
+    scared,
     victim,
     outcome,
     suspicionTally: tally,

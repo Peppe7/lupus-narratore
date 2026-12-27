@@ -1,10 +1,10 @@
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLASSIC, ROLE_ORDER, UNIVERSE_IDS, universeOf, wakeCall } from '../../logic';
+import { CLASSIC, EXTRA_ROLES, PENANCES, ROLE_ORDER, UNIVERSE_IDS, createGame, penanceLine, scaredLine, universeOf, wakeCall } from '../../logic';
 import { newGame } from '../../logic/__tests__/helpers';
 import RECORDED from '../client/voce.json';
 import DURATIONS from '../durations.json';
-import { speechMs } from '../room';
+import { handle, newRoom, nextWake, speechMs, tick } from '../room';
 import { lineStarts } from '../client/voice';
 import { FIXED_LINES, goodnight, sayLines } from '../narration';
 import { clipId, clipsFor, SOMEONE, speechPlan, split } from '../voice-text';
@@ -14,12 +14,22 @@ function everyLine(): string[] {
   const out = [
     ...FIXED_LINES,
     ...ROLE_ORDER.filter((r) => r !== 'cittadino').flatMap((r) => [wakeCall(r), goodnight(r)]),
+    wakeCall('fantasma', true),
+    goodnight('fantasma', true),
     'Il villaggio ha fiutato qualcosa.',
     'Il villaggio è diviso.',
     'Le monete sono sparite.',
     'Il gufo ha indicato {x}.',
     'Un miracolo: {x} è di nuovo tra noi.',
     '{x} e {x}.',
+    'La pettegola ha confrontato {x} e {x}: stessa fazione.',
+    'La pettegola ha confrontato {x} e {x}: fazioni diverse.',
+    scaredLine('{x}'),
+    ...PENANCES.map((what) => penanceLine('{x}', what)),
+    'Attenzione, voti truccati! Si scambiano quelli di {x} e {x}.',
+    'Era lo scemo del villaggio, e ha vinto! La partita continua per tutti gli altri.',
+    'Il legame di Cupido si porta via anche {x}.',
+    'Ha vinto anche lo scemo del villaggio.',
   ];
   for (const id of UNIVERSE_IDS) {
     const u = universeOf(id);
@@ -30,6 +40,11 @@ function everyLine(): string[] {
 }
 const texts = [...new Set([SOMEONE, ...everyLine().flatMap((l) => split(l).flatMap((c) => ('slot' in c ? [] : [c.text])))])];
 
+/** Le battute scritte ma non ancora registrate: chiave e testo, da docs/battute-da-registrare.md. */
+const PENDING = new Map(
+  [...readFileSync('docs/battute-da-registrare.md', 'utf8').matchAll(/^\| `([0-9a-f]{8})` \| (.+?) \|/gm)].map((m) => [m[1], m[2]]),
+);
+
 // `VOCE=file.json npx vitest run voce` scrive i testi da registrare per scripts/generate-voce.py.
 if (process.env.VOCE) writeFileSync(process.env.VOCE, JSON.stringify(texts, null, 1));
 
@@ -37,13 +52,58 @@ describe('voce del narratore', () => {
   const ids = new Set(RECORDED as string[]);
   const has = (t: string) => ids.has(clipId(t));
 
-  it.skipIf(!!process.env.VOCE)('ogni frase possibile è registrata', () => {
-    expect(texts.filter((t) => !has(t))).toEqual([]);
+  it.skipIf(!!process.env.VOCE)('ogni frase possibile è registrata, o è nell’elenco di quelle da registrare', () => {
+    const missing = texts.filter((t) => !has(t));
+    expect([...PENDING].sort()).toEqual(missing.map((t) => [clipId(t), t]).sort());
+    // Nessuna registrazione di frasi che non esistono più.
+    const wanted = new Set(texts.map(clipId));
+    const names = readFileSync('scripts/voce-nomi.txt', 'utf8').split(/\s+/).filter(Boolean);
+    for (const n of names) wanted.add(clipId(`nome:${n.toLowerCase().replace('|', ' ')}`));
+    expect([...ids].filter((id) => !wanted.has(id))).toEqual([]);
     for (const id of ids) {
       expect(existsSync(`online/voce/${id}.m4a`), id).toBe(true);
       expect((DURATIONS as Record<string, number>)[id], id).toBeGreaterThan(0);
     }
   });
+
+  it('nelle partite vere il narratore non dice niente che non sia in elenco', () => {
+    const known = new Set(texts);
+    const heard = new Set<string>();
+    for (const [i, universe] of UNIVERSE_IDS.entries())
+      for (let seed = 1; seed <= 3; seed++) {
+        let s = seed * 31 + i;
+        const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+        let now = 1000;
+        let room = newRoom('VOCE');
+        const send = (msg: Parameters<typeof handle>[2]) => (room = handle(room, room.hostId, msg, now, rand).room);
+        send({ t: 'join', name: 'Anna', token: 'token-anna-xx' });
+        send({ t: 'config', config: { mode: 'auto', universe, extras: [...EXTRA_ROLES, ...(seed % 2 ? (['fantasma'] as const) : [])] } });
+        send({ t: 'bots', fill: true });
+        room.members[0].bot = true;
+        send({ t: 'start' });
+        const names = room.game!.players.map((p) => p.name);
+        for (let k = 0; k < 2000 && room.game!.phase !== 'fine'; k++) {
+          now = Math.max(now, nextWake(room)!);
+          room = tick(room, now, rand);
+          for (const l of sayLines(room.game!)) {
+            const clips = clipsFor(l, names, (t) => t.startsWith('nome:') || known.has(t));
+            expect(clips, l).not.toBeNull();
+            for (const c of clips!) heard.add(c.text);
+          }
+        }
+        expect(room.game!.phase).toBe('fine');
+      }
+    for (const t of ['stessa fazione.', 'fazioni diverse.', 'ha visto un fantasma: oggi non vota.', 'Il legame di Cupido si porta via anche…', 'Ha vinto anche lo scemo del villaggio.']) expect(heard).toContain(t);
+    // A caso lo scambio dei voti non capita quasi mai: qui succede tutto insieme.
+    const game = {
+      ...createGame({ players: (['lupo', 'veggente', 'tenente', 'cittadino'] as const).map((role, i) => ({ name: `Giocatore ${i + 1}`, role })), extras: [], wolves: 1, seed: 1 }),
+      phase: 'giorno' as const,
+      day: { step: 'esito' as const, round: 2 as const, candidates: null, lastTally: null, eliminated: 'p2', finalTie: false, swapped: ['p1', 'p2'] as [string, string], fool: true, heartbroken: 'p3' },
+    };
+    const said = sayLines(game);
+    expect(said).toHaveLength(4);
+    for (const l of said) expect(clipsFor(l, game.players.map((p) => p.name), (t) => t.startsWith('nome:') || known.has(t)), l).not.toBeNull();
+  }, 60_000);
 
   it.skipIf(!!process.env.VOCE)('il timer del server somma le durate registrate e le pause, esclusa la pausa finale', () => {
     const ms = (text: string) => (DURATIONS as Record<string, number>)[clipId(text)];

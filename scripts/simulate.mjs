@@ -8,8 +8,15 @@ if (!Number.isInteger(games) || games < 1 || games > 10000 ||
   throw new Error('Uso: npm run simulate -- [partite per scenario, 1–10000] [seme iniziale, intero a 32 bit]');
 
 const { module: { newRoom, handle, nextWake, tick } } = await runnerImport('./src/online/room.ts', { configFile: false });
-const roles = ['lupetto', 'gufo', 'criceto', 'mitomane', 'guaritrice', 'medium', 'indemoniato'];
-const scenarios = [[], ...roles.map((r) => [r]), ['lupetto', 'medium', 'guaritrice', 'mitomane', 'indemoniato']];
+const { module: { EXTRA_ROLES } } = await runnerImport('./src/logic/setup.ts', { configFile: false });
+const scenarios = [
+  [],
+  ...EXTRA_ROLES.map((r) => [r]),
+  ['fantasma', 'fantasma', 'fantasma'],
+  ['lupetto', 'medium', 'guaritrice', 'mitomane', 'indemoniato'],
+  ['burattinaio', 'pettegola', 'fantasma', 'cupido', 'scemo', 'truccavoti'],
+  EXTRA_ROLES,
+];
 
 function simulate(extras, seed) {
   let s = seed;
@@ -35,12 +42,13 @@ function simulate(extras, seed) {
   return room.game;
 }
 
-console.log(`10 bot · ${games} partite per scenario · semi da ${firstSeed} a ${firstSeed + games - 1}`);
+console.log(`10 bot, 16 con tutti i ruoli · ${games} partite per scenario · semi da ${firstSeed} a ${firstSeed + games - 1}`);
 console.table(scenarios.map((extras) => {
   const wins = { lupi: 0, villaggio: 0, criceto: 0 };
   const stalls = [];
   let nights = 0;
   let transformations = 0;
+  let fools = 0;
   for (let seed = firstSeed; seed < firstSeed + games; seed++) {
     const g = simulate(extras, seed);
     if (!g.winner) {
@@ -50,15 +58,17 @@ console.table(scenarios.map((extras) => {
     wins[g.winner]++;
     nights += g.night;
     if (g.lupettoTransformedNight !== null) transformations++;
+    if (g.fool) fools++;
   }
   const done = games - stalls.length;
   const pct = (n) => done ? (100 * n / done).toFixed(1) + '%' : '—';
   if (stalls.length) console.warn('Stalli', extras, stalls);
   return {
-    extra: extras.join(', ') || 'nessuno',
+    extra: extras === EXTRA_ROLES ? 'tutti' : extras.join(', ') || 'nessuno',
     lupi: pct(wins.lupi),
     villaggio: pct(wins.villaggio),
     criceto: pct(wins.criceto),
+    scemo: pct(fools),
     'notti medie': done ? (nights / done).toFixed(2) : '—',
     'lupetto trasformato': pct(transformations),
     stalli: stalls.length,

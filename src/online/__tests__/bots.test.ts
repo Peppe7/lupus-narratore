@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeEntry, reviveStillPossible, type ExtraRole } from '../../logic';
+import { EXTRA_ROLES, describeEntry, reviveStillPossible, type ExtraRole } from '../../logic';
 import type { ClientMsg } from '../protocol';
 import { handle, newRoom, nextWake, playingMembers, sync, tick, viewFor, type Room } from '../room';
 
@@ -37,7 +37,25 @@ describe('giocatori di prova', () => {
     expect(bots(t.room)).toBe(0);
   });
 
-  const SETS: ExtraRole[][] = [['gufo'], ['lupetto', 'criceto'], ['lupetto', 'medium', 'guaritrice', 'indemoniato', 'mitomane']];
+  it('con molti ruoli in più il tavolo di prova si allarga quanto serve', () => {
+    const { t, send, join } = table(2);
+    const a = join('Anna');
+    send(a, { t: 'config', config: { mode: 'auto' } });
+    send(a, { t: 'bots', fill: true });
+    expect(playingMembers(t.room)).toHaveLength(10);
+    send(a, { t: 'config', config: { extras: [...EXTRA_ROLES, 'fantasma', 'fantasma'] } });
+    expect(playingMembers(t.room)).toHaveLength(18);
+    expect(new Set(t.room.members.map((m) => m.name)).size).toBe(18);
+    expect(send(a, { t: 'start' }).error).toBeUndefined();
+    send(a, { t: 'restart', to: 'sala' });
+  });
+
+  const SETS: ExtraRole[][] = [
+    ['gufo'],
+    ['lupetto', 'criceto'],
+    ['lupetto', 'medium', 'guaritrice', 'indemoniato', 'mitomane'],
+    ['burattinaio', 'pettegola', 'fantasma', 'fantasma', 'cupido', 'scemo', 'truccavoti'],
+  ];
   for (const [mode, extras] of (['auto', 'remoto'] as const).flatMap((m) => SETS.map((x) => [m, x] as const))) {
     it(`due persone e i bot arrivano alla fine (narratore ${mode}, ${extras.join(' ')})`, { timeout: 30_000 }, () => {
       const used = new Set<string>();
@@ -59,7 +77,7 @@ describe('giocatori di prova', () => {
             const k = v.task;
             // Finché la guaritrice può riportare qualcuno, chi è fuori non vede i ruoli degli altri.
             if (!v.me.narrator && !v.me.wolf && v.me.alive === false && v.game!.phase !== 'fine')
-              expect(v.game!.players.some((x) => x.id !== v.me.pid && x.role)).toBe(!reviveStillPossible(t.room.game!));
+              expect(v.game!.players.some((x) => x.id !== v.me.pid && x.role)).toBe(v.me.role !== 'fantasma' && !reviveStillPossible(t.room.game!));
             const pick = (c: { id: string; reason: string | null }[]) => c.find((x) => !x.reason)!.id;
             if (v.game!.canNext) send(id, { t: 'next' });
             else if (k?.k === 'suspect' && !k.done) send(id, { t: 'suspect', target: null });
@@ -68,7 +86,14 @@ describe('giocatori di prova', () => {
               else if (k.draft.pick && !k.ready[v.me.pid!]) send(id, { t: 'wolfReady', ready: true });
             } else if (k?.k === 'protect') send(id, { t: 'protect', target: pick(k.choices) });
             else if (k?.k === 'owl') send(id, { t: 'owl', target: null });
-            else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: [pick(k.choices)] });
+            else if (k?.k === 'puppet') send(id, { t: 'puppet', target: pick(k.choices) });
+            else if (k?.k === 'gossip') send(id, { t: 'gossip', target: pick(k.choices) });
+            else if (k?.k === 'scare') {
+              if (!k.picks[v.me.pid!]) send(id, { t: 'scare', target: Object.values(k.picks)[0] ?? pick(k.choices) });
+            } else if (k?.k === 'pair') {
+              const [x, y] = k.choices.filter((c) => !c.reason);
+              send(id, { t: 'pair', pair: t.room.game!.night > 1 ? [x.id, y.id] : null });
+            } else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: [pick(k.choices)] });
             else if (k?.k === 'medium' && k.answer && !k.acked) send(id, { t: 'ack' });
             else if (k?.k === 'revive' && k.left && k.choices.length) send(id, { t: 'revive', target: pick(k.choices) });
             else if (k?.k === 'copy' && !(k.result && k.acked)) send(id, k.result ? { t: 'ack' } : { t: 'copy', target: pick(k.choices) });

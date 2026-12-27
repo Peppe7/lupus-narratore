@@ -4,7 +4,7 @@ import { validateAction } from '../reducer';
 import { identifyRole, nightSteps, roleCount, seerAnswer } from '../rules';
 import { compositionFor, createGame, maxWolves, validateSetup } from '../setup';
 import type { ExtraRole, GameState } from '../types';
-import { ROSTER, act } from './helpers';
+import { NONE, ROSTER, act } from './helpers';
 
 /** Stessi nomi del tavolo di prova, ma con le carte coperte: nessun ruolo noto all'inizio. */
 function coveredGame(extras: ExtraRole[] = ['lupetto']): GameState {
@@ -114,7 +114,7 @@ describe('numero di lupi a scelta', () => {
     expect(maxWolves(10, ['lupetto'])).toBe(3);
     expect(maxWolves(10)).toBe(4);
     expect(maxWolves(15, ['lupetto'])).toBe(6);
-    expect(compositionFor(10, 3, ['lupetto'])).toEqual({ lupo: 3, veggente: 1, lupetto: 1, tenente: 1, medium: 0, gufo: 0, guaritrice: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 4 });
+    expect(compositionFor(10, 3, ['lupetto'])).toEqual({ ...NONE, lupo: 3, veggente: 1, lupetto: 1, tenente: 1, cittadino: 4 });
     expect(validateSetup(names, { rolesLater: true, wolves: 4 })).toEqual([]);
     expect(validateSetup(names, { rolesLater: true, wolves: 5 }).join(' ')).toMatch(/da 1 a 4/);
     expect(validateSetup(names, { rolesLater: true, wolves: 4, extras: ['lupetto'] }).join(' ')).toMatch(/da 1 a 3/);

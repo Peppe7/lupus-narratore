@@ -9,17 +9,50 @@ const FIXED_ROLES: readonly Role[] = ['veggente', 'tenente'];
 export const MIN_PLAYERS = FIXED_ROLES.length + 1;
 /** Chi narra è escluso dal conto. */
 export const MAX_PLAYERS = 30;
-/** Grandezza del tavolo nelle partite di prova: con un lupo ci stanno tutti i ruoli. */
+/** Grandezza minima del tavolo nelle partite di prova. */
 export const TEST_PLAYERS = 10;
 
 export type Composition = Record<Role, number>;
 
-export const EXTRA_ROLES: ExtraRole[] = ['lupetto', 'medium', 'gufo', 'guaritrice', 'criceto', 'indemoniato', 'mitomane'];
+export const EXTRA_ROLES: ExtraRole[] = [
+  'lupetto',
+  'medium',
+  'gufo',
+  'burattinaio',
+  'pettegola',
+  'fantasma',
+  'guaritrice',
+  'cupido',
+  'criceto',
+  'scemo',
+  'indemoniato',
+  'truccavoti',
+  'mitomane',
+];
+/** Il fantasma è l'unico ruolo facoltativo che può esserci più volte: nell'elenco compare una volta per ognuno. */
+export const MAX_GHOSTS = 3;
+const copies = (r: ExtraRole, extras?: readonly string[] | null) =>
+  Math.min(extras?.filter((x) => x === r).length ?? 0, r === 'fantasma' ? MAX_GHOSTS : 1);
 
-/** Ruoli facoltativi validi, senza doppioni e nell'ordine standard. */
+/** Ruoli facoltativi validi, nell'ordine standard e senza doppioni (tranne i fantasmi). */
 export function normalizeExtras(extras?: readonly string[] | null): ExtraRole[] {
-  return EXTRA_ROLES.filter((r) => extras?.includes(r));
+  return EXTRA_ROLES.flatMap((r) => Array<ExtraRole>(copies(r, extras)).fill(r));
 }
+
+/** Quanti fantasmi ci sono tra i ruoli scelti. */
+export const ghostCount = (extras?: readonly string[] | null) => copies('fantasma', extras);
+
+/** Mette o toglie un ruolo facoltativo; per il fantasma si può dire quanti. */
+export function withExtra(extras: readonly ExtraRole[], role: ExtraRole, count: number): ExtraRole[] {
+  return normalizeExtras([...extras.filter((x) => x !== role), ...Array<ExtraRole>(Math.max(0, count)).fill(role)]);
+}
+
+/** Quanti posti servono, con un lupo solo, perché ci stiano tutti i ruoli scelti. */
+export function testTable(extras: readonly ExtraRole[]): number {
+  return Math.max(TEST_PLAYERS, 1 + FIXED_ROLES.length + extras.length);
+}
+/** Il tavolo di prova in cui ci sta un ruolo di ogni tipo. */
+export const FULL_TEST_PLAYERS = testTable(EXTRA_ROLES);
 
 /** Composizione suggerita, senza ruoli facoltativi. */
 export function suggestedComposition(n: number): Composition {
@@ -33,17 +66,18 @@ function suggestedWolves(n: number): number {
 
 /**
  * Lupi massimi: devono essere meno di tutti gli altri (o vincerebbero subito) anche dopo la prima notte,
- * in cui esce una persona oppure il lupetto passa con loro, e può passarci anche il mitomane.
+ * in cui esce una persona (due, se le ha legate Cupido) oppure il lupetto passa con loro,
+ * e può passarci anche il mitomane.
  * Uno è sempre ammesso: con pochissimi giocatori la partita può finire alla prima alba.
  */
 export function maxWolves(n: number, extras: readonly ExtraRole[] = []): number {
-  const swing = (extras.includes('lupetto') ? 2 : 1) + (extras.includes('mitomane') ? 2 : 0);
+  const swing = (extras.includes('lupetto') || extras.includes('cupido') ? 2 : 1) + (extras.includes('mitomane') ? 2 : 0);
   return Math.max(1, Math.min(Math.floor((n - 1 - swing) / 2), n - FIXED_ROLES.length - extras.length));
 }
 
 /** Quanti ruoli facoltativi ci stanno: servono i lupi e i ruoli fissi, anche senza semplici cittadini. */
 export function maxExtras(n: number, wolves = 1): number {
-  return Math.max(0, Math.min(EXTRA_ROLES.length, n - wolves - FIXED_ROLES.length));
+  return Math.max(0, Math.min(EXTRA_ROLES.length + MAX_GHOSTS - 1, n - wolves - FIXED_ROLES.length));
 }
 
 export function extrasError(n: number, extras: readonly ExtraRole[]): string | null {
@@ -53,13 +87,13 @@ export function extrasError(n: number, extras: readonly ExtraRole[]): string | n
 
 /**
  * Composizione della partita: i lupi li sceglie il narratore (predefinito: quelli suggeriti);
- * veggente e tenente sono sempre uno ciascuno; ogni ruolo facoltativo uno se scelto;
- * finiti i ruoli, tutti gli altri sono cittadini.
+ * veggente e tenente sono sempre uno ciascuno; ogni ruolo facoltativo uno se scelto (i fantasmi
+ * anche di più); finiti i ruoli, tutti gli altri sono cittadini.
  */
 export function compositionFor(n: number, wolves?: number | null, extras: readonly ExtraRole[] = []): Composition {
   const lupo = wolves ?? Math.min(suggestedWolves(n), maxWolves(n, extras));
-  const one = Object.fromEntries(EXTRA_ROLES.map((r) => [r, extras.includes(r) ? 1 : 0])) as Record<ExtraRole, number>;
-  return { lupo, veggente: 1, tenente: 1, ...one, cittadino: n - lupo - FIXED_ROLES.length - normalizeExtras(extras).length };
+  const some = Object.fromEntries(EXTRA_ROLES.map((r) => [r, copies(r, extras)])) as Record<ExtraRole, number>;
+  return { lupo, veggente: 1, tenente: 1, ...some, cittadino: n - lupo - FIXED_ROLES.length - normalizeExtras(extras).length };
 }
 
 export function countRoles(roles: (Role | null)[]): Composition {
@@ -104,9 +138,15 @@ export function validateSetup(
       tenente: 'tenente',
       medium: 'medium',
       gufo: 'gufi',
+      burattinaio: 'burattinai',
+      pettegola: 'pettegole',
+      fantasma: 'fantasmi',
       guaritrice: 'guaritrici',
+      cupido: 'Cupido',
       criceto: 'criceti mannari',
+      scemo: 'scemi del villaggio',
       indemoniato: 'indemoniati',
+      truccavoti: 'truccavoti',
       mitomane: 'mitomani',
       cittadino: 'cittadini',
     };
@@ -138,6 +178,9 @@ export function makeDraft(players: Player[], seed: number): [NightDraft, number]
       revive: null,
       copy: null,
       mythoSeer: null,
+      puppet: null,
+      gossip: null,
+      scare: null,
     },
     nextSeed,
   ];

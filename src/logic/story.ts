@@ -87,6 +87,21 @@ const LINES: Record<string, readonly string[]> = {
   imitaVeggente: ['{x}, il mitomane, volle essere come {y}, e cominciò ad avere visioni.'],
   imitaNiente: ['{x}, il mitomane, scelse di imitare {y}: una scelta senza conseguenze.'],
   smascherato: ['Lo sguardo del veggente cadde su {x}: il criceto mannaro, scoperto, non vide l’alba.'],
+  penitenza: [
+    'Qualcuno tirò i fili di {x}: per un giorno intero dovette {y}.',
+    '{x} si svegliò con i fili ai polsi, e quel giorno dovette {y}.',
+  ],
+  pettegolezzoSi: ['La pettegola giurò che {x} e {y} stavano dalla stessa parte.'],
+  pettegolezzoNo: ['La pettegola giurò che {x} e {y} non stavano dalla stessa parte.'],
+  spavento: [
+    '{x} vide qualcosa attraversare il muro: il giorno dopo non riuscì ad alzare la mano.',
+    'Una voce gelida chiamò {x} per nome. Quel giorno la sua mano non votò.',
+  ],
+  frecce: ['Due frecce partirono nel buio: da allora {x} e {y} ebbero un solo destino.'],
+  cuore: ['Il cuore di {x} si fermò insieme a quello di {y}.'],
+  trucco: ['Nell’ombra qualcuno segnò due nomi sulle schede: {x} e {y}.'],
+  scambio: ['Ma le schede erano truccate, e i voti di {x} e {y} si scambiarono di posto.'],
+  scemo: ['{x} se ne andò ridendo: farsi cacciare era proprio quello che voleva.'],
   quieta: ['Una notte senza storia: si sentiva solo russare.', 'Notte calma. Troppo calma.'],
 };
 
@@ -97,7 +112,13 @@ const ROLE_REVEAL: Record<Role, string> = {
   tenente: 'Peccato: era il tenente.',
   medium: 'Peccato: era il medium.',
   gufo: 'Era il gufo.',
+  burattinaio: 'Era il burattinaio.',
+  pettegola: 'Era la pettegola.',
+  fantasma: 'Era un fantasma, e non aveva ancora finito.',
   guaritrice: 'Era la guaritrice.',
+  cupido: 'Era Cupido.',
+  scemo: 'Era lo scemo del villaggio!',
+  truccavoti: 'Era il truccavoti: barava per i lupi.',
   indemoniato: 'Era l’indemoniato: tifava per i lupi.',
   mitomane: 'Era il mitomane.',
   criceto: 'Era il criceto mannaro!',
@@ -121,7 +142,7 @@ export function buildStory(r: GameRecord): Story {
   const player = (name: string) => r.players.find((p) => p.name === name);
   const isWolfName = (name: string) => {
     const p = player(name);
-    return p?.team === 'lupi' && p.role !== 'indemoniato';
+    return p?.team === 'lupi' && p.role !== 'indemoniato' && p.role !== 'truccavoti';
   };
 
   const describe = (ev: StoryEvent): string[] => {
@@ -170,6 +191,18 @@ export function buildStory(r: GameRecord): Story {
         return [say('risorto', { x: ev.who })];
       case 'imitazione':
         return [say(ev.becomes === 'lupo' ? 'imitaLupo' : ev.becomes ? 'imitaVeggente' : 'imitaNiente', { x: ev.who, y: ev.target })];
+      case 'penitenza':
+        return [say('penitenza', { x: ev.who, y: ev.what })];
+      case 'pettegolezzo':
+        return [say(ev.same ? 'pettegolezzoSi' : 'pettegolezzoNo', { x: ev.who, y: ev.other })];
+      case 'frecce':
+      case 'cuore':
+      case 'trucco':
+      case 'scambio':
+        return [say(ev.k, { x: ev.who, y: ev.other })];
+      case 'spavento':
+      case 'scemo':
+        return [say(ev.k, { x: ev.who })];
       case 'vittoria':
         return [];
       default:
@@ -202,13 +235,15 @@ export function buildStory(r: GameRecord): Story {
   const wolves = r.players.filter((p) => p.role === 'lupo').length;
   const vars = { borgo, n: String(r.players.length), lupi: String(wolves) };
   const intro = u.story ? fill(u.story.intro, vars) : `C’erano una volta ${r.players.length} abitanti a ${borgo}. Tranquilli, si fa per dire: tra loro si nascondevano ${wolves} lupi.`;
-  const ending = u.story
+  const end = u.story
     ? fill(u.story.endings[r.winner], vars)
     : r.winner === 'lupi'
       ? `Alla fine i lupi erano tanti quanti gli abitanti: ${borgo} diventò la loro tana. Vincono i lupi.`
       : r.winner === 'criceto'
         ? `Lupi e villaggio si diedero battaglia fino all’ultimo, ma a ${borgo} l’ultima risata fu del criceto mannaro. Vince il criceto.`
         : `L’ultimo lupo cadde e ${borgo} tornò a dormire sonni tranquilli. Vince il villaggio.`;
+
+  const ending = r.fool ? `${end} E da qualche parte, fuori dal paese, rideva anche ${r.fool}, lo scemo del villaggio: aveva vinto pure lui.` : end;
 
   const names = (pred: (p: GameRecord['players'][number]) => boolean) =>
     r.players
@@ -223,8 +258,14 @@ export function buildStory(r: GameRecord): Story {
       ['tenente', 'Tenente'],
       ['medium', 'Medium'],
       ['gufo', 'Gufo'],
+      ['burattinaio', 'Burattinaio'],
+      ['pettegola', 'Pettegola'],
+      ['fantasma', 'Fantasma'],
       ['guaritrice', 'Guaritrice'],
+      ['cupido', 'Cupido'],
+      ['scemo', 'Scemo del villaggio'],
       ['indemoniato', 'Indemoniato'],
+      ['truccavoti', 'Truccavoti'],
       ['mitomane', 'Mitomane'],
       ['criceto', 'Criceto mannaro'],
       ['cittadino', 'Cittadini'],

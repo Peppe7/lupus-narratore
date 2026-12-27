@@ -50,11 +50,18 @@ export function TableNarrator({
   const [timerMinutes, setTimerMinutes] = useState(view.config.minutes);
   const over = g.phase === 'fine';
   useWakeLock(!over);
-  useArchive(g, !GUEST);
+  // I giocatori hanno lo stesso nome dei membri della stanza.
+  const fake = view.members.filter((m) => m.bot).map((m) => m.name).join('|');
+  const bots = useMemo(() => new Set(g.players.filter((p) => fake.split('|').includes(p.name)).map((p) => p.id)), [g.players, fake]);
+  // Una prova con giocatori finti non va nello storico.
+  useArchive(g, !GUEST && !fake);
 
   const dispatch: Dispatch = useCallback((action) => send({ t: 'table', action, seq }), [send, seq]);
   // Le frasi le dice chi narra: qui la voce registrata non parla.
-  const prefs = useMemo<Prefs>(() => ({ flavor: true, say: () => {}, timerMinutes, setTimerMinutes }), [timerMinutes]);
+  const prefs = useMemo<Prefs>(
+    () => ({ flavor: true, say: () => {}, timerMinutes, setTimerMinutes, phones: true, bots }),
+    [timerMinutes, bots],
+  );
 
   return (
     <Shell

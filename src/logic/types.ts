@@ -1,10 +1,27 @@
 import type { UniverseId } from './universes';
 
-export type Role = 'lupo' | 'veggente' | 'lupetto' | 'tenente' | 'medium' | 'gufo' | 'guaritrice' | 'criceto' | 'indemoniato' | 'mitomane' | 'cittadino';
 /** Ruoli facoltativi: il narratore sceglie se metterli in partita. */
-export type ExtraRole = 'lupetto' | 'medium' | 'gufo' | 'guaritrice' | 'criceto' | 'indemoniato' | 'mitomane';
-/** Il criceto mannaro gioca da solo. */
-export type Team = 'lupi' | 'villaggio' | 'criceto';
+export type ExtraRole =
+  | 'lupetto'
+  | 'medium'
+  | 'gufo'
+  | 'burattinaio'
+  | 'pettegola'
+  | 'fantasma'
+  | 'guaritrice'
+  | 'cupido'
+  | 'criceto'
+  | 'scemo'
+  | 'indemoniato'
+  | 'truccavoti'
+  | 'mitomane';
+export type Role = 'lupo' | 'veggente' | 'tenente' | 'cittadino' | ExtraRole;
+/** Il criceto mannaro e lo scemo del villaggio giocano ognuno per conto suo. */
+export type Team = 'lupi' | 'villaggio' | 'criceto' | 'scemo';
+/** Chi può chiudere la partita: la vittoria dello scemo si aggiunge a quella degli altri. */
+export type Winner = Exclude<Team, 'scemo'>;
+/** Due nomi scelti insieme (Cupido, truccavoti). */
+export type Pair = [string, string];
 export interface Player {
   id: string;
   name: string;
@@ -47,6 +64,18 @@ export interface NightDraft {
   copy?: { target: string; becomes: MythoRole | null } | null;
   /** Visione del mitomane diventato veggente. */
   mythoSeer?: SeerResult | null;
+  /** Chi sceglie il burattinaio e la penitenza estratta. */
+  puppet?: Penance | null;
+  /** Chi indica la pettegola stanotte. */
+  gossip?: string | null;
+  /** Chi spaventano i fantasmi: domani non vota. */
+  scare?: string | null;
+}
+
+export interface Penance {
+  id: string;
+  /** Cosa deve fare: «parlare in rima». */
+  what: string;
 }
 
 /** Cosa può diventare il mitomane. */
@@ -71,6 +100,14 @@ export interface MorningState {
   owl?: string | null;
   /** Chi è tornato in vita stanotte. */
   revived?: string | null;
+  /** Legato da Cupido a chi è morto stanotte: muore anche lui. */
+  heartbroken?: string | null;
+  /** Penitenza di oggi (solo se chi la subisce è vivo). */
+  penance?: Penance | null;
+  /** Confronto della pettegola tra il nome della notte scorsa e quello di stanotte. */
+  gossip?: { pair: Pair; same: boolean } | null;
+  /** Spaventato dai fantasmi: oggi non vota. */
+  scared?: string | null;
   /** Vittima scelta dai lupi e suo destino (informazione segreta). */
   victim: { id: string; fate: VictimFate } | null;
   outcome: CoinOutcome;
@@ -92,6 +129,12 @@ export interface DayState {
   eliminated: string | null;
   /** Parità rimasta anche al ballottaggio. */
   finalTie: boolean;
+  /** Voti scambiati dal truccavoti: `lastTally` resta quello vero. */
+  swapped?: Pair | null;
+  /** Legato da Cupido a chi è uscito: esce anche lui. */
+  heartbroken?: string | null;
+  /** Chi è uscito era lo scemo del villaggio: ha vinto. */
+  fool?: boolean;
 }
 
 /** Evento strutturato per il racconto della partita (i nomi, non gli id: così vale anche nello storico). */
@@ -115,7 +158,15 @@ export type StoryEvent =
   | { k: 'spiriti'; who: string; yes: boolean }
   | { k: 'risorto'; who: string }
   | { k: 'imitazione'; who: string; target: string; becomes: MythoRole | null }
-  | { k: 'vittoria'; team: Team };
+  | { k: 'penitenza'; who: string; what: string }
+  | { k: 'pettegolezzo'; who: string; other: string; same: boolean }
+  | { k: 'spavento'; who: string }
+  | { k: 'frecce'; who: string; other: string }
+  | { k: 'cuore'; who: string; other: string }
+  | { k: 'trucco'; who: string; other: string }
+  | { k: 'scambio'; who: string; other: string }
+  | { k: 'scemo'; who: string }
+  | { k: 'vittoria'; team: Winner };
 
 export interface LogEntry {
   n: number;
@@ -161,13 +212,23 @@ export interface GameState {
   coinsHeld: boolean;
   lupettoTransformedNight: number | null;
   lastProtected: string | null;
-  used: { braccia: boolean; falsaTraccia: boolean };
+  used: { braccia: boolean; falsaTraccia: boolean; cupido?: boolean; truccavoti?: boolean };
   /** Risurrezioni già avvenute. */
   revives?: number;
   /** Cosa è diventato il mitomane (dopo la prima notte). */
   mythoman?: MythoRole | null;
   /** Chi è stato eliminato al voto il giorno prima: lo chiede il medium. */
   lastVoted?: string | null;
+  /** Legati da Cupido: se muore uno muore anche l'altro, e il legame finisce. */
+  lovers?: Pair | null;
+  /** Scelti dal truccavoti: si scambiano i voti se finiscono insieme al ballottaggio. */
+  rigged?: Pair | null;
+  /** Chi ha indicato la pettegola la notte scorsa. */
+  lastGossip?: string | null;
+  /** Ultima penitenza estratta: non esce due volte di fila. */
+  lastPenance?: string | null;
+  /** Lo scemo del villaggio che si è fatto eliminare: ha vinto. */
+  fool?: string | null;
   doubleVote: string | null;
   /** Indicato dal gufo: ballottaggio salvo eliminazione diretta. */
   owlToday?: string | null;
@@ -175,7 +236,7 @@ export interface GameState {
   morning: MorningState | null;
   day: DayState | null;
   log: LogEntry[];
-  winner: Team | null;
+  winner: Winner | null;
   powers: PowerCounts;
 }
 
@@ -190,6 +251,12 @@ export type GameAction =
   | { type: 'REVIVE'; target: string | null }
   | { type: 'COPY'; target: string }
   | { type: 'OWL'; target: string | null }
+  | { type: 'PUPPET'; target: string }
+  | { type: 'GOSSIP'; target: string }
+  | { type: 'SCARE'; target: string }
+  /** null = non stanotte. */
+  | { type: 'CUPID'; pair: Pair | null }
+  | { type: 'RIG'; pair: Pair | null }
   | { type: 'COINS'; decision: CoinDecision }
   | { type: 'DAY_VOTES'; votes: Record<string, string | null> }
   | { type: 'DAY_ELIMINATE'; target: string | null };
@@ -204,7 +271,9 @@ export interface GameRecord {
   date: string;
   endedAt: string;
   players: { name: string; role: Role; team: Team; alive: boolean }[];
-  winner: Team;
+  winner: Winner;
+  /** Lo scemo del villaggio, se si è fatto eliminare: ha vinto anche lui. */
+  fool?: string;
   nights: number;
   log: LogEntry[];
   powers: PowerCounts;

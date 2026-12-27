@@ -17,7 +17,7 @@ function Mark({ mark }: { mark: ChronicleMark }) {
 }
 
 /** Titoli, non persone: vogliono i due punti. */
-const LABELS = new Set(['Sospetti', 'Votazione', 'Ballottaggio', 'Al ballottaggio', 'Parità', 'Esito', 'Monete', 'Fine']);
+const LABELS = new Set(['Sospetti', 'Votazione', 'Ballottaggio', 'Al ballottaggio', 'Parità', 'Voti truccati', 'Esito', 'Monete', 'Fine']);
 
 function Row({ r }: { r: ChronicleRow }) {
   return (

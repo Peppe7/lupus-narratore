@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import type { GameState, NightStep, Role, SpecialRole, WolfChoice } from '../../logic';
+import type { GameAction, GameState, NightStep, PairRole, Role, SpecialRole, WolfChoice } from '../../logic';
 import {
   CAST,
   ROLES,
@@ -12,6 +12,7 @@ import {
   deadPlayers,
   falseTrailAvailability,
   falseTrailTargetError,
+  gossipTargetError,
   identifyRole,
   identifyTargetError,
   lupettoSignal,
@@ -20,13 +21,20 @@ import {
   nameOf,
   nightSteps,
   owlTargetError,
+  isFeminine,
+  listNames,
+  pairLeft,
+  pairTargetError,
+  playersWithRole,
   protectTargetError,
+  puppetTargetError,
   reminders,
   reviveTargetError,
   revivesLeft,
   roleAlive,
   roleCount,
   rolesToIdentify,
+  scareTargetError,
   seerOfStep,
   seerResult,
   seerTargetError,
@@ -36,6 +44,7 @@ import {
   wakeCall,
   wakeTitle,
   SUSPECT_ROLES,
+  WAKES_TO_BE_KNOWN,
 } from '../../logic';
 import {
   BracciaIcon,
@@ -67,9 +76,15 @@ const STEPS: { step: NightStep; label: string; icon: ReactNode }[] = [
   { step: 'veggente', label: 'Veggente', icon: <SeerIcon size={18} /> },
   { step: 'medium', label: 'Medium', icon: <RoleIcon role="medium" size={18} /> },
   { step: 'gufo', label: 'Gufo', icon: <GufoIcon size={18} /> },
+  { step: 'burattinaio', label: 'Burattinaio', icon: <RoleIcon role="burattinaio" size={18} /> },
+  { step: 'pettegola', label: 'Pettegola', icon: <RoleIcon role="pettegola" size={18} /> },
+  { step: 'fantasma', label: 'Fantasma', icon: <RoleIcon role="fantasma" size={18} /> },
   { step: 'guaritrice', label: 'Guaritrice', icon: <RoleIcon role="guaritrice" size={18} /> },
+  { step: 'cupido', label: 'Cupido', icon: <RoleIcon role="cupido" size={18} /> },
   { step: 'criceto', label: 'Criceto', icon: <CricetoIcon size={18} /> },
+  { step: 'scemo', label: 'Scemo', icon: <RoleIcon role="scemo" size={18} /> },
   { step: 'indemoniato', label: 'Indemoniato', icon: <RoleIcon role="indemoniato" size={18} /> },
+  { step: 'truccavoti', label: 'Truccavoti', icon: <RoleIcon role="truccavoti" size={18} /> },
   { step: 'mitomane', label: 'Mitomane', icon: <RoleIcon role="mitomane" size={18} /> },
   { step: 'giro', label: 'Alba', icon: <SunIcon size={18} /> },
 ];
@@ -139,7 +154,7 @@ function DeadCall({ role, closing = `Buonanotte ${roleCall(role)}.`, why }: { ro
         <circle cx="22" cy="22" r="19" className="ring-fill" />
       </svg>
       <p>
-        {why ?? `${capital(CAST[role].the)} è ${role === 'guaritrice' ? 'morta, ma va chiamata' : 'morto, ma va chiamato'} lo stesso per non farlo capire.`}{' '}
+        {why ?? `${capital(CAST[role].the)} è ${isFeminine(role) ? 'morta, ma va chiamata' : 'morto, ma va chiamato'} lo stesso per non farlo capire.`}{' '}
         {done ? (
           <strong>Ora di’ «{closing}»</strong>
         ) : (
@@ -168,10 +183,37 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       return <Seer g={g} dispatch={dispatch} />;
     case 'gufo':
       return <Owl g={g} dispatch={dispatch} />;
+    case 'burattinaio':
+      return (
+        <PickOne
+          g={g}
+          dispatch={dispatch}
+          role="burattinaio"
+          todo="Il burattinaio indica chi farà la penitenza di domani: tocca il nome e conferma. La penitenza la estrae l’app."
+          reason={(id) => puppetTargetError(g, id)}
+          action={(target) => ({ type: 'PUPPET', target })}
+        />
+      );
+    case 'pettegola':
+      return (
+        <PickOne
+          g={g}
+          dispatch={dispatch}
+          role="pettegola"
+          todo="La pettegola indica una persona: tocca il nome e conferma. Non dirle niente: il confronto lo annunci a tutti domattina."
+          reason={(id) => gossipTargetError(g, id)}
+          action={(target) => ({ type: 'GOSSIP', target })}
+        />
+      );
+    case 'fantasma':
+      return <Ghosts g={g} dispatch={dispatch} />;
+    case 'cupido':
+    case 'truccavoti':
+      return <PickPair g={g} dispatch={dispatch} role={g.nightStep} />;
     case 'criceto':
-      return <Resting g={g} dispatch={dispatch} role="criceto" />;
+    case 'scemo':
     case 'indemoniato':
-      return <Resting g={g} dispatch={dispatch} role="indemoniato" />;
+      return <Resting g={g} dispatch={dispatch} role={g.nightStep} />;
     case 'medium':
       return <Medium g={g} dispatch={dispatch} />;
     case 'guaritrice':
@@ -234,7 +276,8 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
     else if (sel.length < want) setSel([...sel, id]);
     else setBlocked(`Sono ${want}: togli prima un nome.`);
   };
-  const names = sel.map((id) => nameOf(g, id)).join(' e ');
+  const names = listNames(sel.map((id) => nameOf(g, id)));
+  const many = want > 1;
   return (
     <Stage
       g={g}
@@ -243,18 +286,18 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
       art={<RoleScene role={role} width={92} />}
       who={
         <>
-          {wakeTitle(role)}
-          <span className="who-names">Prima notte: scopri chi {want > 1 ? 'sono' : 'è'}</span>
+          {wakeTitle(role, many)}
+          <span className="who-names">Prima notte: scopri chi {many ? 'sono' : 'è'}</span>
         </>
       }
     >
       <Call g={g}>
-        Buongiorno {roleCall(role)}, {role === 'lupo' ? 'aprite' : 'apri'} gli occhi.
+        Buongiorno {roleCall(role, many)}, {role === 'lupo' || many ? 'aprite' : 'apri'} gli occhi.
       </Call>
       <Todo>
         Guarda chi apre gli occhi e tocca {want > 1 ? `i ${want} nomi` : 'il suo nome'}.
         {rolesToIdentify(g).length === 1 && ' Tutti quelli che restano saranno cittadini.'}
-        {['criceto', 'indemoniato', 'medium', 'guaritrice'].includes(role) && ` Poi di’ «Buonanotte ${roleCall(role)}.»`}
+        {WAKES_TO_BE_KNOWN.includes(role) && ` Poi di’ «Buonanotte ${roleCall(role)}.»`}
         <span className="count-chip yes">
           {sel.length}/{want} {want > 1 ? 'indicati' : 'indicato'}
         </span>
@@ -809,6 +852,178 @@ function Owl({ g, dispatch }: StepProps) {
             </button>
             <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'OWL', target })}>
               {target ? `${nameOf(g, target)} · Buonanotte ${roleCall('gufo')}` : 'Scegli un nome'}
+            </button>
+          </>
+        ) : (
+          <NextButton g={g} dispatch={dispatch} label="Avanti" />
+        )}
+      </ActionBar>
+    </Stage>
+  );
+}
+
+/* ---------------- Chi indica una persona ogni notte ---------------- */
+
+function PickOne({
+  g,
+  dispatch,
+  role,
+  todo,
+  reason,
+  action,
+}: StepProps & {
+  role: 'burattinaio' | 'pettegola';
+  todo: string;
+  reason: (id: string) => string | null;
+  action: (target: string) => GameAction;
+}) {
+  const [blocked, setBlocked] = useBlocked();
+  const [target, setTarget] = useState<string | null>(null);
+  const alive = roleAlive(g, role);
+  return (
+    <Stage g={g} accent={role} art={<RoleScene role={role} width={92} dim={!alive} />} who={wakeTitle(role)}>
+      <Call g={g}>{wakeCall(role)}</Call>
+      {alive ? (
+        <>
+          <Todo>{todo}</Todo>
+          <PlayerGrid
+            g={g}
+            players={alivePlayers(g)}
+            selected={target ? [target] : []}
+            reason={reason}
+            onBlocked={setBlocked}
+            onPick={setTarget}
+          />
+          <Blocked msg={blocked} />
+        </>
+      ) : (
+        <DeadCall role={role} />
+      )}
+      <Remind items={reminders(g)} />
+      <ActionBar>
+        {alive ? (
+          <button className="btn primary" disabled={!target} onClick={() => target && dispatch(action(target))}>
+            {target ? `${nameOf(g, target)} · Buonanotte ${roleCall(role)}` : 'Scegli un nome'}
+          </button>
+        ) : (
+          <NextButton g={g} dispatch={dispatch} label="Avanti" />
+        )}
+      </ActionBar>
+    </Stage>
+  );
+}
+
+/* ---------------- Fantasmi: agiscono anche da morti ---------------- */
+
+function Ghosts({ g, dispatch }: StepProps) {
+  const [blocked, setBlocked] = useBlocked();
+  const [target, setTarget] = useState<string | null>(null);
+  const ghosts = playersWithRole(g, 'fantasma');
+  const many = ghosts.length > 1;
+  return (
+    <Stage
+      g={g}
+      accent="fantasma"
+      art={<RoleScene role="fantasma" width={92} />}
+      who={
+        <>
+          {wakeTitle('fantasma', many)}
+          <span className="who-names">{ghosts.map((p) => (p.alive ? p.name : `${p.name} (fuori dal gioco)`)).join(' · ')}</span>
+        </>
+      }
+    >
+      <Call g={g}>{wakeCall('fantasma', many)}</Call>
+      <Todo>
+        {many
+          ? 'I fantasmi, vivi o morti, si mettono d’accordo su una persona sola: tocca il nome e conferma.'
+          : 'Il fantasma indica chi spaventare, anche se è già fuori dal gioco: tocca il nome e conferma.'}{' '}
+        Domani quella persona non vota.
+      </Todo>
+      <PlayerGrid
+        g={g}
+        players={alivePlayers(g)}
+        selected={target ? [target] : []}
+        reason={(id) => scareTargetError(g, id)}
+        onBlocked={setBlocked}
+        onPick={setTarget}
+      />
+      <Blocked msg={blocked} />
+      <Remind items={reminders(g)} />
+      <ActionBar>
+        <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'SCARE', target })}>
+          {target ? `${nameOf(g, target)} · Buonanotte ${roleCall('fantasma', many)}` : 'Scegli un nome'}
+        </button>
+      </ActionBar>
+    </Stage>
+  );
+}
+
+/* ---------------- Cupido e truccavoti: due nomi, una volta a partita ---------------- */
+
+function PickPair({ g, dispatch, role }: StepProps & { role: PairRole }) {
+  const { phones } = usePrefs();
+  const [blocked, setBlocked] = useBlocked();
+  const [sel, setSel] = useState<string[]>([]);
+  const alive = roleAlive(g, role);
+  const can = alive && pairLeft(g, role);
+  const send = (pair: [string, string] | null) => dispatch({ type: role === 'cupido' ? 'CUPID' : 'RIG', pair });
+  const pick = (id: string) => {
+    if (sel.includes(id)) setSel(sel.filter((x) => x !== id));
+    else if (sel.length < 2) setSel([...sel, id]);
+    else setBlocked('Sono già due: togli prima un nome.');
+  };
+  const [a, b] = sel;
+  const names = listNames(sel.map((id) => nameOf(g, id)));
+  return (
+    <Stage
+      g={g}
+      accent={role}
+      art={<RoleScene role={role} width={92} dim={!alive} />}
+      who={
+        <>
+          {wakeTitle(role)}
+          {alive && <span className="who-names">{can ? 'Una volta sola in tutta la partita' : 'Ha già scelto'}</span>}
+        </>
+      }
+    >
+      <Call g={g}>{wakeCall(role)}</Call>
+      {can ? (
+        <>
+          <Todo>
+            {role === 'cupido' ? (
+              <>
+                Se vuole legare due persone, tocca i due nomi e conferma, altrimenti «Non stanotte».{' '}
+                {phones
+                  ? 'I due lo leggono aprendo la loro carta sul telefono: domattina di’ a tutti di guardarla, così non si capisce chi sono.'
+                  : 'Poi, mentre tutti dormono, fai il giro del tavolo e tocca sulla spalla solo i due frecciati: non devono sapere con chi sono legati.'}
+              </>
+            ) : (
+              'Se vuole scambiare i voti di due persone, tocca i due nomi e conferma, altrimenti «Non stanotte». Vale solo se finiscono insieme al ballottaggio.'
+            )}
+            <span className="count-chip yes">{sel.length}/2 scelti</span>
+          </Todo>
+          <PlayerGrid
+            g={g}
+            players={alivePlayers(g)}
+            selected={sel}
+            reason={(id) => pairTargetError(g, role, id)}
+            onBlocked={setBlocked}
+            onPick={pick}
+          />
+          <Blocked msg={blocked} />
+        </>
+      ) : (
+        <DeadCall role={role} why={alive ? 'Ha già usato il suo potere, ma va chiamato lo stesso per non farlo capire.' : undefined} />
+      )}
+      <Remind items={reminders(g)} />
+      <ActionBar>
+        {can ? (
+          <>
+            <button className="btn ghost" onClick={() => send(null)}>
+              Non stanotte
+            </button>
+            <button className="btn primary" disabled={!a || !b} onClick={() => a && b && send([a, b])}>
+              {b ? `${role === 'cupido' ? 'Lega' : 'Scambia'} ${names}` : 'Scegli due nomi'}
             </button>
           </>
         ) : (

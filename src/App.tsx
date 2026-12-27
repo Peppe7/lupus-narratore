@@ -182,7 +182,7 @@ export default function App() {
     discover = false,
     wolves?: number,
     extras: ExtraRole[] = [],
-    universe: UniverseId = settings.universe,
+    universe: UniverseId = universeOf(settings.universe).id,
   ) => {
     const g = createGame({
       players,

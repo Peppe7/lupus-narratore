@@ -1,7 +1,7 @@
-import { createGame, makeDraft } from '../setup';
+import { EXTRA_ROLES, createGame, makeDraft } from '../setup';
 import { gameReducer, validateAction } from '../reducer';
 import { currentSuspectCaller, roleAlive } from '../rules';
-import type { GameAction, GameState, Role, WolfChoice } from '../types';
+import type { ExtraRole, GameAction, GameState, Role, WolfChoice } from '../types';
 
 /**
  * Tavolo di prova (10 giocatori):
@@ -24,6 +24,9 @@ export const ROSTER: [string, Role][] = [
 export function newGame(): GameState {
   return createGame({ players: ROSTER.map(([name, role]) => ({ name, role })), extras: ['lupetto'], seed: 42 });
 }
+
+/** Nessun ruolo facoltativo in partita. */
+export const NONE = Object.fromEntries(EXTRA_ROLES.map((r) => [r, 0])) as Record<ExtraRole, number>;
 
 /** Applica un'azione e fallisce se non è valida. */
 export function act(state: GameState, action: GameAction): GameState {

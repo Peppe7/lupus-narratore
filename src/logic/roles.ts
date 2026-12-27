@@ -19,15 +19,33 @@ export const ROLE_ORDER: Role[] = [
   'tenente',
   'medium',
   'gufo',
+  'burattinaio',
+  'pettegola',
+  'fantasma',
   'guaritrice',
+  'cupido',
   'criceto',
+  'scemo',
   'indemoniato',
+  'truccavoti',
   'mitomane',
   'cittadino',
 ];
 
 /** Ruoli del villaggio il cui sospetto vale per le monete: nessuno di loro sa chi sono i lupi vivi. */
-export const SUSPECT_ROLES: readonly Role[] = ['cittadino', 'medium', 'gufo', 'guaritrice'];
+export const SUSPECT_ROLES: readonly Role[] = [
+  'cittadino',
+  'medium',
+  'gufo',
+  'guaritrice',
+  'burattinaio',
+  'pettegola',
+  'fantasma',
+  'cupido',
+];
+
+/** Ruoli al femminile: «è morta», «chiamata per copertura». */
+export const isFeminine = (role: Role): boolean => role === 'guaritrice' || role === 'pettegola';
 
 export const ROLES: Record<Role, RoleInfo> = {
   lupo: {
@@ -118,6 +136,63 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
+  burattinaio: {
+    role: 'burattinaio',
+    name: 'Burattinaio',
+    plural: 'Burattinai',
+    team: 'villaggio',
+    optional: true,
+    power: 'Ogni notte sceglie un giocatore: il giorno dopo, finché dura la discussione, quella persona deve fare una penitenza.',
+    limits: [
+      'La penitenza la estrae l’app: parlare in rima, solo sottovoce, in terza persona…',
+      'Non può scegliere se stesso.',
+      'Se la persona scelta muore nella notte, la penitenza si perde.',
+    ],
+    special: [
+      'Al mattino il narratore annuncia chi fa la penitenza e quale, senza dire chi è il burattinaio.',
+      'La penitenza vale solo per quel giorno e non cambia il voto.',
+      'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
+    ],
+  },
+  pettegola: {
+    role: 'pettegola',
+    name: 'Pettegola',
+    plural: 'Pettegole',
+    team: 'villaggio',
+    optional: true,
+    power:
+      'Ogni notte indica una persona. Dalla seconda notte il narratore la confronta con quella indicata la notte prima, e al mattino dice a tutti se stanno nella stessa fazione.',
+    limits: [
+      'La prima notte indica soltanto: per il confronto servono due nomi.',
+      'Non può indicare se stessa, né la stessa persona per due notti di fila.',
+      'Se una notte non può indicare nessuno, il confronto ricomincia da capo.',
+    ],
+    special: [
+      'Le fazioni sono lupi, villaggio, criceto mannaro e scemo del villaggio: questi ultimi due stanno ognuno per conto suo.',
+      'Indemoniato e truccavoti stanno con i lupi. Lupetto e mitomane contano per quello che sono al mattino.',
+      'Il confronto vale anche se una delle due persone, o la pettegola stessa, muore quella notte.',
+      'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
+    ],
+  },
+  fantasma: {
+    role: 'fantasma',
+    name: 'Fantasma',
+    plural: 'Fantasmi',
+    team: 'villaggio',
+    optional: true,
+    power: 'Ogni notte spaventa un giocatore vivo, che il giorno dopo non può votare. Continua a farlo anche da morto.',
+    limits: [
+      'I fantasmi in partita possono essere fino a 3: si svegliano insieme e spaventano una persona sola.',
+      'Non possono spaventare un fantasma.',
+      'Se la persona spaventata muore nella notte, l’effetto si perde.',
+    ],
+    special: [
+      'Al mattino il narratore annuncia chi è spaventato. Non vota nemmeno al ballottaggio, ma può essere votato.',
+      'Il voto che manca non si conta: la maggioranza si calcola su chi può votare.',
+      'Da morto agisce ancora di notte, ma non parla, non vota e non scopre i ruoli degli altri.',
+      'Finché è vivo, il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
+    ],
+  },
   guaritrice: {
     role: 'guaritrice',
     name: 'Guaritrice',
@@ -134,6 +209,26 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Chi torna in vita riprende il suo ruolo; al mattino il narratore annuncia solo il nome.',
       'Se muore la stessa notte, la risurrezione vale lo stesso.',
       'Finché può ancora usare il potere, i morti non devono scoprire i ruoli degli altri.',
+      'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
+    ],
+  },
+  cupido: {
+    role: 'cupido',
+    name: 'Cupido',
+    plural: 'Cupido',
+    team: 'villaggio',
+    optional: true,
+    power: 'Una volta a partita, nella notte che preferisce, lega due giocatori: se muore uno, muore anche l’altro.',
+    limits: [
+      'Sceglie due persone vive, mai se stesso.',
+      'Vale per ogni morte: lupi, voto del villaggio, sguardo del veggente sul criceto.',
+      'Il legame parte subito, già dalla notte in cui scocca le frecce.',
+    ],
+    special: [
+      'I due scoprono di essere stati frecciati, ma non da chi né insieme a chi.',
+      'Il tenente e lo scudo salvano solo dall’attacco dei lupi, non dal legame.',
+      'Con la morte dei due il legame finisce: chi torna in vita è libero.',
+      'Il legame non cambia fazione: ognuno vince con la sua squadra.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
@@ -155,6 +250,25 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Il suo voto nei sospetti non conta per le monete.',
     ],
   },
+  scemo: {
+    role: 'scemo',
+    name: 'Scemo del villaggio',
+    plural: 'Scemi del villaggio',
+    team: 'scemo',
+    optional: true,
+    power: 'Gioca da solo: vince se si fa eliminare al voto del giorno.',
+    limits: [
+      'Vince solo se è lui a uscire al voto: se muore di notte, o per il legame di Cupido, perde.',
+      'Di notte non ha poteri e i lupi possono sbranarlo.',
+    ],
+    special: [
+      'Quando esce, il narratore annuncia la sua vittoria. La partita continua per tutti gli altri.',
+      'La vittoria resta sua anche se torna in vita.',
+      'Per veggente e medium non è un lupo, e nel conto dei vivi vale come un non lupo.',
+      'Con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.',
+      'Il suo voto nei sospetti non conta per le monete.',
+    ],
+  },
   indemoniato: {
     role: 'indemoniato',
     name: 'Indemoniato',
@@ -167,6 +281,26 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Per veggente e medium non è un lupo.',
       'Nel conto dei vivi vale come un non lupo: se cadono tutti i lupi, perde.',
       'Con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.',
+      'Il suo voto nei sospetti non conta per le monete.',
+    ],
+  },
+  truccavoti: {
+    role: 'truccavoti',
+    name: 'Truccavoti',
+    plural: 'Truccavoti',
+    team: 'lupi',
+    optional: true,
+    power: 'Una volta a partita, di notte, sceglie due giocatori: se finiscono insieme al ballottaggio, i loro voti si scambiano.',
+    limits: [
+      'Sceglie due persone vive; una può essere lui.',
+      'L’effetto parte solo al ballottaggio, quando ci sono entrambi. Fino ad allora resta segreto, anche per molti giorni.',
+      'Se uno esce al primo voto, o i due non si incontrano mai, il trucco va perso.',
+    ],
+    special: [
+      'Esempio: al ballottaggio Anna riceve tutti i voti e Bruno nessuno. I voti si scambiano ed esce Bruno.',
+      'Il narratore svela lo scambio solo dopo il voto, senza dire chi è il truccavoti.',
+      'Vince con i lupi ma non è un lupo: non li conosce, loro non conoscono lui e possono sbranarlo.',
+      'Per veggente e medium non è un lupo, e nel conto dei vivi vale come un non lupo.',
       'Il suo voto nei sospetti non conta per le monete.',
     ],
   },
@@ -193,7 +327,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     power:
       'Ogni notte indica un sospettato. Se il più indicato è un lupo, il villaggio guadagna una moneta.',
     limits: [
-      'Contano solo i voti di cittadini, medium, gufo e guaritrice vivi all’inizio della notte.',
+      'Contano solo i voti di cittadini, medium, gufo, guaritrice, burattinaio, pettegola, fantasma e Cupido vivi all’inizio della notte.',
       'Le monete sono al massimo 2.',
     ],
     special: [

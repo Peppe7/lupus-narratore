@@ -1,7 +1,7 @@
 import { universeOf } from './universes';
 import { renameRoles } from './renamed';
-import { teamOf } from './rules';
-import type { GameRecord, GameState, PowerCounts, Team } from './types';
+import { playerById, teamOf } from './rules';
+import type { GameRecord, GameState, PowerCounts, Team, Winner } from './types';
 
 export function toRecord(state: GameState, endedAt: string): GameRecord {
   if (!state.winner) throw new Error('La partita non è conclusa.');
@@ -16,6 +16,7 @@ export function toRecord(state: GameState, endedAt: string): GameRecord {
       alive: p.alive,
     })),
     winner: state.winner,
+    ...(state.fool ? { fool: playerById(state, state.fool)!.name } : {}),
     nights: state.night,
     log: state.log,
     powers: state.powers,
@@ -38,6 +39,8 @@ export interface Stats {
   wolfWins: number;
   villageWins: number;
   hamsterWins: number;
+  /** Partite in cui lo scemo del villaggio si è fatto eliminare: si sommano alle altre vittorie. */
+  foolWins: number;
   wolfPct: number;
   villagePct: number;
   hamsterPct: number;
@@ -49,7 +52,7 @@ export interface Stats {
 }
 
 export interface BalanceAdvice {
-  dominant: Team;
+  dominant: Winner;
   pct: number;
   text: string;
 }
@@ -113,6 +116,7 @@ export function computeStats(records: GameRecord[]): Stats {
   const wolfWins = records.filter((r) => r.winner === 'lupi').length;
   const villageWins = records.filter((r) => r.winner === 'villaggio').length;
   const hamsterWins = records.filter((r) => r.winner === 'criceto').length;
+  const foolWins = records.filter((r) => r.fool).length;
   const byName = new Map<string, PlayerStats>();
   const powers = Object.fromEntries(POWER_KEYS.map((k) => [k, { games: 0, total: 0, pct: 0 }])) as Stats['powers'];
   let nights = 0;
@@ -122,7 +126,7 @@ export function computeStats(records: GameRecord[]): Stats {
       const key = p.name.trim().toLocaleLowerCase('it');
       const s = byName.get(key) ?? { name: p.name.trim(), played: 0, won: 0, wonAsWolf: 0, wonAsVillage: 0 };
       s.played++;
-      if (p.team === r.winner) {
+      if (p.team === r.winner || (p.role === 'scemo' && p.name === r.fool)) {
         s.won++;
         if (p.team === 'lupi') s.wonAsWolf++;
         else if (p.team === 'villaggio') s.wonAsVillage++;
@@ -141,6 +145,7 @@ export function computeStats(records: GameRecord[]): Stats {
     wolfWins,
     villageWins,
     hamsterWins,
+    foolWins,
     wolfPct: pct(wolfWins, games),
     villagePct: pct(villageWins, games),
     hamsterPct: pct(hamsterWins, games),
@@ -159,7 +164,7 @@ export function parseBackup(json: unknown): GameRecord[] {
     const r = g as Partial<GameRecord>;
     if (
       typeof r?.id !== 'string' ||
-      !isTeam(r.winner) ||
+      !isWinner(r.winner) ||
       !Array.isArray(r.players) ||
       typeof r.nights !== 'number'
     )
@@ -174,6 +179,7 @@ export function parseBackup(json: unknown): GameRecord[] {
       endedAt: typeof r.endedAt === 'string' ? r.endedAt : '',
       players: r.players,
       winner: r.winner,
+      ...(typeof r.fool === 'string' ? { fool: r.fool } : {}),
       nights: r.nights,
       log: Array.isArray(r.log) ? r.log : [],
       powers: { ...emptyPowers(), ...(r.powers ?? {}) },
@@ -182,9 +188,11 @@ export function parseBackup(json: unknown): GameRecord[] {
   });
 }
 
-function isTeam(x: unknown): x is Team {
+function isWinner(x: unknown): x is Winner {
   return x === 'lupi' || x === 'villaggio' || x === 'criceto';
 }
+
+const isTeam = (x: unknown): x is Team => x === 'scemo' || isWinner(x);
 
 export function emptyPowers(): PowerCounts {
   return {

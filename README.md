@@ -15,8 +15,10 @@ in segreto e nell’app si annota chi ha quale ruolo.
   I sospetti della prima notte si contano a fine notte, quando i ruoli sono noti. Chi preferisce può assegnare i
   ruoli prima di cominciare.
 - **Composizione a scelta**: da 3 a 30 giocatori, narratore escluso; numero di lupi deciso dal narratore; veggente e tenente
-  sempre uno; ruoli facoltativi **lupetto**, **medium**, **gufo**, **guaritrice** (riporta in vita, 2 volte a partita), **criceto mannaro**,
-  **indemoniato** e **mitomane**.
+  sempre uno; ruoli facoltativi **lupetto**, **medium**, **gufo**, **burattinaio** (una penitenza al giorno), **pettegola**
+  (confronta le fazioni di due persone), **fantasma** (da uno a tre, giocano anche da morti), **guaritrice** (riporta in vita,
+  2 volte a partita), **Cupido** (lega due destini), **scemo del villaggio** (vince se lo eliminate), **criceto mannaro**,
+  **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.
@@ -131,12 +133,16 @@ Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità c
 
 ## Universi
 
-Villaggio, Mitologia greca, Harry Potter e One Piece cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
+Villaggio, Harry Potter e One Piece cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
 regole e frasi delle monete restano uguali. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`;
 in `docs/prompt-carte.md` ci sono prompt per generarne di nuove. Le carte di Harry Potter mostrano anche il personaggio
 associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di Harry Potter e i personaggi
 raffigurati nelle carte di One Piece appartengono ai rispettivi titolari: il progetto è amatoriale, non affiliato e non
 approvato da loro.
+
+I sei ruoli più recenti (burattinaio, pettegola, fantasma, Cupido, scemo del villaggio e truccavoti) hanno per ora un disegno SVG
+nel villaggio e lo stemma del ruolo negli altri universi: basta aggiungere l'immagine nella cartella dell'universo e la carta la
+usa da sola. Il nome del personaggio si aggiunge in `characters`.
 
 ## Due versioni
 
@@ -161,7 +167,8 @@ Se una parola esce con l’accento sbagliato, scrivila accentata in `scripts/voc
 altro seme per quella battuta in `scripts/voce-semi.json`. Elimina l’audio e rilancia lo script: rifà solo quelli mancanti.
 Il ritmo è `SPEED` nello stesso script. Le pause seguono la punteggiatura e stanno in `PAUSES`: sono scritte sia nello
 script, per l’interno delle battute, sia in `src/online/voice-text.ts`, per i nomi e tra una battuta e l’altra; cambiale insieme.
-Il test `voce` controlla la copertura. Pubblica insieme gli audio in `online/voce`, il catalogo in
+Le battute ancora da registrare, con la loro chiave, sono in `docs/battute-da-registrare.md`: per ora le legge la sintesi vocale
+del telefono. Il test `voce` controlla la copertura. Pubblica insieme gli audio in `online/voce`, il catalogo in
 `src/online/client/voce.json` e i tempi in `src/online/durations.json`. Quando sostituisci file esistenti,
 aggiorna la versione della cache in `vite.voice.ts`, `src/online/client/voice.ts` e `src/site/main.tsx`.
 
@@ -183,7 +190,9 @@ quello che quella persona può sapere.
   - *Narratore Automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti;
   - *Narratore al Tavolo*: siete insieme, senza carte vere. Vedi [sotto](#narratore-al-tavolo).
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
-- I fantasmi vedono tutte le carte solo quando non possono più tornare in vita. A fine partita si rivelano tutti i ruoli.
+- Chi è fuori dal gioco vede tutte le carte solo quando non può più tornare in vita. Chi ha il ruolo del fantasma non le vede
+  mai: continua a giocare. A fine partita si rivelano tutti i ruoli.
+- Chi è stato colpito dalle frecce di Cupido lo legge sul proprio telefono, senza sapere con chi è legato.
 - La falsa traccia sul veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
   Una traccia riesce se altera almeno una visione. Altrimenti conta come sprecata.
 
@@ -197,8 +206,11 @@ carta, da scoprire e coprire, e i propri appunti, anche quando è fuori dal gioc
   e la scrive negli appunti di chi l’ha fatta. Le mosse che arrivano dagli altri telefoni sono rifiutate.
 - **Annulla ultima azione** riporta indietro partita e appunti, fino a 60 mosse. Con il voto rapido, contato per alzata
   di mano, i singoli voti non finiscono negli appunti.
-- Musica e versi escono solo dal telefono di chi narra. Non ci sono voce registrata, tempi, pause, bot né subentri:
+- Musica e versi escono solo dal telefono di chi narra. Non ci sono voce registrata, tempi, pause né subentri:
   se chi narra si scollega o esce, la partita aspetta il suo rientro.
+- Per provarla da un telefono solo si aggiungono i giocatori di prova dalla sala, come nelle altre modalità. Qui le mosse sono
+  tutte di chi narra: al turno di un bot (sospetti, notte, monete, voto) compare un pulsante che fa scegliere a caso l’app
+  (`src/logic/bots.ts`). Le persone vere si registrano come sempre, e le prove con i bot non finiscono nello storico.
 
 ### Come si vota
 
@@ -222,7 +234,7 @@ un minuto anche con il Narratore Remoto. Serve sempre la maggioranza assoluta.
 
 Chi gestisce la stanza può mettere in pausa, prolungare la discussione ordinaria e proporre di tornare
 in sala senza salvare. Per interrompere serve il sì di oltre metà delle persone, inclusi narratore e
-fantasmi, esclusi i bot. Chi narra può invece terminare la partita da solo, con **Termina partita**. Chi ha creato l’app può fermare o ricominciare da solo qualsiasi partita, con ↻,
+chi è fuori dal gioco, esclusi i bot. Chi narra può invece terminare la partita da solo, con **Termina partita**. Chi ha creato l’app può fermare o ricominciare da solo qualsiasi partita, con ↻,
 dopo aver attivato il suo codice sul dispositivo. Se chi gestisce si scollega subentra temporaneamente la prima persona connessa.
 Dopo un minuto di assenza si può affidare un posto a un bot fino al rientro.
 Chi esce di sua volontà lascia subito il posto a un bot e può rientrare dallo stesso dispositivo; da un altro
@@ -232,7 +244,7 @@ il subentro è automatico. Se si scollegano tutti, la partita si ferma fino al p
 
 ### Simulazioni locali
 
-Con `npm run simulate -- 125 1` si simulano 1.125 partite in nove configurazioni da dieci bot.
+Con `npm run simulate -- 125 1` si simulano 2.250 partite in diciotto configurazioni da dieci bot (sedici con tutti i ruoli).
 Il primo numero indica le partite per scenario, il secondo è il seme iniziale. Il comando usa
 il motore delle stanze, anticipando l’orologio alla prossima azione. Non contatta il sito.
 Vittorie, notti medie e trasformazioni si riferiscono alle sole partite concluse. Una partita senza

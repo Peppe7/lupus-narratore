@@ -3,11 +3,11 @@ import { createGame, EXTRA_ROLES, extrasError, maxWolves, suggestedComposition, 
 import { computeStats, parseBackup, toRecord } from '../stats';
 import { shuffle } from '../rng';
 import type { ExtraRole, GameRecord, Role } from '../types';
-import { ROSTER, act, killOff, newGame, playNight } from './helpers';
+import { NONE, ROSTER, act, killOff, newGame, playNight } from './helpers';
 
 describe('preparazione', () => {
   it('composizione suggerita', () => {
-    expect(suggestedComposition(10)).toEqual({ lupo: 2, veggente: 1, lupetto: 0, tenente: 1, medium: 0, gufo: 0, guaritrice: 0, criceto: 0, indemoniato: 0, mitomane: 0, cittadino: 6 });
+    expect(suggestedComposition(10)).toEqual({ ...NONE, lupo: 2, veggente: 1, tenente: 1, cittadino: 6 });
     expect([3, 7, 8, 13, 14, 19, 20].map((n) => suggestedComposition(n).lupo)).toEqual([1, 1, 2, 2, 3, 3, 4]);
     expect(suggestedComposition(15).cittadino).toBe(10);
   });

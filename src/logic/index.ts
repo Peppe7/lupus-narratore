@@ -1,6 +1,7 @@
 export * from './types';
 export * from './rng';
 export * from './roles';
+export * from './penances';
 export * from './universes';
 export * from './setup';
 export * from './rules';
@@ -11,5 +12,6 @@ export * from './stats';
 export * from './flavor';
 export * from './story';
 export * from './chronicle';
+export * from './bots';
 export * from './names';
 export * from './renamed';

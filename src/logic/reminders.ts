@@ -7,6 +7,7 @@ import {
   nameOf,
   mediumAnswer,
   mythoMustCopy,
+  pairLeft,
   playerById,
   playersWithRole,
   reviveStillPossible,
@@ -15,8 +16,12 @@ import {
   roleCount,
   roleInGame,
   rolesToIdentify,
+  scaredLine,
+  scaredToday,
+  swappedPair,
 } from './rules';
-import { SUSPECT_ROLES } from './roles';
+import { penanceLine } from './penances';
+import { ROLES, SUSPECT_ROLES, isFeminine } from './roles';
 import type { GameState, Role } from './types';
 
 /** Il criceto mannaro è in gioco e vivo (o ancora coperto)? */
@@ -28,7 +33,7 @@ function hamsterAround(state: GameState): boolean {
 
 function deadRoleLine(state: GameState, role: Role, label: string): string | null {
   const ps = playersWithRole(state, role);
-  if (ps.length && ps.every((p) => !p.alive)) return `${label} è ${role === 'guaritrice' ? 'morta' : 'morto'}: chiama comunque, aspetta qualche secondo, poi chiudi.`;
+  if (ps.length && ps.every((p) => !p.alive)) return `${label} è ${isFeminine(role) ? 'morta' : 'morto'}: chiama comunque, aspetta qualche secondo, poi chiudi.`;
   return null;
 }
 
@@ -54,11 +59,13 @@ export function reminders(state: GameState): string[] {
     if (unknown) {
       push(
         unknown === 'lupo'
-          ? `Carte coperte: tocca i ${roleCount(state, 'lupo')} giocatori che aprono gli occhi.`
+          || (unknown === 'fantasma' && roleCount(state, unknown) > 1)
+          ? `Carte coperte: tocca i ${roleCount(state, unknown)} giocatori che aprono gli occhi.`
           : 'Carte coperte: tocca chi apre gli occhi.',
       );
       if (rolesToIdentify(state).length === 1) push('Dopo questo ruolo, tutti quelli rimasti sono cittadini.');
       if (unknown === 'criceto') push('Il criceto mannaro non ha poteri di notte: si sveglia solo adesso per farsi riconoscere.');
+      if (unknown === 'scemo') push('Lo scemo del villaggio non ha poteri di notte: si sveglia solo adesso per farsi riconoscere.');
       if (unknown === 'indemoniato') push('L’indemoniato non ha poteri e non conosce i lupi: si sveglia solo adesso per farsi riconoscere.');
       if (unknown === 'medium' || unknown === 'guaritrice') push('Il suo potere comincia dalla seconda notte.');
       return r;
@@ -72,7 +79,7 @@ export function reminders(state: GameState): string[] {
         if (state.coinsHeld) push('Monete rimandate: restano 2, stanotte non se ne aggiungono.');
         break;
       case 'sospetti': {
-        push('Chiama tutti i vivi, ma per le monete contano solo cittadini, medium, gufo e guaritrice.');
+        push(`Chiama tutti i vivi, ma per le monete contano solo ${suspectRolesText((r) => roleCount(state, r))}.`);
         if (state.discovering) {
           push('Non conosci ancora i ruoli: segna il sospettato di tutti, l’app conterà solo i voti validi a fine notte.');
         } else {
@@ -136,6 +143,49 @@ export function reminders(state: GameState): string[] {
           push(m ? `${nameOf(state, m.id)} ${m.wolf ? 'era un lupo: fai SÌ.' : 'non era un lupo: fai NO.'}` : 'Ieri non è uscito nessuno al voto: nessun segno.');
         break;
       }
+      case 'burattinaio':
+        push(deadRoleLine(state, 'burattinaio', 'Il burattinaio'));
+        if (roleAlive(state, 'burattinaio')) push('La penitenza la estrae l’app: domattina annuncerai il nome e cosa deve fare, senza dire chi è il burattinaio.');
+        break;
+      case 'pettegola':
+        push(deadRoleLine(state, 'pettegola', 'La pettegola'));
+        if (roleAlive(state, 'pettegola'))
+          push(
+            state.lastGossip
+              ? `La notte scorsa ha indicato ${nameOf(state, state.lastGossip)}: domattina dirai a tutti se le due persone stanno nella stessa fazione.`
+              : 'Stanotte indica soltanto: il confronto si fa con il nome della notte prossima.',
+          );
+        break;
+      case 'fantasma': {
+        const ghosts = playersWithRole(state, 'fantasma');
+        push(
+          ghosts.length > 1
+            ? `Si svegliano ${ghosts.map((p) => p.name).join(', ')}, vivi e morti: indicano insieme una persona sola.`
+            : `Tocca a ${ghosts[0]?.name ?? 'chi è il fantasma'}${ghosts[0]?.alive === false ? ', anche se è fuori dal gioco' : ''}.`,
+        );
+        push('Domattina annuncerai chi non può votare.');
+        break;
+      }
+      case 'cupido':
+        push(deadRoleLine(state, 'cupido', 'Cupido'));
+        if (roleAlive(state, 'cupido')) {
+          push(
+            pairLeft(state, 'cupido')
+              ? 'Può legare due persone, una volta sola in tutta la partita, oppure aspettare un’altra notte.'
+              : 'Le frecce sono già partite: chiama comunque, aspetta qualche secondo, poi chiudi.',
+          );
+        }
+        break;
+      case 'truccavoti':
+        push(deadRoleLine(state, 'truccavoti', 'Il truccavoti'));
+        if (roleAlive(state, 'truccavoti')) {
+          push(
+            pairLeft(state, 'truccavoti')
+              ? 'Può scegliere due persone, una volta sola in tutta la partita. I voti si scambiano se finiscono insieme al ballottaggio.'
+              : 'Ha già scelto: chiama comunque, aspetta qualche secondo, poi chiudi.',
+          );
+        }
+        break;
       case 'guaritrice':
         push(deadRoleLine(state, 'guaritrice', 'La guaritrice'));
         if (roleAlive(state, 'guaritrice')) {
@@ -161,6 +211,13 @@ export function reminders(state: GameState): string[] {
     if (state.coins >= 2 && !state.morning?.coinDecision)
       push('Potere e destinatario richiedono la maggioranza assoluta dei vivi. Se manca anche al ballottaggio, si rimanda.');
   } else if (state.phase === 'giorno') {
+    const penance = state.morning?.penance;
+    if (penance && state.players.find((p) => p.id === penance.id)?.alive) push(penanceLine(nameOf(state, penance.id), penance.what));
+    const scared = scaredToday(state);
+    if (scared) push(scaredLine(nameOf(state, scared)));
+    const swapped = state.day?.step === 'voto' && swappedPair(state);
+    if (swapped)
+      push(`Truccavoti: i voti di ${nameOf(state, swapped[0])} e ${nameOf(state, swapped[1])} si scambiano. Segna quelli veri, li inverte l’app, e non dirlo prima dell’esito.`);
     if (state.doubleVote) push(`${nameOf(state, state.doubleVote)} ha il doppio voto: vale 2 (contato in automatico).`);
     if (state.owlToday && state.day?.round === 1 && state.players.find((p) => p.id === state.owlToday)?.alive)
       push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}. Va al ballottaggio se non riceve la maggioranza assoluta, anche se tutti si astengono.`);
@@ -175,8 +232,20 @@ export function reminders(state: GameState): string[] {
 export function morningDeaths(state: GameState): string[] {
   const m = state.morning;
   if (!m) return [];
-  const ids = [m.dead, m.seerDead].filter((x): x is string => !!x);
+  const ids = [m.dead, m.seerDead, m.heartbroken].filter((x): x is string => !!x);
   return state.players.filter((p) => ids.includes(p.id)).map((p) => p.id);
+}
+
+/** «Anna», «Anna e Bruno», «Anna, Bruno e Carla». */
+export const listNames = (names: string[]): string => names.join(', ').replace(/, ([^,]*)$/, ' e $1');
+
+/** I ruoli in partita il cui sospetto vale per le monete: «cittadini, medium e gufo». */
+export function suspectRolesText(count: (role: Role) => number): string {
+  return listNames(
+    SUSPECT_ROLES.filter((r) => r === 'cittadino' || count(r)).map((r) =>
+      r === 'cittadino' || (r === 'fantasma' && count(r) > 1) ? ROLES[r].plural.toLowerCase() : r === 'cupido' ? 'Cupido' : r,
+    ),
+  );
 }
 
 /** Testo del mattino da leggere ad alta voce. */
@@ -186,7 +255,7 @@ export function morningLines(state: GameState): string[] {
   const deaths = morningDeaths(state).map((id) => nameOf(state, id));
   const lines = [
     deaths.length > 1
-      ? `Buongiorno villaggio. Stanotte ci hanno lasciato ${deaths.join(' e ')}.`
+      ? `Buongiorno villaggio. Stanotte ci hanno lasciato ${listNames(deaths)}.`
       : deaths.length
         ? `Buongiorno villaggio. Stanotte ci ha lasciato ${deaths[0]}.`
         : 'Buongiorno villaggio. Stanotte non ci ha lasciato nessuno.',
@@ -195,6 +264,13 @@ export function morningLines(state: GameState): string[] {
   if (m.outcome === 'fiutato') lines.push('Il villaggio ha fiutato qualcosa.');
   else if (m.outcome === 'diviso') lines.push('Il villaggio è diviso.');
   else if (m.outcome === 'sparite') lines.push('Le monete sono sparite.');
-  if (m.owl && state.phase !== 'fine') lines.push(`Il gufo ha indicato ${nameOf(state, m.owl)}.`);
+  if (state.phase === 'fine') return lines;
+  if (m.owl) lines.push(`Il gufo ha indicato ${nameOf(state, m.owl)}.`);
+  if (m.gossip) {
+    const [a, b] = m.gossip.pair.map((id) => nameOf(state, id));
+    lines.push(`La pettegola ha confrontato ${a} e ${b}: ${m.gossip.same ? 'stessa fazione' : 'fazioni diverse'}.`);
+  }
+  if (m.scared) lines.push(scaredLine(nameOf(state, m.scared)));
+  if (m.penance) lines.push(penanceLine(nameOf(state, m.penance.id), m.penance.what));
   return lines;
 }

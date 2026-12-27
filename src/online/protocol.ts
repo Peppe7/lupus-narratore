@@ -1,4 +1,4 @@
-import type { ExtraRole, GameAction, GameState, LogEntry, MythoRole, NightStep, Role, Team, UniverseId } from '../logic';
+import type { ExtraRole, GameAction, GameState, LogEntry, MythoRole, NightStep, Pair, PairRole, Penance, Role, UniverseId, Winner } from '../logic';
 
 /**
  * Come si conduce la partita:
@@ -55,7 +55,7 @@ export type ClientMsg =
   | { t: 'leave' }
   /** Risposta a chi chiede di riprendersi il posto da un altro dispositivo. */
   | { t: 'admit'; id: string; yes: boolean }
-  /** Giocatori di prova: true = riempi fino al minimo, false = toglili tutti. */
+  /** Giocatori di prova: true = riempi il tavolo quanto basta per i ruoli scelti, false = toglili tutti. */
   | { t: 'bots'; fill: boolean }
   | { t: 'suspect'; target: string | null }
   /** La proposta di un lupo: i compagni la vedono subito. */
@@ -68,6 +68,12 @@ export type ClientMsg =
   | { t: 'revive'; target: string | null }
   | { t: 'copy'; target: string }
   | { t: 'owl'; target: string | null }
+  | { t: 'puppet'; target: string }
+  | { t: 'gossip'; target: string }
+  /** La proposta di un fantasma: vale quando è la stessa per tutti i fantasmi. */
+  | { t: 'scare'; target: string }
+  /** Cupido e truccavoti: due nomi, o null per aspettare un'altra notte. */
+  | { t: 'pair'; pair: Pair | null }
   | { t: 'ack' }
   | { t: 'coinPower'; power: CoinPower }
   | { t: 'coinTarget'; target: string }
@@ -164,6 +170,12 @@ export type Task =
   | { k: 'revive'; choices: Choice[]; left: number }
   | { k: 'copy'; choices: Choice[]; result: { id: string; becomes: MythoRole | null } | null; acked: boolean }
   | { k: 'owl'; choices: Choice[] }
+  | { k: 'puppet'; choices: Choice[] }
+  /** `last`: chi ha indicato la notte prima, da confrontare con la nuova scelta. */
+  | { k: 'gossip'; choices: Choice[]; last: string | null }
+  /** `picks`: proposta di ogni fantasma, vivo o morto. */
+  | { k: 'scare'; choices: Choice[]; picks: Record<string, string>; ghosts: { id: string; name: string }[] }
+  | { k: 'pair'; role: PairRole; choices: Choice[] }
   | { k: 'coinPower'; mine: string | null; votes: number; voters: number; runoff?: CoinPower[] }
   | { k: 'coinTarget'; power: 'doppioVoto' | 'scudo'; choices: Choice[]; mine: string | null; votes: number; voters: number; runoff: boolean }
   | { k: 'vote'; choices: Choice[]; mine: string | null | undefined; round: 1 | 2; votes: number; voters: number; double: boolean; needed: number }
@@ -205,8 +217,14 @@ export interface PublicGame {
   doubleVote: string | null;
   coinResult: string | null;
   owlToday: string | null;
+  /** Chi oggi non vota: ha visto un fantasma. */
+  scared: string | null;
+  /** Penitenza di oggi. */
+  penance: Penance | null;
   day: GameState['day'];
-  winner: Team | null;
+  winner: Winner | null;
+  /** Lo scemo del villaggio, quando ha vinto. */
+  fool: string | null;
   timer: TimerState | null;
   /** Il narratore (o il server) può andare avanti adesso? */
   canNext: boolean;
@@ -243,6 +261,8 @@ export interface Me {
   alive?: boolean;
   /** Lupetto o mitomane: cosa è diventato. */
   became?: MythoRole | null;
+  /** Legato da Cupido a qualcuno: chi sia l'altro non lo sa. */
+  struck?: boolean;
   /** Narratore, o morto che non può più tornare in vita: vede tutto. */
   seesAll: boolean;
   /** Tutto quello che ha fatto e scoperto, notte per notte e giorno per giorno. */

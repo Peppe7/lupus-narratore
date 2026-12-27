@@ -67,8 +67,10 @@ describe('composizione con i nuovi ruoli', () => {
   it('ogni ruolo prende il posto di un cittadino, entro i limiti', () => {
     expect(compositionFor(13, 2, EXTRAS)).toMatchObject({ lupo: 2, medium: 1, guaritrice: 1, indemoniato: 1, mitomane: 1, cittadino: 4 });
     expect(maxExtras(10)).toBe(7);
-    expect([10, 11, 12, 13].map((n) => maxExtras(n, 2))).toEqual([6, 7, 7, 7]);
-    expect(maxExtras(15)).toBe(7);
+    expect([10, 11, 12, 13].map((n) => maxExtras(n, 2))).toEqual([6, 7, 8, 9]);
+    expect(maxExtras(15)).toBe(12);
+    // Tutti i ruoli, con tre fantasmi.
+    expect(maxExtras(30)).toBe(EXTRA_ROLES.length + 2);
     const six: ExtraRole[] = [...EXTRAS, 'gufo'];
     expect(maxWolves(15, six)).toBe(5);
     expect(maxWolves(10, EXTRA_ROLES)).toBe(1);

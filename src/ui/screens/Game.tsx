@@ -3,19 +3,25 @@ import type { CoinDecision, GameState, Role, Player } from '../../logic';
 import {
   CAST,
   WIN,
+  actorsNow,
   alivePlayers,
   coinDeferral,
+  coinTargetError,
   dayCandidates,
   dayMajority,
-  dayOutcomeLine,
+  dayOutcomeLines,
   dayVoteResult,
+  dayVoters,
+  listNames,
   majorityNeeded,
   manualMajorityError,
   morningLinesFlavored,
   toRecord,
-  victoryLine,
+  victoryLines,
   nameOf,
   needsCoinDecision,
+  randomMove,
+  randomVote,
   reminders,
   tallyDayVotes,
 } from '../../logic';
@@ -61,12 +67,44 @@ export function Game({ hidden, g, moves, dispatch, sounds, home = 'Home', onHome
   return (
     <div className="screen game" hidden={hidden}>
       {g.phase !== 'fine' && <Fallen g={g} />}
+      <BotTurn g={g} dispatch={dispatch} />
       {body}
       <div className="undo-row">
         <button className="btn ghost small" disabled={!moves} onClick={() => dispatch({ type: 'UNDO' })}>
           <UndoIcon size={18} /> Annulla ultima azione
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Narratore al Tavolo: quando tocca a un giocatore di prova, la sua scelta la fa l'app. */
+function BotTurn({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
+  const { bots } = usePrefs();
+  const [chain, setChain] = useState(false);
+  const who = bots?.size ? actorsNow(g) : [];
+  // Se nel gruppo c'è una persona vera, decide lei.
+  const turn = who.length > 0 && who.every((p) => bots!.has(p.id));
+  const suspects = g.nightStep === 'sospetti';
+  const move = () => {
+    const a = randomMove(g, Math.random);
+    if (a) dispatch(a);
+  };
+  // Nei sospetti i bot indicano uno dopo l'altro, fino alla prossima persona vera.
+  useEffect(() => {
+    if (!chain) return;
+    if (turn && suspects) move();
+    else setChain(false);
+  }, [chain, g]);
+  if (!turn) return null;
+  return (
+    <div className="callout bot-turn">
+      <p>
+        Tocca a <strong>{who.map((p) => p.name).join(', ')}</strong>: puoi registrare tu la scelta, o farla fare all’app.
+      </p>
+      <button className="btn small" disabled={chain} onClick={() => (suspects ? setChain(true) : move())}>
+        {suspects ? 'Fai indicare i bot' : who.length > 1 ? 'Fai scegliere i bot' : 'Fai scegliere il bot'}
+      </button>
     </div>
   );
 }
@@ -147,6 +185,8 @@ function CoinDecisionNote({ g, d }: { g: GameState; d: CoinDecision }) {
 function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
   const [power, setPower] = useState<'doppioVoto' | 'scudo' | null>(null);
   const [target, setTarget] = useState<string | null>(null);
+  const [blocked, setBlocked] = useBlocked();
+  const { bots } = usePrefs();
   const needed = majorityNeeded(alivePlayers(g).length);
   return (
     <section className="sub coins-choice card-panel">
@@ -170,8 +210,17 @@ function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
             : 'Registra la scelta che ha raggiunto la maggioranza.'}
       </p>
       {power && (
-        <PlayerGrid g={g} players={alivePlayers(g)} selected={target ? [target] : []} onPick={setTarget} showRoles={false} />
+        <PlayerGrid
+          g={g}
+          players={alivePlayers(g)}
+          selected={target ? [target] : []}
+          reason={(id) => coinTargetError(g, power, id)}
+          onBlocked={setBlocked}
+          onPick={setTarget}
+          showRoles={false}
+        />
       )}
+      <Blocked msg={blocked} />
       <div className="row">
         {power ? (
           <button className="btn ghost" onClick={() => { setPower(null); setTarget(null); }}>Indietro</button>
@@ -193,6 +242,17 @@ function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       <button className="btn ghost wide" onClick={() => dispatch({ type: 'COINS', decision: { kind: 'rimanda', reason: power ? 'destinatario' : 'potere' } })}>
         Nessuna maggioranza sul {power ? 'destinatario' : 'potere'} dopo il ballottaggio
       </button>
+      {!!bots?.size && !power && (
+        <button
+          className="btn ghost wide"
+          onClick={() => {
+            const a = randomMove(g, Math.random);
+            if (a) dispatch(a);
+          }}
+        >
+          Fai decidere i bot
+        </button>
+      )}
     </section>
   );
 }
@@ -217,8 +277,11 @@ function SecretNight({ g }: { g: GameState }) {
           {m.victim ? `${nameOf(g, m.victim.id)} — ${fate[m.victim.fate]}` : 'nessuna (braccia incrociate)'}
         </li>
         {m.seerDead && <li>Criceto mannaro scoperto dal veggente: {nameOf(g, m.seerDead)} lascia il villaggio.</li>}
+        {m.heartbroken && <li>Legato da Cupido a chi è morto: anche {nameOf(g, m.heartbroken)} lascia il villaggio.</li>}
         {m.revived && <li>Riportato in vita dalla guaritrice: {nameOf(g, m.revived)}</li>}
         {m.owl && <li>Indicato dal gufo: {nameOf(g, m.owl)}</li>}
+        {g.lovers && <li>Legati da Cupido: {listNames(g.lovers.map((id) => nameOf(g, id)))}</li>}
+        {g.rigged && <li>Scelti dal truccavoti: {listNames(g.rigged.map((id) => nameOf(g, id)))}</li>}
         <li>
           Sospetti validi: {tally.length ? tally.map(([id, v]) => `${nameOf(g, id)} ${v}`).join(', ') : 'nessuno'}
         </li>
@@ -257,9 +320,10 @@ function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
     <>
       <Phrase
         step={`Giorno ${g.night} · Esito`}
-        say={dayOutcomeLine(g, flavor)}
+        say={<MultiLine lines={dayOutcomeLines(g, flavor)} />}
       />
       {day.lastTally && <TallyView g={g} tally={day.lastTally} />}
+      {day.swapped && day.lastTally && <p className="hint">I voti qui sopra sono quelli veri, prima dello scambio.</p>}
       <Remind items={['Il doppio voto si azzera con la nuova notte.']} />
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label={`Inizia la notte ${g.night + 1}`} />
@@ -288,7 +352,12 @@ function TallyView({ g, tally }: { g: GameState; tally: Record<string, number> }
 function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: string[] }) {
   const day = g.day!;
   const [mode, setMode] = useState<'voti' | 'eliminato'>('voti');
-  const voters = alivePlayers(g);
+  const { bots } = usePrefs();
+  // I giocatori di prova votano per ultimi, tutti insieme.
+  const voters = useMemo(() => {
+    const all = dayVoters(g);
+    return [...all.filter((p) => !bots?.has(p.id)), ...all.filter((p) => bots?.has(p.id))];
+  }, [g, bots]);
   const cands = dayCandidates(g);
   const [votes, setVotes] = useState<Record<string, string | null>>({});
   const [i, setI] = useState(0);
@@ -299,7 +368,8 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
 
   const done = i >= voters.length;
   const tally = useMemo(() => tallyDayVotes(g, votes), [g, votes]);
-  const { winner, runoff } = dayVoteResult(g, tally);
+  const { winner, runoff, swapped } = dayVoteResult(g, tally);
+  const manual = elim ? dayVoteResult(g, null, elim) : null;
   const needed = dayMajority(g);
 
   const cast = (target: string | null) => {
@@ -316,7 +386,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
           day.round === 2
             ? cands.length === 1
               ? `Chi vuole eliminare ${cands[0].name}? Gli altri si astengono.`
-              : `Si rivota solo tra ${cands.map((c) => c.name).join(' e ')}.`
+              : `Si rivota solo tra ${listNames(cands.map((c) => c.name))}.`
             : owl
               ? `Il gufo ha indicato ${nameOf(g, owl)}. Se non riceve la maggioranza assoluta, va al ballottaggio. Ora votate.`
               : 'È il momento di votare. Ognuno indichi chi eliminare.'
@@ -337,6 +407,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
           <>
             <TallyView g={g} tally={tally} />
             <p className="progress">
+              {swapped && `I voti di ${listNames(swapped.map((id) => nameOf(g, id)))} si scambiano. `}
               {winner
                 ? `Esce ${nameOf(g, winner)}.`
                 : runoff.length
@@ -358,6 +429,18 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
               Vota <strong>{voters[i].name}</strong> ({i + 1} di {voters.length})
               {g.doubleVote === voters[i].id && <span className="badge">doppio voto</span>}
             </p>
+            {bots?.has(voters[i].id) && (
+              <button
+                className="btn wide"
+                onClick={() => {
+                  const rest = voters.slice(i).map((p) => [p.id, randomVote(g, p.id, Math.random)]);
+                  setVotes({ ...votes, ...Object.fromEntries(rest) });
+                  setI(voters.length);
+                }}
+              >
+                Fai votare i bot ({voters.length - i})
+              </button>
+            )}
             <PlayerGrid
               g={g}
               players={cands}
@@ -406,7 +489,9 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
               {elim
                 ? owl && elim !== owl
                   ? `Ballottaggio: ${nameOf(g, elim)} e ${nameOf(g, owl)}`
-                  : `Elimina ${nameOf(g, elim)}`
+                  : manual?.swapped?.includes(elim)
+                    ? `Voti scambiati: esce ${nameOf(g, manual.winner)}`
+                    : `Elimina ${nameOf(g, elim)}`
                 : elim === undefined
                   ? 'Scegli l’esito'
                   : owl
@@ -427,13 +512,13 @@ function Victory({ g, home, onHome, onNewGame }: { g: GameState; home: string; o
   const wolves = g.winner === 'lupi';
   const hamster = g.winner === 'criceto';
   const day = g.day;
-  const { flavor } = usePrefs();
+  const { flavor, bots } = usePrefs();
   const [story, setStory] = useState(false);
   const record = useMemo(() => toRecord(g, g.endedAt ?? new Date().toISOString()), [g]);
   return (
     <>
       {day?.eliminated ? (
-        <Phrase step="Leggi ad alta voce" say={dayOutcomeLine(g, flavor)} />
+        <Phrase step="Leggi ad alta voce" say={<MultiLine lines={dayOutcomeLines(g, flavor)} />} />
       ) : g.morning ? (
         <Phrase step="Leggi ad alta voce" say={<MultiLine lines={morningLinesFlavored(g, flavor)} />} />
       ) : null}
@@ -448,8 +533,12 @@ function Victory({ g, home, onHome, onNewGame }: { g: GameState; home: string; o
           <Village className="v-art" />
         )}
         <h1>{WIN[g.winner!]}</h1>
-        <p>{victoryLine(g, flavor)}</p>
-        <p className="muted">Notti giocate: {g.night}. La partita è stata salvata nello storico.</p>
+        {victoryLines(g, flavor).map((l) => (
+          <p key={l}>{l}</p>
+        ))}
+        <p className="muted">
+          Notti giocate: {g.night}. {bots?.size ? 'È una partita di prova: non va nello storico.' : 'La partita è stata salvata nello storico.'}
+        </p>
         <button className="btn wide story-btn" onClick={() => setStory(true)}>
           <ScrollIcon size={22} /> Racconto della partita
         </button>
@@ -480,6 +569,8 @@ export function RoleList({ g }: { g: GameState }) {
             {p.hidden ? 'da scoprire' : CAST[p.role].name}
             {p.role === 'lupetto' && g.lupettoTransformedNight !== null ? ` (lupo dalla notte ${g.lupettoTransformedNight})` : ''}
             {p.role === 'mitomane' && g.mythoman ? ` (${g.mythoman})` : ''}
+            {g.fool === p.id ? ' (ha vinto)' : ''}
+            {g.lovers?.includes(p.id) ? ' · frecciato' : ''}
           </span>
           <span className="rl-state">
             {p.alive ? 'vivo' : p.death ? `morto (${p.death.phase} ${p.death.n})` : 'morto'}
@@ -490,7 +581,25 @@ export function RoleList({ g }: { g: GameState }) {
   );
 }
 
-const RANK: Role[] = ['lupo', 'lupetto', 'indemoniato', 'mitomane', 'veggente', 'tenente', 'medium', 'guaritrice', 'gufo', 'criceto', 'cittadino'];
+const RANK: Role[] = [
+  'lupo',
+  'lupetto',
+  'indemoniato',
+  'truccavoti',
+  'mitomane',
+  'veggente',
+  'tenente',
+  'medium',
+  'guaritrice',
+  'gufo',
+  'burattinaio',
+  'pettegola',
+  'fantasma',
+  'cupido',
+  'criceto',
+  'scemo',
+  'cittadino',
+];
 function roleRank(p: Player) {
   return p.hidden ? RANK.length : RANK.indexOf(p.role);
 }

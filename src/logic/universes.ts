@@ -1,10 +1,10 @@
-import type { Role, Team } from './types';
+import type { Role, Winner } from './types';
 
 /**
  * Universi: cambiano luoghi, illustrazioni e frasi. Ruoli, regole, poteri e frasi-segnale delle
  * monete restano identici in tutti gli universi.
  */
-export type UniverseId = 'classico' | 'grecia' | 'harrypotter' | 'pirati';
+export type UniverseId = 'classico' | 'harrypotter' | 'pirati';
 
 export interface CastMember {
   /** Nome sulla carta. */
@@ -30,7 +30,7 @@ export interface UniverseLines {
 
 export interface UniverseStory {
   intro: string;
-  endings: Record<Team, string>;
+  endings: Record<Winner, string>;
   lines: Record<string, readonly string[]>;
   /** Cosa si scopre quando viene eliminato un lupo. */
   revealWolf: string;
@@ -42,8 +42,11 @@ export interface Universe {
   tagline: string;
   /** Nomi possibili del luogo della partita. */
   places: readonly string[];
-  /** Chi interpreta ogni ruolo sulle carte. Il narratore continua a chiamare i ruoli di gioco. */
-  characters?: Record<Role, Pick<CastMember, 'name' | 'who'>>;
+  /**
+   * Chi interpreta ogni ruolo sulle carte. Il narratore continua a chiamare i ruoli di gioco.
+   * Un ruolo senza personaggio usa il nome e la frase di `CAST`.
+   */
+  characters?: Partial<Record<Role, Pick<CastMember, 'name' | 'who'>>>;
   /** Assenti per l'universo classico, che usa quelle di flavor.ts e story.ts. */
   lines?: UniverseLines;
   story?: UniverseStory;
@@ -57,16 +60,22 @@ export const CAST: Record<Role, CastMember> = {
   tenente: { name: 'Tenente', the: 'il tenente', who: 'Monta la guardia davanti a una porta diversa ogni notte.' },
   medium: { name: 'Medium', the: 'il medium', who: 'Parla con chi è uscito di scena, e ne conosce il segreto.' },
   gufo: { name: 'Gufo', the: 'il gufo', who: 'Quando fissa qualcuno, il villaggio se ne accorge.' },
+  burattinaio: { name: 'Burattinaio', the: 'il burattinaio', who: 'Muove i fili: domani qualcuno si renderà ridicolo.' },
+  pettegola: { name: 'Pettegola', the: 'la pettegola', who: 'Sa chi sta con chi, e lo racconta a tutta la piazza.' },
+  fantasma: { name: 'Fantasma', the: 'il fantasma', who: 'La morte non l’ha fermato: ogni notte spaventa qualcuno.' },
   guaritrice: { name: 'Guaritrice', the: 'la guaritrice', who: 'Conosce tutti in paese, anche la strada per tornare dai morti.' },
+  cupido: { name: 'Cupido', the: 'Cupido', who: 'Due frecce, un solo destino.' },
   criceto: { name: 'Criceto mannaro', the: 'il criceto mannaro', who: 'Piccolo, morbido e più duro delle zanne.' },
+  scemo: { name: 'Scemo del villaggio', the: 'lo scemo del villaggio', who: 'Vuole farsi cacciare, e se ci riesce ride lui.' },
   indemoniato: { name: 'Indemoniato', the: 'l’indemoniato', who: 'Umano fuori, ma dentro ulula per i lupi.' },
+  truccavoti: { name: 'Truccavoti', the: 'il truccavoti', who: 'Nell’urna entra un nome, e ne esce un altro.' },
   mitomane: { name: 'Mitomane', the: 'il mitomane', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
   cittadino: { name: 'Cittadino', the: 'un cittadino', who: 'Nessun potere, ma un ottimo fiuto.' },
 };
 
 export const FOE = 'un lupo';
 
-export const WIN: Record<Team, string> = {
+export const WIN: Record<Winner, string> = {
   lupi: 'Vincono i lupi',
   villaggio: 'Vince il villaggio',
   criceto: 'Vince il criceto mannaro',
@@ -88,91 +97,6 @@ const classico: Universe = {
     'Castel Mezzanotte',
     'San Fiutino',
   ],
-};
-
-const grecia: Universe = {
-  id: 'grecia',
-  name: 'Mitologia greca',
-  tagline: 'Templi, oracoli e lupi tra le colonne',
-  places: ['Licosura', 'Argo', 'Micene', 'Tebe', 'Corinto', 'Tirinto', 'Tegea', 'Mantinea'],
-  lines: {
-    night: [
-      'Il carro di Elio è tramontato su {borgo}. Chiudete gli occhi.',
-      'La Notte stende il suo velo sulla città. Occhi chiusi.',
-      'Le fiaccole del tempio si spengono. Chiudete gli occhi.',
-      'Selene guarda dall’alto, e non è la sola. Chiudete gli occhi.',
-      'Morfeo passa di casa in casa, e qualcuno gli chiude la porta in faccia. Chiudete gli occhi.',
-    ],
-    death: [
-      'Aurora si alza sulla città. Stanotte ci ha lasciato {x}.',
-      'Caronte ha avuto un passeggero: stanotte ci ha lasciato {x}.',
-      'Le Moire hanno tagliato un filo: stanotte ci ha lasciato {x}.',
-      'Una moneta per il traghettatore: stanotte ci ha lasciato {x}.',
-      'Gli dèi hanno giocato a dadi, e hanno perso loro. Stanotte ci ha lasciato {x}.',
-    ],
-    two: [
-      'Aurora si alza sulla città. Stanotte ci hanno lasciato {x}.',
-      'La barca di Caronte era affollata: stanotte ci hanno lasciato {x}.',
-    ],
-    none: [
-      'Aurora si alza sulla città. Stanotte non ci ha lasciato nessuno.',
-      'Caronte ha remato a vuoto: stanotte non ci ha lasciato nessuno.',
-      'Le Moire hanno riposto le forbici: stanotte non ci ha lasciato nessuno.',
-      'Ade aspettava ospiti, ma non si è visto nessuno. Stanotte non ci ha lasciato nessuno.',
-    ],
-    eliminated: [
-      'L’assemblea ha eliminato {x}.',
-      'I cocci sono stati contati: ostracismo per {x}.',
-      'L’agorà ha parlato: fuori {x}.',
-      'L’assemblea ha parlato: fuori {x}.',
-      'Che la storia vi giudichi con clemenza. L’assemblea ha eliminato {x}.',
-    ],
-    nobody: ['Oggi restano tutti.', 'L’agorà si svuota senza condanne: oggi restano tutti.'],
-    tie: [
-      'Parità anche al ballottaggio: oggi restano tutti.',
-      'La bilancia di Temi resta in equilibrio: parità, oggi restano tutti.',
-    ],
-    winWolves: ['Il banchetto dei lupi è servito: la città è caduta.', 'Nei templi adesso si ulula.'],
-    winVillage: ['Zeus sorride: i lupi sono finiti.', 'Vino e corone d’alloro: la città è salva.'],
-    winSolo: ['Tra i due litiganti vince il terzo: la città è del criceto mannaro.', 'Nemmeno gli dèi ci avevano pensato: il criceto mannaro si prende la città.'],
-  },
-  story: {
-    intro: 'Cantami, o Musa, di {n} abitanti di {borgo} e dell’inganno che li divise: tra loro, sotto forma umana, si nascondevano i lupi ({lupi} in tutto).',
-    endings: {
-      lupi: 'Alla fine i lupi erano tanti quanti gli altri, e {borgo} divenne la sala del loro banchetto. Vincono i lupi.',
-      villaggio: 'Caduto l’ultimo lupo, {borgo} offrì sacrifici agli dèi e tornò a dormire. Vince il villaggio.',
-      criceto: 'Lupi e villaggio si combatterono fino all’ultimo, ma il trionfo a {borgo} fu di un altro. Vince il criceto mannaro.',
-    },
-    revealWolf: 'Sotto la tunica: un lupo!',
-    lines: {
-      braccia: ['I lupi lasciarono vuota la tavola: nessuno sbranato, ma le monete della città sparirono.'],
-      ucciso: [
-        'Il banchetto dei lupi reclamò {x}: Caronte tese la mano per l’obolo.',
-        'Le Moire tagliarono il filo di {x}, e i lupi fecero il resto.',
-        'All’alba, della casa di {x} restava una lampada accesa e nessuno dentro.',
-      ],
-      salvatoTenente: ['I lupi assalirono {x}, ma trovarono lo scudo del tenente.', 'Il tenente vegliava su {x}: le zanne si spuntarono sul bronzo.'],
-      salvatoScudo: ['I lupi assalirono {x}, ma lo scudo pagato dalla città resse.'],
-      trasformato: ['Il morso risvegliò il sangue antico: {x}, il lupetto, ululò con il branco.'],
-      zittito: ['I lupi rubarono la voce a {x}: come Eco, ma senza neppure l’eco.', 'Il giorno seguente {x} rimase in silenzio come una statua.'],
-      traccia: ['I lupi sparsero ciuffi di pelo davanti alla casa di {x}.'],
-      visioneLupo: ['Il veggente vide {x} in una visione, e la visione aveva zanne.', 'Apollo mostrò al veggente il vero volto di {x}: un lupo!'],
-      visioneTraccia: ['Il veggente vide zanne su {x}… ma era un inganno dei lupi.'],
-      visioneNo: ['Il veggente interrogò il dio su {x}: nessun lupo nella visione.', 'Il fumo dell’oracolo su {x} restò bianco.'],
-      fiutato: ['I cittadini riconobbero il lupo in {x}, e la città guadagnò una moneta.'],
-      diviso: ['Ogni cittadino indicava un nome diverso: la città era divisa.'],
-      doppioVoto: ['La città spese le monete: a {x} due cocci invece di uno.'],
-      scudo: ['Con le monete la città fece forgiare uno scudo per {x}.'],
-      rimanda: ['Le monete restarono nel tesoro del tempio.'],
-      eliminato: ['I cocci portavano quasi tutti lo stesso nome: {x}.', 'L’agorà si levò contro {x}, e nessun dio intervenne.', 'Per {x} fu l’ostracismo.'],
-      salviParita: ['Cocci in parità anche al ballottaggio: nessuno lasciò la città.'],
-      salvi: ['Quel giorno l’assemblea non condannò nessuno.'],
-      gufo: ['Il gufo si posò sul tetto di {x}.'],
-      pelliccia: ['I lupi si avventarono su {x} e si trovarono davanti il criceto mannaro: fuga generale.'],
-      smascherato: ['Il veggente guardò {x}: il criceto mannaro, svelato, non vide l’alba.'],
-      quieta: ['Solo cicale, tutta la notte.', 'Notte calma: perfino gli dèi dormivano.'],
-    },
-  },
 };
 
 const harrypotter: Universe = {
@@ -359,7 +283,7 @@ const pirati: Universe = {
   },
 };
 
-export const UNIVERSES: Record<UniverseId, Universe> = { classico, grecia, harrypotter, pirati };
+export const UNIVERSES: Record<UniverseId, Universe> = { classico, harrypotter, pirati };
 export const UNIVERSE_IDS = Object.keys(UNIVERSES) as UniverseId[];
 
 /** Accetta anche valori assenti o sconosciuti (partite e backup vecchi): valgono "classico". */
@@ -380,17 +304,25 @@ const CALLED: Record<Role, { the: string; call: string }> = {
   tenente: { the: 'il tenente', call: 'tenente' },
   medium: { the: 'il medium', call: 'medium' },
   gufo: { the: 'il gufo', call: 'gufo' },
+  burattinaio: { the: 'il burattinaio', call: 'burattinaio' },
+  pettegola: { the: 'la pettegola', call: 'pettegola' },
+  fantasma: { the: 'il fantasma', call: 'fantasma' },
   guaritrice: { the: 'la guaritrice', call: 'guaritrice' },
+  cupido: { the: 'Cupido', call: 'Cupido' },
+  scemo: { the: 'lo scemo del villaggio', call: 'scemo del villaggio' },
   indemoniato: { the: 'l’indemoniato', call: 'indemoniato' },
+  truccavoti: { the: 'il truccavoti', call: 'truccavoti' },
   mitomane: { the: 'il mitomane', call: 'mitomane' },
   criceto: { the: 'il criceto mannaro', call: 'criceto mannaro' },
   cittadino: { the: 'i cittadini', call: 'cittadini' },
 };
 
-export const roleCall = (role: Role): string => CALLED[role].call;
+/** `many`: i fantasmi in partita sono più d'uno. I lupi si chiamano sempre al plurale. */
+export const roleCall = (role: Role, many = false): string => (many && role === 'fantasma' ? 'fantasmi' : CALLED[role].call);
 
 /** "Si sveglia il veggente", "Si svegliano i lupi". */
-export function wakeTitle(role: Role): string {
+export function wakeTitle(role: Role, many = false): string {
+  if (many && role === 'fantasma') return 'Si svegliano i fantasmi';
   return `${role === 'lupo' ? 'Si svegliano' : 'Si sveglia'} ${CALLED[role].the}`;
 }
 
@@ -400,10 +332,16 @@ const QUESTION: Partial<Record<Role, string>> = {
   lupetto: '.',
   veggente: ', di chi vuoi sapere?',
   gufo: ', chi vuoi mandare al ballottaggio?',
+  burattinaio: ', a chi tocca la penitenza?',
+  pettegola: ', di chi vuoi sparlare?',
+  fantasma: ', chi vuoi spaventare?',
   guaritrice: ', chi vuoi riportare in vita?',
+  cupido: ', vuoi scoccare le tue frecce?',
+  truccavoti: ', vuoi scambiare i voti di qualcuno?',
 };
 
 /** La chiamata notturna del narratore per un ruolo. */
-export function wakeCall(role: Role): string {
-  return `Buongiorno ${roleCall(role)}${QUESTION[role] ?? '.'}`;
+export function wakeCall(role: Role, many = false): string {
+  const question = many && role === 'fantasma' ? ', chi volete spaventare?' : QUESTION[role];
+  return `Buongiorno ${roleCall(role, many)}${question ?? '.'}`;
 }

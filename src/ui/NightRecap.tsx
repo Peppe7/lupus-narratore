@@ -1,4 +1,4 @@
-import { chronicle, type GameRecord } from '../logic';
+import { chronicle, type GameRecord, type Role } from '../logic';
 import { MoonIcon, RoleIcon, SunIcon } from './art/icons';
 import './night-recap.css';
 
@@ -12,8 +12,11 @@ export function NightRecap({ record }: { record: GameRecord }) {
       {sections.map((night, i) => {
         if (night.kind !== 'notte') return null;
         const day = sections[i + 1];
-        const dawn = night.outcome.filter((r) => r.mark === 'alba');
-        const vote = day?.kind === 'giorno' && day.n === night.n && day.outcome.find((r) => r.mark === 'voto');
+        const dawn = night.outcome.filter((r) => r.mark === 'alba' || r.tone === 'morte');
+        const after = day?.kind === 'giorno' && day.n === night.n ? day.outcome : [];
+        const vote = after.find((r) => r.mark === 'voto');
+        // Voti truccati, scemo che vince, chi muore per il legame di Cupido.
+        const more = after.filter((r) => r.mark === 'truccavoti' || r.mark === 'scemo' || r.mark === 'cupido');
         return (
           <details key={night.n} open={i === 0}>
             <summary>
@@ -39,6 +42,12 @@ export function NightRecap({ record }: { record: GameRecord }) {
                   <span><b>Al voto</b> · {vote.tone === 'morte' ? `${vote.who} lascia il gioco` : vote.text}</span>
                 </div>
               )}
+              {more.map(({ mark, who, text }, j) => (
+                <div className="nr-vote" key={`dopo${j}`}>
+                  <RoleIcon role={mark as Role} size={20} />
+                  <span><b>{who}</b> {text}</span>
+                </div>
+              ))}
             </div>
           </details>
         );

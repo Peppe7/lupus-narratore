@@ -119,7 +119,7 @@ export function startScene(a: AudioContext, out: AudioNode, scene: Scene, at: nu
     play(src, filter, t, len, attack, level, side, rand() * air.duration);
   }
 
-  const root = { classico: 49, grecia: 55, harrypotter: 65.41, pirati: 43.65 }[scene.universe];
+  const root = { classico: 49, harrypotter: 65.41, pirati: 43.65 }[scene.universe];
   const side = rand() < .5 ? -.52 : .52;
   const cue = Math.min(duration * .2, .38 + .47 * rand());
   const pitch = root * (1 + (rand() - .5) * .026);
@@ -140,7 +140,6 @@ export function startScene(a: AudioContext, out: AudioNode, scene: Scene, at: nu
   tone(0, span, root * 3.01, root * 2.99, .009, .33, span * .55);
   switch (scene.universe) {
     case 'classico': gust(cue, 2.8, 2050, .022, -side, .96); break;
-    case 'grecia': bell(cue + .15, pitch * 6, -side, .65); break;
     case 'harrypotter': bell(cue + .4, pitch * 12, -side, .44); break;
     case 'pirati': gust(.05, 3.8, 640, .085, -side, 1.27); break;
   }
@@ -190,6 +189,33 @@ export function startScene(a: AudioContext, out: AudioNode, scene: Scene, at: nu
       breath(cue, side);
       tone(cue + .23, 2.6, pitch * 3, pitch * 6, .019, -.14, .95);
       bell(cue + 1.13, pitch * 6, -side);
+      break;
+    case 'burattinaio': // Il legno delle croci e i fili tirati.
+      for (const dt of [0, .19, .47, .66]) gust(cue + dt, .12, 1480 + rand() * 420, .12, side - side * dt, .006, 7);
+      tone(cue + .3, 1.5, pitch * 8, pitch * 9, .014, -side, .5);
+      break;
+    case 'pettegola': // Bisbigli rapidi, da una parte all'altra.
+      for (const [dt, p] of [[0, side], [.21, side], [.5, -side], [.72, -side], [1.05, side]]) gust(cue + dt, .24, 2350 + rand() * 500, .07, p, .06, 3);
+      break;
+    case 'fantasma':
+      gust(cue, 2.4, 520, .16, side, 1.1, 9);
+      tone(cue + .2, 2.7, 392, 311, .015, -side, 1.1);
+      tone(cue + .35, 2.6, 398, 318, .013, side, 1.2);
+      break;
+    case 'cupido': // La corda dell'arco, la freccia e due rintocchi.
+      tone(cue, .5, 196, 185, .05, side, .004);
+      gust(cue + .06, .5, 2600, .09, 0, .05, 2.4);
+      bell(cue + .55, pitch * 10, -side, .8);
+      bell(cue + .8, pitch * 12, side, .7);
+      break;
+    case 'scemo':
+      for (const dt of [0, .13, .27, .52, .64]) bell(cue + dt, pitch * (17 + rand() * 3), side - side * dt, .5);
+      break;
+    case 'truccavoti': // Schede che scivolano nell'urna.
+      for (const dt of [0, .48]) {
+        gust(cue + dt, .3, 1700, .1, dt ? -side : side, .13);
+        tone(cue + dt + .3, .2, 164, 92, .05, dt ? -side : side, .005);
+      }
       break;
     case 'criceto':
       for (const dt of [0, .08, .21, .53, .61]) gust(cue + dt, .15, 2050 + rand() * 830, .084, side, .015);

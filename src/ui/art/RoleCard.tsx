@@ -1,28 +1,41 @@
 import { useId, type ReactNode } from 'react';
-import type { Role, Universe, UniverseId } from '../../logic';
+import type { Role, UniverseId } from '../../logic';
 import { CAST, ROLES, universeOf } from '../../logic';
 import { RoleIcon } from './icons';
-import { IndemoniatoScene, MediumScene, MitomaneScene, GuaritriceScene } from './extraScenes';
+import {
+  BurattinaioScene,
+  CupidoScene,
+  FantasmaScene,
+  GuaritriceScene,
+  IndemoniatoScene,
+  MediumScene,
+  MitomaneScene,
+  PettegolaScene,
+  ScemoScene,
+  TruccavotiScene,
+} from './extraScenes';
 import { cardPhoto, FRAMED } from './photos';
 import { useUniverse } from './universe';
 
-interface Look {
-  band: string;
-  sky: [string, string];
-}
-
-const LOOK: Record<Role, Look> = {
-  lupo: { band: '#9b1c1c', sky: ['#1b2a5e', '#070d26'] },
-  veggente: { band: '#3d3596', sky: ['#3a2c7a', '#120c33'] },
-  lupetto: { band: '#b06a12', sky: ['#f0a85a', '#7a3d22'] },
-  tenente: { band: '#1f6b4f', sky: ['#5f9e86', '#173b30'] },
-  gufo: { band: '#4a5a2a', sky: ['#2c4a52', '#0d1c24'] },
-  criceto: { band: '#a0346e', sky: ['#5b2a5e', '#1e0d24'] },
-  medium: { band: '#256d73', sky: ['#1f4a55', '#0a161d'] },
-  guaritrice: { band: '#8f1a2c', sky: ['#6d2238', '#1f0912'] },
-  indemoniato: { band: '#8a2a10', sky: ['#7a2412', '#1b0608'] },
-  mitomane: { band: '#1f6674', sky: ['#e9b872', '#8a4a30'] },
-  cittadino: { band: '#7a4e2a', sky: ['#f6c98a', '#b8673f'] },
+/** Il cielo dietro ogni disegno, dall'alto in basso. */
+const SKY: Record<Role, [string, string]> = {
+  lupo: ['#1b2a5e', '#070d26'],
+  veggente: ['#3a2c7a', '#120c33'],
+  lupetto: ['#f0a85a', '#7a3d22'],
+  tenente: ['#5f9e86', '#173b30'],
+  gufo: ['#2c4a52', '#0d1c24'],
+  criceto: ['#5b2a5e', '#1e0d24'],
+  medium: ['#1f4a55', '#0a161d'],
+  guaritrice: ['#6d2238', '#1f0912'],
+  indemoniato: ['#7a2412', '#1b0608'],
+  mitomane: ['#e9b872', '#8a4a30'],
+  burattinaio: ['#4a3548', '#150e1c'],
+  pettegola: ['#5a3028', '#1c0e12'],
+  fantasma: ['#24455c', '#0a1620'],
+  cupido: ['#6e2a48', '#1f0b1c'],
+  scemo: ['#4a3a6e', '#1f1228'],
+  truccavoti: ['#4a3a52', '#15101c'],
+  cittadino: ['#f6c98a', '#b8673f'],
 };
 
 /* Illustrazioni nel riquadro 100×112. Tutte originali, disegnate in SVG. */
@@ -262,12 +275,60 @@ const ART: Record<Role, (p: { uid: string }) => ReactNode> = {
   guaritrice: GuaritriceScene,
   indemoniato: IndemoniatoScene,
   mitomane: MitomaneScene,
+  burattinaio: BurattinaioScene,
+  pettegola: PettegolaScene,
+  fantasma: FantasmaScene,
+  cupido: CupidoScene,
+  scemo: ScemoScene,
+  truccavoti: TruccavotiScene,
   cittadino: Cittadino,
 };
 
+/** Il disegno di un ruolo senza illustrazione, nella luce notturna delle altre carte. */
+function Painted({ role, uid, w, h }: { role: Role; uid: string; w: number; h: number }) {
+  const Art = ART[role];
+  const [top, bottom] = SKY[role];
+  /** Dove finisce la scena: sulla carta, più alta, sfuma nel nero sotto il nome. */
+  const end = w * 1.12;
+  return (
+    <g>
+      <defs>
+        <linearGradient id={`sky${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={top} />
+          <stop offset="1" stopColor={bottom} />
+        </linearGradient>
+        <radialGradient id={`ball${uid}`} cx=".4" cy=".35">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset=".6" stopColor="#9fd0ff" />
+          <stop offset="1" stopColor="#4f7fd6" />
+        </radialGradient>
+        <linearGradient id={`ground${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#05060c" stopOpacity="0" />
+          <stop offset="1" stopColor="#05060c" />
+        </linearGradient>
+        <radialGradient id={`dusk${uid}`} cx=".5" cy=".46" r=".72">
+          <stop offset="0" stopColor="#ffb347" stopOpacity=".1" />
+          <stop offset=".45" stopColor="#0a1030" stopOpacity=".28" />
+          <stop offset="1" stopColor="#04060f" stopOpacity=".88" />
+        </radialGradient>
+      </defs>
+      <rect width={w} height={h} fill={`url(#sky${uid})`} />
+      <g transform={`scale(${w / 100})`}>
+        <Art uid={uid} />
+      </g>
+      <rect width={w} height={end} fill={`url(#dusk${uid})`} />
+      {h > end && (
+        <>
+          <rect y={end * 0.8} width={w} height={end * 0.2 + 0.5} fill={`url(#ground${uid})`} />
+          <rect y={end} width={w} height={h - end} fill="#05060c" />
+        </>
+      )}
+    </g>
+  );
+}
+
 /** Colori delle carte-stemma degli altri universi: sfondo e tinta. */
 const TINT: Record<Exclude<UniverseId, 'classico'>, { bg: [string, string]; ink: string }> = {
-  grecia: { bg: ['#c2562b', '#3a1409'], ink: '#ffe3b8' },
   harrypotter: { bg: ['#6b1f2a', '#1c0a12'], ink: '#f3d58a' },
   pirati: { bg: ['#1f6f80', '#06212c'], ink: '#ffe2a3' },
 };
@@ -298,14 +359,22 @@ function Emblem({ role, uid, w, h, universe }: { role: Role; uid: string; w: num
 function teamLabel(role: Role): string {
   if (role === 'lupetto' || role === 'mitomane') return 'villaggio, poi forse lupo';
   const team = ROLES[role].team;
-  return team === 'lupi' ? 'squadra dei lupi' : team === 'criceto' ? 'gioca da solo' : 'squadra del villaggio';
+  return team === 'lupi' ? 'squadra dei lupi' : team === 'villaggio' ? 'squadra del villaggio' : 'gioca da solo';
 }
 
-/** Carta a tutta illustrazione: immagine (o stemma), nome in basso e squadra. */
-function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Universe; photo?: string }) {
+/** Il disegno della carta quando manca l'illustrazione: la scena nel villaggio classico, lo stemma negli altri universi. */
+function Stand({ role, uid, w, h, universe }: { role: Role; uid: string; w: number; h: number; universe: UniverseId }) {
+  return universe === 'classico' ? <Painted role={role} uid={uid} w={w} h={h} /> : <Emblem role={role} uid={uid} w={w} h={h} universe={universe} />;
+}
+
+/** Carta del ruolo a tutta illustrazione, con il nome e la squadra in basso. */
+export function RoleCard({ role, width = 120, universe }: { role: Role; width?: number; universe?: UniverseId }) {
+  const active = useUniverse();
+  const u = universe ? universeOf(universe) : active;
+  const photo = cardPhoto(u.id, role);
   const uid = useId().replace(/:/g, '');
   const name = CAST[role].name;
-  const character = u.characters?.[role].name;
+  const character = u.characters?.[role]?.name;
   // Il nome del ruolo è già disegnato sulla carta: sotto si ripete solo il personaggio, se c'è, più leggibile in piccolo.
   const framed = photo ? FRAMED[u.id] : undefined;
   const title = (framed ? character : name) ?? '';
@@ -334,7 +403,7 @@ function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Uni
         {photo ? (
           <image href={photo} {...(framed?.card ?? { width: 120, height: 190 })} preserveAspectRatio="xMidYMid slice" />
         ) : (
-          u.id !== 'classico' && <Emblem role={role} uid={uid} w={120} h={190} universe={u.id} />
+          <Stand role={role} uid={uid} w={120} h={190} universe={u.id} />
         )}
         {!framed && <rect y="118" width="120" height="72" fill={`url(#shade${uid})`} />}
       </g>
@@ -346,87 +415,6 @@ function FullCard({ role, width, u, photo }: { role: Role; width: number; u: Uni
         </text>
       )}
       <text x="60" y={framed ? 183 : 178} textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8" fill="#e3c481">
-        {teamLabel(role)}
-      </text>
-    </svg>
-  );
-}
-
-/**
- * Carta del ruolo: nome in alto, il personaggio disegnato al centro
- * e in basso il simbolo del ruolo con la squadra.
- */
-export function RoleCard({ role, width = 120, universe }: { role: Role; width?: number; universe?: UniverseId }) {
-  const active = useUniverse();
-  const u = universe ? universeOf(universe) : active;
-  const photo = cardPhoto(u.id, role);
-  if (photo || u.id !== 'classico') return <FullCard role={role} width={width} u={u} photo={photo} />;
-  return <DrawnCard role={role} width={width} />;
-}
-
-function DrawnCard({ role, width }: { role: Role; width: number }) {
-  const uid = useId().replace(/:/g, '');
-  const info = ROLES[role];
-  const look = LOOK[role];
-  const Art = ART[role];
-  return (
-    <svg
-      width={width}
-      height={(width * 190) / 120}
-      viewBox="0 0 120 190"
-      role="img"
-      aria-label={`Ruolo: ${info.name}`}
-      className="rolecard"
-    >
-      <defs>
-        <linearGradient id={`paper${uid}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#fbf2dc" />
-          <stop offset="1" stopColor="#ead6ab" />
-        </linearGradient>
-        <linearGradient id={`sky${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={look.sky[0]} />
-          <stop offset="1" stopColor={look.sky[1]} />
-        </linearGradient>
-        <radialGradient id={`ball${uid}`} cx=".4" cy=".35">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset=".6" stopColor="#9fd0ff" />
-          <stop offset="1" stopColor="#4f7fd6" />
-        </radialGradient>
-        <clipPath id={`clip${uid}`}>
-          <rect x="10" y="30" width="100" height="112" rx="6" />
-        </clipPath>
-      </defs>
-      <rect x="1" y="1" width="118" height="188" rx="9" fill={`url(#paper${uid})`} stroke="#3b2a1a" strokeWidth="2" />
-      <rect x="5" y="5" width="110" height="180" rx="6" fill="none" stroke={look.band} strokeWidth="1.2" />
-      {/* nome del ruolo */}
-      <rect x="10" y="9" width="100" height="18" rx="4" fill={look.band} />
-      <text
-        x="60"
-        y="22.5"
-        textAnchor="middle"
-        fontFamily="Cinzel, serif"
-        fontWeight="700"
-        fontSize={Math.min(12, 96 / info.name.length)}
-        letterSpacing="1.5"
-        fill="#fff8e6"
-      >
-        {info.name.toUpperCase()}
-      </text>
-      {/* illustrazione */}
-      <g clipPath={`url(#clip${uid})`}>
-        <rect x="10" y="30" width="100" height="112" fill={`url(#sky${uid})`} />
-        <g transform="translate(10 30)">
-          <Art uid={uid} />
-        </g>
-      </g>
-      <rect x="10" y="30" width="100" height="112" rx="6" fill="none" stroke="#3b2a1a" strokeWidth="1.5" />
-      {/* simbolo del ruolo e squadra */}
-      <line x1="22" y1="157" x2="46" y2="157" stroke={look.band} strokeWidth="1" opacity=".6" />
-      <line x1="74" y1="157" x2="98" y2="157" stroke={look.band} strokeWidth="1" opacity=".6" />
-      <g style={{ color: look.band, ['--icon-cut' as string]: '#f6e9c8' }}>
-        <RoleIcon role={role} size={22} x={49} y={146} />
-      </g>
-      <text x="60" y="176" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8.5" fill={look.band}>
         {teamLabel(role)}
       </text>
     </svg>
@@ -450,8 +438,6 @@ export function RoleScene({
   const u = universe ? universeOf(universe) : active;
   const photo = cardPhoto(u.id, role);
   const framed = FRAMED[u.id];
-  const look = LOOK[role];
-  const Art = ART[role];
   return (
     <svg
       width={width}
@@ -461,15 +447,6 @@ export function RoleScene({
       className={`rolescene${dim ? ' dim' : ''}`}
     >
       <defs>
-        <linearGradient id={`ssky${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={look.sky[0]} />
-          <stop offset="1" stopColor={look.sky[1]} />
-        </linearGradient>
-        <radialGradient id={`ball${uid}`} cx=".4" cy=".35">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset=".6" stopColor="#9fd0ff" />
-          <stop offset="1" stopColor="#4f7fd6" />
-        </radialGradient>
         <clipPath id={`sclip${uid}`}>
           <rect width="100" height="112" rx="12" />
         </clipPath>
@@ -481,13 +458,8 @@ export function RoleScene({
           </svg>
         ) : photo ? (
           <image href={photo} width="100" height="112" preserveAspectRatio="xMidYMin slice" />
-        ) : u.id !== 'classico' ? (
-          <Emblem role={role} uid={uid} w={100} h={112} universe={u.id} />
         ) : (
-          <>
-            <rect width="100" height="112" fill={`url(#ssky${uid})`} />
-            <Art uid={uid} />
-          </>
+          <Stand role={role} uid={uid} w={100} h={112} universe={u.id} />
         )}
       </g>
     </svg>

@@ -11,14 +11,20 @@ import {
   MIN_PLAYERS,
   TEST_PLAYERS,
   ROLES,
+  listNames,
   majorityNeeded,
   maxExtras,
   maxWolves,
+  penanceLine,
+  scaredLine,
   suggestedComposition,
+  suspectRolesText,
+  testTable,
   toRecord,
   universeOf,
   roleCall,
   wakeTitle,
+  withExtra,
 } from '../../logic';
 import type { NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
@@ -26,7 +32,7 @@ import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniversePicker, useUniverse } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
-import { EXTRA_TEXT } from '../../ui/screens/shared';
+import { EXTRA_TEXT, GhostCount } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
@@ -471,7 +477,6 @@ function RestartSheet({ send, onClose }: { send: Send; onClose: () => void }) {
   );
 }
 
-const listNames = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0]);
 
 /** Prima di distribuire: qualcuno al tavolo risulta scollegato. */
 function AwaySheet({ view, send, onClose }: { view: RoomView; send: Send; onClose: () => void }) {
@@ -759,15 +764,17 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           ))}
         </ul>
 
-        {host && config.mode !== 'tavolo' && (playing < TEST_PLAYERS || bots > 0) && (
+        {host && (playing < testTable(config.extras) || bots > 0) && (
           <section className="bots card-panel">
             <p>
               {bots > 0
-                ? `Partita di prova: ${bots} giocatori finti scelgono a caso. Se entra qualcuno, prende il posto di uno di loro.`
-                : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
+                ? `Partita di prova: ${bots} giocatori finti scelgono a caso${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende il posto di uno di loro.`
+                : config.mode === 'tavolo'
+                  ? 'Vuoi provare senza altri telefoni? I posti liberi li occupano giocatori finti: nel loro turno chi narra tocca un pulsante e scelgono a caso.'
+                  : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
             </p>
             <div className="row">
-              {playing < TEST_PLAYERS && (
+              {playing < testTable(config.extras) && (
                 <button className="btn" onClick={() => send({ t: 'bots', fill: true })}>
                   Aggiungi giocatori di prova
                 </button>
@@ -828,7 +835,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
                   send({
                     t: 'config',
                     config: {
-                      extras: on ? config.extras.filter((x) => x !== r) : [...config.extras, r],
+                      extras: withExtra(config.extras, r, on ? 0 : 1),
                     },
                   })
                 }
@@ -842,6 +849,12 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
             );
           })}
         </div>
+        <GhostCount
+          extras={config.extras}
+          room={maxExtras(MAX_PLAYERS) - config.extras.length}
+          disabled={!host}
+          onChange={(extras) => send({ t: 'config', config: { extras } })}
+        />
 
         <div className="opt-row">
           <span>Minuti di discussione</span>
@@ -970,10 +983,13 @@ function GameScreen({
         {ghost && (
           <p className="ghost-banner">
             {me.seesAll
-              ? 'Sei un fantasma: vedi tutto, ma non puoi parlare né fare segni ai vivi.'
-              : 'Sei un fantasma, ma la guaritrice può ancora riportarti in vita: finché può farlo, i ruoli degli altri restano segreti anche per te.'}
+              ? 'Sei fuori dal gioco: vedi tutto, ma non puoi parlare né fare segni ai vivi.'
+              : me.role === 'fantasma'
+                ? 'Sei fuori, ma da fantasma continui a giocare: ogni notte puoi ancora spaventare qualcuno. Non parli e non voti, e i ruoli degli altri restano segreti.'
+                : 'Sei fuori dal gioco, ma la guaritrice può ancora riportarti in vita: finché può farlo, i ruoli degli altri restano segreti anche per te.'}
           </p>
         )}
+        {me.struck && <Struck />}
         {!(ghost && me.seesAll) && <MyCard view={view} />}
       </aside>
       <div className="t-main">
@@ -993,6 +1009,16 @@ function GameScreen({
     </div>
   );
 }
+
+/** Frecciato da Cupido: chi è l'altro non lo sa. */
+const Struck = () => (
+  <p className="struck">
+    <RoleIcon role="cupido" size={22} />
+    <span>
+      <strong>Sei stato frecciato.</strong> Cupido ti ha legato a qualcuno, ma non sai a chi: se uno dei due muore, muore anche l’altro.
+    </span>
+  </p>
+);
 
 /** Narratore al Tavolo, per chi gioca: la carta e gli appunti, dall'inizio alla fine. */
 function TableCard({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: () => void }) {
@@ -1061,6 +1087,8 @@ function MyCard({ view }: { view: RoomView }) {
             <p className="small">{ROLES[shown].power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
           </div>
+          {/* Al tavolo i vicini vedono lo schermo: si legge solo a carta scoperta. */}
+          {view.me.struck && isCard(view) && <Struck />}
         </div>
       )}
     </section>
@@ -1078,9 +1106,15 @@ const STEP_LABEL: Record<NightStep, string> = {
   veggente: 'Veggente',
   medium: 'Medium',
   gufo: 'Gufo',
+  burattinaio: 'Burattinaio',
+  pettegola: 'Pettegola',
+  fantasma: 'Fantasma',
   guaritrice: 'Guaritrice',
+  cupido: 'Cupido',
   criceto: 'Criceto',
+  scemo: 'Scemo',
   indemoniato: 'Indemoniato',
+  truccavoti: 'Truccavoti',
   mitomane: 'Mitomane',
   giro: 'Alba',
 };
@@ -1211,6 +1245,36 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
           onNone={() => send({ t: 'owl', target: null })}
         />
       );
+    case 'puppet':
+      return (
+        <PickOne
+          view={view}
+          role="burattinaio"
+          title={`Tocca a te, ${roleCall('burattinaio')}`}
+          text="Chi farà la penitenza domani? Quale penitenza lo decide il caso: la scoprite tutti al mattino."
+          choices={task.choices}
+          onConfirm={(id) => send({ t: 'puppet', target: id })}
+        />
+      );
+    case 'gossip':
+      return (
+        <PickOne
+          view={view}
+          role="pettegola"
+          title={`Tocca a te, ${roleCall('pettegola')}`}
+          text={
+            task.last
+              ? `La notte scorsa hai indicato ${nameIn(view, task.last)}. Con chi vuoi fare il confronto? Al mattino tutti sapranno se stanno nella stessa fazione.`
+              : 'Chi vuoi indicare? Domani notte lo confronterai con un’altra persona.'
+          }
+          choices={task.choices}
+          onConfirm={(id) => send({ t: 'gossip', target: id })}
+        />
+      );
+    case 'scare':
+      return <ScareTask view={view} task={task} send={send} />;
+    case 'pair':
+      return <PairTask view={view} task={task} send={send} />;
     case 'lupetto':
       return (
         <Wake role="lupetto" title={`Tocca a te, ${roleCall('lupetto')}`}>
@@ -1323,7 +1387,9 @@ function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task,
   if (task.done) return <Sleeping view={view} ghost={false} />;
   return (
     <Wake role="cittadino" title="Indica un sospettato">
-      <p className="muted small">Lo fanno tutti, ma per le monete contano solo cittadini, medium, gufo e guaritrice. Nessuno vede chi hai indicato.</p>
+      <p className="muted small">
+        Lo fanno tutti, ma per le monete contano solo {suspectRolesText((r) => view.config.extras.filter((x) => x === r).length)}. Nessuno vede chi hai indicato.
+      </p>
       <PastChoices view={view} />
       <Grid view={view} choices={task.choices} selected={[]} onPick={(id) => send({ t: 'suspect', target: id })} />
       <button className="btn ghost wide" onClick={() => send({ t: 'suspect', target: null })}>
@@ -1469,14 +1535,18 @@ function PickOne({
   title,
   text,
   choices,
+  tags,
+  verb = 'Scelgo',
   onConfirm,
   onNone,
 }: {
   view: RoomView;
   role: Role;
   title: string;
-  text: string;
+  text: ReactNode;
   choices: Choice[];
+  tags?: Record<string, string>;
+  verb?: string;
   onConfirm: (id: string) => void;
   onNone?: () => void;
 }) {
@@ -1484,7 +1554,7 @@ function PickOne({
   return (
     <Wake role={role} title={title}>
       <p>{text}</p>
-      <Grid view={view} choices={choices} selected={[sel]} onPick={setSel} />
+      <Grid view={view} choices={choices} selected={[sel]} tags={tags} onPick={setSel} />
       <div className="actionbar">
         {onNone && (
           <button className="btn ghost" onClick={onNone}>
@@ -1492,7 +1562,65 @@ function PickOne({
           </button>
         )}
         <button className="btn primary" disabled={!sel} onClick={() => sel && onConfirm(sel)}>
-          {sel ? `Scelgo ${nameIn(view, sel)}` : 'Scegli un nome'}
+          {sel ? `${verb} ${nameIn(view, sel)}` : 'Scegli un nome'}
+        </button>
+      </div>
+    </Wake>
+  );
+}
+
+/** Il fantasma, vivo o morto. Se sono di più, la scelta vale quando propongono tutti la stessa persona. */
+function ScareTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'scare' }>; send: Send }) {
+  const me = myPid(view)!;
+  const many = task.ghosts.length > 1;
+  const mine = task.picks[me];
+  const tags: Record<string, string> = {};
+  for (const x of task.ghosts) {
+    const t = task.picks[x.id];
+    if (many && t) tags[t] = [tags[t], x.id === me ? 'tu' : x.name].filter(Boolean).join(', ');
+  }
+  const others = task.ghosts.filter((x) => x.id !== me).map((x) => x.name);
+  return (
+    <PickOne
+      view={view}
+      role="fantasma"
+      title={many ? 'Tocca a voi, fantasmi' : `Tocca a te, ${roleCall('fantasma')}`}
+      text={
+        <>
+          {many ? 'Chi volete' : 'Chi vuoi'} spaventare? Domani non voterà.
+          {many && ` Con te ${others.length > 1 ? 'ci sono' : 'c’è'} ${listNames(others)}: dovete proporre la stessa persona.`}
+          {many && mine && ` Hai proposto ${nameIn(view, mine)}: ora aspetta gli altri, o cambia idea.`}
+        </>
+      }
+      choices={task.choices}
+      tags={tags}
+      verb={many ? 'Propongo' : 'Spavento'}
+      onConfirm={(id) => send({ t: 'scare', target: id })}
+    />
+  );
+}
+
+/** Cupido e il truccavoti scelgono due nomi, una volta sola in tutta la partita. */
+function PairTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'pair' }>; send: Send }) {
+  const [sel, setSel] = useState<string[]>([]);
+  const cupid = task.role === 'cupido';
+  const pick = (id: string) => setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id].slice(-2));
+  const [a, b] = sel;
+  return (
+    <Wake role={task.role} title={`Tocca a te, ${roleCall(task.role)}`}>
+      <p>
+        {cupid
+          ? 'Vuoi legare due persone? Se muore una, muore anche l’altra. Sapranno di essere state frecciate, ma non con chi.'
+          : 'Vuoi scambiare i voti di due persone? Succede solo se finiscono insieme al ballottaggio, e fino ad allora non lo sa nessuno.'}{' '}
+        Puoi farlo una volta sola in tutta la partita.
+      </p>
+      <Grid view={view} choices={task.choices} selected={sel} onPick={pick} />
+      <div className="actionbar">
+        <button className="btn ghost" onClick={() => send({ t: 'pair', pair: null })}>
+          Non stanotte
+        </button>
+        <button className="btn primary" disabled={!b} onClick={() => a && b && send({ t: 'pair', pair: [a, b] })}>
+          {b ? `${cupid ? 'Lego' : 'Scambio'} ${listNames(sel.map((id) => nameIn(view, id)))}` : a ? 'Scegli un altro nome' : 'Scegli due nomi'}
         </button>
       </div>
     </Wake>
@@ -1575,6 +1703,14 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
         <p className="muted small">Il gufo ha indicato {nameIn(view, g.owlToday)}. Va al ballottaggio se non riceve già la maggioranza assoluta.</p>
       )}
       {g.doubleVote && <p className="muted small">{nameIn(view, g.doubleVote)} oggi ha il doppio voto.</p>}
+      {/* Al mattino lo dice già la frase del narratore. */}
+      {g.phase === 'giorno' && day?.step !== 'esito' && (
+        <>
+          {g.penance && <p className="callout">{penanceLine(nameIn(view, g.penance.id), g.penance.what)}</p>}
+          {g.scared && <p className="muted small">{scaredLine(nameIn(view, g.scared))}</p>}
+          {day?.step === 'voto' && g.scared === view.me.pid && <p className="callout">Hai visto un fantasma: per oggi guardi votare gli altri.</p>}
+        </>
+      )}
       {day?.step === 'discussione' && g.timer && <TimerView timer={g.timer} offset={offset} />}
       {task?.k === 'discuss' && (
         <button className={`btn wide ${task.ready ? 'sel' : ''}`} onClick={() => send({ t: 'readyToVote' })}>
@@ -1592,7 +1728,7 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
           </p>
         </>
       )}
-      {day?.step === 'esito' && day.lastTally && <Tally view={view} tally={day.lastTally} />}
+      <Outcome view={view} />
       {g.waiting && <p className="muted small center">{g.waiting}</p>}
     </>
   );
@@ -1649,6 +1785,20 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
         {task.voters}.
       </p>
     </section>
+  );
+}
+
+/** I voti del giorno, come sono stati dati. */
+function Outcome({ view }: { view: RoomView }) {
+  const day = view.game!.day;
+  if (day?.step !== 'esito' || !day.lastTally) return null;
+  return (
+    <>
+      <Tally view={view} tally={day.lastTally} />
+      {day.swapped && (
+        <p className="hint">Questi sono i voti veri, prima dello scambio fra {listNames(day.swapped.map((id) => nameIn(view, id)))}.</p>
+      )}
+    </>
   );
 }
 
@@ -1744,7 +1894,7 @@ function TimerView({ timer, offset }: { timer: NonNullable<RoomView['game']>['ti
   );
 }
 
-/* ---------- Narratore e fantasmi ---------- */
+/* ---------- Narratore e chi è fuori ---------- */
 
 const AWAKE_ROLE: Partial<Record<NightStep, Role>> = { lupi: 'lupo' };
 
@@ -1755,15 +1905,20 @@ function SeeAll({ view }: { view: RoomView }) {
   const deaths = new Map(view.full?.players.map((p) => [p.id, p.death]));
   const awake = g.phase === 'notte' ? (AWAKE_ROLE[g.nightStep] ?? g.nightStep) : null;
   const known = g.players.filter((p) => p.role);
-  const side = (p: PlayerPublic) => (p.wolf ? 'lupi' : ROLES[p.role!].team);
+  const side = (p: PlayerPublic) => {
+    const team = p.wolf ? 'lupi' : ROLES[p.role!].team;
+    return team === 'lupi' || team === 'villaggio' ? team : 'solo';
+  };
   const groups = [
     { k: 'lupi', title: 'Dalla parte dei lupi' },
     { k: 'villaggio', title: 'Il villaggio' },
-    { k: 'criceto', title: 'Per conto suo' },
+    { k: 'solo', title: 'Per conto suo' },
   ].map((x) => ({ ...x, list: known.filter((p) => side(p) === x.k).sort((a, b) => +b.alive - +a.alive) }));
   const picked = known.find((p) => p.id === sel);
   const fate = (p: PlayerPublic) => {
-    if (p.alive) return awake && (p.role === awake || (awake === 'lupo' && p.wolf)) ? 'sveglia adesso' : 'in gioco';
+    // Il fantasma si sveglia anche da morto.
+    if (awake && (p.role === awake || (awake === 'lupo' && p.wolf)) && (p.alive || awake === 'fantasma')) return 'sveglia adesso';
+    if (p.alive) return 'in gioco';
     const d = deaths.get(p.id);
     return d ? `† ${d.phase === 'notte' ? 'notte' : 'giorno'} ${d.n}` : '† fuori';
   };
@@ -1800,6 +1955,8 @@ function SeeAll({ view }: { view: RoomView }) {
                         <span className="who-role">
                           {CAST[p.role!].name}
                           {p.became && ` → ${p.became}`}
+                          {view.full?.lovers?.includes(p.id) && ' · frecciato'}
+                          {g.fool === p.id && ' · ha vinto'}
                         </span>
                         <span className="who-fate">{f}</span>
                       </button>
@@ -1868,7 +2025,7 @@ function NarratorPanel({ view, send, offset }: { view: RoomView; send: Send; off
             </div>}
           </>
         )}
-        {day?.step === 'esito' && day.lastTally && <Tally view={view} tally={day.lastTally} />}
+        <Outcome view={view} />
         {view.reminders.length > 0 && (
           <details className="remind" open>
             <summary>

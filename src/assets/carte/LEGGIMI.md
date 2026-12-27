@@ -1,5 +1,6 @@
-Illustrazioni delle carte: `<universo>/<ruolo>.webp`, verticali 2:3 (es. `grecia/veggente.webp`).
-Universi: classico, grecia, harrypotter, pirati (One Piece). Ruoli: lupo, veggente, lupetto, tenente, medium, gufo, guaritrice, criceto, indemoniato, mitomane, cittadino.
+Illustrazioni delle carte: `<universo>/<ruolo>.webp`, verticali 2:3 (es. `pirati/veggente.webp`).
+Universi: classico, harrypotter, pirati (One Piece). Ruoli: lupo, veggente, lupetto, tenente, medium, gufo, burattinaio, pettegola, fantasma, guaritrice, cupido, criceto, scemo, indemoniato, truccavoti, mitomane, cittadino.
 Le carte di `harrypotter` sono 3:4 con cornice e nome già disegnati: si mostrano intere, con il ritaglio delle scene in `src/ui/art/photos.ts`.
 Quelle di `pirati` hanno già disegnati ruolo e personaggio: anche queste si mostrano intere.
-Le immagini mancanti sono sostituite dal disegno o dallo stemma del ruolo.
+Le immagini mancanti sono sostituite dal disegno (classico) o dallo stemma del ruolo (altri universi).
+Mancano ancora burattinaio, pettegola, fantasma, cupido, scemo e truccavoti, in tutti gli universi: basta aggiungere il file con il nome del ruolo. Per gli altri universi il personaggio si aggiunge in `src/logic/universes.ts` (`characters`). I prompt per il classico sono in `docs/prompt-carte.md`.

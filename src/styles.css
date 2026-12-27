@@ -776,6 +776,26 @@ h3 {
 .callout p {
   margin: 0;
 }
+.bot-turn {
+  flex-wrap: wrap;
+}
+.bot-turn p {
+  flex: 1 1 200px;
+}
+.ghost-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.ghost-count > span {
+  display: flex;
+  flex-direction: column;
+}
+.ghost-count .wolf-num {
+  color: var(--primary);
+}
 
 .badge {
   display: inline-flex;
@@ -1099,6 +1119,12 @@ h3 {
   --r-guaritrice: #ff8fa3;
   --r-indemoniato: #ff9166;
   --r-mitomane: #f0c987;
+  --r-burattinaio: #c3b1ff;
+  --r-pettegola: #ff9fb8;
+  --r-fantasma: #a8e4f0;
+  --r-cupido: #ff86ab;
+  --r-scemo: #ffc560;
+  --r-truccavoti: #e58a8a;
   --r-cittadino: #e9c46a;
 }
 .assign-screen .role-lupo {
@@ -1133,6 +1159,24 @@ h3 {
 }
 .assign-screen .role-mitomane {
   --rc: var(--r-mitomane);
+}
+.assign-screen .role-burattinaio {
+  --rc: var(--r-burattinaio);
+}
+.assign-screen .role-pettegola {
+  --rc: var(--r-pettegola);
+}
+.assign-screen .role-fantasma {
+  --rc: var(--r-fantasma);
+}
+.assign-screen .role-cupido {
+  --rc: var(--r-cupido);
+}
+.assign-screen .role-scemo {
+  --rc: var(--r-scemo);
+}
+.assign-screen .role-truccavoti {
+  --rc: var(--r-truccavoti);
 }
 
 .role-palette {
@@ -1825,6 +1869,24 @@ h3 {
 }
 .stage.accent-mitomane {
   --role: #f0c987;
+}
+.stage.accent-burattinaio {
+  --role: #c3b1ff;
+}
+.stage.accent-pettegola {
+  --role: #ff9fb8;
+}
+.stage.accent-fantasma {
+  --role: #a8e4f0;
+}
+.stage.accent-cupido {
+  --role: #ff86ab;
+}
+.stage.accent-scemo {
+  --role: #ffc560;
+}
+.stage.accent-truccavoti {
+  --role: #e58a8a;
 }
 .stage.accent-villaggio {
   --role: #cfd8f4;
@@ -2570,9 +2632,37 @@ h3 {
 .extra-card.role-mitomane {
   --xc: #f0c987;
 }
+.extra-card.role-burattinaio {
+  --xc: #c3b1ff;
+}
+.extra-card.role-pettegola {
+  --xc: #ff9fb8;
+}
+.extra-card.role-fantasma {
+  --xc: #a8e4f0;
+}
+.extra-card.role-cupido {
+  --xc: #ff86ab;
+}
+.extra-card.role-scemo {
+  --xc: #ffc560;
+}
+.extra-card.role-truccavoti {
+  --xc: #e58a8a;
+}
 .extra-card strong {
   display: block;
   font-size: 0.95rem;
+}
+/* Sui telefoni stretti «Indemoniato» e «Burattinaio» restano su una riga. */
+@media (max-width: 380px) {
+  .extra-card {
+    gap: 8px;
+    padding: 9px 7px;
+  }
+  .extra-card strong {
+    font-size: 0.88rem;
+  }
 }
 .extra-card .extra-state {
   font-size: 0.78rem;
@@ -2711,17 +2801,6 @@ h3 {
 }
 
 /* Cielo notturno e colore principale di ogni universo; giorno e vittoria dei lupi restano comuni. */
-.app[data-universe='grecia'] .sky-night-layer {
-  background:
-    radial-gradient(120% 60% at 80% 0%, #6b2f4f 0%, transparent 60%),
-    linear-gradient(180deg, #2a1638 0%, #150b22 55%, #07040d 100%);
-}
-.app[data-universe='grecia'].theme-notte {
-  --primary: #f0a867;
-  --panel: rgba(36, 18, 44, 0.86);
-  --panel-2: rgba(66, 34, 70, 0.9);
-  --icon-cut: #1d0f27;
-}
 .app[data-universe='harrypotter'] .sky-night-layer {
   background:
     radial-gradient(120% 60% at 80% 0%, #6a2433 0%, transparent 60%),

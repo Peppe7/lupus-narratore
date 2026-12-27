@@ -1,4 +1,4 @@
-import { morningDeaths, morningLines } from './reminders';
+import { listNames, morningDeaths, morningLines } from './reminders';
 import { nameOf } from './rules';
 import type { GameState } from './types';
 import { universeOf, type UniverseId, type UniverseLines } from './universes';
@@ -155,7 +155,8 @@ export function nightIntroLine(state: GameState, on: boolean): string {
 /** Prima frase del mattino (chi è morto); le frasi delle monete restano quelle di morningLines. */
 export function morningOpening(state: GameState, on: boolean): string {
   const deaths = morningDeaths(state);
-  if (deaths.length > 1) return choose(state, 'morti', linesOf(state).two, on, { x: deaths.map((id) => nameOf(state, id)).join(' e ') });
+  // Dalla seconda in poi le frasi parlano di due persone; con il legame di Cupido possono essere tre.
+  if (deaths.length > 1) return choose(state, 'morti', linesOf(state).two, on && deaths.length === 2, { x: listNames(deaths.map((id) => nameOf(state, id))) });
   const dead = deaths[0];
   return dead
     ? choose(state, 'morto', linesOf(state).death, on, { x: nameOf(state, dead) })
@@ -172,6 +173,23 @@ export function dayOutcomeLine(state: GameState, on: boolean): string {
   const day = state.day;
   if (day?.eliminated) return choose(state, 'eliminato', linesOf(state).eliminated, on, { x: nameOf(state, day.eliminated) });
   return day?.finalTie ? choose(state, 'parita', linesOf(state).tie, on) : choose(state, 'salvi', linesOf(state).nobody, on);
+}
+
+/** Dopo il voto: lo scambio del truccavoti, chi esce, lo scemo che vince e chi muore per il legame di Cupido. */
+export function dayOutcomeLines(state: GameState, on: boolean): string[] {
+  const day = state.day;
+  const name = (id: string) => nameOf(state, id);
+  return [
+    ...(day?.swapped ? [`Attenzione, voti truccati! Si scambiano quelli di ${name(day.swapped[0])} e ${name(day.swapped[1])}.`] : []),
+    dayOutcomeLine(state, on),
+    ...(day?.fool ? ['Era lo scemo del villaggio, e ha vinto! La partita continua per tutti gli altri.'] : []),
+    ...(day?.heartbroken ? [`Il legame di Cupido si porta via anche ${name(day.heartbroken)}.`] : []),
+  ];
+}
+
+/** Con la vittoria dello scemo, se durante la partita si è fatto eliminare. */
+export function victoryLines(state: GameState, on: boolean): string[] {
+  return [victoryLine(state, on), ...(state.fool ? ['Ha vinto anche lo scemo del villaggio.'] : [])];
 }
 
 export function victoryLine(state: GameState, on: boolean): string {
