@@ -1277,6 +1277,183 @@
   width: min(250px, 66vw);
   height: auto;
 }
+.role-sheet {
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
+}
+.role-sheet h3 {
+  margin: 14px 0 4px;
+  font-size: 1rem;
+}
+.role-sheet ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.role-sheet li {
+  margin: 5px 0;
+}
+
+/* Narratore al Tavolo: la plancia di chi narra */
+.board-box {
+  margin: 10px 0;
+}
+.stage-body > .board-box {
+  animation: none;
+}
+/* La plancia deve stare in vista: quello che le sta sopra si stringe. */
+.at-table .bot-turn {
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 6px 6px 6px 12px;
+  font-size: 0.88rem;
+}
+.at-table .bot-turn p {
+  flex: 1;
+}
+.at-table .bot-turn .btn {
+  flex: none;
+}
+.at-table .nightpath {
+  margin-bottom: 8px;
+  padding: 5px 2px;
+}
+.at-table .nightpath::before {
+  top: 50%;
+}
+.at-table .np-label {
+  display: none;
+}
+.at-table .np-dot {
+  width: 26px;
+  height: 26px;
+}
+.at-table .stage-head {
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.at-table .stage-art :is(svg, .rolescene) {
+  width: 56px;
+  height: auto;
+}
+.at-table .say {
+  margin: 8px 0;
+  padding: 10px 12px;
+}
+.at-table .say-text,
+.at-table .phrase-say {
+  font-size: 1.02rem;
+  line-height: 1.35;
+}
+.at-table .phrase {
+  padding: 12px;
+}
+.at-table .todo {
+  margin: 8px 0;
+  font-size: 0.88rem;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 47%), 1fr));
+  gap: 8px;
+}
+.bcell {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 58px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+button.bcell {
+  cursor: pointer;
+}
+.bcell > svg {
+  color: var(--muted);
+}
+.bcell.is-wolf {
+  border-color: color-mix(in srgb, var(--wolf) 55%, transparent);
+}
+.bcell.is-wolf > svg {
+  color: var(--wolf);
+}
+.bcell-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.bcell-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.bcell-role {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.bcell-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  grid-column: 1 / -1;
+}
+.btag {
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.btag.male {
+  background: color-mix(in srgb, var(--danger) 24%, var(--panel));
+}
+.btag.bene {
+  background: color-mix(in srgb, var(--ok) 24%, var(--panel));
+}
+.bcell.out {
+  border-style: dashed;
+}
+.bcell.out .bcell-name {
+  text-decoration: line-through;
+}
+.bcell.off,
+div.bcell.out {
+  opacity: 0.55;
+}
+.bcell.now {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  opacity: 1;
+}
+.bcell.sel {
+  background: var(--primary);
+  border-color: transparent;
+}
+.bcell.sel,
+.bcell.sel .bcell-role,
+.bcell.sel > svg {
+  color: var(--primary-text);
+}
+.board-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 10px 2px 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
 /* Senza la scheda Opzioni i suoni restano nella barra di chi narra: sui telefoni stretti si stringe il resto. */
 @media (max-width: 430px) {
   .at-table .topbar.in-game {

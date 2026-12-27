@@ -61,7 +61,9 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
   const voting = g.phase === 'giorno' && g.day?.step === 'voto';
   const voted = g.players.filter((p) => p.voted);
   const hasTime = !paused && deadline && now >= (g.openAt ?? 0);
-  const acting = me.manages && !me.host;
+  // Al tavolo conduce chi narra: finché c'è, sugli altri telefoni resta solo l'uscita.
+  const manages = me.manages && (!table || me.narrator || !view.members.some((m) => m.narrator && m.online));
+  const acting = manages && !me.host;
   return (
     <section className="room-tools" aria-label="Stato della partita">
       {paused && <strong role="status">Partita in pausa</strong>}
@@ -81,9 +83,9 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
         </Sheet>
       )}
       <details onToggle={(e) => !e.currentTarget.open && setConfirm(null)}>
-        <summary>{!me.manages ? 'Esci' : acting ? 'Gestione temporanea' : 'Gestisci stanza'}</summary>
+        <summary>{!manages ? 'Esci' : acting ? 'Gestione temporanea' : 'Gestisci stanza'}</summary>
         <div className="control-actions">
-          {me.manages && !confirm && (
+          {manages && !confirm && (
             <>
               {!table && (
                 <button type="button" className="btn small" onClick={() => send({ t: 'pause', paused: !paused })}>
@@ -103,7 +105,7 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
               <button className="btn ghost small" onClick={() => setConfirm(null)}>Annulla</button>
             </>
           )}
-          {(confirm === 'esci' || !me.manages) && (
+          {(confirm === 'esci' || !manages) && (
             <>
               {isLastHere(view) ? (
                 <p>Al tavolo non c’è nessun’altra persona: se esci, la stanza e la partita si cancellano.</p>
@@ -116,7 +118,7 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
                 </p>
               )}
               <button className="btn small" onClick={onLeave}>Esci dalla partita</button>
-              {me.manages && <button className="btn ghost small" onClick={() => setConfirm(null)}>Annulla</button>}
+              {manages && <button className="btn ghost small" onClick={() => setConfirm(null)}>Annulla</button>}
             </>
           )}
         </div>

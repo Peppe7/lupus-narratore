@@ -1,0 +1,94 @@
+/** La plancia di chi narra (Narratore al Tavolo): cosa pesa adesso su ogni giocatore e quali poteri restano. */
+import {
+  awakeWolves,
+  coinsOn,
+  currentSuspectCaller,
+  pairLeft,
+  playersWithRole,
+  revivesLeft,
+  roleAlive,
+  roleInGame,
+  scaredToday,
+  tallySuspicions,
+} from './rules';
+import type { GameState, Player } from './types';
+import { CAST } from './universes';
+
+export interface BoardTag {
+  text: string;
+  tone: 'male' | 'bene' | 'nota';
+}
+
+/** A chi tocca adesso di notte, anche se è già fuori dal gioco. */
+export function onStage(g: GameState): Player[] {
+  if (g.phase !== 'notte') return [];
+  switch (g.nightStep) {
+    case 'intro':
+    case 'giro':
+      return [];
+    case 'sospetti': {
+      const caller = currentSuspectCaller(g);
+      return caller ? [caller] : [];
+    }
+    case 'lupi':
+      return awakeWolves(g);
+    default:
+      return playersWithRole(g, g.nightStep);
+  }
+}
+
+/** Le scelte di stanotte, gli effetti di oggi e quelli che durano, giocatore per giocatore. */
+export function boardTags(g: GameState): Record<string, BoardTag[]> {
+  const tags: Record<string, BoardTag[]> = {};
+  const add = (id: string | null | undefined, text: string, tone: BoardTag['tone'] = 'nota') => {
+    if (id) (tags[id] ??= []).push({ text, tone });
+  };
+
+  if (g.phase === 'notte') {
+    const d = g.draft;
+    if (d.wolves?.kind === 'uccidi') add(d.wolves.target, 'vittima di stanotte', 'male');
+    add(d.protect, 'protetto', 'bene');
+    add(g.shield, 'scudo', 'bene');
+    add(d.falseTrail, 'falsa traccia', 'male');
+    for (const [seer, role] of [[d.seer, 'veggente'], [d.mythoSeer, 'mitomane']] as const)
+      for (const id of seer?.targets ?? []) add(id, `${CAST[role].name}: ${seer!.results[id] ? 'SÌ' : 'NO'}`);
+    add(d.revive, 'torna in vita', 'bene');
+    add(d.owl, 'domani al ballottaggio');
+    add(d.puppet?.id, 'domani fa penitenza');
+    add(d.scare, 'domani non vota', 'male');
+    add(d.gossip, `${CAST.pettegola.name}: stanotte`);
+    if (roleAlive(g, 'pettegola')) add(g.lastGossip, `${CAST.pettegola.name}: ieri`);
+    if (roleAlive(g, 'tenente') && !d.protect) add(g.lastProtected, 'protetto ieri');
+    if (coinsOn(g)) for (const [id, n] of Object.entries(tallySuspicions(g))) add(id, `sospetti: ${n}`);
+  } else {
+    const m = g.morning;
+    if (m?.victim && m.victim.fate !== 'morto')
+      add(m.victim.id, m.victim.fate === 'trasformato' ? `morso: ora è ${CAST.lupo.name.toLowerCase()}` : 'morso, ma è vivo', 'bene');
+    add(m?.revived, 'tornato in vita', 'bene');
+    if (m?.penance) add(m.penance.id, `penitenza: ${m.penance.what}`);
+    add(scaredToday(g), 'oggi non vota', 'male');
+    if (g.day?.round === 2) for (const id of g.day.candidates ?? []) add(id, 'al ballottaggio', 'male');
+    else add(g.owlToday, 'indicato per il ballottaggio');
+    add(g.doubleVote, 'vale 2 voti', 'bene');
+    add(g.shield, 'scudo per stanotte', 'bene');
+  }
+
+  for (const id of g.lovers ?? []) add(id, 'frecciato');
+  for (const id of g.rigged ?? []) add(id, 'voti da scambiare');
+  add(g.fool, 'ha vinto', 'bene');
+  return tags;
+}
+
+/** Monete e poteri che si possono ancora usare. */
+export function boardFacts(g: GameState): string[] {
+  const facts: string[] = [];
+  if (coinsOn(g)) {
+    facts.push(`Monete: ${g.coins}${g.coinsHeld ? ' (rimandate)' : ''}`);
+    facts.push(`Braccia incrociate: ${g.used.braccia ? 'usate' : 'disponibili'}`);
+  }
+  facts.push(`Falsa traccia: ${g.used.falsaTraccia ? 'usata' : 'disponibile'}`);
+  if (roleInGame(g, 'guaritrice')) facts.push(`Risurrezioni rimaste: ${revivesLeft(g)}`);
+  for (const role of ['cupido', 'truccavoti'] as const)
+    if (roleInGame(g, role)) facts.push(`${CAST[role].name}: ${pairLeft(g, role) ? 'può ancora scegliere' : 'ha già scelto'}`);
+  return facts;
+}

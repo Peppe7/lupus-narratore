@@ -21,6 +21,7 @@ import {
   mythoMustCopy,
   nameOf,
   nightSteps,
+  onStage,
   owlTargetError,
   isFeminine,
   listNames,
@@ -65,7 +66,8 @@ import {
 import { ASK_TRAIL, nightMood, tableLines } from '../../online/narration';
 import { RoleScene } from '../art/RoleCard';
 import { SleepingVillage } from '../art/Scene';
-import { Blocked, PlayerGrid, Remind, useBlocked } from '../components';
+import { Blocked, Board, PlayerGrid, Remind, useBlocked } from '../components';
+import { useScrollTop } from '../hooks';
 import { ActionBar, NextButton, Say, Todo, usePrefs, type Dispatch } from './shared';
 
 const STEPS: { step: NightStep; label: string; icon: ReactNode }[] = [
@@ -124,6 +126,12 @@ interface StageProps {
 }
 
 function Stage({ g, accent, art, who, children, sub }: StageProps) {
+  const { phones } = usePrefs();
+  // Anche quando cambia solo la domanda o arriva la risposta si riparte dall'alto.
+  useScrollTop(`${g.nightStep}|${sub}`);
+  // Sulla plancia si legge sempre chi ha il ruolo chiamato: questi passi lo dicono già da soli.
+  const named = !phones || identifyRole(g) || ['sospetti', 'lupi', 'fantasma'].includes(g.nightStep);
+  const names = named ? [] : onStage(g).map((p) => (p.alive ? p.name : `${p.name} (fuori dal gioco)`));
   return (
     <div className={`stage accent-${accent}`}>
       <NightPath g={g} />
@@ -132,7 +140,10 @@ function Stage({ g, accent, art, who, children, sub }: StageProps) {
           <div className="stage-art">{art}</div>
           <div className="stage-who">
             <span className="stage-night">Notte {g.night}</span>
-            <strong>{who}</strong>
+            <strong>
+              {who}
+              {names.length > 0 && <span className="who-names">{names.join(' · ')}</span>}
+            </strong>
           </div>
         </div>
         {children}
@@ -231,6 +242,16 @@ interface StepProps {
   dispatch: Dispatch;
 }
 
+/** In fondo a ogni passo: la plancia, quando non è già lì sopra per scegliere un nome, e le cose da ricordare. */
+function Below({ g, picking = false }: { g: GameState; picking?: boolean }) {
+  return (
+    <>
+      {!picking && <Board g={g} />}
+      <Remind items={reminders(g)} />
+    </>
+  );
+}
+
 function Call({ g, children }: { g: GameState; children: ReactNode }) {
   const { flavor } = usePrefs();
   // A carte coperte la frase è già stata letta quando si è riconosciuto il ruolo.
@@ -256,7 +277,7 @@ function Intro({ g, dispatch }: StepProps) {
         )}
       </Say>
       <Todo>Aspetta che tutti abbiano gli occhi chiusi, poi vai avanti.</Todo>
-      <Remind items={reminders(g)} />
+      <Below g={g} />
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label="Tutti dormono: avanti" />
       </ActionBar>
@@ -312,7 +333,7 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
         onPick={pick}
       />
       <Blocked msg={blocked} />
-      <Remind items={reminders(g)} />
+      <Below g={g} picking />
       <ActionBar>
         <button
           className="btn primary"
@@ -375,7 +396,7 @@ function Suspects({ g, dispatch }: StepProps) {
         Nessuno
       </button>
       <Blocked msg={blocked} />
-      <Remind items={reminders(g)} />
+      <Below g={g} picking />
     </Stage>
   );
 }
@@ -392,7 +413,7 @@ function Wolves({ g, dispatch }: StepProps) {
   const [choice, setChoice] = useState<WolfChoice | null>(null);
   const [trail, setTrail] = useState<string | null>(null);
   const sub = subs[idx];
-  const { say } = usePrefs();
+  const { say, phones } = usePrefs();
   useEffect(() => {
     if (sub === 'traccia') say([ASK_TRAIL]);
   }, [sub, say]);
@@ -419,10 +440,11 @@ function Wolves({ g, dispatch }: StepProps) {
     return (
       <Stage g={g} accent="lupo" art={art} who={who} sub="vittima">
         <Call g={g}>{wakeCall('lupo')}</Call>
-        <Todo>Quando i lupi si mettono d’accordo, tocca il nome della vittima. I lupi non compaiono: non possono sbranarsi tra loro.</Todo>
+        <Todo>Quando i lupi si mettono d’accordo, tocca il nome della vittima. {phones ? 'I lupi' : 'I lupi non compaiono:'} non possono sbranarsi tra loro.</Todo>
         <PlayerGrid
           g={g}
           players={alive.filter((p) => !victimError(g, p.id))}
+          reason={(id) => victimError(g, id)}
           selected={choice?.kind === 'uccidi' ? [choice.target] : []}
           onPick={(id) => {
             setChoice({ kind: 'uccidi', target: id });
@@ -441,7 +463,7 @@ function Wolves({ g, dispatch }: StepProps) {
             <BracciaIcon size={22} /> Oppure: braccia incrociate (nessun morso)
           </button>
         )}
-        <Remind items={reminders(g)} />
+        <Below g={g} picking />
       </Stage>
     );
   }
@@ -456,6 +478,8 @@ function Wolves({ g, dispatch }: StepProps) {
         <PlayerGrid
           g={g}
           players={alive.filter((p) => !falseTrailTargetError(g, p.id))}
+          reason={(id) => falseTrailTargetError(g, id)}
+          note={(p) => (choice?.kind === 'uccidi' && choice.target === p.id ? 'vittima di stanotte' : null)}
           selected={trail ? [trail] : []}
           onPick={(id) => {
             setTrail(id);
@@ -495,6 +519,7 @@ function Wolves({ g, dispatch }: StepProps) {
       </ul>
       <Say>Buonanotte {roleCall('lupo')}.</Say>
       <Todo>Controlla il riepilogo e conferma quando i lupi hanno chiuso gli occhi.</Todo>
+      <Board g={g} selected={choice?.kind === 'uccidi' ? [choice.target] : []} note={(p) => (p.id === trail ? 'falsa traccia' : null)} />
       <ActionBar>
         {backBtn}
         <button
@@ -534,7 +559,7 @@ function Tenente({ g, dispatch }: StepProps) {
       ) : (
         <DeadCall role="tenente" />
       )}
-      <Remind items={reminders(g)} />
+      <Below g={g} picking={alive} />
       <ActionBar>
         {alive ? (
           <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'PROTECT', target })}>
@@ -578,7 +603,7 @@ function Lupetto({ g, dispatch }: StepProps) {
           </Todo>
         </>
       )}
-      <Remind items={reminders(g)} />
+      <Below g={g} />
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label="Fatto: avanti" />
       </ActionBar>
@@ -645,7 +670,7 @@ function Seer({ g, dispatch, who = 'veggente' }: StepProps & { who?: SeerKind })
           )}
         </>
       )}
-      <Remind items={reminders(g)} />
+      <Below g={g} picking={choosing} />
       <ActionBar>
         {choosing ? (
           <button className="btn primary" disabled={!sel} onClick={() => sel && dispatch({ type: 'SEE', targets: [sel] })}>
@@ -683,7 +708,7 @@ function Medium({ g, dispatch }: StepProps) {
       ) : (
         <DeadCall role="medium" why="Ieri non è uscito nessuno al voto: non c’è niente da rivelare, ma va chiamato lo stesso." />
       )}
-      <Remind items={reminders(g)} />
+      <Below g={g} />
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label="Fatto: avanti" />
       </ActionBar>
@@ -732,7 +757,7 @@ function Revive({ g, dispatch }: StepProps) {
           why={!alive ? undefined : left ? 'Non c’è ancora nessuno da riportare in vita, ma va chiamata lo stesso.' : 'Ha finito le risurrezioni, ma va chiamata lo stesso per non farlo capire.'}
         />
       )}
-      <Remind items={reminders(g)} />
+      <Below g={g} picking={can} />
       <ActionBar>
         {can ? (
           <>
@@ -803,7 +828,7 @@ function Mythoman({ g, dispatch }: StepProps) {
           why={!alive ? undefined : g.mythoman === 'lupo' ? 'È un lupo e si è già svegliato con il branco: questo passo serve solo a non farlo capire.' : 'Non ha poteri, ma va chiamato lo stesso per non farlo capire.'}
         />
       )}
-      <Remind items={reminders(g)} />
+      <Below g={g} picking={choosing} />
       <ActionBar>
         {choosing ? (
           <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'COPY', target })}>
@@ -844,7 +869,7 @@ function Owl({ g, dispatch }: StepProps) {
       ) : (
         <DeadCall role="gufo" />
       )}
-      <Remind items={reminders(g)} />
+      <Below g={g} picking={alive} />
       <ActionBar>
         {alive ? (
           <>
@@ -900,7 +925,7 @@ function PickOne({
       ) : (
         <DeadCall role={role} />
       )}
-      <Remind items={reminders(g)} />
+      <Below g={g} picking={alive} />
       <ActionBar>
         {alive ? (
           <button className="btn primary" disabled={!target} onClick={() => target && dispatch(action(target))}>
@@ -949,7 +974,7 @@ function Ghosts({ g, dispatch }: StepProps) {
         onPick={setTarget}
       />
       <Blocked msg={blocked} />
-      <Remind items={reminders(g)} />
+      <Below g={g} picking />
       <ActionBar>
         <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'SCARE', target })}>
           {target ? `${nameOf(g, target)} · Buonanotte ${roleCall('fantasma', many)}` : 'Scegli un nome'}
@@ -1016,7 +1041,7 @@ function PickPair({ g, dispatch, role }: StepProps & { role: PairRole }) {
       ) : (
         <DeadCall role={role} why={alive ? 'Ha già usato il suo potere, ma va chiamato lo stesso per non farlo capire.' : undefined} />
       )}
-      <Remind items={reminders(g)} />
+      <Below g={g} picking={can} />
       <ActionBar>
         {can ? (
           <>
@@ -1042,6 +1067,7 @@ function Resting({ g, dispatch, role }: StepProps & { role: Role }) {
       <Todo>
         {capital(CAST[role].the)} non ha poteri di notte. Di’ «Buonanotte {roleCall(role)}.»
       </Todo>
+      <Board g={g} />
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label="Avanti" />
       </ActionBar>
@@ -1057,6 +1083,7 @@ function Round({ g, dispatch }: StepProps) {
     <Stage g={g} accent="villaggio" art={<SleepingVillage width={92} />} who="Sta per fare giorno">
       <Say>{tableLines(g, flavor).join(' ')}</Say>
       <Todo>Controlla che tutti abbiano gli occhi chiusi, poi annuncia il mattino.</Todo>
+      <Board g={g} />
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label="Arriva il mattino" />
       </ActionBar>

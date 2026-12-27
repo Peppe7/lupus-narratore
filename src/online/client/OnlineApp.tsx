@@ -1095,9 +1095,25 @@ function MyCard({ view }: { view: RoomView }) {
           </div>
           {/* Al tavolo i vicini vedono lo schermo: si legge solo a carta scoperta. */}
           {view.me.struck && isCard(view) && <Struck />}
+          {isCard(view) && <RoleSheet role={shown} coins={withCoins(view)} />}
         </div>
       )}
     </section>
+  );
+}
+
+/** Narratore al Tavolo: sotto la carta, tutto quello che c'è da sapere sul proprio ruolo. */
+function RoleSheet({ role, coins }: { role: Role; coins: boolean }) {
+  const { limits, special } = roleInfo(role, coins);
+  return (
+    <div className="role-sheet small">
+      {([['Limiti', limits], ['Casi particolari', special]] as const).map(([title, lines]) => lines.length > 0 && (
+        <section key={title}>
+          <h3>{title}</h3>
+          <ul>{lines.map((t) => <li key={t}>{t}</li>)}</ul>
+        </section>
+      ))}
+    </div>
   );
 }
 

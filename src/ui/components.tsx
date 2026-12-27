@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameState, Player } from '../logic';
-import { aliveCounts, coinsOn, isWolf } from '../logic';
+import { aliveCounts, becameOf, boardFacts, boardTags, CAST, coinsOn, isWolf, onStage } from '../logic';
+import { usePrefs } from './screens/shared';
 import {
   BracciaIcon,
   CoinIcon,
@@ -172,10 +173,15 @@ export interface GridProps {
   reason?: (id: string) => string | null;
   onBlocked?: (msg: string) => void;
   showRoles?: boolean;
-  tag?: (p: Player) => ReactNode;
+  /** Solo sulla plancia: una nota in più sotto un nome. */
+  note?: (p: Player) => string | null;
+  /** Solo sulla plancia: a chi tocca, se non è il ruolo chiamato di notte. */
+  turn?: string;
 }
 
-export function PlayerGrid({ g: game, players, selected = [], onPick, reason, onBlocked, showRoles = true, tag }: GridProps) {
+export function PlayerGrid(props: GridProps) {
+  const { g: game, players, selected = [], onPick, reason, onBlocked, showRoles = true } = props;
+  if (usePrefs().phones) return <Board {...props} />;
   return (
     <div className="grid">
       {players.map((p) => {
@@ -195,11 +201,68 @@ export function PlayerGrid({ g: game, players, selected = [], onPick, reason, on
               </span>
             )}
             <span className="pbtn-name">{p.name}</span>
-            {tag?.(p)}
           </button>
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Narratore al Tavolo: la plancia di chi narra. Tutti i giocatori sempre nello stesso ordine, con ruolo, stato ed effetti.
+ * Quando un ruolo deve indicare qualcuno si tocca qui il nome; negli altri momenti si guarda soltanto.
+ */
+export function Board({ g, players = [], selected = [], onPick, reason, onBlocked, note, turn }: Pick<GridProps, 'g'> & Partial<GridProps>) {
+  const { phones } = usePrefs();
+  const [blocked, setBlocked] = useBlocked();
+  if (!phones) return null;
+  const tags = boardTags(g);
+  const now = turn ? [turn] : onStage(g).map((p) => p.id);
+  const why = (p: Player) =>
+    reason?.(p.id) ?? (players.includes(p) ? null : p.alive ? `${p.name} adesso non si può scegliere.` : `${p.name} è fuori dal gioco.`);
+  return (
+    <section className="board-box" aria-label="Plancia">
+      <div className="board">
+        {g.players.map((p) => {
+          const wolf = isWolf(g, p);
+          const became = becameOf(g, p);
+          const sel = selected.includes(p.id);
+          const no = onPick ? why(p) : null;
+          const extra = note?.(p);
+          const className = `bcell${wolf ? ' is-wolf' : ''}${p.alive ? '' : ' out'}${sel ? ' sel' : ''}${no ? ' off' : ''}${now.includes(p.id) ? ' now' : ''}`;
+          const body = (
+            <>
+              <RoleIcon role={wolf ? 'lupo' : p.role} size={22} />
+              <span className="bcell-who">
+                <span className="bcell-name">{p.name}</span>
+                <span className="bcell-role">
+                  {CAST[p.role].name}
+                  {became && `, ora ${CAST[became].name.toLowerCase()}`}
+                  {!p.alive && ` · fuori${p.death ? ` (${p.death.phase} ${p.death.n})` : ''}`}
+                </span>
+              </span>
+              {(tags[p.id] || extra) && (
+                <span className="bcell-tags">
+                  {tags[p.id]?.map((t) => <span key={t.text} className={`btag ${t.tone}`}>{t.text}</span>)}
+                  {extra && <span className="btag nota">{extra}</span>}
+                </span>
+              )}
+            </>
+          );
+          return onPick ? (
+            <button key={p.id} className={className} aria-pressed={sel} aria-disabled={!!no} onClick={() => (no ? (onBlocked ?? setBlocked)(no) : onPick(p.id))}>
+              {body}
+            </button>
+          ) : (
+            <div key={p.id} className={className}>{body}</div>
+          );
+        })}
+      </div>
+      <Blocked msg={blocked} />
+      <ul className="board-facts">
+        {boardFacts(g).map((f) => <li key={f}>{f}</li>)}
+      </ul>
+    </section>
   );
 }
 

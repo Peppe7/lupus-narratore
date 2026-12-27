@@ -203,6 +203,10 @@ L’app distribuisce le carte sui telefoni e chi narra conduce a voce, con le st
 (`Game` in `src/ui/screens/Game.tsx`, usata da `src/online/client/TableNarrator.tsx`). Chi gioca vede solo la propria
 carta, da scoprire e coprire, e i propri appunti, anche quando è fuori dal gioco e a partita finita.
 
+- Chi narra lavora sulla **plancia** (`Board` in `src/ui/components.tsx`): tutti i giocatori, sempre nello stesso ordine, con ruolo,
+  vivo o fuori ed effetti in corso (vittima, protetto, risposta del veggente, frecciato, ballottaggio, voti…), più monete e poteri
+  rimasti. Per registrare una mossa tocca lì il nome. Effetti e poteri vengono da `src/logic/board.ts`.
+- Chi gioca, oltre alla carta e agli appunti, ha solo la scheda del proprio ruolo e il pulsante per uscire.
 - Ogni mossa parte dal telefono di chi narra come messaggio `table`: il server la applica con le regole dell’assistente
   e la scrive negli appunti di chi l’ha fatta. Le mosse che arrivano dagli altri telefoni sono rifiutate.
 - **Annulla ultima azione** riporta indietro partita e appunti, fino a 60 mosse. Con il voto rapido, contato per alzata

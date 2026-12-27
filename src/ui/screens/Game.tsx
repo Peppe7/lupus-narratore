@@ -29,7 +29,7 @@ import {
 import { CoinIcon, ScrollIcon, UndoIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
 import { HowlingWolf, Village } from '../art/Scene';
-import { Blocked, Phrase, PlayerGrid, Remind, useBlocked } from '../components';
+import { Blocked, Board, Phrase, PlayerGrid, Remind, useBlocked } from '../components';
 import { playSound } from '../sounds';
 import { Night } from './Night';
 import { ActionBar, NextButton, usePrefs, type Dispatch } from './shared';
@@ -57,6 +57,7 @@ export const sceneOf = (g: GameState) => `${g.phase}-${g.nightStep}-${g.night}-$
 
 export function Game({ hidden, g, moves, dispatch, sounds, home = 'Home', onHome, onNewGame }: Props) {
   useAmbientSounds(g, moves, sounds);
+  const { phones } = usePrefs();
   const key = `${g.night}-${g.phase}-${g.nightStep}-${g.day?.step ?? ''}-${g.day?.round ?? ''}`;
 
   let body: ReactNode;
@@ -67,7 +68,8 @@ export function Game({ hidden, g, moves, dispatch, sounds, home = 'Home', onHome
 
   return (
     <div className="screen game" hidden={hidden}>
-      {g.phase !== 'fine' && <Fallen g={g} />}
+      {/* Sulla plancia si vede già chi è fuori. */}
+      {g.phase !== 'fine' && !phones && <Fallen g={g} />}
       <BotTurn g={g} dispatch={dispatch} />
       {body}
       <div className="undo-row">
@@ -101,7 +103,7 @@ function BotTurn({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
   return (
     <div className="callout bot-turn">
       <p>
-        Tocca a <strong>{who.map((p) => p.name).join(', ')}</strong>: puoi registrare tu la scelta, o farla fare all’app.
+        Tocca a <strong>{who.map((p) => p.name).join(', ')}</strong>
       </p>
       <button className="btn small" disabled={chain} onClick={() => (suspects ? setChain(true) : move())}>
         {suspects ? 'Fai indicare i bot' : who.length > 1 ? 'Fai scegliere i bot' : 'Fai scegliere il bot'}
@@ -147,6 +149,7 @@ function Morning({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       <Phrase step={`Mattina del giorno ${g.night} · Leggi ad alta voce`} say={<MultiLine lines={lines} />} />
       {needCoins && <CoinChoice g={g} dispatch={dispatch} />}
       {m.coinDecision && <CoinDecisionNote g={g} d={m.coinDecision} />}
+      {!needCoins && <Board g={g} />}
       <SecretNight g={g} />
       <Remind items={reminders(g)} />
       <ActionBar>
@@ -210,6 +213,7 @@ function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
             ? 'La prossima notte i lupi non potranno uccidere né trasformare chi riceve lo scudo.'
             : 'Registra la scelta che ha raggiunto la maggioranza.'}
       </p>
+      {!power && <Board g={g} />}
       {power && (
         <PlayerGrid
           g={g}
@@ -260,6 +264,7 @@ function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
 
 function SecretNight({ g }: { g: GameState }) {
   const m = g.morning;
+  const { phones } = usePrefs();
   if (!m) return null;
   const fate: Record<string, string> = {
     morto: 'è morto',
@@ -270,7 +275,7 @@ function SecretNight({ g }: { g: GameState }) {
   };
   const tally = Object.entries(m.suspicionTally).sort((a, b) => b[1] - a[1]);
   return (
-    <details className="secret">
+    <details className="secret" open={phones}>
       <summary>Dettagli segreti della notte</summary>
       <ul>
         <li>
@@ -313,6 +318,7 @@ function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
           say={`Il villaggio discute: chi sono ${CAST.lupo.the}? Poi si vota.`}
         />
         <DiscussionTimer timerKey={`${g.id}-${g.night}`} />
+        <Board g={g} />
         <Remind items={rem} />
         <ActionBar>
           <NextButton g={g} dispatch={dispatch} label="Passa alla votazione" />
@@ -329,6 +335,7 @@ function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       />
       {day.lastTally && <TallyView g={g} tally={day.lastTally} />}
       {day.swapped && day.lastTally && <p className="hint">I voti qui sopra sono quelli veri, prima dello scambio.</p>}
+      <Board g={g} />
       <Remind items={['Il doppio voto si azzera con la nuova notte.']} />
       <ActionBar>
         <NextButton g={g} dispatch={dispatch} label={`Inizia la notte ${g.night + 1}`} />
@@ -377,6 +384,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
   const manual = elim ? dayVoteResult(g, null, elim) : null;
   const needed = dayMajority(g);
 
+  const votesOf = (p: Player) => (tally[p.id] ? `voti: ${tally[p.id]}` : null);
   const cast = (target: string | null) => {
     const v = voters[i];
     setVotes({ ...votes, [v.id]: target });
@@ -419,6 +427,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
                   ? `Al ballottaggio: ${runoff.map((id) => nameOf(g, id)).join(', ')}.`
                   : 'Nessuna maggioranza assoluta. Non esce nessuno.'}
             </p>
+            <Board g={g} note={votesOf} />
             <ActionBar>
               <button className="btn ghost" onClick={() => setI(i - 1)}>
                 ← Correggi
@@ -450,6 +459,8 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
               g={g}
               players={cands}
               showRoles={false}
+              turn={voters[i].id}
+              note={votesOf}
               selected={votes[voters[i].id] ? [votes[voters[i].id]!] : []}
               reason={(id) => (id === voters[i].id ? `${voters[i].name} non può votare se stesso.` : null)}
               onBlocked={setBlocked}
