@@ -4,6 +4,9 @@ Formato 2:3 verticale. File finale: `src/assets/carte/<universo>/<ruolo>.webp`.
 
 ## Villaggio (`classico`)
 
+Le carte in uso hanno anche il nome del ruolo in un cartiglio di pergamena in basso (fra 885 e 1035 pixel su 1080): una carta
+nuova deve averlo nello stesso punto, perché l'app non riscrive il nome.
+
 ### Lupo (`lupo`)
 
 Crea un'illustrazione verticale in formato 2:3 per una carta da gioco, fotorealistica come un fotogramma di un film ad alto budget: pelle, pelo, tessuti e metalli con dettagli reali, luce cinematografica, profondità di campo. Ambientazione: villaggio medievale europeo di notte, case di pietra e legno, nebbia, luna piena; toni blu notte con luci calde di candela. Soggetto: un grande lupo mannaro dal pelo grigio scuro, in piedi, con un mantello logoro da contadino sulle spalle; occhi ambra che riflettono la luna, fiato visibile nel freddo, vicolo del villaggio alle spalle. Minaccioso ma senza sangue. Inquadratura: un solo soggetto al centro, a mezza figura, con il volto o il muso nel terzo superiore ma con un po' di spazio sopra la testa. Il quarto inferiore dell'immagine deve essere più scuro e semplice, perché lì andrà il nome. Personaggio originale: non deve somigliare a personaggi di film, cartoni, fumetti o videogiochi esistenti, né a persone famose. Niente testo, niente lettere, niente cornice, niente bordi, niente firma.

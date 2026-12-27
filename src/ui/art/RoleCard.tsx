@@ -399,7 +399,7 @@ export function RoleCard({ role, width = 120, universe }: { role: Role; width?: 
         </linearGradient>
       </defs>
       <g clipPath={`url(#full${uid})`}>
-        {framed && <rect width="120" height="190" fill="#120c14" />}
+        {framed && <rect width="120" height="190" fill={framed.ground ?? '#120c14'} />}
         {photo ? (
           <image href={photo} {...(framed?.card ?? { width: 120, height: 190 })} preserveAspectRatio="xMidYMid slice" />
         ) : (
