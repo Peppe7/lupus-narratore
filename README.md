@@ -206,6 +206,8 @@ carta, da scoprire e coprire, e i propri appunti, anche quando è fuori dal gioc
 - Chi narra lavora sulla **plancia** (`Board` in `src/ui/components.tsx`): tutti i giocatori, sempre nello stesso ordine, con ruolo,
   vivo o fuori ed effetti in corso (vittima, protetto, risposta del veggente, frecciato, ballottaggio, voti…), più monete e poteri
   rimasti. Per registrare una mossa tocca lì il nome. Effetti e poteri vengono da `src/logic/board.ts`.
+- Di notte, mentre un ruolo sceglie, chi è chiamato sparisce dalla plancia se non può indicare se stesso (i lupi, per esempio);
+  tenente e truccavoti restano, perché possono scegliersi.
 - Chi gioca, oltre alla carta e agli appunti, ha solo la scheda del proprio ruolo e il pulsante per uscire.
 - Ogni mossa parte dal telefono di chi narra come messaggio `table`: il server la applica con le regole dell’assistente
   e la scrive negli appunti di chi l’ha fatta. Le mosse che arrivano dagli altri telefoni sono rifiutate.

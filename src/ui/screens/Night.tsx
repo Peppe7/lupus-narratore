@@ -413,7 +413,7 @@ function Wolves({ g, dispatch }: StepProps) {
   const [choice, setChoice] = useState<WolfChoice | null>(null);
   const [trail, setTrail] = useState<string | null>(null);
   const sub = subs[idx];
-  const { say, phones } = usePrefs();
+  const { say } = usePrefs();
   useEffect(() => {
     if (sub === 'traccia') say([ASK_TRAIL]);
   }, [sub, say]);
@@ -440,11 +440,10 @@ function Wolves({ g, dispatch }: StepProps) {
     return (
       <Stage g={g} accent="lupo" art={art} who={who} sub="vittima">
         <Call g={g}>{wakeCall('lupo')}</Call>
-        <Todo>Quando i lupi si mettono d’accordo, tocca il nome della vittima. {phones ? 'I lupi' : 'I lupi non compaiono:'} non possono sbranarsi tra loro.</Todo>
+        <Todo>Quando i lupi si mettono d’accordo, tocca il nome della vittima. I lupi non compaiono: non possono sbranarsi tra loro.</Todo>
         <PlayerGrid
           g={g}
           players={alive.filter((p) => !victimError(g, p.id))}
-          reason={(id) => victimError(g, id)}
           selected={choice?.kind === 'uccidi' ? [choice.target] : []}
           onPick={(id) => {
             setChoice({ kind: 'uccidi', target: id });
@@ -478,7 +477,6 @@ function Wolves({ g, dispatch }: StepProps) {
         <PlayerGrid
           g={g}
           players={alive.filter((p) => !falseTrailTargetError(g, p.id))}
-          reason={(id) => falseTrailTargetError(g, id)}
           note={(p) => (choice?.kind === 'uccidi' && choice.target === p.id ? 'vittima di stanotte' : null)}
           selected={trail ? [trail] : []}
           onPick={(id) => {

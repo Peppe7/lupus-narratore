@@ -211,6 +211,7 @@ export function PlayerGrid(props: GridProps) {
 /**
  * Narratore al Tavolo: la plancia di chi narra. Tutti i giocatori sempre nello stesso ordine, con ruolo, stato ed effetti.
  * Quando un ruolo deve indicare qualcuno si tocca qui il nome; negli altri momenti si guarda soltanto.
+ * Di notte, mentre si sceglie, chi è chiamato e non può indicare se stesso non compare: il suo nome è già in alto.
  */
 export function Board({ g, players = [], selected = [], onPick, reason, onBlocked, note, turn }: Pick<GridProps, 'g'> & Partial<GridProps>) {
   const { phones } = usePrefs();
@@ -220,10 +221,11 @@ export function Board({ g, players = [], selected = [], onPick, reason, onBlocke
   const now = turn ? [turn] : onStage(g).map((p) => p.id);
   const why = (p: Player) =>
     reason?.(p.id) ?? (players.includes(p) ? null : p.alive ? `${p.name} adesso non si può scegliere.` : `${p.name} è fuori dal gioco.`);
+  const shown = onPick && !turn ? g.players.filter((p) => !now.includes(p.id) || !why(p)) : g.players;
   return (
     <section className="board-box" aria-label="Plancia">
       <div className="board">
-        {g.players.map((p) => {
+        {shown.map((p) => {
           const wolf = isWolf(g, p);
           const became = becameOf(g, p);
           const sel = selected.includes(p.id);
