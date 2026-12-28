@@ -20,6 +20,8 @@ import {
   mediumAnswer,
   mythoMustCopy,
   nameOf,
+  inUniverse,
+  onCard,
   nightSteps,
   onStage,
   owlTargetError,
@@ -66,6 +68,7 @@ import {
 import { ASK_TRAIL, nightMood, tableLines } from '../../online/narration';
 import { RoleScene } from '../art/RoleCard';
 import { SleepingVillage } from '../art/Scene';
+import { useUniverse, useWords } from '../art/universe';
 import { Blocked, Board, PlayerGrid, Remind, useBlocked } from '../components';
 import { useScrollTop } from '../hooks';
 import { ActionBar, NextButton, Say, Todo, usePrefs, type Dispatch } from './shared';
@@ -108,7 +111,7 @@ function NightPath({ g }: { g: GameState }) {
       {steps.map((s, i) => (
         <li key={s.step} className={i < idx ? 'done' : i === idx ? 'now' : ''} aria-current={i === idx ? 'step' : undefined}>
           <span className="np-dot">{s.icon}</span>
-          <span className="np-label">{s.label}</span>
+          <span className="np-label">{inUniverse(g.settings.universe, s.label)}</span>
         </li>
       ))}
     </ol>
@@ -154,6 +157,7 @@ function Stage({ g, accent, art, who, children, sub }: StageProps) {
 
 /** Ruolo morto (o senza più niente da fare): si chiama comunque, con un piccolo conto alla rovescia. */
 function DeadCall({ role, closing = `Buonanotte ${roleCall(role)}.`, why }: { role: Role; closing?: string; why?: string }) {
+  const { id } = useUniverse();
   const [done, setDone] = useState(false);
   useEffect(() => {
     const t = window.setTimeout(() => setDone(true), 4000);
@@ -166,9 +170,9 @@ function DeadCall({ role, closing = `Buonanotte ${roleCall(role)}.`, why }: { ro
         <circle cx="22" cy="22" r="19" className="ring-fill" />
       </svg>
       <p>
-        {why ?? `${capital(CAST[role].the)} è ${isFeminine(role) ? 'morta, ma va chiamata' : 'morto, ma va chiamato'} lo stesso per non farlo capire.`}{' '}
+        {why ?? `${capital(onCard(id, role).the)} è ${isFeminine(id, role) ? 'morta, ma va chiamata' : 'morto, ma va chiamato'} lo stesso per non farlo capire.`}{' '}
         {done ? (
-          <strong>Ora di’ «{closing}»</strong>
+          <strong>Ora di’ «{inUniverse(id, closing)}»</strong>
         ) : (
           'Aspetta qualche secondo in silenzio…'
         )}
@@ -212,7 +216,7 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
           g={g}
           dispatch={dispatch}
           role="pettegola"
-          todo="La pettegola indica una persona: tocca il nome e conferma. Non dirle niente: il confronto lo annunci a tutti domattina."
+          todo={inUniverse(g.settings.universe, 'La pettegola indica una persona: tocca il nome e conferma. Non dire niente: il confronto lo annunci a tutti domattina.')}
           reason={(id) => gossipTargetError(g, id)}
           action={(target) => ({ type: 'GOSSIP', target })}
         />
@@ -298,6 +302,7 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
     else if (sel.length < want) setSel([...sel, id]);
     else setBlocked(`Sono ${want}: togli prima un nome.`);
   };
+  const w = useWords();
   const names = listNames(sel.map((id) => nameOf(g, id)));
   const many = want > 1;
   return (
@@ -308,17 +313,17 @@ function Identify({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
       art={<RoleScene role={role} width={92} />}
       who={
         <>
-          {wakeTitle(role, many)}
+          {w(wakeTitle(role, many))}
           <span className="who-names">Prima notte: scopri chi {many ? 'sono' : 'è'}</span>
         </>
       }
     >
       <Call g={g}>
-        Buongiorno {roleCall(role, many)}, {role === 'lupo' || many ? 'aprite' : 'apri'} gli occhi.
+        Buongiorno {w(roleCall(role, many))}, {role === 'lupo' || many ? 'aprite' : 'apri'} gli occhi.
       </Call>
       <Todo>
         Guarda chi apre gli occhi e tocca {want > 1 ? `i ${want} nomi` : 'il suo nome'}.
-        {rolesToIdentify(g).length === 1 && ' Tutti quelli che restano saranno cittadini.'}
+        {rolesToIdentify(g).length === 1 && w(' Tutti quelli che restano saranno cittadini.')}
         {WAKES_TO_BE_KNOWN.includes(role) && ` Poi di’ «Buonanotte ${roleCall(role)}.»`}
         <span className="count-chip yes">
           {sel.length}/{want} {want > 1 ? 'indicati' : 'indicato'}
@@ -901,12 +906,13 @@ function PickOne({
   reason: (id: string) => string | null;
   action: (target: string) => GameAction;
 }) {
+  const w = useWords();
   const [blocked, setBlocked] = useBlocked();
   const [target, setTarget] = useState<string | null>(null);
   const alive = roleAlive(g, role);
   return (
-    <Stage g={g} accent={role} art={<RoleScene role={role} width={92} dim={!alive} />} who={wakeTitle(role)}>
-      <Call g={g}>{wakeCall(role)}</Call>
+    <Stage g={g} accent={role} art={<RoleScene role={role} width={92} dim={!alive} />} who={w(wakeTitle(role))}>
+      <Call g={g}>{w(wakeCall(role))}</Call>
       {alive ? (
         <>
           <Todo>{todo}</Todo>
@@ -927,7 +933,7 @@ function PickOne({
       <ActionBar>
         {alive ? (
           <button className="btn primary" disabled={!target} onClick={() => target && dispatch(action(target))}>
-            {target ? `${nameOf(g, target)} · Buonanotte ${roleCall(role)}` : 'Scegli un nome'}
+            {target ? `${nameOf(g, target)} · Buonanotte ${w(roleCall(role))}` : 'Scegli un nome'}
           </button>
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Avanti" />

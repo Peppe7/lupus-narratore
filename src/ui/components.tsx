@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameState, Player } from '../logic';
-import { aliveCounts, becameOf, boardFacts, boardTags, CAST, coinsOn, isWolf, onStage } from '../logic';
+import { aliveCounts, becameOf, boardFacts, boardTags, CAST, coinsOn, isWolf, onCard, onStage } from '../logic';
 import { usePrefs } from './screens/shared';
 import {
   BracciaIcon,
@@ -238,7 +238,7 @@ export function Board({ g, players = [], selected = [], onPick, reason, onBlocke
               <span className="bcell-who">
                 <span className="bcell-name">{p.name}</span>
                 <span className="bcell-role">
-                  {CAST[p.role].name}
+                  {onCard(g.settings.universe, p.role).name}
                   {became && `, ora ${CAST[became].name.toLowerCase()}`}
                   {!p.alive && ` · fuori${p.death ? ` (${p.death.phase} ${p.death.n})` : ''}`}
                 </span>

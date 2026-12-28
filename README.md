@@ -136,13 +136,13 @@ Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità c
 
 ## Universi
 
-Villaggio, Harry Potter e One Piece cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
-regole e frasi delle monete restano uguali. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`;
-in `docs/prompt-carte.md` ci sono prompt per generarne di nuove. Le carte di Harry Potter mostrano anche il personaggio
-associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Due carte danno al ruolo un altro nome (Pettegolo per
-la pettegola, Babbano per il cittadino): lo si legge sulla propria carta e nella scheda Ruoli, altrove resta quello di gioco. Nomi e personaggi di Harry Potter e i personaggi
-raffigurati nelle carte di One Piece appartengono ai rispettivi titolari: il progetto è amatoriale, non affiliato e non
-approvato da loro.
+Villaggio, Harry Potter e One Piece cambiano luoghi, illustrazioni, frasi, racconto e colori (`src/logic/universes.ts`);
+regole e frasi delle monete restano uguali. I ruoli si chiamano allo stesso modo ovunque, tranne due in Harry Potter: il
+cittadino è il **babbano** e la pettegola è il **pettegolo**, nei testi e nella voce. I nomi cambiati sono in `words` e
+li applica `inUniverse`. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`; in `docs/prompt-carte.md`
+ci sono prompt per generarne di nuove. Le carte di Harry Potter mostrano anche il personaggio associato al ruolo
+(`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di Harry Potter e i personaggi raffigurati nelle
+carte di One Piece appartengono ai rispettivi titolari: il progetto è amatoriale, non affiliato e non approvato da loro.
 
 ## Due versioni
 

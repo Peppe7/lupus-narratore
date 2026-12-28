@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLASSIC, EXTRA_ROLES, PENANCES, ROLE_ORDER, UNIVERSE_IDS, createGame, penanceLine, scaredLine, universeOf, wakeCall } from '../../logic';
+import { CLASSIC, EXTRA_ROLES, PENANCES, ROLE_ORDER, UNIVERSE_IDS, createGame, inUniverse, penanceLine, scaredLine, universeOf, wakeCall } from '../../logic';
 import { newGame } from '../../logic/__tests__/helpers';
 import RECORDED from '../client/voce.json';
 import DURATIONS from '../durations.json';
@@ -13,7 +13,6 @@ import { clipId, clipsFor, SOMEONE, speechPlan, split } from '../voice-text';
 function everyLine(): string[] {
   const out = [
     ...FIXED_LINES,
-    ...ROLE_ORDER.filter((r) => r !== 'cittadino').flatMap((r) => [wakeCall(r), goodnight(r)]),
     wakeCall('fantasma', true),
     goodnight('fantasma', true),
     'Il villaggio ha fiutato qualcosa.',
@@ -22,8 +21,6 @@ function everyLine(): string[] {
     'Il gufo ha indicato {x}.',
     'Un miracolo: {x} è di nuovo tra noi.',
     '{x} e {x}.',
-    'La pettegola ha confrontato {x} e {x}: stessa fazione.',
-    'La pettegola ha confrontato {x} e {x}: fazioni diverse.',
     scaredLine('{x}'),
     ...PENANCES.map((what) => penanceLine('{x}', what)),
     'Attenzione, voti truccati! Si scambiano quelli di {x} e {x}.',
@@ -33,6 +30,10 @@ function everyLine(): string[] {
   ];
   for (const id of UNIVERSE_IDS) {
     const u = universeOf(id);
+    // Le frasi con i nomi dei ruoli: in un universo qualcuno può chiamarsi in un altro modo.
+    const roles = ROLE_ORDER.filter((r) => r !== 'cittadino').flatMap((r) => [wakeCall(r), goodnight(r)]);
+    const gossip = ['stessa fazione', 'fazioni diverse'].map((x) => `La pettegola ha confrontato {x} e {x}: ${x}.`);
+    out.push(...[...roles, ...gossip].map((l) => inUniverse(id, l)));
     for (const t of Object.values(u.lines ?? CLASSIC).flat())
       for (const borgo of t.includes('{borgo}') ? u.places : ['']) out.push(t.replaceAll('{borgo}', borgo));
   }

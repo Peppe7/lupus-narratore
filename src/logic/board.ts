@@ -12,7 +12,7 @@ import {
   tallySuspicions,
 } from './rules';
 import type { GameState, Player } from './types';
-import { CAST } from './universes';
+import { CAST, onCard } from './universes';
 
 export interface BoardTag {
   text: string;
@@ -56,8 +56,9 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
     add(d.owl, 'domani al ballottaggio');
     add(d.puppet?.id, 'domani fa penitenza');
     add(d.scare, 'domani non vota', 'male');
-    add(d.gossip, `${CAST.pettegola.name}: stanotte`);
-    if (roleAlive(g, 'pettegola')) add(g.lastGossip, `${CAST.pettegola.name}: ieri`);
+    const gossip = onCard(g.settings.universe, 'pettegola').name;
+    add(d.gossip, `${gossip}: stanotte`);
+    if (roleAlive(g, 'pettegola')) add(g.lastGossip, `${gossip}: ieri`);
     if (roleAlive(g, 'tenente') && !d.protect) add(g.lastProtected, 'protetto ieri');
     if (coinsOn(g)) for (const [id, n] of Object.entries(tallySuspicions(g))) add(id, `sospetti: ${n}`);
   } else {

@@ -4,4 +4,4 @@ Le carte di `classico` hanno il nome del ruolo nel cartiglio in basso: si mostra
 Le carte di `harrypotter` sono 3:4, con il ruolo scritto in alto e il personaggio in basso: si mostrano intere, con il ritaglio delle scene in `src/ui/art/photos.ts` (`crops` lo corregge per un singolo ruolo).
 Quelle di `pirati` hanno già disegnati ruolo e personaggio: anche queste si mostrano intere.
 Le immagini mancanti sono sostituite dal disegno (classico) o dallo stemma del ruolo (altri universi).
-Tutti gli universi sono completi. Per Harry Potter il personaggio di ogni ruolo è in `src/logic/universes.ts` (`characters`), con il nome del ruolo scritto sulla carta quando è diverso da quello di gioco (`card`: Pettegolo, Babbano). I prompt per il classico sono in `docs/prompt-carte.md`.
+Tutti gli universi sono completi. Per Harry Potter il personaggio di ogni ruolo è in `src/logic/universes.ts` (`characters`); i ruoli che lì hanno un altro nome (babbano, pettegolo) sono in `words`. I prompt per il classico sono in `docs/prompt-carte.md`.

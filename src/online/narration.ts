@@ -10,6 +10,7 @@ import {
   roleCall,
   coinsOn,
   currentSuspectCaller,
+  inUniverse,
   victoryLines,
   wakeCall,
   type GameState,
@@ -153,7 +154,7 @@ export function nightMood(g: GameState, flavor: boolean): string | null {
   return flavor && lines ? rotatingLine(g, `umore-${g.nightStep}`, lines, true) : null;
 }
 
-/** Buonanotte a chi ha appena finito, un po' d'atmosfera, poi buongiorno al ruolo seguente. */
+/** Buonanotte a chi ha appena finito, un po' d'atmosfera, poi buongiorno al ruolo seguente, con i nomi dell'universo. */
 function nightCall(g: GameState, flavor: boolean): string[] {
   const steps = nightSteps(g);
   const before = calledRole(steps[steps.indexOf(g.nightStep) - 1] ?? 'intro');
@@ -164,7 +165,7 @@ function nightCall(g: GameState, flavor: boolean): string[] {
     ...(before ? [goodnight(before, ghosts)] : []),
     ...(mood ? [mood] : []),
     ...(now ? [wakeCall(now, ghosts)] : []),
-  ];
+  ].map((line) => inUniverse(g.settings.universe, line));
 }
 
 export function sayLines(g: GameState, flavor = true): string[] {

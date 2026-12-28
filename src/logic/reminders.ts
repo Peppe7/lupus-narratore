@@ -22,8 +22,9 @@ import {
   swappedPair,
 } from './rules';
 import { penanceLine } from './penances';
-import { ROLES, SUSPECT_ROLES, isFeminine } from './roles';
+import { ROLES, SUSPECT_ROLES } from './roles';
 import type { GameState, Role } from './types';
+import { capital, inUniverse, isFeminine, onCard, type UniverseId } from './universes';
 
 /** Il criceto mannaro è in gioco e vivo (o ancora coperto)? */
 function hamsterAround(state: GameState): boolean {
@@ -34,7 +35,7 @@ function hamsterAround(state: GameState): boolean {
 
 function deadRoleLine(state: GameState, role: Role, label: string): string | null {
   const ps = playersWithRole(state, role);
-  if (ps.length && ps.every((p) => !p.alive)) return `${label} è ${isFeminine(role) ? 'morta' : 'morto'}: chiama comunque, aspetta qualche secondo, poi chiudi.`;
+  if (ps.length && ps.every((p) => !p.alive)) return `${label} è ${isFeminine(state.settings.universe, role) ? 'morta' : 'morto'}: chiama comunque, aspetta qualche secondo, poi chiudi.`;
   return null;
 }
 
@@ -65,7 +66,7 @@ export function reminders(state: GameState): string[] {
           ? `Carte coperte: tocca i ${roleCount(state, unknown)} giocatori che aprono gli occhi.`
           : 'Carte coperte: tocca chi apre gli occhi.',
       );
-      if (rolesToIdentify(state).length === 1) push('Dopo questo ruolo, tutti quelli rimasti sono cittadini.');
+      if (rolesToIdentify(state).length === 1) push(inUniverse(state.settings.universe, 'Dopo questo ruolo, tutti quelli rimasti sono cittadini.'));
       if (unknown === 'criceto') push('Il criceto mannaro non ha poteri di notte: si sveglia solo adesso per farsi riconoscere.');
       if (unknown === 'scemo') push('Lo scemo del villaggio non ha poteri di notte: si sveglia solo adesso per farsi riconoscere.');
       if (unknown === 'indemoniato') push('L’indemoniato non ha poteri e non conosce i lupi: si sveglia solo adesso per farsi riconoscere.');
@@ -81,7 +82,7 @@ export function reminders(state: GameState): string[] {
         if (state.coinsHeld) push('Monete rimandate: restano 2, stanotte non se ne aggiungono.');
         break;
       case 'sospetti': {
-        push(`Chiama tutti i vivi, ma per le monete contano solo ${suspectRolesText((r) => roleCount(state, r))}.`);
+        push(`Chiama tutti i vivi, ma per le monete contano solo ${suspectRolesText((r) => roleCount(state, r), state.settings.universe)}.`);
         if (state.discovering) {
           push('Non conosci ancora i ruoli: segna il sospettato di tutti, l’app conterà solo i voti validi a fine notte.');
         } else {
@@ -150,7 +151,7 @@ export function reminders(state: GameState): string[] {
         if (roleAlive(state, 'burattinaio')) push('La penitenza la estrae l’app: domattina annuncerai il nome e cosa deve fare, senza dire chi è il burattinaio.');
         break;
       case 'pettegola':
-        push(deadRoleLine(state, 'pettegola', 'La pettegola'));
+        push(deadRoleLine(state, 'pettegola', capital(onCard(state.settings.universe, 'pettegola').the)));
         if (roleAlive(state, 'pettegola'))
           push(
             state.lastGossip
@@ -242,12 +243,13 @@ export function morningDeaths(state: GameState): string[] {
 export const listNames = (names: string[]): string => names.join(', ').replace(/, ([^,]*)$/, ' e $1');
 
 /** I ruoli in partita il cui sospetto vale per le monete: «cittadini, medium e gufo». */
-export function suspectRolesText(count: (role: Role) => number): string {
-  return listNames(
+export function suspectRolesText(count: (role: Role) => number, universe?: UniverseId): string {
+  const roles = listNames(
     SUSPECT_ROLES.filter((r) => r === 'cittadino' || count(r)).map((r) =>
       r === 'cittadino' || (r === 'fantasma' && count(r) > 1) ? ROLES[r].plural.toLowerCase() : r === 'cupido' ? 'Cupido' : r,
     ),
   );
+  return inUniverse(universe, roles);
 }
 
 /** Testo del mattino da leggere ad alta voce. */
@@ -270,7 +272,7 @@ export function morningLines(state: GameState): string[] {
   if (m.owl) lines.push(`Il gufo ha indicato ${nameOf(state, m.owl)}.`);
   if (m.gossip) {
     const [a, b] = m.gossip.pair.map((id) => nameOf(state, id));
-    lines.push(`La pettegola ha confrontato ${a} e ${b}: ${m.gossip.same ? 'stessa fazione' : 'fazioni diverse'}.`);
+    lines.push(`${capital(onCard(state.settings.universe, 'pettegola').the)} ha confrontato ${a} e ${b}: ${m.gossip.same ? 'stessa fazione' : 'fazioni diverse'}.`);
   }
   if (m.scared) lines.push(scaredLine(nameOf(state, m.scared)));
   if (m.penance) lines.push(penanceLine(nameOf(state, m.penance.id), m.penance.what));

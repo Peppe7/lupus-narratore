@@ -1,4 +1,5 @@
 import type { Role, Team } from './types';
+import { inUniverse, universeOf, type UniverseId } from './universes';
 
 export interface RoleInfo {
   role: Role;
@@ -43,9 +44,6 @@ export const SUSPECT_ROLES: readonly Role[] = [
   'fantasma',
   'cupido',
 ];
-
-/** Ruoli al femminile: «è morta», «chiamata per copertura». */
-export const isFeminine = (role: Role): boolean => role === 'guaritrice' || role === 'pettegola';
 
 export const ROLES: Record<Role, RoleInfo> = {
   lupo: {
@@ -164,13 +162,13 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Ogni notte indica una persona. Dalla seconda notte il narratore la confronta con quella indicata la notte prima, e al mattino dice a tutti se stanno nella stessa fazione.',
     limits: [
       'La prima notte indica soltanto: per il confronto servono due nomi.',
-      'Non può indicare se stessa, né la stessa persona per due notti di fila.',
+      'Indica sempre un’altra persona, mai la stessa per due notti di fila.',
       'Se una notte non può indicare nessuno, il confronto ricomincia da capo.',
     ],
     special: [
       'Le fazioni sono lupi, villaggio, criceto mannaro e scemo del villaggio: questi ultimi due stanno ognuno per conto suo.',
       'Indemoniato e truccavoti stanno con i lupi. Lupetto e mitomane contano per quello che sono al mattino.',
-      'Il confronto vale anche se una delle due persone, o la pettegola stessa, muore quella notte.',
+      'Il confronto vale anche se una delle due persone, o la pettegola, muore quella notte.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
@@ -346,8 +344,15 @@ const WITHOUT_COINS: Record<string, string> = {
   'Il tenente e lo scudo salvano solo dall’attacco dei lupi, non dal legame.': 'Il tenente salva solo dall’attacco dei lupi, non dal legame.',
 };
 
-/** Scheda di un ruolo, adatta alla partita: con o senza le monete del villaggio. */
-export function roleInfo(role: Role, coins = true): RoleInfo {
+/** Scheda di un ruolo, adatta alla partita: con i nomi dell'universo, con o senza le monete del villaggio. */
+export function roleInfo(role: Role, coins = true, universe?: UniverseId): RoleInfo {
+  const info = rulesOf(role, coins);
+  if (!universeOf(universe).words) return info;
+  const w = (t: string) => inUniverse(universe, t);
+  return { ...info, name: w(info.name), plural: w(info.plural), power: w(info.power), limits: info.limits.map(w), special: info.special.map(w) };
+}
+
+function rulesOf(role: Role, coins: boolean): RoleInfo {
   const info = ROLES[role];
   if (coins) return info;
   if (role === 'cittadino')

@@ -1,6 +1,7 @@
 import { SUSPECT_ROLES } from './roles';
 import { compositionFor, normalizeExtras } from './setup';
 import type { ExtraRole, GameState, MythoRole, NightStep, Pair, Player, Role, SpecialRole, Team, Winner } from './types';
+import { capital, onCard } from './universes';
 
 export function playerById(state: GameState, id: string | null | undefined): Player | undefined {
   if (!id) return undefined;
@@ -213,8 +214,9 @@ export function gossipTargetError(state: GameState, id: string): string | null {
   const p = playerById(state, id);
   if (!p) return 'Giocatore sconosciuto.';
   if (!p.alive) return `${p.name} è già morto.`;
-  if (p.role === 'pettegola') return 'La pettegola non può indicare se stessa.';
-  if (state.lastGossip === id) return `La pettegola ha già indicato ${p.name} la notte scorsa: serve un altro nome.`;
+  const the = capital(onCard(state.settings.universe, 'pettegola').the);
+  if (p.role === 'pettegola') return `${the} deve indicare un’altra persona.`;
+  if (state.lastGossip === id) return `${the} ha già indicato ${p.name} la notte scorsa: serve un altro nome.`;
   return null;
 }
 

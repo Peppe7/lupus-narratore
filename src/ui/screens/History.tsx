@@ -2,7 +2,7 @@ import { Chronicle } from '../Chronicle';
 import { NightRecap } from '../NightRecap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameRecord } from '../../logic';
-import { CAST, WIN, POWER_LABELS, cleanName, computeStats, parseBackup, type PowerKey } from '../../logic';
+import { CAST, WIN, POWER_LABELS, cleanName, computeStats, onCard, parseBackup, type PowerKey } from '../../logic';
 import { ScrollIcon } from '../art/icons';
 import { clearRecords, deleteRecord, listRecords, loadRoster, putRecords } from '../storage';
 import { StorySheet } from './Story';
@@ -212,12 +212,12 @@ export function HistoryScreen({
             {open === r.id && (
               <div className="game-detail">
                 <p>
-                  {r.players.map((p) => `${p.name} (${CAST[p.role]?.name ?? p.role}${p.alive ? '' : ', †'})`).join(', ')}
+                  {r.players.map((p) => `${p.name} (${CAST[p.role] ? onCard(r.universe, p.role).name : p.role}${p.alive ? '' : ', †'})`).join(', ')}
                 </p>
                 <NightRecap record={r} />
                 <details>
                   <summary>Cronaca segreta</summary>
-                  <Chronicle log={r.log} />
+                  <Chronicle log={r.log} universe={r.universe} />
                 </details>
                 <div className="row">
                   <button className="btn small" onClick={() => setStory(r)}>

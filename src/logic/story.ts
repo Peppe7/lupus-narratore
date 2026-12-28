@@ -1,6 +1,6 @@
 import { hashString, villageName } from './flavor';
 import type { GameRecord, LogEntry, Role, StoryEvent } from './types';
-import { universeOf } from './universes';
+import { inUniverse, universeOf } from './universes';
 
 /**
  * Racconto della partita: trasforma il registro in una piccola cronaca da leggere o condividere.
@@ -129,7 +129,7 @@ export function buildStory(r: GameRecord): Story {
   const u = universeOf(r.universe);
   const borgo = villageName(r.id, r.universe);
   const reveal = (role: Role): string => {
-    return (role === 'lupo' && u.story?.revealWolf) || ROLE_REVEAL[role];
+    return (role === 'lupo' && u.story?.revealWolf) || inUniverse(u.id, ROLE_REVEAL[role]);
   };
   // Le varianti dello stesso tipo si alternano, così la stessa frase non si ripete di seguito.
   const used: Record<string, number> = {};
@@ -137,7 +137,7 @@ export function buildStory(r: GameRecord): Story {
     const list = u.story?.lines[key] ?? LINES[key];
     const k = used[key] ?? 0;
     used[key] = k + 1;
-    return fill(list[(hashString(`${r.id}|${key}`) + k) % list.length], { borgo, ...v });
+    return fill(inUniverse(u.id, list[(hashString(`${r.id}|${key}`) + k) % list.length]), { borgo, ...v });
   };
   const player = (name: string) => r.players.find((p) => p.name === name);
   const isWolfName = (name: string) => {
@@ -271,7 +271,7 @@ export function buildStory(r: GameRecord): Story {
       ['cittadino', 'Cittadini'],
     ] as [Role, string][]
   )
-    .map(([role, base]) => `${base}: ${names((p) => p.role === role)}`)
+    .map(([role, base]) => `${inUniverse(u.id, base)}: ${names((p) => p.role === role)}`)
     .filter((l) => !l.endsWith(': '));
 
   return { title: `La cronaca di ${borgo}`, intro, chapters: shown, ending, cast };

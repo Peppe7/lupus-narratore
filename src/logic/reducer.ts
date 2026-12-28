@@ -53,6 +53,7 @@ import {
 import { drawPenance, penanceLine } from './penances';
 import { ROLES, SUSPECT_ROLES } from './roles';
 import { makeDraft } from './setup';
+import { capital, inUniverse, isFeminine, onCard } from './universes';
 import type {
   CoinOutcome,
   GameAction,
@@ -176,9 +177,10 @@ export function validateAction(state: GameState, action: GameAction): string | n
     }
 
     case 'GOSSIP': {
-      if (state.phase !== 'notte' || state.nightStep !== 'pettegola') return 'Non è il turno della pettegola.';
-      if (needsIdentify(state, 'pettegola')) return 'Prima indica chi è la pettegola.';
-      if (!roleAlive(state, 'pettegola')) return 'La pettegola è morta: chiama e chiudi senza scegliere.';
+      if (state.phase !== 'notte' || state.nightStep !== 'pettegola') return inUniverse(state.settings.universe, 'Non è il turno della pettegola.');
+      if (needsIdentify(state, 'pettegola')) return `Prima indica ${identifyWho(state, 'pettegola')}.`;
+      if (!roleAlive(state, 'pettegola'))
+        return `${capital(onCard(state.settings.universe, 'pettegola').the)} è ${isFeminine(state.settings.universe, 'pettegola') ? 'morta' : 'morto'}: chiama e chiudi senza scegliere.`;
       return gossipTargetError(state, action.target);
     }
 
@@ -255,7 +257,7 @@ function validateNext(state: GameState): string | null {
       case 'burattinaio':
         return roleAlive(state, 'burattinaio') ? 'Scegli a chi tocca la penitenza.' : null;
       case 'pettegola':
-        return roleAlive(state, 'pettegola') ? 'Scegli chi indica la pettegola.' : null;
+        return roleAlive(state, 'pettegola') ? inUniverse(state.settings.universe, 'Scegli chi indica la pettegola.') : null;
       case 'fantasma':
         return 'Scegli chi viene spaventato.';
       case 'cupido':
@@ -599,7 +601,7 @@ export const IDENTIFY_WHO: Record<SpecialRole, string> = {
 export const WAKES_TO_BE_KNOWN: readonly SpecialRole[] = ['criceto', 'scemo', 'indemoniato', 'medium', 'guaritrice'];
 
 export const identifyWho = (state: GameState, role: SpecialRole): string =>
-  role === 'fantasma' && roleCount(state, role) > 1 ? 'chi sono i fantasmi' : IDENTIFY_WHO[role];
+  role === 'fantasma' && roleCount(state, role) > 1 ? 'chi sono i fantasmi' : inUniverse(state.settings.universe, IDENTIFY_WHO[role]);
 
 /**
  * Carte coperte: il narratore indica chi ha aperto gli occhi.

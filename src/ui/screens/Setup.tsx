@@ -15,6 +15,7 @@ import {
   countRoles,
   extrasError,
   maxExtras,
+  onCard,
   maxWolves,
   suggestedComposition,
   validateSetup,
@@ -23,7 +24,7 @@ import {
 import { RoleIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
 import { CoinsSwitch, EXTRA_TEXT, GhostCount } from './shared';
-import { UniversePicker, useUniverse } from '../art/universe';
+import { UniversePicker, useUniverse, useWords } from '../art/universe';
 
 /** Passo della preparazione. */
 export type SetupStage = 'nomi' | 'modo' | 'ruoli';
@@ -76,6 +77,7 @@ export function Setup({
   onUniverseChange,
 }: Props) {
   const u = useUniverse();
+  const w = useWords();
   const [newName, setNewName] = useState('');
 
   const selectedKeys = new Set(draft.map((p) => p.name.toLocaleLowerCase('it')));
@@ -233,7 +235,7 @@ export function Setup({
                 >
                   <RoleScene role={r} width={44} />
                   <span>
-                    <strong>{CAST[r].name}</strong>
+                    <strong>{w(CAST[r].name)}</strong>
                     <span className="extra-state">{on ? '✓ In partita' : EXTRA_TEXT[r]}</span>
                   </span>
                 </button>
@@ -242,7 +244,7 @@ export function Setup({
           </div>
           <GhostCount extras={extras} room={maxExtras(n, wolves) - extras.length} onChange={onExtrasChange} />
           {tooMany && <p className="blocked-inline">{tooMany}</p>}
-          <p className="muted small">Ogni ruolo in più prende il posto di un cittadino: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}. Le regole sono nella scheda Ruoli.</p>
+          <p className="muted small">Ogni ruolo in più prende il posto di {onCard(u.id, 'cittadino').the}: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}. Le regole sono nella scheda Ruoli.</p>
         </section>
         <CoinsSwitch on={coins} onChange={onCoinsChange} />
         <p className="muted">Carte da distribuire ({n} giocatori):</p>
@@ -250,7 +252,7 @@ export function Setup({
           {shown.map((r, i) => (
             <li key={r} className={`role-${r}`} style={{ animationDelay: `${i * 70}ms` }}>
               <RoleScene role={r} width={44} />
-              <span className="deal-name">{shortName(r, want[r] > 1)}</span>
+              <span className="deal-name">{w(shortName(r, want[r] > 1))}</span>
               <span className="deal-count" key={want[r]}>
                 ×{want[r]}
               </span>
@@ -322,7 +324,9 @@ function AssignRoles({
   const n = draft.length;
   const want = compositionFor(n, wolves, extras);
   const have = countRoles(draft.map((p) => p.role));
-  const errors = useMemo(() => validateSetup(draft, { wolves, extras }), [draft, wolves, extras]);
+  const { id: universe } = useUniverse();
+  const w = useWords();
+  const errors = useMemo(() => validateSetup(draft, { wolves, extras, universe }), [draft, wolves, extras, universe]);
   const firstMissing = (h: Record<Role, number>) => ROLE_ORDER.find((r) => h[r] < want[r]) ?? null;
   const palette = ROLE_ORDER.filter((r) => want[r] > 0 || have[r] > 0);
   const [active, setActive] = useState<Role | null>(() => firstMissing(have) ?? 'lupo');
@@ -377,14 +381,14 @@ function AssignRoles({
               key={r}
               role="radio"
               aria-checked={active === r}
-              aria-label={`${CAST[r].name}: ${have[r]} su ${want[r]}`}
+              aria-label={`${w(CAST[r].name)}: ${have[r]} su ${want[r]}`}
               className={`rp-tile role-${r} ${state}${active === r ? ' active' : ''}`}
               onClick={() => setActive(r)}
             >
               <span className="rp-art">
                 <RoleScene role={r} width={50} />
               </span>
-              <span className="rp-name">{shortName(r)}</span>
+              <span className="rp-name">{w(shortName(r))}</span>
               <span className="rp-count">
                 {state === 'ok' ? '✓ ' : ''}
                 {have[r]}/{want[r]}
@@ -401,11 +405,11 @@ function AssignRoles({
             {want[active] - have[active] > 0 ? (
               <>
                 Tocca {want[active] - have[active] > 1 ? `i ${want[active] - have[active]} giocatori` : 'il giocatore'} con il
-                ruolo <strong>{CAST[active].name}</strong>
+                ruolo <strong>{w(CAST[active].name)}</strong>
               </>
             ) : (
               <>
-                <strong>{CAST[active].name}</strong>: completo. Tocca un nome per toglierlo.
+                <strong>{w(CAST[active].name)}</strong>: completo. Tocca un nome per toglierlo.
               </>
             )}
           </span>
@@ -421,7 +425,7 @@ function AssignRoles({
           <li key={p.name}>
             <button
               className={`pcard${p.role ? ` has role-${p.role}` : ''}`}
-              aria-label={`${p.name}: ${p.role ? CAST[p.role].name : 'nessun ruolo'}`}
+              aria-label={`${p.name}: ${p.role ? w(CAST[p.role].name) : 'nessun ruolo'}`}
               onClick={() => tap(i)}
             >
               <span className="pcard-badge" key={p.role ?? 'none'}>
@@ -429,7 +433,7 @@ function AssignRoles({
               </span>
               <span className="pcard-text">
                 <span className="pcard-name">{p.name}</span>
-                <span className="pcard-role">{p.role ? CAST[p.role].name : 'da assegnare'}</span>
+                <span className="pcard-role">{p.role ? w(CAST[p.role].name) : 'da assegnare'}</span>
               </span>
             </button>
           </li>
@@ -439,7 +443,7 @@ function AssignRoles({
       <div className="row">
         {draft.some((p) => !p.role) && (
           <button className="btn ghost" onClick={fillCitizens}>
-            Gli altri sono cittadini
+            {w('Gli altri sono cittadini')}
           </button>
         )}
         {assigned > 0 && (

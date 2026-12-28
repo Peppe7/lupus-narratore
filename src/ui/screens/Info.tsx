@@ -11,6 +11,7 @@ import {
   ROLE_ORDER,
   UNIVERSES,
   coinsOn,
+  inUniverse,
   listNames,
   maxExtras,
   nameOf,
@@ -20,7 +21,7 @@ import {
   roleInfo,
 } from '../../logic';
 import { RoleCard } from '../art/RoleCard';
-import { UniversePicker, useUniverse } from '../art/universe';
+import { UniversePicker, useUniverse, Worded } from '../art/universe';
 import { RoleList } from './Game';
 
 /* ---------- Scheda Ruoli ---------- */
@@ -28,7 +29,7 @@ import { RoleList } from './Game';
 export function RolesScreen({ coins = true }: { coins?: boolean }) {
   const [id, setId] = useState(useUniverse().id);
   const [role, setRole] = useState(ROLE_ORDER[0]);
-  const info = roleInfo(role, coins);
+  const info = roleInfo(role, coins, id);
   const character = UNIVERSES[id].characters?.[role];
   return (
     <div className="screen">
@@ -36,7 +37,7 @@ export function RolesScreen({ coins = true }: { coins?: boolean }) {
       <UniversePicker value={id} onChange={setId} />
       <div className="role-picker" role="group" aria-label="Scegli una carta">
         {ROLE_ORDER.map(r => (
-          <button key={r} aria-label={onCard(UNIVERSES[id], r).name} aria-pressed={role === r} onClick={() => setRole(r)}>
+          <button key={r} aria-label={onCard(id, r).name} aria-pressed={role === r} onClick={() => setRole(r)}>
             <RoleCard role={r} width={78} universe={id} />
           </button>
         ))}
@@ -45,7 +46,7 @@ export function RolesScreen({ coins = true }: { coins?: boolean }) {
         <div className="role-head">
           <RoleCard role={role} width={190} universe={id} />
           <div>
-            <h2>{onCard(UNIVERSES[id], role).name}</h2>
+            <h2>{onCard(id, role).name}</h2>
             {character && <p><strong>{character.name}</strong></p>}
             <p className="role-who">{(character ?? CAST[role]).who}</p>
             <p className="muted">
@@ -81,7 +82,7 @@ export function RolesScreen({ coins = true }: { coins?: boolean }) {
 export function RulesScreen({ coins = true }: { coins?: boolean }) {
   const all = EXTRA_ROLES.length;
   return (
-    <div className="screen prose">
+    <Worded className="screen prose">
       <h1 className="title">Regolamento</h1>
       {!coins && (
         <p className="callout">
@@ -162,7 +163,7 @@ export function RulesScreen({ coins = true }: { coins?: boolean }) {
       </p>
       <h3>Pettegola</h3>
       <p>
-        Gioca con il villaggio. Ogni notte indica una persona, mai se stessa né quella della notte prima. La prima notte non
+        Gioca con il villaggio. Ogni notte indica un’altra persona, mai quella della notte prima. La prima notte non
         succede altro; dalla seconda il nome nuovo si confronta con quello della notte precedente, e al mattino il narratore
         dice a tutti i due nomi e se stanno nella stessa fazione. Le fazioni sono lupi (con indemoniato e truccavoti),
         villaggio, criceto mannaro e scemo del villaggio. Lupetto e mitomane contano per quello che sono quel mattino. Il
@@ -214,7 +215,8 @@ export function RulesScreen({ coins = true }: { coins?: boolean }) {
       <h2>Universi</h2>
       <p>
         Prima di cominciare si sceglie l’ambientazione: Villaggio, Harry Potter o One Piece. Cambiano
-        illustrazioni, luoghi e frasi del narratore. Nomi dei ruoli, regole, poteri e frasi delle monete restano gli stessi.
+        illustrazioni, luoghi e frasi del narratore; regole, poteri e frasi delle monete restano gli stessi. Anche i ruoli si chiamano
+        sempre allo stesso modo, tranne due in Harry Potter: lì ci sono il babbano e il pettegolo.
       </p>
 
       <h2>Come si vince</h2>
@@ -308,7 +310,7 @@ export function RulesScreen({ coins = true }: { coins?: boolean }) {
         Se dopo almeno dieci partite una squadra vince più del 70% delle volte, si può cambiare il numero di
         lupi: uno in meno se dominano loro, uno in più se domina il villaggio.
       </p>
-    </div>
+    </Worded>
   );
 }
 
@@ -325,6 +327,7 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
   }
   const g = game;
   const coins = coinsOn(g);
+  const lastGossip = inUniverse(g.settings.universe, 'Ultima persona indicata dalla pettegola');
   return (
     <div className="screen">
       <h1 className="title">Riepilogo segreto</h1>
@@ -350,13 +353,13 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
         )}
         <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>
         {roleInGame(g, 'guaritrice') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
-        {roleInGame(g, 'pettegola') && <li>Ultima indicata dalla pettegola: {g.lastGossip ? nameOf(g, g.lastGossip) : 'nessuna'}</li>}
+        {roleInGame(g, 'pettegola') && <li>{lastGossip}: {g.lastGossip ? nameOf(g, g.lastGossip) : 'nessuna'}</li>}
         {roleInGame(g, 'cupido') && <li>Legati da Cupido: {g.lovers ? listNames(g.lovers.map((id) => nameOf(g, id))) : g.used.cupido ? 'nessuno, legame finito' : 'nessuno'}</li>}
         {roleInGame(g, 'truccavoti') && <li>Scelti dal truccavoti: {g.rigged ? listNames(g.rigged.map((id) => nameOf(g, id))) : g.used.truccavoti ? 'nessuno, trucco finito' : 'nessuno'}</li>}
         {g.fool && <li>Scemo del villaggio: ha vinto</li>}
       </ul>
       <h2>Cronaca</h2>
-      <Chronicle log={g.log} />
+      <Chronicle log={g.log} universe={g.settings.universe} />
     </div>
   );
 }

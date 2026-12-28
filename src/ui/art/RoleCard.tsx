@@ -373,7 +373,7 @@ export function RoleCard({ role, width = 120, universe }: { role: Role; width?: 
   const u = universe ? universeOf(universe) : active;
   const photo = cardPhoto(u.id, role);
   const uid = useId().replace(/:/g, '');
-  const { name } = onCard(u, role);
+  const { name } = onCard(u.id, role);
   const character = u.characters?.[role]?.name;
   // Il nome del ruolo è già disegnato sulla carta: sotto si ripete solo il personaggio, se c'è, più leggibile in piccolo.
   const framed = photo ? FRAMED[u.id] : undefined;

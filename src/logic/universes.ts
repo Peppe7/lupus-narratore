@@ -1,8 +1,8 @@
 import type { Role, Winner } from './types';
 
 /**
- * Universi: cambiano luoghi, illustrazioni e frasi. Ruoli, regole, poteri e frasi-segnale delle
- * monete restano identici in tutti gli universi.
+ * Universi: cambiano luoghi, illustrazioni e frasi. Regole, poteri e frasi-segnale delle monete restano
+ * identici in tutti gli universi, e così i nomi dei ruoli, salvo quelli elencati in `words`.
  */
 export type UniverseId = 'classico' | 'harrypotter' | 'pirati';
 
@@ -13,11 +13,6 @@ export interface CastMember {
   the: string;
   /** Chi è, in una riga. */
   who: string;
-}
-
-export interface Character extends Pick<CastMember, 'name' | 'who'> {
-  /** Come si chiama il ruolo sulla carta, se non è il nome di gioco: serve a chi guarda la propria carta. */
-  card?: Pick<CastMember, 'name' | 'the'>;
 }
 
 export interface UniverseLines {
@@ -51,13 +46,15 @@ export interface Universe {
    * Chi interpreta ogni ruolo sulle carte. Il narratore continua a chiamare i ruoli di gioco.
    * Un ruolo senza personaggio usa il nome e la frase di `CAST`.
    */
-  characters?: Partial<Record<Role, Character>>;
+  characters?: Partial<Record<Role, Pick<CastMember, 'name' | 'who'>>>;
+  /** I ruoli che qui hanno un altro nome: parola di gioco, con l'articolo che la precede, e parola nuova (vedi `inUniverse`). */
+  words?: Readonly<Record<string, string>>;
   /** Assenti per l'universo classico, che usa quelle di flavor.ts e story.ts. */
   lines?: UniverseLines;
   story?: UniverseStory;
 }
 
-/** I ruoli si chiamano allo stesso modo in tutti gli universi. */
+/** I nomi di gioco dei ruoli. Quello da mostrare in un universo lo dà `onCard`. */
 export const CAST: Record<Role, CastMember> = {
   lupo: { name: 'Lupo', the: 'i lupi', who: 'Di giorno cittadino, di notte belva.' },
   veggente: { name: 'Veggente', the: 'il veggente', who: 'Nella sfera vede chi nasconde le zanne.' },
@@ -77,9 +74,6 @@ export const CAST: Record<Role, CastMember> = {
   mitomane: { name: 'Mitomane', the: 'il mitomane', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
   cittadino: { name: 'Cittadino', the: 'un cittadino', who: 'Nessun potere, ma un ottimo fiuto.' },
 };
-
-/** Il ruolo con il nome scritto sulla sua carta: la voce e le regole usano sempre quello di gioco. */
-export const onCard = (u: Universe, role: Role): Pick<CastMember, 'name' | 'the'> => u.characters?.[role]?.card ?? CAST[role];
 
 export const FOE = 'un lupo';
 
@@ -120,11 +114,7 @@ const harrypotter: Universe = {
     medium: { name: 'Sirius Black', who: 'Parla con chi è uscito di scena, e ne conosce il segreto.' },
     gufo: { name: 'Edvige', who: 'Consegna un nome a notte, e la mattina lo leggono tutti.' },
     burattinaio: { name: 'Fred & George Weasley', who: 'Uno scherzo a notte, e domani qualcuno si renderà ridicolo.' },
-    pettegola: {
-      name: 'Severus Piton',
-      who: 'Sa chi sta con chi, e la mattina lo sa tutto il castello.',
-      card: { name: 'Pettegolo', the: 'il pettegolo' },
-    },
+    pettegola: { name: 'Severus Piton', who: 'Sa chi sta con chi, e la mattina lo sa tutto il castello.' },
     fantasma: { name: 'Mirtilla Malcontenta', who: 'Piange nei bagni del castello, e ogni notte spaventa qualcuno.' },
     guaritrice: { name: 'Hermione Granger', who: 'Un incantesimo, una pozione, e chi era perduto torna indietro.' },
     cupido: { name: 'Rubeus Hagrid', who: 'Un cuore enorme, due frecce e un solo destino.' },
@@ -133,11 +123,16 @@ const harrypotter: Universe = {
     indemoniato: { name: 'Draco Malfoy', who: 'Siede con gli altri, ma sta dalla parte dei lupi.' },
     truccavoti: { name: 'Bellatrix Lestrange', who: 'Un colpo di bacchetta, e nell’urna i nomi si scambiano.' },
     mitomane: { name: 'Dobby', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
-    cittadino: {
-      name: 'Dudley Dursley',
-      who: 'Nessuna magia, ma un ottimo fiuto.',
-      card: { name: 'Babbano (cittadino)', the: 'un babbano (cittadino)' },
-    },
+    cittadino: { name: 'Dudley Dursley', who: 'Nessuna magia, ma un ottimo fiuto.' },
+  },
+  words: {
+    cittadino: 'babbano',
+    cittadini: 'babbani',
+    'la pettegola': 'il pettegolo',
+    'della pettegola': 'del pettegolo',
+    'dalla pettegola': 'dal pettegolo',
+    pettegola: 'pettegolo',
+    pettegole: 'pettegoli',
   },
   lines: {
     night: [
@@ -203,8 +198,8 @@ const harrypotter: Universe = {
       visioneLupo: ['Il veggente si chinò sul bacile, e il volto di {x} aveva le zanne.', 'L’acqua del veggente si fece nera al nome di {x}: un lupo!'],
       visioneTraccia: ['Nel bacile del veggente {x} aveva le zanne… ma i lupi avevano intorbidito l’acqua.'],
       visioneNo: ['Il veggente cercò {x} nel bacile: acqua limpida.', 'Al nome di {x} l’acqua del veggente non si increspò nemmeno.'],
-      fiutato: ['I cittadini puntarono la bacchetta su {x}, e avevano ragione: una moneta per il castello.'],
-      diviso: ['Ogni cittadino puntava la bacchetta su qualcun altro: il castello era diviso.'],
+      fiutato: ['I babbani puntarono il dito su {x}, e avevano ragione: una moneta per il castello.'],
+      diviso: ['Ogni babbano puntava il dito su qualcun altro: il castello era diviso.'],
       doppioVoto: ['Il castello spese le monete: la bacchetta di {x} valse il doppio.'],
       scudo: ['Con le monete il castello comprò un amuleto per {x}.'],
       rimanda: ['Le monete tornarono nella camera blindata.'],
@@ -316,7 +311,30 @@ export function universeOf(id: unknown): Universe {
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * Come il narratore chiama ogni ruolo: sempre con il ruolo di gioco, in tutti gli universi,
+ * Un testo con i nomi che i ruoli hanno nell'universo: in Harry Potter «La pettegola» diventa «Il pettegolo».
+ * Va usato prima di inserire i nomi di chi gioca, perché qualcuno potrebbe chiamarsi come un ruolo.
+ */
+export function inUniverse(id: unknown, text: string): string {
+  const { words } = universeOf(id);
+  if (!words) return text;
+  const known = new RegExp(`(?<!\\p{L})(?:${Object.keys(words).join('|')})(?!\\p{L})`, 'giu');
+  return text.replace(known, (m) => {
+    const word = words[m.toLowerCase()];
+    return m[0] === m[0].toLowerCase() ? word : capital(word);
+  });
+}
+
+/** Il ruolo con il nome che ha nell'universo, da solo e con l'articolo. */
+export const onCard = (id: unknown, role: Role): Pick<CastMember, 'name' | 'the'> => ({
+  name: inUniverse(id, CAST[role].name),
+  the: inUniverse(id, CAST[role].the),
+});
+
+/** Ruoli al femminile: «è morta», «chiamata per copertura». */
+export const isFeminine = (id: unknown, role: Role): boolean => onCard(id, role).the.startsWith('la ');
+
+/**
+ * Come il narratore chiama ogni ruolo: con il ruolo e mai con il personaggio, in tutti gli universi,
  * così al buio nessuno deve ricordarsi chi è il suo personaggio.
  */
 const CALLED: Record<Role, { the: string; call: string }> = {

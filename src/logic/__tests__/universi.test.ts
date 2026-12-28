@@ -1,24 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAST,
+  EXTRA_ROLES,
   ROLE_ORDER,
   UNIVERSES,
   UNIVERSE_IDS,
+  boardFacts,
+  boardTags,
   buildStory,
+  chronicle,
   createGame,
+  dayVoters,
+  gameReducer,
+  gossipTargetError,
+  identifyRole,
+  inUniverse,
+  isFeminine,
   morningLinesFlavored,
   nightIntroLine,
   onCard,
   parseBackup,
+  randomMove,
+  randomVote,
+  reminders,
+  roleInfo,
   storyText,
+  toRecord,
   universeOf,
+  validateAction,
   wakeCall,
   wakeTitle,
+  type GameAction,
   type GameRecord,
   type GameState,
+  type Role,
   type StoryEvent,
   type Team,
 } from '..';
+import { sayLines, tableLines } from '../../online/narration';
 
 const NAMES = 'ABCDEFGHIJ'.split('');
 const game = (universe?: (typeof UNIVERSE_IDS)[number], id = 'x') =>
@@ -70,17 +89,67 @@ describe('universi', () => {
     }
   });
 
-  it('in Harry Potter ogni ruolo ha il suo personaggio, e la carta può dare al ruolo un altro nome', () => {
+  it('in Harry Potter ogni ruolo ha il suo personaggio', () => {
     const u = UNIVERSES.harrypotter;
     const people = ROLE_ORDER.map((r) => u.characters?.[r]?.name);
     expect(people).not.toContain(undefined);
     expect(new Set(people).size).toBe(ROLE_ORDER.length);
-    expect(onCard(u, 'cittadino').the).toBe('un babbano (cittadino)');
-    expect(onCard(u, 'pettegola').name).toBe('Pettegolo');
-    expect(onCard(u, 'veggente')).toBe(CAST.veggente);
-    expect(onCard(UNIVERSES.classico, 'cittadino')).toBe(CAST.cittadino);
-    // La voce chiama sempre il ruolo di gioco.
-    expect(wakeCall('pettegola')).toBe('Buongiorno pettegola, di chi vuoi sparlare?');
+  });
+
+  it('in Harry Potter il cittadino è un babbano e la pettegola un pettegolo, altrove no', () => {
+    const hp = (t: string) => inUniverse('harrypotter', t);
+    expect(onCard('harrypotter', 'cittadino')).toEqual({ name: 'Babbano', the: 'un babbano' });
+    expect(onCard('harrypotter', 'pettegola')).toEqual({ name: 'Pettegolo', the: 'il pettegolo' });
+    expect(hp(wakeCall('pettegola'))).toBe('Buongiorno pettegolo, di chi vuoi sparlare?');
+    expect(hp(wakeTitle('pettegola'))).toBe('Si sveglia il pettegolo');
+    expect(hp('La pettegola tace. Il turno della pettegola, scelti dalla pettegola.')).toBe('Il pettegolo tace. Il turno del pettegolo, scelti dal pettegolo.');
+    // Solo parole intere.
+    expect(hp('Un pettegolezzo in cittadina.')).toBe('Un pettegolezzo in cittadina.');
+    expect([isFeminine('harrypotter', 'pettegola'), isFeminine('harrypotter', 'guaritrice'), isFeminine('classico', 'pettegola')]).toEqual([false, true, true]);
+    for (const id of ['classico', 'pirati', undefined] as const)
+      for (const r of ROLE_ORDER) expect(onCard(id, r)).toEqual({ name: CAST[r].name, the: CAST[r].the });
+  });
+
+  it('in Harry Potter nessun testo di gioco dice «pettegola» o «cittadino», ma i nomi di chi gioca restano', () => {
+    const OLD = /pettegol[ae]|cittadin/i;
+    for (const r of ROLE_ORDER)
+      for (const coins of [true, false]) {
+        const { name, plural, power, limits, special } = roleInfo(r, coins, 'harrypotter');
+        expect([name, plural, power, ...limits, ...special].join(' ')).not.toMatch(OLD);
+      }
+    const extras = EXTRA_ROLES.slice();
+    const roles: Role[] = [...ROLE_ORDER, 'cittadino'];
+    // Due giocatori si chiamano proprio come i ruoli.
+    const players = roles.map((role, i) => ({ name: i === 3 ? 'Pettegola' : i === 4 ? 'Cittadino' : `G${i}`, role }));
+    const only = (texts: string[]) => texts.map((t) => t.replace(/\b(Pettegola|Cittadino)\b/g, '')).join(' | ');
+    for (const discover of [true, false])
+      for (let seed = 1; seed <= 6; seed++) {
+        let g = createGame({ players: discover ? players.map((p) => ({ ...p, role: null })) : players, discover, wolves: 1, extras, universe: 'harrypotter', seed });
+        let n = seed;
+        const rand = () => (n = (n * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+        const seen: string[] = [];
+        for (let i = 0; i < 900 && g.phase !== 'fine'; i++) {
+          const why = validateAction(g, { type: 'NEXT' });
+          seen.push(...sayLines(g), ...tableLines(g), ...reminders(g), ...boardFacts(g), ...Object.values(boardTags(g)).flat().map((t) => t.text), ...(why ? [why] : []));
+          seen.push(...g.players.flatMap((p) => gossipTargetError(g, p.id) ?? []));
+          const role = g.phase === 'notte' ? identifyRole(g) : null;
+          const move: GameAction = role
+            ? { type: 'IDENTIFY', role, ids: g.players.filter((_, k) => players[k].role === role).map((p) => p.id) }
+            : g.phase === 'giorno' && g.day!.step === 'voto'
+              ? { type: 'DAY_VOTES', votes: Object.fromEntries(dayVoters(g).map((p) => [p.id, randomVote(g, p.id, rand)])) }
+              : randomMove({ ...g, discovering: false }, rand) ?? { type: 'NEXT' };
+          expect(validateAction(g, move)).toBeNull();
+          g = gameReducer(g, move);
+        }
+        expect(g.phase).toBe('fine');
+        const record = toRecord(g, '');
+        seen.push(storyText(buildStory(record)));
+        for (const s of chronicle(g.log, 'harrypotter')) seen.push(...[...s.rows, ...s.outcome].map((r) => `${r.who} ${r.text}`));
+        expect(only(seen)).not.toMatch(OLD);
+        // Il nome di chi gioca non cambia.
+        expect(seen.join(' ')).toMatch(/\bPettegola\b/);
+        expect(seen.join(' ')).not.toMatch(/\bBabbano (?:è|ha|e)\b/);
+      }
   });
 
   it('le frasi-segnale delle monete non cambiano mai', () => {

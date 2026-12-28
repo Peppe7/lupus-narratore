@@ -1,4 +1,4 @@
-import { universeOf, type UniverseId } from './universes';
+import { inUniverse, universeOf, type UniverseId } from './universes';
 import { shuffle } from './rng';
 import { ROLE_ORDER } from './roles';
 import type { ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer } from './types';
@@ -105,7 +105,7 @@ export function countRoles(roles: (Role | null)[]): Composition {
 /** Restituisce l'elenco dei problemi; vuoto se la partita può iniziare. */
 export function validateSetup(
   players: SetupPlayer[],
-  opts: { rolesLater?: boolean; wolves?: number | null; extras?: readonly ExtraRole[] } = {},
+  opts: { rolesLater?: boolean; wolves?: number | null; extras?: readonly ExtraRole[]; universe?: UniverseId } = {},
 ): string[] {
   const errors: string[] = [];
   const n = players.length;
@@ -151,10 +151,11 @@ export function validateSetup(
       cittadino: 'cittadini',
     };
     for (const r of Object.keys(want) as Role[]) {
+      const label = inUniverse(opts.universe, labels[r]);
       if (have[r] !== want[r] && !missing.length) {
-        errors.push(`Con ${n} giocatori servono ${want[r]} ${labels[r]}: ne hai assegnati ${have[r]}.`);
+        errors.push(`Con ${n} giocatori servono ${want[r]} ${label}: ne hai assegnati ${have[r]}.`);
       } else if (have[r] > want[r]) {
-        errors.push(`Troppi ${labels[r]}: ${have[r]} invece di ${want[r]}.`);
+        errors.push(`Troppi ${label}: ${have[r]} invece di ${want[r]}.`);
       }
     }
   }
@@ -206,7 +207,7 @@ export interface CreateGameOptions {
 export function createGame(opts: CreateGameOptions): GameState {
   const discover = !!opts.discover;
   const extras = normalizeExtras(opts.extras);
-  const errors = validateSetup(opts.players, { rolesLater: discover, wolves: opts.wolves, extras });
+  const errors = validateSetup(opts.players, { rolesLater: discover, wolves: opts.wolves, extras, universe: opts.universe });
   if (errors.length) throw new Error(errors.join(' '));
   const players: Player[] = opts.players.map((p, i) =>
     discover

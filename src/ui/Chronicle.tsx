@@ -1,4 +1,4 @@
-import { chronicle, type ChronicleMark, type ChronicleRow, type LogEntry } from '../logic';
+import { chronicle, type ChronicleMark, type ChronicleRow, type LogEntry, type UniverseId } from '../logic';
 import { CoinIcon, MoonIcon, RoleIcon, ScrollIcon, SkullIcon, SunIcon, ThumbIcon } from './art/icons';
 
 function Mark({ mark }: { mark: ChronicleMark }) {
@@ -54,8 +54,8 @@ function Row({ r }: { r: ChronicleRow }) {
 }
 
 /** Cronaca segreta: una scheda per ogni notte e ogni giorno, prima le scelte e poi com'è finita. */
-export function Chronicle({ log }: { log: readonly LogEntry[] }) {
-  const sections = chronicle(log);
+export function Chronicle({ log, universe }: { log: readonly LogEntry[]; universe?: UniverseId }) {
+  const sections = chronicle(log, universe);
   if (!sections.length) return <p className="muted small">Ancora niente da raccontare.</p>;
   return (
     <div className="chronicle">

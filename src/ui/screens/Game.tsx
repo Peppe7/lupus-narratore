@@ -20,6 +20,7 @@ import {
   toRecord,
   victoryLines,
   nameOf,
+  onCard,
   needsCoinDecision,
   randomMove,
   randomVote,
@@ -582,7 +583,7 @@ export function RoleList({ g }: { g: GameState }) {
         <li key={p.id} className={p.alive ? '' : 'dead'}>
           <span className="rl-name">{p.name}</span>
           <span className="rl-role">
-            {p.hidden ? 'da scoprire' : CAST[p.role].name}
+            {p.hidden ? 'da scoprire' : onCard(g.settings.universe, p.role).name}
             {p.role === 'lupetto' && g.lupettoTransformedNight !== null ? ` (lupo dalla notte ${g.lupettoTransformedNight})` : ''}
             {p.role === 'mitomane' && g.mythoman ? ` (${g.mythoman})` : ''}
             {g.fool === p.id ? ' (ha vinto)' : ''}

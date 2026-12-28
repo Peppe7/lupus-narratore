@@ -4,7 +4,6 @@
  * e costruisce per ognuno una vista con solo quello che può sapere.
  */
 import {
-  CAST,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROLE_ORDER,
@@ -30,6 +29,7 @@ import {
   falseTrailTargetError,
   gameReducer,
   gossipTargetError,
+  inUniverse,
   isStruck,
   isWolf,
   listNames,
@@ -42,6 +42,7 @@ import {
   needsCoinDecision,
   nightSteps,
   normalizeExtras,
+  onCard,
   owlTargetError,
   pairLeft,
   pairTargetError,
@@ -1382,7 +1383,7 @@ const AWAKE: Partial<Record<GameState['nightStep'], string>> = {
 
 function awakeLine(g: GameState): string {
   const role = calledRole(g.nightStep);
-  return role ? wakeTitle(role, playersWithRole(g, role).length > 1) : AWAKE[g.nightStep] ?? '';
+  return role ? inUniverse(g.settings.universe, wakeTitle(role, playersWithRole(g, role).length > 1)) : AWAKE[g.nightStep] ?? '';
 }
 
 function choicesOf(_g: GameState, players: Player[], reason: (id: string) => string | null): Choice[] {
@@ -1553,7 +1554,7 @@ function waitingText(room: Room, g: GameState, seesAll: boolean): string | null 
   if (seesAll && role && role !== 'medium' && validateAction(g, { type: 'NEXT' })) {
     const ghosts = role === 'fantasma' ? playersWithRole(g, role) : [];
     if (ghosts.length > 1) return `I fantasmi si mettono d’accordo: hanno proposto ${Object.keys(pend.scares ?? {}).length} di ${ghosts.length}`;
-    if (ghosts.length || roleAlive(g, role)) return `${capital(CAST[role].the)} sta scegliendo…`;
+    if (ghosts.length || roleAlive(g, role)) return `${capital(onCard(g.settings.universe, role).the)} sta scegliendo…`;
   }
   if (g.phase === 'mattina' && needsCoinDecision(g)) {
     const n = pend.coinWinner ? Object.keys(pend.coinTarget).length : Object.keys(pend.coinPower).length;

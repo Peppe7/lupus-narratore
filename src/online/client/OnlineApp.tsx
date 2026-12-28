@@ -11,6 +11,7 @@ import {
   MIN_PLAYERS,
   TEST_PLAYERS,
   ROLES,
+  inUniverse,
   listNames,
   majorityNeeded,
   maxExtras,
@@ -31,7 +32,7 @@ import {
 import type { NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
-import { UniversePicker, useUniverse } from '../../ui/art/universe';
+import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { CoinsSwitch, EXTRA_TEXT, GhostCount } from '../../ui/screens/shared';
@@ -667,6 +668,7 @@ const MODES: { mode: NarratorMode; label: string; text: string }[] = [
 function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: () => void }) {
   const { config, me } = view;
   const u = useUniverse();
+  const w = useWords();
   // Se chi ha creato la stanza non c'è, la gestisce il primo collegato.
   const host = me.manages;
   const [asking, setAsking] = useState(false);
@@ -821,10 +823,10 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
             </button>
           </div>
         </div>
-        <p className="muted small">{suggested === 1 ? 'Suggerito 1' : `Suggeriti ${suggested}`}. Veggente e tenente ci sono sempre; finiti i ruoli, gli altri sono cittadini.</p>
+        <p className="muted small">{suggested === 1 ? 'Suggerito 1' : `Suggeriti ${suggested}`}. Veggente e tenente ci sono sempre; finiti i ruoli, gli altri sono {w('cittadini')}.</p>
         <h2>Ruoli in più</h2>
         <p className="muted small">
-          Ognuno prende il posto di un cittadino
+          Ognuno prende il posto di {onCard(u.id, 'cittadino').the}
           {playing >= MIN_PLAYERS ? `: con ${n} giocatori e ${wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo ${fits}.` : '. Quanti ce ne stanno dipende da quanti siete.'}
         </p>
 
@@ -848,7 +850,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
               >
                 <RoleScene role={r} width={40} />
                 <span>
-                  <strong>{CAST[r].name}</strong>
+                  <strong>{w(CAST[r].name)}</strong>
                   <span className="extra-state">{on ? '✓ In partita' : EXTRA_TEXT[r]}</span>
                 </span>
               </button>
@@ -1089,9 +1091,9 @@ function MyCard({ view }: { view: RoomView }) {
           <RoleCard role={shown} width={130} />
           <div>
             <p className="mycard-role">
-              Sei {became ? `${CAST[role].the}, ormai ${became === 'lupo' ? FOE : 'veggente'}` : role === 'lupo' ? FOE : onCard(universeOf(view.config.universe), role).the}
+              Sei {became ? `${CAST[role].the}, ormai ${became === 'lupo' ? FOE : 'veggente'}` : role === 'lupo' ? FOE : onCard(view.config.universe, role).the}
             </p>
-            <p className="small">{roleInfo(shown, withCoins(view)).power}</p>
+            <p className="small">{roleInfo(shown, withCoins(view), view.config.universe).power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
           </div>
           {/* Al tavolo i vicini vedono lo schermo: si legge solo a carta scoperta. */}
@@ -1105,7 +1107,7 @@ function MyCard({ view }: { view: RoomView }) {
 
 /** Narratore al Tavolo: sotto la carta, tutto quello che c'è da sapere sul proprio ruolo. */
 function RoleSheet({ role, coins }: { role: Role; coins: boolean }) {
-  const { limits, special } = roleInfo(role, coins);
+  const { limits, special } = roleInfo(role, coins, useUniverse().id);
   return (
     <div className="role-sheet small">
       {([['Limiti', limits], ['Casi particolari', special]] as const).map(([title, lines]) => lines.length > 0 && (
@@ -1144,12 +1146,13 @@ const STEP_LABEL: Record<NightStep, string> = {
 
 function NightTrail({ view }: { view: RoomView }) {
   const g = view.game!;
+  const w = useWords();
   const idx = g.steps.indexOf(g.nightStep);
   return (
     <ol className="trail" aria-label={`Passo ${idx + 1} di ${g.steps.length}`}>
       {g.steps.map((s, i) => (
         <li key={s} className={i < idx ? 'done' : i === idx ? 'now' : ''}>
-          {STEP_LABEL[s]}
+          {w(STEP_LABEL[s])}
         </li>
       ))}
     </ol>
@@ -1284,7 +1287,7 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
         <PickOne
           view={view}
           role="pettegola"
-          title={`Tocca a te, ${roleCall('pettegola')}`}
+          title={inUniverse(view.config.universe, `Tocca a te, ${roleCall('pettegola')}`)}
           text={
             task.last
               ? `La notte scorsa hai indicato ${nameIn(view, task.last)}. Con chi vuoi fare il confronto? Al mattino tutti sapranno se stanno nella stessa fazione.`
@@ -1411,7 +1414,7 @@ function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task,
   return (
     <Wake role="cittadino" title="Indica un sospettato">
       <p className="muted small">
-        Lo fanno tutti, ma per le monete contano solo {suspectRolesText((r) => view.config.extras.filter((x) => x === r).length)}. Nessuno vede chi hai indicato.
+        Lo fanno tutti, ma per le monete contano solo {suspectRolesText((r) => view.config.extras.filter((x) => x === r).length, view.config.universe)}. Nessuno vede chi hai indicato.
       </p>
       <PastChoices view={view} />
       <Grid view={view} choices={task.choices} selected={[]} onPick={(id) => send({ t: 'suspect', target: id })} />
@@ -1976,7 +1979,7 @@ function SeeAll({ view }: { view: RoomView }) {
                           {p.id === myPid(view) && ' (tu)'}
                         </strong>
                         <span className="who-role">
-                          {CAST[p.role!].name}
+                          {onCard(view.config.universe, p.role!).name}
                           {p.became && ` → ${p.became}`}
                           {view.full?.lovers?.includes(p.id) && ' · frecciato'}
                           {g.fool === p.id && ' · ha vinto'}
@@ -1990,9 +1993,9 @@ function SeeAll({ view }: { view: RoomView }) {
               {picked && side(picked) === x.k && (
                 <p className="who-power" role="status">
                   <strong>
-                    {picked.name}, {CAST[picked.role!].name}.
+                    {picked.name}, {onCard(view.config.universe, picked.role!).name}.
                   </strong>{' '}
-                  {roleInfo(picked.became ?? picked.role!, withCoins(view)).power}
+                  {roleInfo(picked.became ?? picked.role!, withCoins(view), view.config.universe).power}
                 </p>
               )}
             </div>
@@ -2000,7 +2003,7 @@ function SeeAll({ view }: { view: RoomView }) {
       )}
       <details>
         <summary>Cronaca segreta</summary>
-        <Chronicle log={view.log} />
+        <Chronicle log={view.log} universe={view.config.universe} />
       </details>
     </section>
   );

@@ -1,4 +1,5 @@
 import type { LogEntry, Role } from './types';
+import { inUniverse, type UniverseId } from './universes';
 
 /** Cronaca della partita: il registro messo in ordine, notte per notte e giorno per giorno. */
 
@@ -110,11 +111,13 @@ export function describeEntry(e: LogEntry): Out | null | undefined {
   return undefined;
 }
 
-export function chronicle(log: readonly LogEntry[]): ChronicleSection[] {
+/** Il registro usa i nomi di gioco: quelli dell'universo si mettono qui, mai sui nomi di chi gioca. */
+export function chronicle(log: readonly LogEntry[], universe?: UniverseId): ChronicleSection[] {
   const sections: ChronicleSection[] = [];
   for (const e of log) {
     const d = describeEntry(e);
     if (d === null) continue;
+    if (d?.mark === 'pettegola') d.who = inUniverse(universe, d.who);
     // La vittoria decisa all'alba chiude la notte; le monete si spendono di giorno.
     const kind = e.phase === 'giorno' || (e.phase === 'mattina' && d?.mark === 'monete') ? 'giorno' : 'notte';
     let s = sections.at(-1);

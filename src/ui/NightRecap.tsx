@@ -4,7 +4,7 @@ import './night-recap.css';
 
 /** Solo dai record conclusi. La cronaca completa, inclusi i singoli voti, rimane a parte. */
 export function NightRecap({ record }: { record: GameRecord }) {
-  const sections = chronicle(record.log);
+  const sections = chronicle(record.log, record.universe);
   if (!sections.some((s) => s.kind === 'notte')) return null;
   return (
     <section className="night-recap">
