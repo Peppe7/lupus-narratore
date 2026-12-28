@@ -527,7 +527,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
 
 function Victory({ g, home, onHome, onNewGame }: { g: GameState; home: string; onHome: () => void; onNewGame: () => void }) {
   const wolves = g.winner === 'lupi';
-  const hamster = g.winner === 'criceto';
+  const solo = g.winner === 'criceto' || g.winner === 'scemo';
   const day = g.day;
   const { flavor, bots } = usePrefs();
   const [story, setStory] = useState(false);
@@ -539,12 +539,12 @@ function Victory({ g, home, onHome, onNewGame }: { g: GameState; home: string; o
       ) : g.morning ? (
         <Phrase step="Leggi ad alta voce" say={<MultiLine lines={morningLinesFlavored(g, flavor)} />} />
       ) : null}
-      <section className={`victory ${wolves ? 'v-wolves' : hamster ? 'v-hamster' : 'v-village'}`}>
+      <section className={`victory ${wolves ? 'v-wolves' : solo ? 'v-hamster' : 'v-village'}`}>
         {wolves ? (
           <HowlingWolf className="v-art" />
-        ) : hamster ? (
+        ) : solo ? (
           <div className="v-art v-art-role">
-            <RoleScene role="criceto" width={150} />
+            <RoleScene role={g.winner === 'scemo' ? 'scemo' : 'criceto'} width={150} />
           </div>
         ) : (
           <Village className="v-art" />

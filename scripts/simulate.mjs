@@ -47,11 +47,10 @@ function simulate({ extras, coins }, seed) {
 console.log(`10 bot, 16 con tutti i ruoli · ${games} partite per scenario · semi da ${firstSeed} a ${firstSeed + games - 1}`);
 console.table(scenarios.map((scenario) => {
   const { extras, coins } = scenario;
-  const wins = { lupi: 0, villaggio: 0, criceto: 0 };
+  const wins = { lupi: 0, villaggio: 0, criceto: 0, scemo: 0 };
   const stalls = [];
   let nights = 0;
   let transformations = 0;
-  let fools = 0;
   for (let seed = firstSeed; seed < firstSeed + games; seed++) {
     const g = simulate(scenario, seed);
     if (!g.winner) {
@@ -61,7 +60,6 @@ console.table(scenarios.map((scenario) => {
     wins[g.winner]++;
     nights += g.night;
     if (g.lupettoTransformedNight !== null) transformations++;
-    if (g.fool) fools++;
   }
   const done = games - stalls.length;
   const pct = (n) => done ? (100 * n / done).toFixed(1) + '%' : '—';
@@ -71,7 +69,7 @@ console.table(scenarios.map((scenario) => {
     lupi: pct(wins.lupi),
     villaggio: pct(wins.villaggio),
     criceto: pct(wins.criceto),
-    scemo: pct(fools),
+    scemo: pct(wins.scemo),
     'notti medie': done ? (nights / done).toFixed(2) : '—',
     'lupetto trasformato': pct(transformations),
     stalli: stalls.length,

@@ -645,7 +645,7 @@ function Seer({ g, dispatch, who = 'veggente' }: StepProps & { who?: SeerKind })
           <Todo>
             Fai il segno al {who}: pollice in SU se è un lupo, in GIÙ se non lo è. Poi di’ «Buonanotte {roleCall(who)}.»
           </Todo>
-          {res.targets.some((id) => g.players.find((p) => p.id === id)?.role === 'criceto') && (
+          {res.targets.some((id) => id !== g.draft.protect && g.players.find((p) => p.id === id)?.role === 'criceto') && (
             <p className="hint secret-note">Solo per te. Era il criceto mannaro e a fine notte muore, anche se c’è una falsa traccia.</p>
           )}
         </>

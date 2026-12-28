@@ -77,6 +77,11 @@ describe('ruoli facoltativi: composizione', () => {
 });
 
 describe('criceto mannaro', () => {
+  it('il tenente lo salva dallo sguardo del veggente', () => {
+    const s = night(newGame(), { wolves: { kind: 'uccidi', target: 'p6' }, see: ['p10'], protect: 'p10' });
+    expect(s.players.find((p) => p.id === 'p10')!.alive).toBe(true);
+    expect(s.morning!.seerDead).toBeNull();
+  });
   it('i lupi non possono ucciderlo: non muore nessuno', () => {
     const s = night(newGame(), { wolves: { kind: 'uccidi', target: 'p10' } });
     expect(s.players.find((p) => p.id === 'p10')!.alive).toBe(true);

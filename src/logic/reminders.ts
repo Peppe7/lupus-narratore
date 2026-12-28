@@ -129,7 +129,7 @@ export function reminders(state: GameState): string[] {
             push(`Falsa traccia stanotte su ${nameOf(state, state.draft.falseTrail)}: se interrogato risulta SÌ.`);
           if (lupettoWillTransform(state)) push('Il lupetto si trasforma stanotte: per il veggente risulta ancora NO.');
           if (hamsterAround(state))
-            push('Se interroga il criceto mannaro risulta NO, ma il criceto muore a fine notte.');
+            push('Il criceto mannaro risulta NO salvo falsa traccia. Muore a fine notte se il tenente non lo protegge.');
         }
         break;
       case 'gufo':

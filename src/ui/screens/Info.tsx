@@ -149,7 +149,7 @@ export function RulesScreen({ coins = true }: { coins?: boolean }) {
       </p>
       <p>
         Il criceto mannaro gioca da solo. I lupi non possono ucciderlo: se lo scelgono, non sbranano
-        nessuno. Se il veggente lo interroga risulta NO salvo falsa traccia e muore a fine notte. Se è ancora vivo quando lupi o
+        nessuno. Se il veggente lo interroga risulta NO salvo falsa traccia e muore a fine notte salvo protezione del tenente. Se è ancora vivo quando lupi o
         villaggio vincono, la vittoria è sua. Di notte non si sveglia; con le carte coperte apre gli occhi solo nella
         prima notte, per farsi riconoscere.
       </p>
@@ -166,7 +166,7 @@ export function RulesScreen({ coins = true }: { coins?: boolean }) {
         Gioca con il villaggio. Ogni notte indica un’altra persona, mai quella della notte prima. La prima notte non
         succede altro; dalla seconda il nome nuovo si confronta con quello della notte precedente, e al mattino il narratore
         dice a tutti i due nomi e se stanno nella stessa fazione. Le fazioni sono lupi (con indemoniato e truccavoti),
-        villaggio, criceto mannaro e scemo del villaggio. Lupetto e mitomane contano per quello che sono quel mattino. Il
+        villaggio, criceto mannaro e scemo del villaggio. Le trasformazioni e i cambi di potere valgono dall’alba. Per il confronto conta la fazione di inizio notte. Il
         confronto si annuncia anche se nella notte muore una delle due persone, o la pettegola.
       </p>
       <h3>Fantasma</h3>
@@ -186,8 +186,8 @@ export function RulesScreen({ coins = true }: { coins?: boolean }) {
       </p>
       <h3>Scemo del villaggio</h3>
       <p>
-        Gioca da solo e vuole farsi eliminare: se esce al voto del giorno ha vinto, e il narratore lo annuncia. La partita
-        continua per tutti gli altri, che possono ancora vincere. Se invece muore di notte, o per il legame di Cupido, ha
+        Se esce al voto si gioca la notte successiva. Se all’alba è ancora morto, vince da solo e la partita finisce.
+        Se la guaritrice lo riporta in vita, valgono le normali condizioni di vittoria. Se invece muore di notte, o per il legame di Cupido, ha
         perso. Di notte non si sveglia; con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.
       </p>
       <h3>Truccavoti</h3>
@@ -195,16 +195,16 @@ export function RulesScreen({ coins = true }: { coins?: boolean }) {
         Vince con i lupi, ma non è un lupo: per veggente e medium risulta NO, e lui e i lupi non si conoscono. Una volta sola,
         di notte, sceglie due persone. Quando si trovano insieme al ballottaggio, i voti dell’una passano all’altra: se finisce
         25 a 0, esce chi aveva zero voti. Il narratore svela lo scambio solo dopo il voto. Se i due non arrivano mai insieme al
-        ballottaggio, il trucco va perso.
+        ballottaggio, il trucco resta inutilizzato. Una risurrezione non lo annulla.
       </p>
 
       <h2>Quando i ruoli si incontrano</h2>
       <ul>
-        <li>Lo scemo che esce perché il truccavoti ha scambiato i voti ha vinto lo stesso: conta chi viene eliminato.</li>
+        <li>Anche lo scemo eliminato per lo scambio del truccavoti deve restare fuori fino all’alba per vincere.</li>
         <li>Se al voto esce uno dei due legati da Cupido, muore anche l’altro. Se l’altro è lo scemo, non vince.</li>
         <li>Se i lupi attaccano un frecciato protetto dal tenente o con lo scudo, non muore nessuno dei due.</li>
         <li>Il lupetto attaccato si trasforma e non muore: il suo legame resta.</li>
-        <li>Il criceto visto dal veggente porta con sé la persona a cui è legato.</li>
+        <li>Se muore per lo sguardo del veggente, il criceto porta con sé la persona a cui è legato.</li>
         <li>Chi è spaventato non vota neanche se il burattinaio gli ha dato una penitenza o i voti sono truccati.</li>
         <li>Il doppio voto non si può dare a chi quel giorno è spaventato. Con lo scambio si spostano anche i voti doppi.</li>
         <li>Chi è indicato dal gufo può finire al ballottaggio anche se è spaventato, e lì il truccavoti vale come sempre.</li>
@@ -226,8 +226,7 @@ export function RulesScreen({ coins = true }: { coins?: boolean }) {
         vivi. La vittoria si controlla dopo ogni mattina e dopo ogni votazione.
       </p>
       <p>
-        Il criceto mannaro ruba la vittoria se è ancora vivo alla fine. Lo scemo del villaggio invece vince da solo quando esce
-        al voto: la partita va avanti e alla fine vince anche una delle altre squadre.
+        Il criceto vivo sottrae la vittoria ai lupi o al villaggio. Ha precedenza lo scemo eliminato al voto che resta morto fino all’alba successiva.
       </p>
 
       <h2>La notte</h2>
@@ -258,7 +257,7 @@ export function RulesScreen({ coins = true }: { coins?: boolean }) {
         Se i lupi hanno incrociato le braccia non sbranano nessuno, le monete tornano a zero e quella notte non se ne
         guadagnano. Altrimenti si guarda la vittima: se è protetta dal tenente o ha lo scudo non succede nulla; se è
         il lupetto non ancora trasformato non muore ma diventa lupo, e dalla notte successiva si sveglia con il
-        branco. Il criceto sopravvive al morso, ma se viene visto dal veggente muore anche con lo scudo o la protezione del tenente. Negli altri casi la vittima muore.
+        branco. Il criceto sopravvive al morso, ma se viene visto dal veggente muore anche con lo scudo. Il tenente può salvarlo anche dallo sguardo del mitomane veggente. Negli altri casi la vittima muore.
       </p>
       <p>
         Se muore uno dei due legati da Cupido, muore anche l’altro.

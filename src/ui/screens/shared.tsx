@@ -63,7 +63,7 @@ export const EXTRA_TEXT: Record<ExtraRole, string> = {
   pettegola: 'Svela se due persone sono alleate',
   fantasma: 'Toglie il voto a uno, anche da morto',
   cupido: 'Lega due persone: muoiono insieme',
-  scemo: 'Vince se lo eliminate al voto',
+  scemo: 'Vince se resta morto fino all’alba dopo il voto',
   truccavoti: 'Scambia i voti di due al ballottaggio',
   criceto: 'Gioca da solo, i lupi non lo uccidono',
   medium: 'Sa se chi esce al voto era un lupo',

@@ -83,12 +83,12 @@ describe('voce del narratore', () => {
           for (const l of sayLines(room.game!)) {
             const clips = clipsFor(l, names, (t) => t.startsWith('nome:') || known.has(t));
             expect(clips, l).not.toBeNull();
-            for (const c of clips!) heard.add(c.text);
+            for (const c of clips!) heard.add(c.say ?? c.text);
           }
         }
         expect(room.game!.phase).toBe('fine');
       }
-    for (const t of ['stessa fazione.', 'fazioni diverse.', 'ha visto un fantasma: oggi non vota.', 'Il legame di Cupido si porta via anche…', 'Ha vinto anche lo scemo del villaggio.']) expect(heard).toContain(t);
+    for (const t of ['stessa fazione.', 'fazioni diverse.', 'ha visto un fantasma: oggi non vota.', 'Il legame di Cupido si porta via anche…', 'Vince lo scemo del villaggio.']) expect(heard).toContain(t);
     // A caso lo scambio dei voti non capita quasi mai: qui succede tutto insieme.
     const game = {
       ...createGame({ players: (['lupo', 'veggente', 'tenente', 'cittadino'] as const).map((role, i) => ({ name: `Giocatore ${i + 1}`, role })), extras: [], wolves: 1, seed: 1 }),

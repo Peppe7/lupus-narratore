@@ -101,6 +101,7 @@ export function HistoryScreen({
         </div>
         <div className="duel-bar" aria-hidden="true" style={{ display: 'flex' }}>
           <span style={{ width: `${stats.games ? stats.wolfPct : 50}%` }} />
+          <span style={{ width: `${stats.foolSoloPct}%`, background: 'var(--r-scemo)' }} />
           <span style={{ width: `${stats.hamsterPct}%`, background: 'var(--ok)' }} />
         </div>
         <p className="muted">
@@ -198,11 +199,11 @@ export function HistoryScreen({
       {!records.length && <p className="muted">Ancora nessuna partita conclusa.</p>}
       <ul className="games">
         {records.map((r) => (
-          <li key={r.id} className={`card-panel game-row ${r.winner === 'lupi' ? 'w-wolves' : r.winner === 'criceto' ? 'w-hamster' : 'w-village'}`}>
+          <li key={r.id} className={`card-panel game-row ${r.winner === 'lupi' ? 'w-wolves' : r.winner === 'criceto' || r.winner === 'scemo' ? 'w-hamster' : 'w-village'}`}>
             <button className="game-row-head" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
               <strong>
                 {WIN[r.winner]}
-                {r.fool && ' (e lo scemo)'}
+                {r.fool && r.winner !== 'scemo' && ' (e lo scemo)'}
               </strong>
               <span>{formatDate(r.endedAt || r.date)}</span>
               <span className="muted">

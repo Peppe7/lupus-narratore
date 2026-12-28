@@ -39,11 +39,12 @@ export interface Stats {
   wolfWins: number;
   villageWins: number;
   hamsterWins: number;
-  /** Partite in cui lo scemo del villaggio si è fatto eliminare: si sommano alle altre vittorie. */
+  /** Vittorie dello scemo, incluse quelle personali dello storico. */
   foolWins: number;
   wolfPct: number;
   villagePct: number;
   hamsterPct: number;
+  foolSoloPct: number;
   avgNights: number;
   players: PlayerStats[];
   /** Per ogni potere: partite in cui è stato usato e utilizzi totali. */
@@ -116,7 +117,7 @@ export function computeStats(records: GameRecord[]): Stats {
   const wolfWins = records.filter((r) => r.winner === 'lupi').length;
   const villageWins = records.filter((r) => r.winner === 'villaggio').length;
   const hamsterWins = records.filter((r) => r.winner === 'criceto').length;
-  const foolWins = records.filter((r) => r.fool).length;
+  const foolWins = records.filter((r) => r.winner === 'scemo' || r.fool).length;
   const byName = new Map<string, PlayerStats>();
   const powers = Object.fromEntries(POWER_KEYS.map((k) => [k, { games: 0, total: 0, pct: 0 }])) as Stats['powers'];
   let nights = 0;
@@ -149,6 +150,7 @@ export function computeStats(records: GameRecord[]): Stats {
     wolfPct: pct(wolfWins, games),
     villagePct: pct(villageWins, games),
     hamsterPct: pct(hamsterWins, games),
+    foolSoloPct: pct(records.filter((r) => r.winner === 'scemo').length, games),
     avgNights: games ? Math.round((nights / games) * 10) / 10 : 0,
     players: [...byName.values()].sort((a, b) => b.won - a.won || b.played - a.played || a.name.localeCompare(b.name, 'it')),
     powers,
@@ -189,10 +191,10 @@ export function parseBackup(json: unknown): GameRecord[] {
 }
 
 function isWinner(x: unknown): x is Winner {
-  return x === 'lupi' || x === 'villaggio' || x === 'criceto';
+  return x === 'lupi' || x === 'villaggio' || x === 'criceto' || x === 'scemo';
 }
 
-const isTeam = (x: unknown): x is Team => x === 'scemo' || isWinner(x);
+const isTeam = (x: unknown): x is Team => isWinner(x);
 
 export function emptyPowers(): PowerCounts {
   return {

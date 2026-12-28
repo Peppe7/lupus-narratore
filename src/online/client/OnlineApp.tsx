@@ -2100,16 +2100,16 @@ function Victory({ view, send, onLeave }: { view: RoomView; send: Send; onLeave:
     if (real) void saveFinished(record).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [real, record?.id]);
-  const cls = g.winner === 'lupi' ? 'v-wolves' : g.winner === 'criceto' ? 'v-hamster' : 'v-village';
+  const cls = g.winner === 'lupi' ? 'v-wolves' : g.winner === 'criceto' || g.winner === 'scemo' ? 'v-hamster' : 'v-village';
   return (
     <div className="screen">
       <SayBox lines={g.say} />
       <section className={`victory ${cls}`}>
         {g.winner === 'lupi' ? (
           <HowlingWolf className="v-art" />
-        ) : g.winner === 'criceto' ? (
+        ) : g.winner === 'criceto' || g.winner === 'scemo' ? (
           <div className="v-art v-art-role">
-            <RoleScene role="criceto" width={150} />
+            <RoleScene role={g.winner} width={150} />
           </div>
         ) : (
           <Village className="v-art" />

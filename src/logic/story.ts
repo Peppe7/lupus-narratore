@@ -237,13 +237,13 @@ export function buildStory(r: GameRecord): Story {
   const intro = u.story ? fill(u.story.intro, vars) : `C’erano una volta ${r.players.length} abitanti a ${borgo}. Tranquilli, si fa per dire: tra loro si nascondevano ${wolves} lupi.`;
   const end = u.story
     ? fill(u.story.endings[r.winner], vars)
-    : r.winner === 'lupi'
+    : r.winner === 'scemo' ? 'All’alba lo scemo del villaggio era ancora fuori. Ha vinto lui!' : r.winner === 'lupi'
       ? `Alla fine i lupi erano tanti quanti gli abitanti: ${borgo} diventò la loro tana. Vincono i lupi.`
       : r.winner === 'criceto'
         ? `Lupi e villaggio si diedero battaglia fino all’ultimo, ma a ${borgo} l’ultima risata fu del criceto mannaro. Vince il criceto.`
         : `L’ultimo lupo cadde e ${borgo} tornò a dormire sonni tranquilli. Vince il villaggio.`;
 
-  const ending = r.fool ? `${end} E da qualche parte, fuori dal paese, rideva anche ${r.fool}, lo scemo del villaggio: aveva vinto pure lui.` : end;
+  const ending = r.fool && r.winner !== 'scemo' ? `${end} E da qualche parte, fuori dal paese, rideva anche ${r.fool}, lo scemo del villaggio: aveva vinto pure lui.` : end;
 
   const names = (pred: (p: GameRecord['players'][number]) => boolean) =>
     r.players

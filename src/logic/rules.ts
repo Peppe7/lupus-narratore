@@ -83,9 +83,16 @@ export function aliveCounts(state: GameState): { wolves: number; village: number
 
 /**
  * Chi vince adesso (null = si continua). Il criceto mannaro conta tra i non lupi;
- * se è vivo quando la partita finisce, la vittoria è sua. Lo scemo del villaggio non chiude mai la partita.
+ * se è vivo quando la partita finisce, la vittoria è sua. Lo scemo eliminato al voto ha precedenza dopo la notte successiva.
  */
 export function checkWinner(state: GameState): Winner | null {
+  if (state.phase === 'fine') return state.winner;
+  if (state.day?.fool) return null;
+  const voted = playerById(state, state.lastVoted);
+  if (voted?.role === 'scemo' && !voted.alive) {
+    if (state.phase === 'notte') return null;
+    if (state.phase === 'mattina') return 'scemo';
+  }
   const { wolves, village } = aliveCounts(state);
   let team: Winner | null = null;
   if (wolves === 0) team = 'villaggio';
@@ -476,6 +483,8 @@ const STEP_ORDER: NightStep[] = [
 export function nightSteps(state: GameState): NightStep[] {
   return STEP_ORDER.filter((s) => {
     switch (s) {
+      case 'lupi':
+        return !!state.discovering || awakeWolves(state).length > 0;
       case 'sospetti':
         return coinsOn(state);
       case 'lupetto':

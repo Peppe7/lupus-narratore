@@ -99,7 +99,7 @@ const RULES: Rule[] = [
   [/^Parità anche al ballottaggio/, () => end('voto', 'Esito', 'ancora parità, non esce nessuno')],
   [/^Nessuno è eliminato.*$/, (m) => end('voto', 'Esito', m[0])],
   [/^Il villaggio elimina (.+)\.$/, (m) => end('voto', m[1], 'esce per voto del villaggio', 'morte')],
-  [/^(Vincono i lupi|Vince il .+)\.$/, (m) => end('fine', 'Fine', m[1].replace('V', 'v'), 'svolta')],
+  [/^(Vincono i lupi|Vince lo scemo del villaggio|Vince il .+)\.$/, (m) => end('fine', 'Fine', m[1].replace('V', 'v'), 'svolta')],
 ];
 
 /** La riga per una voce del registro; undefined se la frase non è prevista. */

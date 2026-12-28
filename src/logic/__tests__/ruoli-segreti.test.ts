@@ -187,11 +187,13 @@ describe('pettegola', () => {
     expect(t.morning!.gossip ?? null).toBeNull();
   });
 
-  it('il lupetto conta per quello che è al mattino', () => {
+  it('la pettegola vede la trasformazione dalla notte seguente', () => {
     const { g, id } = table(['pettegola', 'lupetto']);
     let s = night(g, { kill: id('cittadino'), gossip: id('lupo') });
     s = night(act(out(s, null), { type: 'NEXT' }), { kill: id('lupetto'), gossip: id('lupetto'), protect: id('tenente') });
     expect(s.lupettoTransformedNight).toBe(2);
+    expect(s.morning!.gossip!.same).toBe(false);
+    s = night(act(out(s, null), { type: 'NEXT' }), { gossip: id('lupo'), kill: id('cittadino', 1) });
     expect(s.morning!.gossip!.same).toBe(true);
   });
 });
@@ -301,21 +303,45 @@ describe('Cupido', () => {
 });
 
 describe('scemo del villaggio', () => {
-  it('vince se esce al voto, e la partita continua', () => {
+  it('se resuscitato perde la vittoria, ma può riprovare al voto successivo', () => {
+    const { g, id } = table(['scemo', 'guaritrice', 'criceto']);
+    const target = id('scemo');
+    let s = out(night(g, { kill: id('cittadino'), see: id('tenente') }), target);
+    s = night(act(s, { type: 'NEXT' }), { revive: target, kill: id('guaritrice'), see: id('tenente') });
+    expect(s.phase).toBe('mattina');
+    expect(alive(s, target)).toBe(true);
+    expect(s.fool).toBeFalsy();
+    s = night(act(out(s, target), { type: 'NEXT' }), { see: id('tenente') });
+    expect(alive(s, id('criceto'))).toBe(true);
+    expect(s.winner).toBe('scemo');
+  });
+
+  it('se il legame porta via l’ultimo lupo, attende comunque la notte senza attacco', () => {
+    const { g, id } = table(['scemo', 'cupido']);
+    const start = killOff(g, [id('lupo', 1)]);
+    const s = out(night(start, { kill: id('cittadino'), cupid: [id('scemo'), id('lupo')] }), id('scemo'));
+    expect(s.winner).toBeNull();
+    const next = act(s, { type: 'NEXT' });
+    expect(nightSteps(next)).not.toContain('lupi');
+    expect(night(next).winner).toBe('scemo');
+  });
+
+  it('vince da solo alla prossima alba', () => {
     const { g, id } = table(['scemo']);
     let s = against(toVote(night(g, { kill: id('cittadino') })), id('scemo'));
     expect(s.day).toMatchObject({ eliminated: id('scemo'), fool: true });
     expect(s.phase).toBe('giorno');
-    expect(dayOutcomeLines(s, false)).toContain('Era lo scemo del villaggio, e ha vinto! La partita continua per tutti gli altri.');
-    s = out(night(act(s, { type: 'NEXT' })), id('lupo'));
-    s = out(night(act(s, { type: 'NEXT' })), id('lupo', 1));
-    expect(s).toMatchObject({ phase: 'fine', winner: 'villaggio', fool: id('scemo') });
-    expect(victoryLines(s, false)).toHaveLength(2);
+    expect(dayOutcomeLines(s, false).join(' ')).toContain('fino all’alba');
+    expect(s.winner).toBeNull();
+    s = night(act(s, { type: 'NEXT' }));
+    expect(s).toMatchObject({ phase: 'fine', winner: 'scemo', fool: id('scemo') });
+    expect(victoryLines(s, false)).toEqual(['Vince lo scemo del villaggio.']);
     const r = toRecord(s, '2026-01-01T00:00:00.000Z');
     expect(r.fool).toBe(nameOf(s, id('scemo')));
     expect(parseBackup([r])[0].fool).toBe(r.fool);
     const stats = computeStats([r]);
     expect(stats.foolWins).toBe(1);
+    expect(stats.foolSoloPct).toBe(100);
     const won = Object.fromEntries(stats.players.map((p) => [p.name, p.won]));
     expect(won[r.fool!]).toBe(1);
     expect(won[nameOf(s, id('lupo'))]).toBe(0);
@@ -338,6 +364,14 @@ describe('truccavoti', () => {
     expect(rest.length).toBeGreaterThan(0);
     return cast(s, votes);
   };
+
+  it('la risurrezione conserva la coppia del truccavoti', () => {
+    const { g, id } = table(['truccavoti', 'guaritrice']);
+    const a = id('tenente'), b = id('veggente');
+    let s = out(night(g, { kill: id('cittadino'), rig: [a,b] }), a);
+    s = night(act(s, { type: 'NEXT' }), { revive: a });
+    expect(against(runoff(toVote(s), a, b), a).day!.eliminated).toBe(b);
+  });
 
   it('al ballottaggio i voti si scambiano: esce chi ne aveva zero', () => {
     const { g, id } = table(['truccavoti']);
@@ -381,6 +415,8 @@ describe('truccavoti', () => {
     let s = runoff(toVote(night(g, { kill: id('cittadino'), rig: [a, b] })), a, b);
     s = act(s, { type: 'DAY_ELIMINATE', target: a });
     expect(s.day).toMatchObject({ eliminated: b, fool: true, swapped: [a, b] });
+    expect(s.winner).toBeNull();
+    expect(night(act(s, { type: 'NEXT' })).winner).toBe('scemo');
   });
 });
 

@@ -176,7 +176,7 @@ describe('universi', () => {
   it('nessun segnaposto resta nei testi, per tutti i racconti e i finali', () => {
     for (const id of UNIVERSE_IDS) {
       expect(nightIntroLine(game(id), true)).not.toMatch(/[{}]/);
-      for (const winner of ['lupi', 'villaggio', 'criceto'] as Team[]) {
+      for (const winner of ['lupi', 'villaggio', 'criceto', 'scemo'] as Team[]) {
         const r = {
           id: 'r',
           universe: id,

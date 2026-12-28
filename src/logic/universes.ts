@@ -81,6 +81,7 @@ export const WIN: Record<Winner, string> = {
   lupi: 'Vincono i lupi',
   villaggio: 'Vince il villaggio',
   criceto: 'Vince il criceto mannaro',
+  scemo: 'Vince lo scemo del villaggio',
 };
 
 const classico: Universe = {
@@ -178,6 +179,7 @@ const harrypotter: Universe = {
   story: {
     intro: 'Dal registro segreto di {borgo}: {n} mantelli appesi all’ingresso, e sotto alcuni si nascondevano i lupi ({lupi} in tutto).',
     endings: {
+      scemo: 'A {borgo} è spuntata l’alba. Vince lo scemo del villaggio.',
       lupi: 'I lupi furono tanti quanti gli altri, e su {borgo} calò un buio che nessuna bacchetta seppe schiarire. Vincono i lupi.',
       villaggio: 'L’ultimo lupo cadde, e a {borgo} si tornò a dormire con la bacchetta sul comodino. Vince il villaggio.',
       criceto: 'Lupi e maghi si sfidarono fino all’ultimo incantesimo, ma a {borgo} vinse chi non aveva mai alzato la bacchetta. Vince il criceto mannaro.',
@@ -283,6 +285,7 @@ const pirati: Universe = {
   story: {
     intro: 'Dal diario di bordo della {borgo}: {n} anime a bordo, un tesoro nella stiva e dei lupi nascosti nella ciurma ({lupi} in tutto).',
     endings: {
+      scemo: 'A {borgo} è spuntata l’alba. Vince lo scemo del villaggio.',
       lupi: 'I lupi furono tanti quanti gli altri, e la {borgo} cambiò bandiera. Vincono i lupi.',
       villaggio: 'L’ultimo lupo finì in mare e la {borgo} riprese la rotta. Vince il villaggio.',
       criceto: 'Ciurma e lupi si scannarono per l’oro, ma sulla {borgo} comandava già un altro. Vince il criceto mannaro.',

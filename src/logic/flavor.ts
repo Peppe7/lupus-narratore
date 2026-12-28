@@ -175,25 +175,26 @@ export function dayOutcomeLine(state: GameState, on: boolean): string {
   return day?.finalTie ? choose(state, 'parita', linesOf(state).tie, on) : choose(state, 'salvi', linesOf(state).nobody, on);
 }
 
-/** Dopo il voto: lo scambio del truccavoti, chi esce, lo scemo che vince e chi muore per il legame di Cupido. */
+/** Dopo il voto: lo scambio del truccavoti, chi esce, lo scemo in attesa e chi muore per il legame di Cupido. */
 export function dayOutcomeLines(state: GameState, on: boolean): string[] {
   const day = state.day;
   const name = (id: string) => nameOf(state, id);
   return [
     ...(day?.swapped ? [`Attenzione, voti truccati! Si scambiano quelli di ${name(day.swapped[0])} e ${name(day.swapped[1])}.`] : []),
     dayOutcomeLine(state, on),
-    ...(day?.fool ? ['Era lo scemo del villaggio, e ha vinto! La partita continua per tutti gli altri.'] : []),
+    ...(day?.fool ? ['Era lo scemo del villaggio. Se resta fuori fino all’alba, vince da solo.'] : []),
     ...(day?.heartbroken ? [`Il legame di Cupido si porta via anche ${name(day.heartbroken)}.`] : []),
   ];
 }
 
 /** Con la vittoria dello scemo, se durante la partita si è fatto eliminare. */
 export function victoryLines(state: GameState, on: boolean): string[] {
-  return [victoryLine(state, on), ...(state.fool ? ['Ha vinto anche lo scemo del villaggio.'] : [])];
+  return [victoryLine(state, on), ...(state.fool && state.winner !== 'scemo' ? ['Ha vinto anche lo scemo del villaggio.'] : [])];
 }
 
 export function victoryLine(state: GameState, on: boolean): string {
   const l = linesOf(state);
+  if (state.winner === 'scemo') return 'Vince lo scemo del villaggio.';
   const list = state.winner === 'lupi' ? l.winWolves : state.winner === 'criceto' ? l.winSolo : l.winVillage;
   return choose(state, 'vittoria', list, on);
 }

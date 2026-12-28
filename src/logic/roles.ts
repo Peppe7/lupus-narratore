@@ -102,7 +102,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     team: 'villaggio',
     power: 'Ogni notte protegge un giocatore dall’attacco dei lupi.',
     limits: ['Può proteggere anche se stesso.', 'Mai la stessa persona per due notti di fila.'],
-    special: ['Se protegge il lupetto attaccato, il lupetto non si trasforma.'],
+    special: ['Salva il criceto mannaro dallo sguardo del veggente o del mitomane veggente.', 'Se protegge il lupetto attaccato, il lupetto non si trasforma.'],
   },
   medium: {
     role: 'medium',
@@ -167,7 +167,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     ],
     special: [
       'Le fazioni sono lupi, villaggio, criceto mannaro e scemo del villaggio: questi ultimi due stanno ognuno per conto suo.',
-      'Indemoniato e truccavoti stanno con i lupi. Lupetto e mitomane contano per quello che sono al mattino.',
+      'Indemoniato e truccavoti stanno con i lupi. Lupetto e mitomane contano per la fazione di inizio notte.',
       'Il confronto vale anche se una delle due persone, o la pettegola, muore quella notte.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
@@ -224,7 +224,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     ],
     special: [
       'I due scoprono di essere stati frecciati, ma non da chi né insieme a chi.',
-      'Il tenente e lo scudo salvano solo dall’attacco dei lupi, non dal legame.',
+      'Né il tenente né lo scudo impediscono la morte per il legame.',
       'Con la morte dei due il legame finisce: chi torna in vita è libero.',
       'Il legame non cambia fazione: ognuno vince con la sua squadra.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
@@ -236,10 +236,10 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Criceti mannari',
     team: 'criceto',
     optional: true,
-    power: 'Gioca da solo: se è ancora vivo quando la partita finisce, vince lui al posto di lupi o villaggio.',
+    power: 'Gioca da solo: se è vivo quando vincono i lupi o il villaggio, vince lui al loro posto.',
     limits: [
       'I lupi non possono ucciderlo: se lo attaccano, nessuno viene sbranato.',
-      'Se il veggente lo interroga, risulta NO salvo falsa traccia. In entrambi i casi muore a fine notte.',
+      'Se il veggente lo interroga, risulta NO salvo falsa traccia. Muore a fine notte salvo protezione del tenente, anche se lo guarda il mitomane veggente.',
       'Al voto del giorno muore come tutti.',
     ],
     special: [
@@ -254,14 +254,14 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Scemi del villaggio',
     team: 'scemo',
     optional: true,
-    power: 'Gioca da solo: vince se si fa eliminare al voto del giorno.',
+    power: 'Vince da solo se viene eliminato al voto e resta morto fino all’alba successiva.',
     limits: [
       'Vince solo se è lui a uscire al voto: se muore di notte, o per il legame di Cupido, perde.',
       'Di notte non ha poteri e i lupi possono sbranarlo.',
     ],
     special: [
-      'Quando esce, il narratore annuncia la sua vittoria. La partita continua per tutti gli altri.',
-      'La vittoria resta sua anche se torna in vita.',
+      'Vale anche se esce per lo scambio del truccavoti. Prima di assegnare la vittoria si gioca la notte successiva.',
+      'Se la guaritrice lo riporta in vita quella notte, si riprende la partita con le normali regole di vittoria.',
       'Per veggente e medium non è un lupo, e nel conto dei vivi vale come un non lupo.',
       'Con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.',
       'Il suo voto nei sospetti non conta per le monete.',
@@ -292,7 +292,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     limits: [
       'Sceglie due persone vive; una può essere lui.',
       'L’effetto parte solo al ballottaggio, quando ci sono entrambi. Fino ad allora resta segreto, anche per molti giorni.',
-      'Se uno esce al primo voto, o i due non si incontrano mai, il trucco va perso.',
+      'Se uno dei due muore e torna in vita, il trucco resta valido fino al loro primo ballottaggio insieme.',
     ],
     special: [
       'Esempio: al ballottaggio Anna riceve tutti i voti e Bruno nessuno. I voti si scambiano ed esce Bruno.',
@@ -341,7 +341,7 @@ const WITHOUT_COINS: Record<string, string> = {
   [ROLES.lupetto.limits[0]]: 'Se il tenente lo protegge, l’attacco non ha effetto e resta lupetto.',
   [ROLES.lupetto.limits[1]]: 'Finché non è trasformato non conta come lupo per la vittoria.',
   [ROLES.lupetto.special[2]]: 'Nella notte in cui si trasforma il veggente lo vede ancora innocente.',
-  'Il tenente e lo scudo salvano solo dall’attacco dei lupi, non dal legame.': 'Il tenente salva solo dall’attacco dei lupi, non dal legame.',
+  'Né il tenente né lo scudo impediscono la morte per il legame.': 'Il tenente non impedisce la morte per il legame.',
 };
 
 /** Scheda di un ruolo, adatta alla partita: con i nomi dell'universo, con o senza le monete del villaggio. */

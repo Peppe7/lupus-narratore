@@ -18,8 +18,8 @@ export type ExtraRole =
 export type Role = 'lupo' | 'veggente' | 'tenente' | 'cittadino' | ExtraRole;
 /** Il criceto mannaro e lo scemo del villaggio giocano ognuno per conto suo. */
 export type Team = 'lupi' | 'villaggio' | 'criceto' | 'scemo';
-/** Chi può chiudere la partita: la vittoria dello scemo si aggiunge a quella degli altri. */
-export type Winner = Exclude<Team, 'scemo'>;
+/** Chi può chiudere la partita: anche lo scemo può vincere da solo. */
+export type Winner = Team;
 /** Due nomi scelti insieme (Cupido, truccavoti). */
 export type Pair = [string, string];
 export interface Player {
@@ -133,7 +133,7 @@ export interface DayState {
   swapped?: Pair | null;
   /** Legato da Cupido a chi è uscito: esce anche lui. */
   heartbroken?: string | null;
-  /** Chi è uscito era lo scemo del villaggio: ha vinto. */
+  /** Lo scemo deve restare fuori fino alla prossima alba. */
   fool?: boolean;
 }
 
@@ -272,7 +272,7 @@ export interface GameRecord {
   endedAt: string;
   players: { name: string; role: Role; team: Team; alive: boolean }[];
   winner: Winner;
-  /** Lo scemo del villaggio, se si è fatto eliminare: ha vinto anche lui. */
+  /** Nome dello scemo vincitore, anche per lo storico delle vecchie regole. */
   fool?: string;
   nights: number;
   log: LogEntry[];

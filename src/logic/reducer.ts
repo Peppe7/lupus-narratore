@@ -349,7 +349,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           undefined,
           s.discovering ? undefined : suspectVotes(s),
         );
-        s = setStep(s, 'lupi');
+        s = setStep(s, stepAfter(s, 'sospetti'));
       }
       return s;
     }
@@ -641,10 +641,7 @@ function eliminate(state: GameState, id: string, tally: Record<string, number> |
   s = addLog(s, 'giorno', `Il villaggio elimina ${nameOf(s, id)}.`, { k: 'eliminato', who: nameOf(s, id) });
   s = { ...s, day: { ...s.day!, step: 'esito', eliminated: id, lastTally: tally, finalTie: false } };
   if (playerById(s, id)!.role === 'scemo') {
-    s = addLog({ ...s, fool: id, day: { ...s.day!, fool: true } }, 'giorno', `${nameOf(s, id)}, lo scemo del villaggio, vince: voleva farsi eliminare.`, {
-      k: 'scemo',
-      who: nameOf(s, id),
-    });
+    s = { ...s, day: { ...s.day!, fool: true } };
   }
   const [chained, lover] = breakHearts(s, 'giorno');
   s = lover ? { ...chained, day: { ...chained.day!, heartbroken: lover } } : chained;
@@ -667,7 +664,11 @@ function breakHearts(state: GameState, phase: 'notte' | 'giorno'): [GameState, s
 }
 
 function endGame(state: GameState, winner: Winner): GameState {
-  const text = winner === 'lupi' ? 'Vincono i lupi.' : winner === 'criceto' ? 'Vince il criceto mannaro.' : 'Vince il villaggio.';
+  if (winner === 'scemo') {
+    const who = nameOf(state, state.lastVoted!);
+    state = addLog({ ...state, fool: state.lastVoted }, 'mattina', `${who}, lo scemo del villaggio, vince dopo la notte.`, { k: 'scemo', who });
+  }
+  const text = winner === 'scemo' ? 'Vince lo scemo del villaggio.' : winner === 'lupi' ? 'Vincono i lupi.' : winner === 'criceto' ? 'Vince il criceto mannaro.' : 'Vince il villaggio.';
   const s = addLog(state, state.phase === 'giorno' ? 'giorno' : 'mattina', text, {
     k: 'vittoria',
     team: winner,
@@ -835,11 +836,11 @@ export function resolveNight(state: GameState): GameState {
     }
   }
 
-  // Il criceto mannaro interrogato dal veggente muore.
+  // Il criceto mannaro interrogato muore salvo protezione del tenente.
   let seerDead: string | null = null;
   const hamster = [...(d.seer?.targets ?? []), ...(d.mythoSeer?.targets ?? [])]
     .map((id) => playerById(s, id))
-    .find((p) => p?.role === 'criceto' && p.alive);
+    .find((p) => p?.role === 'criceto' && p.alive && p.id !== d.protect);
   if (hamster) {
     seerDead = hamster.id;
     s = {
@@ -879,11 +880,11 @@ export function resolveNight(state: GameState): GameState {
   // 4. Lo scudo scade a fine notte; la falsa traccia vale solo stanotte (resta nella bozza della notte).
   s = { ...s, shield: null, lastProtected: d.protect };
 
-  // La pettegola confronta le fazioni di stamattina: il lupetto trasformato stanotte è già con i lupi.
+  // La pettegola confronta le fazioni di inizio notte, prima delle trasformazioni.
   let gossip: MorningState['gossip'] = null;
   const [first, second] = [playerById(s, s.lastGossip), playerById(s, d.gossip)];
   if (first && second) {
-    gossip = { pair: [first.id, second.id], same: teamOf(s, first) === teamOf(s, second) };
+    gossip = { pair: [first.id, second.id], same: teamOf(state, first) === teamOf(state, second) };
     s = addLog(s, 'notte', `La pettegola confronta ${first.name} e ${second.name}: ${gossip.same ? 'stessa fazione' : 'fazioni diverse'}.`, {
       k: 'pettegolezzo',
       who: first.name,
