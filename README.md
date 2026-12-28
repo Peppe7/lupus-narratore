@@ -113,8 +113,8 @@ I font Cinzel e Inter sono inclusi nel progetto (pacchetti `@fontsource`, licenz
   sfondi del gioco online, prodotti da `scripts/generate-sfondi.py`.
 - **Generate con l'IA**: tutte le carte illustrate (parte dei prompt è in `docs/prompt-carte.md`) e lo sfondo della
   pagina iniziale (`src/assets/bosco.webp`). Le carte di Harry Potter e One Piece raffigurano personaggi di opere
-  esistenti (vedi [Universi](#universi)). La carta del veggente di Harry Potter riporta la firma
-  «© Kristina Vardazaryan, www.kristinavart.com».
+  esistenti (vedi [Universi](#universi)). La prima versione della carta del veggente di Harry
+  Potter riportava la firma «© Kristina Vardazaryan, www.kristinavart.com», assente in quella attuale.
 
 ### Audio
 
