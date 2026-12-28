@@ -14,7 +14,7 @@ export function matchGuide(coins: boolean): Chapter[] {
       steps: [
         ['Scegliete chi narra', `Giocate in ${MIN_PLAYERS}–${MAX_PLAYERS}, oltre a chi narra. Al tavolo, affidate il telefono a chi guida la partita. Online condividete il codice della stanza, scegliete un narratore o l’app e usate una chiamata per parlare.`],
         ['Componete il mazzo', 'Inserite un veggente, un tenente e almeno un lupo. L’app suggerisce un lupo fino a 7 giocatori, due da 8, tre da 14 e poi uno in più ogni sei, se c’è posto. Completate il mazzo con i cittadini.'],
-        ['Scegliete le varianti', `Ogni ruolo facoltativo sostituisce un cittadino. Per inserire tutti i ${EXTRA_ROLES.length} ruoli facoltativi con un solo lupo servono ${EXTRA_ROLES.length + 3} giocatori. Solo il fantasma può avere fino a tre copie.${coins ? ' Decidete prima di distribuire le carte se usare le monete.' : ''}`],
+        ['Scegliete le varianti', `Ogni ruolo facoltativo sostituisce un cittadino. Per inserire tutti i ${EXTRA_ROLES.length} ruoli facoltativi con un solo lupo servono ${EXTRA_ROLES.length + 3} giocatori. Solo il fantasma può avere fino a tre copie.`],
         ['Guardate la vostra carta', 'Tenetela segreta. Chi narra può segnare subito le assegnazioni oppure scoprire i ruoli alla prima chiamata notturna. Online ciascuno legge la propria carta sul telefono.'],
       ],
       example: 'Giocano in sette. Marco è il lupo, Anna è il veggente e Sara è il tenente. Luca, Eva, Nico e Lia sono cittadini. Solo chi narra conosce tutte le carte.',
@@ -23,7 +23,6 @@ export function matchGuide(coins: boolean): Chapter[] {
       title: 'La prima notte', role: 'lupo',
       steps: [
         ['«Chiudete gli occhi»', 'Il narratore chiama un ruolo alla volta. Al tavolo, aprite gli occhi solo alla vostra chiamata, indicate la scelta in silenzio e richiudeteli alla buonanotte. Online seguite le richieste sullo schermo.'],
-        ...(coins ? [['I sospetti', 'Prima dei poteri, ogni persona viva indica in segreto un sospettato o si astiene. Questa scelta può far guadagnare monete. Non elimina nessuno.'] as [string, string]] : []),
         ['I lupi attaccano', 'Il branco concorda una vittima viva che non sia un lupo. Una volta a partita può lasciare una falsa traccia su un non lupo vivo, che quella notte apparirà come lupo al veggente. Sul veggente stesso la traccia si spreca.'],
         ['Il tenente protegge', 'Sceglie una persona, anche se stesso. Non può proteggere la stessa persona due notti di fila. Se c’è il lupetto, ora riceve il segnale della trasformazione.'],
         ['Il veggente indaga', 'Indica un’altra persona viva. Il narratore risponde in segreto con un sì o un no alla domanda «È un lupo?». La risposta rimane privata.'],
@@ -41,16 +40,6 @@ export function matchGuide(coins: boolean): Chapter[] {
       example: '«Stanotte non è morto nessuno». Il narratore non dice che Sara ha salvato Luca. Tutti e sette possono discutere e votare.',
     },
   ];
-  if (coins) chapters.push({
-    title: 'Le monete del villaggio', role: 'monete',
-    steps: [
-      ['Contate i sospetti', `Valgono le scelte di chi era vivo a inizio notte con questi ruoli: ${listNames(SUSPECT_ROLES.map(r => CAST[r].name))}. Se un solo nome è in testa ed era già un lupo, guadagnate una moneta, fino a due. In parità non guadagnate nulla.`],
-      ['Se avete due monete', 'Prima del voto di eliminazione scegliete il potere e poi chi lo riceve. Serve la maggioranza assoluta dei vivi. Se rimandate o manca la maggioranza dopo il ballottaggio, conservate le monete. Dopo la spesa tornate a zero.'],
-      ['Doppio voto o scudo?', 'Il doppio voto vale in entrambi i turni di eliminazione e aumenta anche il peso totale. Lo scudo ferma il morso e la trasformazione la notte seguente, ma non lo sguardo del veggente.'],
-      ['Braccia incrociate', 'Se c’è almeno una moneta, una volta a partita i lupi possono rinunciare all’attacco. Le monete spariscono e quella notte non se ne guadagnano.'],
-    ],
-    example: 'Tre cittadini hanno sospettato Marco e uno ha indicato Eva. Il villaggio guadagna una moneta. Il narratore non rivela il nome di Marco. Per spendere bisogna aspettare la seconda moneta.',
-  });
   chapters.push(
     {
       title: 'Discussione e voto', role: 'truccavoti',
@@ -69,7 +58,7 @@ export function matchGuide(coins: boolean): Chapter[] {
         ['Il ciclo ricomincia', 'Se nessuno ha vinto, richiudete gli occhi. Ripetete la notte, il risveglio e il voto. Chi narra continua a chiamare anche i ruoli morti o con poteri già usati, lasciando qualche secondo di silenzio.'],
         ['Dalla seconda notte', 'Il medium scopre se chi è uscito al voto era un lupo. La pettegola può confrontare due scelte consecutive. La guaritrice può riportare in vita una persona già morta prima di questa notte, al massimo due volte a partita.'],
       ],
-      example: 'Marco attacca Nico. Sara protegge Anna. Anna interroga Marco e riceve un sì.' + (coins ? ' I sospetti validi sono divisi e la moneta resta una.' : '') + ' All’alba esce Nico. Restano cinque giocatori.',
+      example: 'Marco attacca Nico. Sara protegge Anna. Anna interroga Marco e riceve un sì. All’alba esce Nico. Restano cinque giocatori.',
     },
     {
       title: 'La fine della partita', role: 'criceto',
@@ -82,5 +71,17 @@ export function matchGuide(coins: boolean): Chapter[] {
       example: 'Anna accusa Marco. Su cinque voti, tre bastano per eliminarlo. Era l’unico lupo e in questa partita non c’è il criceto. Vince il villaggio, compresi Luca e Nico.',
     },
   );
+  if (coins) chapters.push({
+    title: 'Party · le monete del villaggio', role: 'monete',
+    steps: [
+      ['Cosa cambia', 'In modalità Party seguite le regole della Classica e aggiungete questi passaggi a ogni turno. Ruoli e condizioni di vittoria restano uguali.'],
+      ['Di notte, prima dei lupi', 'Ogni persona viva indica in segreto un sospettato o si astiene. Nessuno viene eliminato dai sospetti.'],
+      ['Braccia incrociate', 'Se c’è almeno una moneta, una volta a partita i lupi possono rinunciare all’attacco. Le monete spariscono e quella notte non se ne guadagnano.'],
+      ['All’alba, contate i sospetti', `Valgono le scelte di chi era vivo a inizio notte con questi ruoli: ${listNames(SUSPECT_ROLES.map(r => CAST[r].name))}. Se un solo nome è in testa ed era già un lupo, guadagnate una moneta, fino a due. In parità non guadagnate nulla.`],
+      ['Di giorno, con due monete', 'Prima del voto di eliminazione scegliete il potere e poi chi lo riceve. Serve la maggioranza assoluta dei vivi. Se rimandate o manca la maggioranza dopo il ballottaggio, conservate le monete. Dopo la spesa tornate a zero.'],
+      ['Doppio voto o scudo?', 'Il doppio voto vale in entrambi i turni di eliminazione e aumenta anche il peso totale. Lo scudo ferma il morso e la trasformazione la notte seguente, ma non lo sguardo del veggente.'],
+    ],
+    example: 'Tre cittadini hanno sospettato Marco e uno ha indicato Eva. Il villaggio guadagna una moneta. Il narratore non rivela il nome di Marco. Per spendere bisogna aspettare la seconda moneta.',
+  });
   return chapters;
 }

@@ -23,7 +23,7 @@ import {
 } from '../../logic';
 import { RoleIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
-import { CoinsSwitch, EXTRA_TEXT, GhostCount } from './shared';
+import { GameModePicker, EXTRA_TEXT, GhostCount } from './shared';
 import { UniversePicker, useUniverse, useWords } from '../art/universe';
 
 /** Passo della preparazione. */
@@ -189,6 +189,7 @@ export function Setup({
     return (
       <div className="screen">
         <h1 className="title">Distribuisci i ruoli</h1>
+        <GameModePicker coins={coins} onChange={onCoinsChange} />
         <section className="uni-pick">
           <h2>Universo</h2>
           <UniversePicker value={u.id} onChange={onUniverseChange} />
@@ -244,9 +245,8 @@ export function Setup({
           </div>
           <GhostCount extras={extras} room={maxExtras(n, wolves) - extras.length} onChange={onExtrasChange} />
           {tooMany && <p className="blocked-inline">{tooMany}</p>}
-          <p className="muted small">Ogni ruolo in più prende il posto di {onCard(u.id, 'cittadino').the}: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}. Le regole sono nella scheda Ruoli.</p>
+          <p className="muted small">Ogni ruolo in più prende il posto di {onCard(u.id, 'cittadino').the}: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}. Trovi le schede dei ruoli nella Guida.</p>
         </section>
-        <CoinsSwitch on={coins} onChange={onCoinsChange} />
         <p className="muted">Carte da distribuire ({n} giocatori):</p>
         <ul className={`deal-list${u.id === 'classico' && shown.length <= 6 ? '' : ' long'}`} style={{ '--cols': shown.length } as CSSProperties}>
           {shown.map((r, i) => (

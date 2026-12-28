@@ -35,7 +35,7 @@ import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
-import { CoinsSwitch, EXTRA_TEXT, GhostCount } from '../../ui/screens/shared';
+import { GameModePicker, EXTRA_TEXT, GhostCount } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
@@ -801,6 +801,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
       </div>
 
       <section className="card-panel settings-online">
+        <GameModePicker coins={withCoins(view)} disabled={!host} onChange={(coins) => send({ t: 'config', config: { coins } })} />
         <h2>Universo</h2>
         <UniversePicker value={u.id} disabled={!host} onChange={(universe) => send({ t: 'config', config: { universe } })} />
         <div className="opt-row">
@@ -863,7 +864,6 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           disabled={!host}
           onChange={(extras) => send({ t: 'config', config: { extras } })}
         />
-        <CoinsSwitch on={withCoins(view)} disabled={!host} onChange={(coins) => send({ t: 'config', config: { coins } })} />
 
         <div className="opt-row">
           <span>Minuti di discussione</span>

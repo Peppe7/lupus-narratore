@@ -21,8 +21,8 @@ in segreto e nell’app si annota chi ha quale ruolo.
   **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
-- **Monete del villaggio** facoltative: un interruttore, prima di distribuire le carte, toglie i sospetti di notte, il doppio
-  voto, lo scudo e le braccia incrociate.
+- **Classica** senza monete oppure **Party** con sospetti notturni, monete, doppio voto, scudo e braccia incrociate.
+  Scegliete prima della distribuzione delle carte, al tavolo o nella stanza online. Tutti i ruoli restano disponibili.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.
 - **Annulla ultima azione**, **Riprendi partita** (la partita è salvata sul telefono), **copri schermo**.
 - Storico, statistiche, indicatore di equilibrio, backup JSON condivisibile.

@@ -52,7 +52,8 @@ function CardEntry({ role, id, coins, related }: { role: Role; id: UniverseId; c
   );
 }
 
-export function RulesScreen({ coins = true, initialFaq = false }: { coins?: boolean; initialFaq?: boolean }) {
+export function RulesScreen({ coins: activeCoins, initialFaq = false }: { coins?: boolean; initialFaq?: boolean }) {
+  const coins = activeCoins ?? true;
   const [id, setId] = useState(useUniverse().id);
   const [faq, setFaq] = useState(initialFaq);
   const cards = useRef<HTMLHeadingElement>(null);
@@ -87,14 +88,15 @@ export function RulesScreen({ coins = true, initialFaq = false }: { coins?: bool
           <button key={label} aria-pressed={faq === !!i} className={'seg-btn' + (faq === !!i ? ' sel' : '')} onClick={() => setFaq(!!i)}>{label}</button>)}
       </div>
       <input type="search" aria-label="Cerca nella guida" placeholder="Cerca un ruolo o un incrocio…" value={query} onChange={e => setQuery(e.target.value)} />
-      {!coins && <p className="muted">Monete disattivate in questa partita.</p>}
+      {activeCoins !== undefined && <p className="muted small">Modalità selezionata · {coins ? 'Party' : 'Classica'}</p>}
       {!faq && <>
         {!searching && <nav ref={index} tabIndex={-1} className="manual-index" aria-label="Indice del regolamento">
           <div className="folio-intro">
             <div>
-              <small>Una partita passo dopo passo</small>
+              <small>Classica · una partita passo dopo passo</small>
               <h2>Chi si nasconde nel villaggio?</h2>
               <p>{local('I lupi attaccano di notte e cercano di raggiungere la parità. Il villaggio vince se li elimina tutti. Segui una partita in sette, dalla prima carta all’ultimo voto.')}</p>
+              {coins && <p>Giocate in <strong>Party</strong>? All’ultimo capitolo trovate i passaggi da aggiungere.</p>}
             </div>
             <RoleCard role="lupo" width={94} universe={id} />
           </div>
@@ -111,7 +113,7 @@ export function RulesScreen({ coins = true, initialFaq = false }: { coins?: bool
               {c.role === 'monete' ? <CoinIcon size={42} /> : <RoleCard role={c.role} width={44} universe={id} />}
             </header>
             {c.steps.map(([heading, body]) => <p key={heading}><strong>{heading}</strong> {body}</p>)}
-            <aside><b>Al tavolo · partita in sette</b>{c.example}</aside>
+            <aside><b>{c.role === 'monete' ? 'Esempio · la prima notte in Party' : 'Al tavolo · partita in sette'}</b>{c.example}</aside>
             {!searching && <footer>
               <button onClick={() => jump(index.current)}>↑ Indice</button>
               <button onClick={() => jump(cards.current)}>Le carte ↓</button>
