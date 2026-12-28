@@ -23,7 +23,7 @@ export default defineConfig(() => ({
       includeAssets: ['icons/cronache-favicon.png', 'icons/cronache-apple.png'],
       manifest: {
         id: base,
-        name: 'LUPUS! – Cronache di un villaggio originale',
+        name: 'LUPUS! – Cronache di un villaggio',
         short_name: 'LUPUS!',
         description: 'Scopri chi si nasconde nel branco prima che cali la notte. Gioca al tavolo o online nel Villaggio, a Hogwarts o tra i pirati, in modalità Classica o Party.',
         lang: 'it',

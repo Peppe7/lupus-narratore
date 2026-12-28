@@ -88,7 +88,7 @@ export const WIN: Record<Winner, string> = {
 const classico: Universe = {
   id: 'classico',
   name: 'Villaggio',
-  chronicle: 'Cronache di un villaggio originale',
+  chronicle: 'Cronache di un villaggio',
   tagline: 'Lupi e cittadini, il gioco di sempre',
   places: [
     'Borgo Malaluna',
