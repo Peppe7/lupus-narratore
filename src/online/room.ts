@@ -265,6 +265,7 @@ export function startBlock(room: Room): string | null {
 /* ---------------- Messaggi ---------------- */
 
 export interface Outcome {
+  closeRoom?: boolean;
   room: Room;
   /** Errore da mostrare solo a chi ha mandato il messaggio. */
   error?: string;
@@ -301,6 +302,11 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
   const host = manage(room, memberId);
   const fail = (error: string): Outcome => ({ room: room0, error });
 
+  if (msg.t === 'closeRoom') {
+    // La gestione temporanea non autorizza a cancellare la stanza.
+    if (memberId !== room.hostId) return fail('Solo l’host può chiudere la stanza.');
+    return { room: room0, closeRoom: true };
+  }
   if (msg.t === 'leave') return { room: leave(room, me, now, rand) };
   if (msg.t === 'admit') {
     const claim = room.claims?.find((c) => c.id === msg.id);

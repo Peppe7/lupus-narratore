@@ -46,7 +46,7 @@ import { NightRecap } from '../../ui/NightRecap';
 import { Entry } from '../../ui/Entry';
 import { Guide } from '../../ui/Guide';
 import { saveFinished } from '../../ui/storage';
-import { isLastHere, RoomControls, TimeSettings } from './RoomControls';
+import { isLastHere, RoomControls, SessionActions, TimeSettings } from './RoomControls';
 import { calledRole } from '../narration';
 import { lineStarts, MUSIC_VOLUME, speak, stopVoice } from './voice';
 import { activateOwner, looksLikeOwnerKey } from './owner';
@@ -357,6 +357,7 @@ function Room({
         <p className="notice toast" role="status">Riconnessione in corso. Attendi prima di scegliere.</p>
       ) : conn.feedback && <div className="receipt" role="status">{conn.feedback}</div>}
       {view.error && <p className="blocked-inline toast">{view.error}</p>}
+      <SessionActions key={g?.id} view={view} send={send} />
       <Notice view={view} />
       <Claims view={view} send={send} />
     </>

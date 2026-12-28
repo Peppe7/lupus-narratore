@@ -38,12 +38,39 @@ export function TimeSettings({ view, send }: Props) {
   );
 }
 
+export function SessionActions({ view, send }: Props) {
+  const { me, game } = view;
+  const [closing, setClosing] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const canStop = me.narrator && game && game.phase !== 'fine';
+  if (!me.host && !canStop) return null;
+  return (
+    <div className="room-tools">
+      {canStop && <button type="button" className="btn small" onClick={() => setStopping(true)}>Termina partita</button>}
+      {canStop && stopping && (
+        <Sheet title="Terminare la partita?" onClose={() => setStopping(false)}>
+          <p className="muted">Si interrompe subito per tutti e tornate in sala d’attesa. Non c’è un vincitore e la partita non va nello storico.</p>
+          <button className="btn primary wide" onClick={() => { setStopping(false); send({ t: 'restart', to: 'sala' }); }}>Termina per tutti</button>
+          <button className="btn ghost wide" autoFocus onClick={() => setStopping(false)}>Continua la partita</button>
+        </Sheet>
+      )}
+      {me.host && <button type="button" className="btn ghost small" onClick={() => setClosing(true)}>Chiudi stanza</button>}
+      {me.host && closing && (
+        <Sheet title="Chiudere la stanza per tutti?" onClose={() => setClosing(false)}>
+          <p className="muted">Tutti usciranno e il codice non sarà più valido. {game && game.phase !== 'fine' && 'La partita in corso andrà persa.'}</p>
+          <button className="btn primary wide" onClick={() => { setClosing(false); send({ t: 'closeRoom' }); }}>Chiudi per tutti</button>
+          <button className="btn ghost wide" autoFocus onClick={() => setClosing(false)}>Annulla</button>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
 export function RoomControls({ view, send, offset, onLeave }: Props & { offset: number; onLeave: () => void }) {
   const g = view.game!;
   const { me } = view;
   const { paused, endPoll, deadline } = g;
   const [confirm, setConfirm] = useState<'interrompi' | 'esci' | null>(null);
-  const [stopping, setStopping] = useState(false);
   const [, refresh] = useState(0);
   const away = view.members.filter((m) => !m.online && m.offlineSince != null);
   const running = !!(endPoll || away.length || deadline);
@@ -74,14 +101,6 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
       )}
       {g.shortDiscussion && <span>Due cicli senza eliminazioni. Si vota entro un minuto.</span>}
       {view.config.mode === 'remoto' && g.autoNarrating && <span>Narratore automatico fino al rientro di chi narra.</span>}
-      {me.narrator && <button type="button" className="btn small" onClick={() => setStopping(true)}>Termina partita</button>}
-      {stopping && (
-        <Sheet title="Terminare la partita?" onClose={() => setStopping(false)}>
-          <p className="muted">Si interrompe subito per tutti e tornate in sala d’attesa. Non c’è un vincitore e la partita non va nello storico.</p>
-          <button className="btn primary wide" onClick={() => { setStopping(false); send({ t: 'restart', to: 'sala' }); }}>Termina per tutti</button>
-          <button className="btn ghost wide" autoFocus onClick={() => setStopping(false)}>Continua la partita</button>
-        </Sheet>
-      )}
       <details onToggle={(e) => !e.currentTarget.open && setConfirm(null)}>
         <summary>{!manages ? 'Esci' : acting ? 'Gestione temporanea' : 'Gestisci stanza'}</summary>
         <div className="control-actions">

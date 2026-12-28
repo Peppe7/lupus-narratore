@@ -255,3 +255,19 @@ describe('Rientro da un altro dispositivo', () => {
     expect(send(null, { ...ask, name: 'Nome 0' }).memberId).toBe(ids[0]);
   });
 });
+
+it('solo l’host può chiudere la stanza, anche durante una partita', () => {
+  const { ids: [host, narrator, player], send, ok, away, view } = room(10, 'remoto');
+  const close = { t: 'closeRoom' } as const;
+  expect(send(host, close).closeRoom).toBe(true);
+  ok(host, { t: 'start' });
+  expect(send(host, close).closeRoom).toBe(true);
+  away(host);
+  expect(view(narrator).me.manages).toBe(true);
+  for (const id of [narrator, player]) {
+    expect(send(id, close).error).toMatch(/host/);
+    expect(send(id, close).closeRoom).toBeUndefined();
+  }
+  ok(narrator, { t: 'restart', to: 'sala' });
+  expect(view(player).stage).toBe('lobby');
+});

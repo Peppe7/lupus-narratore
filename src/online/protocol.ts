@@ -54,6 +54,7 @@ export type ClientMsg =
   /** `away`: che fare di chi non è collegato. Senza, se manca qualcuno la partita non comincia. */
   | { t: 'start'; away?: 'togli' | 'tieni' }
   /** Lascia la stanza: in sala libera il posto, in partita gioca un bot fino al rientro. */
+  | { t: 'closeRoom' }
   | { t: 'leave' }
   /** Risposta a chi chiede di riprendersi il posto da un altro dispositivo. */
   | { t: 'admit'; id: string; yes: boolean }

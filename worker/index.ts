@@ -26,7 +26,7 @@ function newCode(): string {
   return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
 }
 
-const NO_ROOM = 'Questa stanza non c’è: il codice è sbagliato, oppure la stanza è stata cancellata perché non c’era più nessuno. Puoi crearne una nuova.';
+const NO_ROOM = 'Questa stanza non c’è: il codice è sbagliato, oppure la stanza è stata chiusa. Puoi crearne una nuova.';
 /** Connessioni aperte per stanza: tutte le persone ammesse, con qualche scheda in più. */
 const MAX_SOCKETS = 2 * MAX_MEMBERS;
 
@@ -154,6 +154,7 @@ export class RoomDO extends DurableObject<Env> {
     if (owner && out.memberId) out = { ...out, room: setOwner(out.room, out.memberId) };
     // Durante l'attesa la stanza può essere stata cancellata: non va salvata di nuovo.
     if (!this.room) return tell(ws, { t: 'error', message: NO_ROOM });
+    if (out.closeRoom) return this.erase(true);
     if (out.memberId && out.memberId !== att.memberId) {
       att.memberId = out.memberId;
       delete att.claim;
@@ -174,9 +175,15 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   /** Cancella la stanza: il codice torna libero. */
-  private async erase() {
+  private async erase(closedByHost = false) {
     this.room = null;
     for (const ws of this.ctx.getWebSockets()) {
+      if (closedByHost && ws.readyState === WebSocket.OPEN) {
+        ws.serializeAttachment({ memberId: null } satisfies Attachment);
+        tell(ws, { t: 'out', message: 'L’host ha chiuso la stanza. Il codice non è più valido.' });
+        ws.close(4001, 'stanza chiusa');
+        continue;
+      }
       // Chi aspettava di riprendersi il posto non ha più nessuno che possa confermare.
       if (ws.readyState !== WebSocket.OPEN || !attachment(ws).claim) continue;
       ws.serializeAttachment({ memberId: null } satisfies Attachment);
