@@ -61,7 +61,7 @@ Crea un'illustrazione verticale in formato 2:3 per una carta da gioco, fotoreali
 
 ## Harry Potter (`harrypotter`)
 
-Carte già pronte, fornite in 3:4 con cornice e nome disegnati: nessun prompt.
+Carte già pronte, fornite in 3:4 con ruolo e personaggio già scritti: nessun prompt.
 
 ## One Piece (`pirati`)
 

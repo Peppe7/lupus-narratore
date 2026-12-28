@@ -113,7 +113,8 @@ I font Cinzel e Inter sono inclusi nel progetto (pacchetti `@fontsource`, licenz
   sfondi del gioco online, prodotti da `scripts/generate-sfondi.py`.
 - **Generate con l'IA**: tutte le carte illustrate (parte dei prompt è in `docs/prompt-carte.md`) e lo sfondo della
   pagina iniziale (`src/assets/bosco.webp`). Le carte di Harry Potter e One Piece raffigurano personaggi di opere
-  esistenti (vedi [Universi](#universi)).
+  esistenti (vedi [Universi](#universi)). La carta del veggente di Harry Potter riporta la firma
+  «© Kristina Vardazaryan, www.kristinavart.com».
 
 ### Audio
 
@@ -138,13 +139,10 @@ Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità c
 Villaggio, Harry Potter e One Piece cambiano luoghi, illustrazioni, frasi, racconto e colori; i ruoli si chiamano uguale ovunque (`src/logic/universes.ts`);
 regole e frasi delle monete restano uguali. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`;
 in `docs/prompt-carte.md` ci sono prompt per generarne di nuove. Le carte di Harry Potter mostrano anche il personaggio
-associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di Harry Potter e i personaggi
+associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Due carte danno al ruolo un altro nome (Pettegolo per
+la pettegola, Babbano per il cittadino): lo si legge sulla propria carta e nella scheda Ruoli, altrove resta quello di gioco. Nomi e personaggi di Harry Potter e i personaggi
 raffigurati nelle carte di One Piece appartengono ai rispettivi titolari: il progetto è amatoriale, non affiliato e non
 approvato da loro.
-
-I sei ruoli più recenti (burattinaio, pettegola, fantasma, Cupido, scemo del villaggio e truccavoti) hanno l'illustrazione nel
-villaggio e in One Piece; in Harry Potter usano per ora lo stemma del ruolo: basta aggiungere l'immagine nella cartella
-`harrypotter` e la carta la usa da sola. Il nome del personaggio si aggiunge in `characters`.
 
 ## Due versioni
 

@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import type { Role, UniverseId } from '../../logic';
-import { CAST, ROLES, universeOf } from '../../logic';
+import { onCard, ROLES, universeOf } from '../../logic';
 import { RoleIcon } from './icons';
 import {
   BurattinaioScene,
@@ -373,7 +373,7 @@ export function RoleCard({ role, width = 120, universe }: { role: Role; width?: 
   const u = universe ? universeOf(universe) : active;
   const photo = cardPhoto(u.id, role);
   const uid = useId().replace(/:/g, '');
-  const name = CAST[role].name;
+  const { name } = onCard(u, role);
   const character = u.characters?.[role]?.name;
   // Il nome del ruolo è già disegnato sulla carta: sotto si ripete solo il personaggio, se c'è, più leggibile in piccolo.
   const framed = photo ? FRAMED[u.id] : undefined;
@@ -438,6 +438,7 @@ export function RoleScene({
   const u = universe ? universeOf(universe) : active;
   const photo = cardPhoto(u.id, role);
   const framed = FRAMED[u.id];
+  const crop = framed?.crops?.[role] ?? framed?.crop;
   return (
     <svg
       width={width}
@@ -453,7 +454,7 @@ export function RoleScene({
       </defs>
       <g clipPath={`url(#sclip${uid})`}>
         {photo && framed ? (
-          <svg width="100" height="112" viewBox={framed.crop} preserveAspectRatio="xMidYMin slice">
+          <svg width="100" height="112" viewBox={crop} preserveAspectRatio="xMidYMin slice">
             <image href={photo} width={framed.width} height={framed.height} />
           </svg>
         ) : photo ? (

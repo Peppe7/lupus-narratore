@@ -15,6 +15,11 @@ export interface CastMember {
   who: string;
 }
 
+export interface Character extends Pick<CastMember, 'name' | 'who'> {
+  /** Come si chiama il ruolo sulla carta, se non è il nome di gioco: serve a chi guarda la propria carta. */
+  card?: Pick<CastMember, 'name' | 'the'>;
+}
+
 export interface UniverseLines {
   night: readonly string[];
   death: readonly string[];
@@ -46,7 +51,7 @@ export interface Universe {
    * Chi interpreta ogni ruolo sulle carte. Il narratore continua a chiamare i ruoli di gioco.
    * Un ruolo senza personaggio usa il nome e la frase di `CAST`.
    */
-  characters?: Partial<Record<Role, Pick<CastMember, 'name' | 'who'>>>;
+  characters?: Partial<Record<Role, Character>>;
   /** Assenti per l'universo classico, che usa quelle di flavor.ts e story.ts. */
   lines?: UniverseLines;
   story?: UniverseStory;
@@ -72,6 +77,9 @@ export const CAST: Record<Role, CastMember> = {
   mitomane: { name: 'Mitomane', the: 'il mitomane', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
   cittadino: { name: 'Cittadino', the: 'un cittadino', who: 'Nessun potere, ma un ottimo fiuto.' },
 };
+
+/** Il ruolo con il nome scritto sulla sua carta: la voce e le regole usano sempre quello di gioco. */
+export const onCard = (u: Universe, role: Role): Pick<CastMember, 'name' | 'the'> => u.characters?.[role]?.card ?? CAST[role];
 
 export const FOE = 'un lupo';
 
@@ -106,16 +114,30 @@ const harrypotter: Universe = {
   places: ['Hogwarts', 'Hogsmeade', 'Diagon Alley', 'Godric’s Hollow', 'Little Hangleton', 'Azkaban'],
   characters: {
     lupo: { name: 'Lord Voldemort', who: 'Di giorno si confonde tra gli altri, di notte va a caccia.' },
-    veggente: { name: 'Harry Potter', who: 'Nell’acqua del bacile vede chi nasconde le zanne.' },
+    veggente: { name: 'Albus Silente', who: 'Nell’acqua del bacile vede chi nasconde le zanne.' },
     lupetto: { name: 'Remus Lupin', who: 'Sta con il villaggio, finché non lo mordono.' },
-    tenente: { name: 'Albus Silente', who: 'Ogni notte alza uno scudo davanti a una porta diversa.' },
-    medium: { name: 'Severus Piton', who: 'Parla con chi è uscito di scena, e ne conosce il segreto.' },
+    tenente: { name: 'Harry Potter', who: 'Ogni notte alza uno scudo davanti a una porta diversa.' },
+    medium: { name: 'Sirius Black', who: 'Parla con chi è uscito di scena, e ne conosce il segreto.' },
     gufo: { name: 'Edvige', who: 'Consegna un nome a notte, e la mattina lo leggono tutti.' },
-    guaritrice: { name: 'Hermione Granger', who: 'Gira la clessidra, e chi era perduto torna indietro.' },
-    criceto: { name: 'Peter Minus (Codaliscia)', who: 'Piccolo, ben nascosto e più duro delle zanne.' },
+    burattinaio: { name: 'Fred & George Weasley', who: 'Uno scherzo a notte, e domani qualcuno si renderà ridicolo.' },
+    pettegola: {
+      name: 'Severus Piton',
+      who: 'Sa chi sta con chi, e la mattina lo sa tutto il castello.',
+      card: { name: 'Pettegolo', the: 'il pettegolo' },
+    },
+    fantasma: { name: 'Mirtilla Malcontenta', who: 'Piange nei bagni del castello, e ogni notte spaventa qualcuno.' },
+    guaritrice: { name: 'Hermione Granger', who: 'Un incantesimo, una pozione, e chi era perduto torna indietro.' },
+    cupido: { name: 'Rubeus Hagrid', who: 'Un cuore enorme, due frecce e un solo destino.' },
+    criceto: { name: 'Peter Minus', who: 'Piccolo, ben nascosto e più duro delle zanne.' },
+    scemo: { name: 'Ron Weasley', who: 'Vuole farsi cacciare, e se ci riesce ride lui.' },
     indemoniato: { name: 'Draco Malfoy', who: 'Siede con gli altri, ma sta dalla parte dei lupi.' },
-    mitomane: { name: 'Ron Weasley', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
-    cittadino: { name: 'Neville Paciock', who: 'Nessun potere, ma il coraggio di alzare la mano.' },
+    truccavoti: { name: 'Bellatrix Lestrange', who: 'Un colpo di bacchetta, e nell’urna i nomi si scambiano.' },
+    mitomane: { name: 'Dobby', who: 'Vuole essere qualcun altro, e una volta ci riesce.' },
+    cittadino: {
+      name: 'Dudley Dursley',
+      who: 'Nessuna magia, ma un ottimo fiuto.',
+      card: { name: 'Babbano (cittadino)', the: 'un babbano (cittadino)' },
+    },
   },
   lines: {
     night: [

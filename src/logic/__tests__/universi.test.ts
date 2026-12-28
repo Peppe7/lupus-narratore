@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CAST,
+  ROLE_ORDER,
   UNIVERSES,
   UNIVERSE_IDS,
   buildStory,
   createGame,
   morningLinesFlavored,
   nightIntroLine,
+  onCard,
   parseBackup,
   storyText,
   universeOf,
@@ -53,7 +56,7 @@ describe('universi', () => {
       const spoken = JSON.stringify([u.lines, u.story]);
       for (const c of Object.values(u.characters ?? {})) for (const word of c.name.match(/[\p{L}]{4,}/gu)!) expect(spoken).not.toContain(word);
       // Nessun soprannome: i ruoli sono quelli di gioco ovunque.
-      expect(JSON.stringify(u)).not.toMatch(
+      expect(JSON.stringify([u.name, u.tagline, u.places, Object.values(u.characters ?? {}), u.lines, u.story])).not.toMatch(
         /licaon|cassandra|ettore|medusa|specchio|tremotino|cappuccett|ammutinat|cartomante|nostromo|mozzo|pappagallo|fantasma|runista|portascudo|troll|montanar|traditor/i,
       );
       if (id === 'classico') continue;
@@ -65,6 +68,19 @@ describe('universi', () => {
       // Stesse voci di racconto in tutti gli universi.
       expect(Object.keys(u.story!.lines).sort()).toEqual(Object.keys(UNIVERSES.pirati.story!.lines).sort());
     }
+  });
+
+  it('in Harry Potter ogni ruolo ha il suo personaggio, e la carta può dare al ruolo un altro nome', () => {
+    const u = UNIVERSES.harrypotter;
+    const people = ROLE_ORDER.map((r) => u.characters?.[r]?.name);
+    expect(people).not.toContain(undefined);
+    expect(new Set(people).size).toBe(ROLE_ORDER.length);
+    expect(onCard(u, 'cittadino').the).toBe('un babbano (cittadino)');
+    expect(onCard(u, 'pettegola').name).toBe('Pettegolo');
+    expect(onCard(u, 'veggente')).toBe(CAST.veggente);
+    expect(onCard(UNIVERSES.classico, 'cittadino')).toBe(CAST.cittadino);
+    // La voce chiama sempre il ruolo di gioco.
+    expect(wakeCall('pettegola')).toBe('Buongiorno pettegola, di chi vuoi sparlare?');
   });
 
   it('le frasi-segnale delle monete non cambiano mai', () => {

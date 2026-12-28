@@ -14,6 +14,7 @@ import {
   listNames,
   maxExtras,
   nameOf,
+  onCard,
   revivesLeft,
   roleInGame,
   roleInfo,
@@ -35,7 +36,7 @@ export function RolesScreen({ coins = true }: { coins?: boolean }) {
       <UniversePicker value={id} onChange={setId} />
       <div className="role-picker" role="group" aria-label="Scegli una carta">
         {ROLE_ORDER.map(r => (
-          <button key={r} aria-label={CAST[r].name} aria-pressed={role === r} onClick={() => setRole(r)}>
+          <button key={r} aria-label={onCard(UNIVERSES[id], r).name} aria-pressed={role === r} onClick={() => setRole(r)}>
             <RoleCard role={r} width={78} universe={id} />
           </button>
         ))}
@@ -44,7 +45,7 @@ export function RolesScreen({ coins = true }: { coins?: boolean }) {
         <div className="role-head">
           <RoleCard role={role} width={190} universe={id} />
           <div>
-            <h2>{CAST[role].name}</h2>
+            <h2>{onCard(UNIVERSES[id], role).name}</h2>
             {character && <p><strong>{character.name}</strong></p>}
             <p className="role-who">{(character ?? CAST[role]).who}</p>
             <p className="muted">

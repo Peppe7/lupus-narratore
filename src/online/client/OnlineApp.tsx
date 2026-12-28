@@ -21,6 +21,7 @@ import {
   suspectRolesText,
   testTable,
   toRecord,
+  onCard,
   universeOf,
   roleCall,
   roleInfo,
@@ -1088,7 +1089,7 @@ function MyCard({ view }: { view: RoomView }) {
           <RoleCard role={shown} width={130} />
           <div>
             <p className="mycard-role">
-              Sei {became ? `${CAST[role].the}, ormai ${became === 'lupo' ? FOE : 'veggente'}` : role === 'lupo' ? FOE : CAST[role].the}
+              Sei {became ? `${CAST[role].the}, ormai ${became === 'lupo' ? FOE : 'veggente'}` : role === 'lupo' ? FOE : onCard(universeOf(view.config.universe), role).the}
             </p>
             <p className="small">{roleInfo(shown, withCoins(view)).power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
