@@ -44,9 +44,9 @@ export interface Universe {
   places: readonly string[];
   /**
    * Chi interpreta ogni ruolo sulle carte. Il narratore continua a chiamare i ruoli di gioco.
-   * Un ruolo senza personaggio usa il nome e la frase di `CAST`.
+   * Dove manca il personaggio, o la sua frase, valgono quelli di `CAST`.
    */
-  characters?: Partial<Record<Role, Pick<CastMember, 'name' | 'who'>>>;
+  characters?: Partial<Record<Role, { name: string; who?: string }>>;
   /** I ruoli che qui hanno un altro nome: parola di gioco, con l'articolo che la precede, e parola nuova (vedi `inUniverse`). */
   words?: Readonly<Record<string, string>>;
   /** Assenti per l'universo classico, che usa quelle di flavor.ts e story.ts. */
@@ -220,6 +220,25 @@ const pirati: Universe = {
   name: 'One Piece',
   tagline: 'Una nave, un tesoro e i lupi a bordo',
   places: ['Vedova Nera', 'Santa Tempesta', 'Lama di Luna', 'Sirena Storta', 'Fortuna Maledetta', 'Stella del Kraken'],
+  characters: {
+    lupo: { name: 'Barbanera' },
+    veggente: { name: 'Sanji' },
+    lupetto: { name: 'Luffy' },
+    tenente: { name: 'Zoro' },
+    medium: { name: 'Brook' },
+    gufo: { name: 'Mihawk' },
+    burattinaio: { name: 'Doflamingo' },
+    pettegola: { name: 'Nami' },
+    fantasma: { name: 'Perona' },
+    guaritrice: { name: 'Nico Robin' },
+    cupido: { name: 'Boa Hancock' },
+    criceto: { name: 'Chopper' },
+    scemo: { name: 'Buggy' },
+    indemoniato: { name: 'Crocodile' },
+    truccavoti: { name: 'Trafalgar Law' },
+    mitomane: { name: 'Mr. 2 Bon Clay' },
+    cittadino: { name: 'Usopp' },
+  },
   lines: {
     night: [
       'Cala il buio sulla {borgo}. Tutti in branda: chiudete gli occhi.',

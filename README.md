@@ -140,9 +140,10 @@ Villaggio, Harry Potter e One Piece cambiano luoghi, illustrazioni, frasi, racco
 regole e frasi delle monete restano uguali. I ruoli si chiamano allo stesso modo ovunque, tranne due in Harry Potter: il
 cittadino è il **babbano** e la pettegola è il **pettegolo**, nei testi e nella voce. I nomi cambiati sono in `words` e
 li applica `inUniverse`. Le illustrazioni vanno in `src/assets/carte/<universo>/<ruolo>.webp`; in `docs/prompt-carte.md`
-ci sono prompt per generarne di nuove. Le carte di Harry Potter mostrano anche il personaggio associato al ruolo
-(`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di Harry Potter e i personaggi raffigurati nelle
-carte di One Piece appartengono ai rispettivi titolari: il progetto è amatoriale, non affiliato e non approvato da loro.
+ci sono prompt per generarne di nuove. Sotto ogni carta ci sono il nome e la squadra: in Harry Potter e One Piece il
+nome è quello del personaggio associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di
+Harry Potter e i personaggi raffigurati nelle carte di One Piece appartengono ai rispettivi titolari: il progetto è
+amatoriale, non affiliato e non approvato da loro.
 
 ## Due versioni
 

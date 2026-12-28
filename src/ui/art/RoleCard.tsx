@@ -367,7 +367,7 @@ function Stand({ role, uid, w, h, universe }: { role: Role; uid: string; w: numb
   return universe === 'classico' ? <Painted role={role} uid={uid} w={w} h={h} /> : <Emblem role={role} uid={uid} w={w} h={h} universe={universe} />;
 }
 
-/** Carta del ruolo a tutta illustrazione, con il nome e la squadra in basso. */
+/** Carta del ruolo: l'illustrazione, con il nome e la squadra in basso. */
 export function RoleCard({ role, width = 120, universe }: { role: Role; width?: number; universe?: UniverseId }) {
   const active = useUniverse();
   const u = universe ? universeOf(universe) : active;
@@ -375,22 +375,25 @@ export function RoleCard({ role, width = 120, universe }: { role: Role; width?: 
   const uid = useId().replace(/:/g, '');
   const { name } = onCard(u.id, role);
   const character = u.characters?.[role]?.name;
-  // Il nome del ruolo è già disegnato sulla carta: sotto si ripete solo il personaggio, se c'è, più leggibile in piccolo.
+  // Le immagini con il nome già disegnato restano intere: la fascia sta sotto, e la carta è alta quanto serve.
   const framed = photo ? FRAMED[u.id] : undefined;
-  const title = (framed ? character : name) ?? '';
+  const art = framed ? (120 * framed.height) / framed.width : 190;
+  const tall = framed ? art + 30 : 190;
+  // Il personaggio, dove c'è; altrimenti il ruolo.
+  const title = (framed && character) || name;
   const fontSize = framed ? Math.min(10, 148 / title.length) : Math.min(13, 150 / title.length);
   return (
     <svg
       width={width}
-      height={(width * 190) / 120}
-      viewBox="0 0 120 190"
+      height={(width * tall) / 120}
+      viewBox={`0 0 120 ${tall}`}
       role="img"
       aria-label={`Carta: ${name}${character ? ` (${character})` : ''}, ${teamLabel(role)}`}
       className="rolecard"
     >
       <defs>
         <clipPath id={`full${uid}`}>
-          <rect width="120" height="190" rx="9" />
+          <rect width="120" height={tall} rx="9" />
         </clipPath>
         <linearGradient id={`shade${uid}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#000" stopOpacity="0" />
@@ -399,22 +402,20 @@ export function RoleCard({ role, width = 120, universe }: { role: Role; width?: 
         </linearGradient>
       </defs>
       <g clipPath={`url(#full${uid})`}>
-        {framed && <rect width="120" height="190" fill={framed.ground ?? '#120c14'} />}
+        {framed && <rect width="120" height={tall} fill={framed.ground ?? '#120c14'} />}
         {photo ? (
-          <image href={photo} {...(framed?.card ?? { width: 120, height: 190 })} preserveAspectRatio="xMidYMid slice" />
+          <image href={photo} width="120" height={art} preserveAspectRatio="xMidYMid slice" />
         ) : (
           <Stand role={role} uid={uid} w={120} h={190} universe={u.id} />
         )}
         {!framed && <rect y="118" width="120" height="72" fill={`url(#shade${uid})`} />}
       </g>
-      <rect x="1" y="1" width="118" height="188" rx="8.5" fill="none" stroke="#120c07" strokeWidth="2" />
+      <rect x="1" y="1" width="118" height={tall - 2} rx="8.5" fill="none" stroke="#120c07" strokeWidth="2" />
       {!framed && <rect x="4.5" y="4.5" width="111" height="181" rx="6" fill="none" stroke="#e3c481" strokeOpacity=".75" strokeWidth=".9" />}
-      {title && (
-        <text x="60" y={framed ? 173 : 166} textAnchor="middle" fontFamily="Cinzel, serif" fontWeight="700" fontSize={fontSize} letterSpacing=".4" fill="#fff3d6">
-          {title}
-        </text>
-      )}
-      <text x="60" y={framed ? 183 : 178} textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8" fill="#e3c481">
+      <text x="60" y={framed ? art + 13 : 166} textAnchor="middle" fontFamily="Cinzel, serif" fontWeight="700" fontSize={fontSize} letterSpacing=".4" fill="#fff3d6">
+        {title}
+      </text>
+      <text x="60" y={framed ? art + 23 : 178} textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="8" fill="#e3c481">
         {teamLabel(role)}
       </text>
     </svg>

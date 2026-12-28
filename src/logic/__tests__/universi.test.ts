@@ -89,11 +89,13 @@ describe('universi', () => {
     }
   });
 
-  it('in Harry Potter ogni ruolo ha il suo personaggio', () => {
-    const u = UNIVERSES.harrypotter;
-    const people = ROLE_ORDER.map((r) => u.characters?.[r]?.name);
-    expect(people).not.toContain(undefined);
-    expect(new Set(people).size).toBe(ROLE_ORDER.length);
+  it('in Harry Potter e One Piece ogni ruolo ha il suo personaggio', () => {
+    for (const id of ['harrypotter', 'pirati'] as const) {
+      const people = ROLE_ORDER.map((r) => UNIVERSES[id].characters?.[r]?.name);
+      expect(people).not.toContain(undefined);
+      expect(new Set(people).size).toBe(ROLE_ORDER.length);
+    }
+    expect(UNIVERSES.classico.characters).toBeUndefined();
   });
 
   it('in Harry Potter il cittadino è un babbano e la pettegola un pettegolo, altrove no', () => {

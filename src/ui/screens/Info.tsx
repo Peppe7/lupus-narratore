@@ -48,7 +48,7 @@ export function RolesScreen({ coins = true }: { coins?: boolean }) {
           <div>
             <h2>{onCard(id, role).name}</h2>
             {character && <p><strong>{character.name}</strong></p>}
-            <p className="role-who">{(character ?? CAST[role]).who}</p>
+            <p className="role-who">{character?.who ?? CAST[role].who}</p>
             <p className="muted">
               Squadra: <strong>{info.team === 'lupi' ? 'lupi' : info.team === 'villaggio' ? 'villaggio' : 'gioca da solo'}</strong>
               {info.optional && ' · facoltativo'}
