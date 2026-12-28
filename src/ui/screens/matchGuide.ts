@@ -1,0 +1,86 @@
+import { CAST, EXTRA_ROLES, MAX_PLAYERS, MIN_PLAYERS, SUSPECT_ROLES, listNames, type Role } from '../../logic';
+
+export interface Chapter {
+  title: string;
+  role: Role | 'monete';
+  steps: [string, string][];
+  example: string;
+}
+
+export function matchGuide(coins: boolean): Chapter[] {
+  const chapters: Chapter[] = [
+    {
+      title: 'Preparazione', role: 'cittadino',
+      steps: [
+        ['Scegliete chi narra', `Giocate in ${MIN_PLAYERS}–${MAX_PLAYERS}, oltre a chi narra. Al tavolo, affidate il telefono a chi guida la partita. Online condividete il codice della stanza, scegliete un narratore o l’app e usate una chiamata per parlare.`],
+        ['Componete il mazzo', 'Inserite un veggente, un tenente e almeno un lupo. L’app suggerisce un lupo fino a 7 giocatori, due da 8, tre da 14 e poi uno in più ogni sei, se c’è posto. Completate il mazzo con i cittadini.'],
+        ['Scegliete le varianti', `Ogni ruolo facoltativo sostituisce un cittadino. Per inserire tutti i ${EXTRA_ROLES.length} ruoli facoltativi con un solo lupo servono ${EXTRA_ROLES.length + 3} giocatori. Solo il fantasma può avere fino a tre copie.${coins ? ' Decidete prima di distribuire le carte se usare le monete.' : ''}`],
+        ['Guardate la vostra carta', 'Tenetela segreta. Chi narra può segnare subito le assegnazioni oppure scoprire i ruoli alla prima chiamata notturna. Online ciascuno legge la propria carta sul telefono.'],
+      ],
+      example: 'Giocano in sette. Marco è il lupo, Anna è il veggente e Sara è il tenente. Luca, Eva, Nico e Lia sono cittadini. Solo chi narra conosce tutte le carte.',
+    },
+    {
+      title: 'La prima notte', role: 'lupo',
+      steps: [
+        ['«Chiudete gli occhi»', 'Il narratore chiama un ruolo alla volta. Al tavolo, aprite gli occhi solo alla vostra chiamata, indicate la scelta in silenzio e richiudeteli alla buonanotte. Online seguite le richieste sullo schermo.'],
+        ...(coins ? [['I sospetti', 'Prima dei poteri, ogni persona viva indica in segreto un sospettato o si astiene. Questa scelta può far guadagnare monete. Non elimina nessuno.'] as [string, string]] : []),
+        ['I lupi attaccano', 'Il branco concorda una vittima viva che non sia un lupo. Una volta a partita può lasciare una falsa traccia su un non lupo vivo, che quella notte apparirà come lupo al veggente. Sul veggente stesso la traccia si spreca.'],
+        ['Il tenente protegge', 'Sceglie una persona, anche se stesso. Non può proteggere la stessa persona due notti di fila. Se c’è il lupetto, ora riceve il segnale della trasformazione.'],
+        ['Il veggente indaga', 'Indica un’altra persona viva. Il narratore risponde in segreto con un sì o un no alla domanda «È un lupo?». La risposta rimane privata.'],
+        ['Prima di svegliare il villaggio', 'Seguite le altre chiamate indicate dall’app. Il mitomane sceglie chi imitare solo la prima notte. Le trasformazioni e i cambi di potere valgono dall’alba. Per i confronti della pettegola conta la fazione di inizio notte.'],
+      ],
+      example: 'Marco attacca Luca. Senza conoscere la scelta del lupo, Sara protegge proprio Luca. Anna interroga Eva e riceve un no. Nessuno parla.',
+    },
+    {
+      title: 'Il risveglio', role: 'tenente',
+      steps: [
+        ['Prima di annunciare i nomi', 'L’app risolve attacco e protezioni, poi lo sguardo del veggente. Se muore una persona legata da Cupido, muore anche l’altra. Infine si applica l’eventuale risurrezione.'],
+        ['«Buongiorno villaggio»', 'Chi narra annuncia i morti e chi torna in gioco, senza svelare ruoli o cause. Legge gli eventuali avvisi del gufo, della pettegola, del fantasma e del burattinaio.'],
+        ['Chi esce', 'Non parla, non vota e tiene la carta segreta. Solo i fantasmi continuano ad agire di notte. Controllate se qualcuno ha vinto. Se la partita continua, passate al giorno.'],
+      ],
+      example: '«Stanotte non è morto nessuno». Il narratore non dice che Sara ha salvato Luca. Tutti e sette possono discutere e votare.',
+    },
+  ];
+  if (coins) chapters.push({
+    title: 'Le monete del villaggio', role: 'monete',
+    steps: [
+      ['Contate i sospetti', `Valgono le scelte di chi era vivo a inizio notte con questi ruoli: ${listNames(SUSPECT_ROLES.map(r => CAST[r].name))}. Se un solo nome è in testa ed era già un lupo, guadagnate una moneta, fino a due. In parità non guadagnate nulla.`],
+      ['Se avete due monete', 'Prima del voto di eliminazione scegliete il potere e poi chi lo riceve. Serve la maggioranza assoluta dei vivi. Se rimandate o manca la maggioranza dopo il ballottaggio, conservate le monete. Dopo la spesa tornate a zero.'],
+      ['Doppio voto o scudo?', 'Il doppio voto vale in entrambi i turni di eliminazione e aumenta anche il peso totale. Lo scudo ferma il morso e la trasformazione la notte seguente, ma non lo sguardo del veggente.'],
+      ['Braccia incrociate', 'Se c’è almeno una moneta, una volta a partita i lupi possono rinunciare all’attacco. Le monete spariscono e quella notte non se ne guadagnano.'],
+    ],
+    example: 'Tre cittadini hanno sospettato Marco e uno ha indicato Eva. Il villaggio guadagna una moneta. Il narratore non rivela il nome di Marco. Per spendere bisogna aspettare la seconda moneta.',
+  });
+  chapters.push(
+    {
+      title: 'Discussione e voto', role: 'truccavoti',
+      steps: [
+        ['Confrontate i sospetti', 'Chi è vivo può accusare, difendersi o bluffare. Il veggente può raccontare ciò che ha scoperto, ma rischia di attirare l’attenzione dei lupi.'],
+        ['Votate', 'Scegliete un’altra persona viva oppure astenetevi. Chi è spaventato può essere votato ma non vota e non conta per la soglia. Per eliminare qualcuno serve più della metà dei voti disponibili. Astenersi non abbassa la soglia.'],
+        ['Se manca la maggioranza', 'Si rivota una volta tra i due più votati e gli eventuali pari merito. Con un solo nome votate per confermarlo. Senza voti non esce nessuno, salvo l’intervento del gufo.'],
+        ['Se interviene il gufo', 'Se il suo indicato è vivo e non è in testa, sfida chi è in testa anche se ha già la maggioranza. Se tutti si astengono, si vota solo sull’indicato.'],
+        ['Chi esce?', 'Al ballottaggio applicate lo scambio del truccavoti prima di decidere chi esce. Senza maggioranza nessuno è eliminato. Dopo il voto controllate di nuovo la vittoria.'],
+      ],
+      example: 'Con sette voti ne servono quattro. Luca ne riceve tre, Marco due, Eva uno e Lia uno. Al ballottaggio Luca riceve quattro voti e Marco tre. Esce Luca. Il lupo è ancora vivo e restano sei persone.',
+    },
+    {
+      title: 'La notte successiva', role: 'medium',
+      steps: [
+        ['Il ciclo ricomincia', 'Se nessuno ha vinto, richiudete gli occhi. Ripetete la notte, il risveglio e il voto. Chi narra continua a chiamare anche i ruoli morti o con poteri già usati, lasciando qualche secondo di silenzio.'],
+        ['Dalla seconda notte', 'Il medium scopre se chi è uscito al voto era un lupo. La pettegola può confrontare due scelte consecutive. La guaritrice può riportare in vita una persona già morta prima di questa notte, al massimo due volte a partita.'],
+      ],
+      example: 'Marco attacca Nico. Sara protegge Anna. Anna interroga Marco e riceve un sì.' + (coins ? ' I sospetti validi sono divisi e la moneta resta una.' : '') + ' All’alba esce Nico. Restano cinque giocatori.',
+    },
+    {
+      title: 'La fine della partita', role: 'criceto',
+      steps: [
+        ['Prima lo scemo del villaggio', 'Se esce direttamente al voto, anche per uno scambio, giocate comunque la notte successiva. Se all’alba è ancora morto, vince da solo. Se risorge, proseguite con i controlli qui sotto.'],
+        ['Poi le due fazioni', 'Il villaggio vince quando non restano lupi vivi. I lupi vincono quando sono almeno tanti quanti tutti gli altri vivi. Indemoniato e truccavoti vincono col branco ma nel conteggio sono non lupi. Se nessuna condizione è soddisfatta, continuate a giocare.'],
+        ['Infine il criceto mannaro', 'Se una fazione ha raggiunto il suo obiettivo e il criceto è ancora vivo, la vittoria va soltanto a lui. Altrimenti vince la fazione che ha raggiunto il suo obiettivo.'],
+        ['Per la prossima partita', 'Dopo almeno dieci partite, se i lupi vincono più del 70% delle volte provate a toglierne uno. Se domina il villaggio, provate ad aggiungerne uno.'],
+      ],
+      example: 'Anna accusa Marco. Su cinque voti, tre bastano per eliminarlo. Era l’unico lupo e in questa partita non c’è il criceto. Vince il villaggio, compresi Luca e Nico.',
+    },
+  );
+  return chapters;
+}

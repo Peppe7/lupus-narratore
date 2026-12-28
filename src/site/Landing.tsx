@@ -29,7 +29,7 @@ function ModeIcon({ online }: { online?: boolean }) {
 }
 
 export function Landing() {
-  const [guide, setGuide] = useState<'ruoli' | 'regole' | null>(null);
+  const [guide, setGuide] = useState<'faq' | 'regole' | null>(null);
   const owner = useOwner();
   const room = lastRoom();
   return (
@@ -46,13 +46,13 @@ export function Landing() {
         </a>
       </nav>
       <div className="library">
-        <button aria-label="I ruoli" onClick={() => setGuide('ruoli')}>
+        <button onClick={() => setGuide('regole')}>
           <span aria-hidden="true" className="mini-deck">
             {(['veggente', 'tenente', 'lupo'] as const).map(role => <RoleCard key={role} role={role} width={34} />)}
           </span>
-          I ruoli
+          Regole e ruoli
         </button>
-        <button onClick={() => setGuide('regole')}><BookIcon size={28} /> Come si gioca</button>
+        <button onClick={() => setGuide('faq')}><BookIcon size={28} /> FAQ</button>
       </div>
       <OfflineStatus />
       {owner && (

@@ -1,23 +1,22 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { coinsOn, universeOf } from '../../logic';
-import { BookIcon, CardsIcon, MoonIcon, ScrollIcon } from '../../ui/art/icons';
+import { BookIcon, MoonIcon, ScrollIcon } from '../../ui/art/icons';
 import { Cover, TopBar } from '../../ui/components';
 import { useArchive, useWakeLock } from '../../ui/hooks';
 import { Game, sceneOf } from '../../ui/screens/Game';
-import { RolesScreen, RulesScreen, SummaryScreen } from '../../ui/screens/Info';
+import { RulesScreen, SummaryScreen } from '../../ui/screens/Info';
 import { PrefsContext, type Dispatch, type Prefs } from '../../ui/screens/shared';
 import type { ClientMsg, RoomView } from '../protocol';
 import { GUEST } from './connection';
 import { RoomControls } from './RoomControls';
 import { Shell, type SkyMode } from './Shell';
 
-type Tab = 'partita' | 'ruoli' | 'riepilogo' | 'regole';
+type Tab = 'partita' | 'riepilogo' | 'regole';
 
 const NAV: [Tab, string, ReactNode][] = [
   ['partita', 'Partita', <MoonIcon size={24} />],
-  ['ruoli', 'Ruoli', <CardsIcon size={24} />],
   ['riepilogo', 'Segreti', <ScrollIcon size={24} />],
-  ['regole', 'Regole', <BookIcon size={24} />],
+  ['regole', 'Guida', <BookIcon size={24} />],
 ];
 
 /**
@@ -104,7 +103,6 @@ export function TableNarrator({
         />
       </PrefsContext.Provider>
       {tab === 'partita' && !over && <RoomControls view={view} send={send} offset={offset} onLeave={onLeave} />}
-      {tab === 'ruoli' && <RolesScreen coins={coinsOn(g)} />}
       {tab === 'riepilogo' && <SummaryScreen game={g} />}
       {tab === 'regole' && <RulesScreen coins={coinsOn(g)} />}
     </Shell>

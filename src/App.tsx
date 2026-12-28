@@ -8,14 +8,14 @@ import { Entry } from './ui/Entry';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
 import { coinsOn, createGame, historyReducer, initHistory, normalizeExtras, universeOf } from './logic';
-import { BookIcon, CardsIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
+import { BookIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
 import { useArchive, useScrollTop, useWakeLock } from './ui/hooks';
 import { gameMusic, enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, unlockAudio } from './ui/sounds';
 import { Game, sceneOf } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
-import { RolesScreen, RulesScreen, SummaryScreen } from './ui/screens/Info';
+import { RulesScreen, SummaryScreen } from './ui/screens/Info';
 import { SettingsScreen } from './ui/screens/Settings';
 import { Setup, type SetupStage } from './ui/screens/Setup';
 import { PrefsContext } from './ui/screens/shared';
@@ -31,7 +31,7 @@ import {
   type Settings,
 } from './ui/storage';
 
-type View = 'partita' | 'setup' | 'ruoli' | 'riepilogo' | 'regole' | 'storico' | 'impostazioni';
+type View = 'partita' | 'setup' | 'riepilogo' | 'regole' | 'storico' | 'impostazioni';
 
 function randomSeed(): number {
   const a = new Uint32Array(1);
@@ -241,9 +241,6 @@ export default function App() {
         />
       );
       break;
-    case 'ruoli':
-      screen = <RolesScreen coins={withCoins} />;
-      break;
     case 'regole':
       screen = <RulesScreen coins={withCoins} />;
       break;
@@ -293,9 +290,8 @@ export default function App() {
 
   const nav: [View, string, ReactNode][] = [
     ['partita', 'Partita', <MoonIcon size={24} />],
-    ['ruoli', 'Ruoli', <CardsIcon size={24} />],
     ['riepilogo', 'Segreti', <ScrollIcon size={24} />],
-    ['regole', 'Regole', <BookIcon size={24} />],
+    ['regole', 'Guida', <BookIcon size={24} />],
     ['storico', 'Storico', <ChartIcon size={24} />],
     ['impostazioni', 'Opzioni', <GearIcon size={24} />],
   ];
