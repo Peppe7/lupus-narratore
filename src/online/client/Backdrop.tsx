@@ -1,9 +1,12 @@
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
+import { useUniverse } from '../../ui/art/universe';
 
 const MOODS = ['notte', 'giorno', 'sangue'] as const;
 
 /** Paesaggio a tutto schermo: tre immagini sovrapposte che sfumano l'una nell'altra. */
 export const Backdrop = memo(function Backdrop({ mode }: { mode: (typeof MOODS)[number] }) {
+  const { chronicle } = useUniverse();
+  useEffect(() => { document.title = `LUPUS! – ${chronicle}`; }, [chronicle]);
   return (
     <div className="backdrop" aria-hidden="true">
       {MOODS.map((m) => (

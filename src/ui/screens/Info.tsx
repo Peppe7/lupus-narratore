@@ -79,7 +79,7 @@ export function RulesScreen({ coins: activeCoins, initialFaq = false }: { coins?
     <div className="screen manual">
       <div className="manual-title">
         <h1>Regole e ruoli</h1>
-        <select aria-label="Universo della guida" value={id} onChange={e => setId(e.target.value as UniverseId)}>
+        <select aria-label="Cronaca della guida" value={id} onChange={e => setId(e.target.value as UniverseId)}>
           {UNIVERSE_IDS.map(u => <option key={u} value={u}>{UNIVERSES[u].name}</option>)}
         </select>
       </div>

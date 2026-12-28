@@ -42,7 +42,7 @@ export function HistoryScreen({
     const file = new File([text], name, { type: 'application/json' });
     try {
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Storico partite Lupus' });
+        await navigator.share({ files: [file], title: 'Storico partite LUPUS!' });
         setMsg('Backup condiviso.');
         return;
       }

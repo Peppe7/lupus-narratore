@@ -38,7 +38,7 @@ export function Shell({
         {top ?? (
           <header className="topbar">
             <span className="topbar-title">
-              <MoonIcon size={20} /> Lupus
+              <MoonIcon size={20} /> LUPUS!
             </span>
           </header>
         )}

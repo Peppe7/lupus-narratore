@@ -25,7 +25,7 @@ export function OfflineStatus() {
   }, []);
   return (
     <div className="offline-status" role="status">
-      {offline ? 'Sei offline. Puoi giocare al tavolo.' : ready ? '✓ Modalità al tavolo pronta anche offline' : `${ROLE_ORDER.length} ruoli · ${UNIVERSE_IDS.length} universi`}
+      {offline ? 'Sei offline. Puoi giocare al tavolo.' : ready ? '✓ Modalità al tavolo pronta anche offline' : `${ROLE_ORDER.length} ruoli · 1 gioco base · ${UNIVERSE_IDS.length - 1} espansioni`}
     </div>
   );
 }

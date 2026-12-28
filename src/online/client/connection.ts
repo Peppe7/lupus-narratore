@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { checkMaintenance } from './maintenance';
+import type { UniverseId } from '../../logic';
 import { ownerKey } from './owner';
 import { ROOM_HOURS, type ClientMsg, type RoomView, type ServerMsg } from '../protocol';
 
@@ -237,8 +238,8 @@ export function useRoom(code: string, name: string): RoomConn {
   return { view, status, latency, feedback, joinError, canReturn, takeSeat, waiting, out, offset, send };
 }
 
-export async function createRoomCode(): Promise<string> {
-  const r = await fetch('/api/nuova', { method: 'POST', body: JSON.stringify({ key: ownerKey() }) }).catch(() => null);
+export async function createRoomCode(universe: UniverseId = 'classico'): Promise<string> {
+  const r = await fetch('/api/nuova', { method: 'POST', body: JSON.stringify({ key: ownerKey(), universe }) }).catch(() => null);
   if (r?.status === 423) {
     void checkMaintenance();
     throw new Error('L’app è in manutenzione. Riprova più tardi.');

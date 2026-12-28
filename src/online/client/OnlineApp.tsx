@@ -32,6 +32,7 @@ import {
 import type { NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
+import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
@@ -111,10 +112,11 @@ export function OnlineApp() {
     return (
       <Shell
         sky="notte"
+        universe={universeOf(loadSettings().universe).id}
         top={
           <header className="topbar">
             <span className="topbar-title">
-              <MoonIcon size={20} /> Lupus
+              <MoonIcon size={20} /> LUPUS!
             </span>
             <span className="spacer" />
             <OnlineAudio audio={audio} setAudio={setAudio} />
@@ -170,7 +172,7 @@ function Home({
     setBusy(true);
     setErr(null);
     try {
-      onEnter(await createRoomCode(), cleanName);
+      onEnter(await createRoomCode(universeOf(loadSettings().universe).id), cleanName);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -802,7 +804,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
 
       <section className="card-panel settings-online">
         <GameModePicker coins={withCoins(view)} disabled={!host} onChange={(coins) => send({ t: 'config', config: { coins } })} />
-        <h2>Universo</h2>
+        <h2>Scegli la cronaca</h2>
         <UniversePicker value={u.id} disabled={!host} onChange={(universe) => send({ t: 'config', config: { universe } })} />
         <div className="opt-row">
           <span>Lupi</span>
@@ -1079,7 +1081,7 @@ function MyCard({ view }: { view: RoomView }) {
         </button>
       </div>
       {tab === null && <button className="mycard-back" aria-label="Scopri la tua carta" onClick={() => setTab('carta')}>
-        <span>Lupus</span>
+        <span>LUPUS!</span>
       </button>}
       {tab === 'appunti' && (
         <div className="mycard-notes">

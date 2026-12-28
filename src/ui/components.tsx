@@ -57,7 +57,7 @@ export function TopBar({ game, onCover, children }: { game: GameState | null; on
     return (
       <header className="topbar">
         <span className="topbar-title">
-          <MoonIcon size={20} /> Lupus
+          <MoonIcon size={20} /> LUPUS!
         </span>
         <span className="spacer" />
         {children}

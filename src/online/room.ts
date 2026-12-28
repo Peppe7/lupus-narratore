@@ -185,13 +185,13 @@ export type Rand = () => number;
 /** Tutti i giocatori, più una persona che narra. */
 export const MAX_MEMBERS = MAX_PLAYERS + 1;
 
-export function newRoom(code: string): Room {
+export function newRoom(code: string, universe: Room['config']['universe'] = 'classico'): Room {
   return {
     code,
     hostId: null,
     narratorId: null,
     members: [],
-    config: { mode: 'remoto', wolves: null, extras: [], universe: 'classico', minutes: 3 },
+    config: { mode: 'remoto', wolves: null, extras: [], universe, minutes: 3 },
     stage: 'lobby',
     game: null,
     seat: {},

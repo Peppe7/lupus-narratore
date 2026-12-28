@@ -185,3 +185,18 @@
   .path { padding: 10px 6%; }
   .library { margin: 6px 0; }
 }
+
+.forest .insignia p { letter-spacing: .08em; line-height: 1.4; padding: 0; }
+.forest .uni-row { width: min(100%, 440px); margin: clamp(16px,3vh,30px) auto 0; }
+.forest .paths { margin-top: 20px; width: min(100%,440px); }
+.forest:not([data-universe="classico"]) .forest-scene {
+  background: linear-gradient(90deg, #020912e8, #02091280 45%, transparent), var(--night-art) center / cover;
+}
+@media (max-aspect-ratio: 11/10), (max-width: 760px) {
+  .forest:not([data-universe="classico"]) .forest-scene {
+    background: linear-gradient(transparent 18%, #041015dd 65%, #041015), var(--night-art) center top / cover;
+    height: 44%;
+  }
+  .forest .gateway { padding-top: max(17svh, 94px); }
+  .forest .uni-card { aspect-ratio: 1.05; }
+}

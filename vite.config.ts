@@ -20,12 +20,12 @@ export default defineConfig(() => ({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['icons/narratore.svg', 'icons/narratore-apple.png'],
+      includeAssets: ['icons/cronache-favicon.png', 'icons/cronache-apple.png'],
       manifest: {
         id: base,
-        name: 'Lupus · Narratore',
-        short_name: 'Narratore',
-        description: 'Assistente per il narratore: notte passo per passo, regole, monete e storico. Funziona offline.',
+        name: 'LUPUS! – Cronache di un villaggio originale',
+        short_name: 'LUPUS!',
+        description: 'Scopri chi si nasconde nel branco prima che cali la notte. Gioca al tavolo o online nel Villaggio, a Hogwarts o tra i pirati, in modalità Classica o Party.',
         lang: 'it',
         dir: 'ltr',
         start_url: base,
@@ -36,15 +36,14 @@ export default defineConfig(() => ({
         theme_color: '#070b1c',
         categories: ['games', 'entertainment'],
         icons: [
-          { src: 'icons/narratore-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icons/narratore-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'icons/narratore-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: 'icons/narratore.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: 'icons/cronache-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/cronache-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/cronache-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
         // Tutto il necessario (codice, stili, font, icone) è precaricato: l'app funziona offline.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a,webp}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a,webp,jpeg}'],
         ...voiceCache,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: `${base}index.html`,

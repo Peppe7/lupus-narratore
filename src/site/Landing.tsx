@@ -3,6 +3,9 @@ import { NARRATOR_PATH, ONLINE_PATH } from '../links';
 import { BookIcon } from '../ui/art/icons';
 import { RoleCard } from '../ui/art/RoleCard';
 import { lastRoom } from '../online/client/connection';
+import { UniversePicker } from '../ui/art/universe';
+import { loadSettings, saveSettings } from '../ui/storage';
+import { universeOf } from '../logic';
 import { Guide } from '../ui/Guide';
 import { useOwner } from '../online/client/owner';
 import { OfflineStatus } from '../ui/OfflineStatus';
@@ -30,10 +33,15 @@ function ModeIcon({ online }: { online?: boolean }) {
 
 export function Landing() {
   const [guide, setGuide] = useState<'faq' | 'regole' | null>(null);
+  const [book, setBook] = useState(() => universeOf(loadSettings().universe));
   const owner = useOwner();
   const room = lastRoom();
   return (
-    <Forest after={guide && <Guide initial={guide} onClose={() => setGuide(null)} />}>
+    <Forest universe={book.id} after={guide && <Guide initial={guide} onClose={() => setGuide(null)} />}>
+      <UniversePicker value={book.id} onChange={(universe) => {
+        setBook(universeOf(universe));
+        saveSettings({ ...loadSettings(), universe });
+      }} />
       <nav className="paths" aria-label="Scegli come giocare">
         {room && <a className="rejoin" href={`/?s=${room}`}>Riprendi la stanza {room} →</a>}
         <a className="path online-path" href={ONLINE_PATH}>

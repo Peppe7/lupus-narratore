@@ -39,6 +39,7 @@ export interface UniverseStory {
 export interface Universe {
   id: UniverseId;
   name: string;
+  chronicle: string;
   tagline: string;
   /** Nomi possibili del luogo della partita. */
   places: readonly string[];
@@ -87,6 +88,7 @@ export const WIN: Record<Winner, string> = {
 const classico: Universe = {
   id: 'classico',
   name: 'Villaggio',
+  chronicle: 'Cronache di un villaggio originale',
   tagline: 'Lupi e cittadini, il gioco di sempre',
   places: [
     'Borgo Malaluna',
@@ -104,7 +106,8 @@ const classico: Universe = {
 
 const harrypotter: Universe = {
   id: 'harrypotter',
-  name: 'Harry Potter',
+  name: 'Hogwarts',
+  chronicle: 'Cronache di Hogwarts',
   tagline: 'Maghi, bacchette e lupi nel castello',
   places: ['Hogwarts', 'Hogsmeade', 'Diagon Alley', 'Godric’s Hollow', 'Little Hangleton', 'Azkaban'],
   characters: {
@@ -219,7 +222,8 @@ const harrypotter: Universe = {
 /** L'id resta `pirati`: lo usano partite salvate, storico, backup e la cartella delle carte. */
 const pirati: Universe = {
   id: 'pirati',
-  name: 'One Piece',
+  name: 'Pirati',
+  chronicle: 'Cronache di pirati',
   tagline: 'Una nave, un tesoro e i lupi a bordo',
   places: ['Vedova Nera', 'Santa Tempesta', 'Lama di Luna', 'Sirena Storta', 'Fortuna Maledetta', 'Stella del Kraken'],
   characters: {

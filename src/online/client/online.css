@@ -1474,3 +1474,23 @@ div.bcell.out {
     min-width: 34px;
   }
 }
+
+/* Le espansioni usano gli stessi originali in orizzontale e in verticale. */
+[data-universe="harrypotter"] {
+  --night-art: url('./sfondi/hp_sfondo_notte.jpeg');
+  --day-art: url('./sfondi/hp_sfondo_giorno.jpeg');
+}
+[data-universe="pirati"] {
+  --night-art: url('./sfondi/op_sfondo_notte.jpeg');
+  --day-art: url('./sfondi/op_sfondo_giorno.jpeg');
+}
+.app:is([data-universe="harrypotter"], [data-universe="pirati"]) .bd {
+  background-image: var(--night-art);
+  background-position: center;
+}
+.app:is([data-universe="harrypotter"], [data-universe="pirati"]) .bd-giorno {
+  background-image: var(--day-art);
+}
+.app:is([data-universe="harrypotter"], [data-universe="pirati"]) .bd-sangue {
+  background-image: linear-gradient(#65070a66, #37010899), var(--night-art);
+}

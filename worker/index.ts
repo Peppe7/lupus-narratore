@@ -5,6 +5,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import type { ClientMsg, ServerMsg } from '../src/online/protocol';
+import { universeOf, type UniverseId } from '../src/logic/universes';
 import { isOwnerKey } from '../src/online/owner';
 import { dropClaim, handle, isAbandoned, MAX_MEMBERS, newRoom, nextWake, roomLife, setOnline, setOwner, sync, tick, upgradeRoom, viewFor, type Outcome, type Room } from '../src/online/room';
 
@@ -93,9 +94,9 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   /** Crea la stanza, se il codice è libero. */
-  async create(code: string): Promise<boolean> {
+  async create(code: string, universe: UniverseId = 'classico'): Promise<boolean> {
     if (await this.load()) return false;
-    await this.save(newRoom(code));
+    await this.save(newRoom(code, universe));
     return true;
   }
 
@@ -299,10 +300,11 @@ export default {
     const key = request.headers.get('cf-connecting-ip') ?? 'locale';
     if (url.pathname === '/api/nuova' && request.method === 'POST') {
       if (env.LIMIT_CREATE && !(await env.LIMIT_CREATE.limit({ key })).success) return slow();
-      if (!(await isOwnerKey((await body(request)).key)) && (await inMaintenance(env))) return new Response('App in manutenzione.', { status: 423 });
+      const options = await body(request);
+      if (!(await isOwnerKey(options.key)) && (await inMaintenance(env))) return new Response('App in manutenzione.', { status: 423 });
       for (let i = 0; i < 5; i++) {
         const code = newCode();
-        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).create(code)) return Response.json({ code });
+        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).create(code, universeOf(options.universe).id)) return Response.json({ code });
       }
       return new Response('Nessun codice libero.', { status: 503 });
     }

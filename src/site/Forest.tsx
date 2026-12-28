@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { UNIVERSES, type UniverseId } from '../logic';
 import { Embers } from '../online/client/Backdrop';
 import { UniverseContext } from '../ui/art/universe';
 import './landing.css';
@@ -15,17 +16,19 @@ function MoonSeal() {
 }
 
 /** Cornice della pagina iniziale e di quella di manutenzione: bosco, luna e titolo. */
-export function Forest({ after, children }: { after?: ReactNode; children: ReactNode }) {
+export function Forest({ after, children, universe = 'classico' }: { universe?: UniverseId; after?: ReactNode; children: ReactNode }) {
+  const book = UNIVERSES[universe];
+  useEffect(() => { document.title = `LUPUS! – ${book.chronicle}`; }, [book]);
   return (
-    <UniverseContext.Provider value="classico">
-      <div className="app theme-notte forest" data-universe="classico">
+    <UniverseContext.Provider value={universe}>
+      <div className="app theme-notte forest" data-universe={universe}>
         <div className="forest-scene" aria-hidden="true"><div className="bd-mist" /><Embers /></div>
         <main className="gateway">
           <div className="portal">
             <div className="insignia">
               <MoonSeal />
-              <h1>Lupus</h1>
-              <p>Lupi e villaggio</p>
+              <h1>LUPUS!</h1>
+              <p>{book.chronicle}</p>
             </div>
             {children}
           </div>

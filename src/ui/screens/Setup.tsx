@@ -191,7 +191,7 @@ export function Setup({
         <h1 className="title">Distribuisci i ruoli</h1>
         <GameModePicker coins={coins} onChange={onCoinsChange} />
         <section className="uni-pick">
-          <h2>Universo</h2>
+          <h2>Scegli la cronaca</h2>
           <UniversePicker value={u.id} onChange={onUniverseChange} />
         </section>
         <section className="wolf-pick card-panel">

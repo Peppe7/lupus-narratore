@@ -238,7 +238,7 @@ export function SettingsScreen({
       </section>
 
       <p className="muted center small">
-        Lupus · assistente del narratore. Funziona offline; i dati restano solo su questo telefono.
+        LUPUS! · assistente del narratore. Funziona offline; i dati restano solo su questo telefono.
       </p>
       <VersionInfo />
     </div>
