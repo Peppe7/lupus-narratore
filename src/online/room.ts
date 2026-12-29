@@ -250,6 +250,15 @@ export function turnOf(room: Room): string {
 export const isOldDuplicate = (room: Room, msg: ClientMsg, now: number): boolean =>
   msg.t === 'vote' && msg.turn === undefined && room.game?.day?.round === 2 && now < (room.pending.since ?? 0) + 1000;
 
+/** La stessa scelta arrivata di nuovo nello stesso turno (doppio tocco, messaggio rimandato): è già stata presa, non è un errore. */
+function alreadyTaken(g: GameState, pend: Pending, memberId: string, msg: ClientMsg): boolean {
+  const content = (m: ClientMsg) => JSON.stringify({ ...m, turn: undefined });
+  if (pend.held) return content(pend.held.msg) === content(msg) && (pend.held.memberId === memberId || msg.t === 'scare');
+  if (msg.t === 'copy') return g.draft.copy?.target === msg.target;
+  const seen = seerOfStep(g) === 'mitomane' ? g.draft.mythoSeer : g.draft.seer;
+  return msg.t === 'see' && !!seen && content({ t: 'see', targets: seen.targets }) === content({ t: 'see', targets: msg.targets });
+}
+
 /* ---------------- Chi è chi ---------------- */
 
 export function isNarrator(room: Room, memberId: string): boolean {
@@ -824,6 +833,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   room.pending = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
   const pend = room.pending;
   const step = g.phase === 'notte' ? g.nightStep : null;
+
+  if (alreadyTaken(g, pend, memberId, msg)) return { room: room0 };
 
   // Chi sceglie in un attimo rivelerebbe che il suo ruolo è vivo: la scelta si controlla subito e vale poco dopo.
   if (autoNarrating(room) && HELD.includes(msg.t) && now < floorAt(pend) && (msg.t !== 'scare' || scareAgreed(pend, g, p.id, msg.target))) {

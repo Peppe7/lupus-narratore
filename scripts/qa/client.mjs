@@ -58,8 +58,8 @@ export class Player {
   auto = false;
   listeners = new Set();
 
-  constructor(base, code, name, { seed = 1, patches = true, token = crypto.randomUUID() } = {}) {
-    Object.assign(this, { base: localBase(base), code, name, token, rand: seeded(seed), patches: patches && !!applyPatch });
+  constructor(base, code, name, { seed = 1, patches = true, token = crypto.randomUUID(), stay = false } = {}) {
+    Object.assign(this, { base: localBase(base), code, name, token, rand: seeded(seed), patches: patches && !!applyPatch, stay });
   }
 
   async connect({ back } = {}) {
@@ -88,7 +88,15 @@ export class Player {
       this.listeners.add(joined);
       ws.onopen = () => this.send({ t: 'join', name: this.name, token: this.token, back, ...(this.patches && { patch: true }) });
       ws.onerror = () => { this.listeners.delete(joined); reject(new Error('Connessione rifiutata.')); };
-      ws.onclose = () => { this.closed = true; this.wake(); };
+      ws.onclose = () => {
+        this.closed = true;
+        this.wake();
+        // Come l'app: caduta la connessione (o riavviato il server) ci si ricollega, e una scelta persa si rifà.
+        if (!this.stay || ws !== this.ws || this.listeners.has(joined)) return;
+        this.returns = (this.returns ?? 0) + 1;
+        this.sent.clear();
+        setTimeout(() => void this.connect().catch((e) => this.errors.push(e.message)), 1000);
+      };
       ws.onmessage = (e) => { if (ws === this.ws) this.receive(String(e.data)); };
       this.closed = false;
     });
@@ -151,6 +159,7 @@ export class Player {
   }
 
   close() {
+    this.stay = false;
     this.ws?.close();
   }
 

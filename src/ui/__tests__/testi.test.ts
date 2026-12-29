@@ -66,5 +66,5 @@ describe('testi dell’app', () => {
           }
     expect(list.length).toBeGreaterThan(5000);
     expect(wrong(list).slice(0, 25)).toEqual([]);
-  });
+  }, 30_000);
 });

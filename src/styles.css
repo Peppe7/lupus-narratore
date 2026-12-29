@@ -1562,6 +1562,9 @@ h3 {
 .rolelist li.dead {
   opacity: 0.7;
 }
+.rolelist li.dead .rl-role {
+  color: inherit;
+}
 .rolelist li.dead .rl-name {
   text-decoration: line-through;
 }

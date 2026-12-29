@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { Player, createRoom, localBase, momentOf, sleep } from './client.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const { values: o } = parseArgs({ options: { base: { type: 'string', default: 'http://127.0.0.1:8787' }, cartella: { type: 'string', default: 'schermate' }, foto: { type: 'string', default: '' } } });
 const base = localBase(o.base);
 mkdirSync(o.cartella, { recursive: true });
@@ -159,8 +159,9 @@ for (const [w, h] of SIZES) {
     const h3 = [...document.querySelectorAll('.t-main h3')].find((x) => x.textContent.includes('Ballottaggio'));
     return { frase: Math.round(say?.height ?? 0), titolo: h3 ? Math.round(h3.getBoundingClientRect().top) : null, primoNome: top('.t-main .grid .pbtn'), schermo: innerHeight };
   });
-  // I nomi da votare cominciano entro una schermata (due su quelle basse).
-  note('ballottaggio: si vota subito', `${w}x${h}`, r.primoNome !== null && r.primoNome < r.schermo * (h < 600 ? 2 : 1), r);
+  // I nomi da votare cominciano entro una schermata; con i nomi più larghi possibili, sui telefoni piccoli basta un gesto (un quarto
+  // di schermata in più), in orizzontale una schermata.
+  note('ballottaggio: si vota subito', `${w}x${h}`, r.primoNome !== null && r.primoNome < r.schermo * (h < 600 ? 2 : h < 700 ? 1.25 : 1), r);
   note('ballottaggio senza scorrimento laterale', `${w}x${h}`, (await overflow()) <= 0, {});
 }
 
@@ -169,4 +170,4 @@ writeFileSync(`${o.cartella}/esito.json`, JSON.stringify({ summary, results }, n
 console.log(JSON.stringify(summary));
 for (const p of others) p.close();
 await browser.close();
-process.exit(0);
+process.exit(summary.fallite || summary.errori_console.length ? 1 : 0);

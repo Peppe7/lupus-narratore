@@ -2,7 +2,6 @@
 
 /** Sbordi, pulsanti che non si raggiungono o non ricevono il tocco, caratteri piccoli, immagini mancanti, nomi mancanti. */
 export const inspect = (page) => page.evaluate(async () => {
-  const frame = () => new Promise((r) => requestAnimationFrame(r));
   const seen = (el) => {
     const s = getComputedStyle(el);
     const r = el.getBoundingClientRect();
@@ -21,7 +20,6 @@ export const inspect = (page) => page.evaluate(async () => {
     if (!seen(b) || b.closest('[aria-hidden=true], [inert]') || (dialog && !dialog.contains(b))) continue;
     if (!(b.getAttribute('aria-label') || b.textContent.trim() || b.labels?.length || b.title || b.placeholder)) out.add(`senza nome: ${label(b)}`);
     b.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-    await frame();
     const r = b.getBoundingClientRect();
     if (r.left < -1 || r.right > innerWidth + 1) out.add(`fuori di lato: ${label(b)} ${Math.round(r.left)}–${Math.round(r.right)}`);
     if (r.top < -1 || (r.bottom > innerHeight + 1 && r.height < innerHeight)) out.add(`fuori in altezza: ${label(b)} ${Math.round(r.top)}–${Math.round(r.bottom)}`);
@@ -54,6 +52,8 @@ export const ratio = (a, b) => {
  */
 export async function contrast(page) {
   const texts = await page.evaluate(() => {
+    // Le comparse in corso si danno per finite.
+    for (const a of document.getAnimations()) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
     const list = [];
     const done = new Set();
     const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -67,8 +67,9 @@ export async function contrast(page) {
       range.selectNodeContents(n);
       const r = range.getBoundingClientRect();
       if (r.width < 2 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) continue;
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      if (!hit || !(el.contains(hit) || hit.contains(el))) continue;
+      // Tutta in vista: metà sotto la barra in alto darebbe uno sfondo che non è il suo.
+      const hits = [r.top + 1, r.top + r.height / 2, r.bottom - 1].map((y) => document.elementFromPoint(r.left + r.width / 2, y));
+      if (!hits.every((hit) => hit && (el.contains(hit) || hit.contains(el)))) continue;
       const s = getComputedStyle(el);
       if (s.webkitTextFillColor === 'rgba(0, 0, 0, 0)' || s.backgroundClip === 'text') continue;
       let opacity = 1;

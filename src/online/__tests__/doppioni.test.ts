@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { alivePlayers, dayMajority, playersWithRole, type ExtraRole, type GameState, type Role } from '../../logic';
-import type { ClientMsg, NarratorMode } from '../protocol';
+import { alivePlayers, dayMajority, EXTRA_ROLES, playersWithRole, type ExtraRole, type GameState, type Role } from '../../logic';
+import type { Choice, ClientMsg, NarratorMode, RoomView } from '../protocol';
 import { handle, isOldDuplicate, newRoom, nextWake, setOnline, sync, tick, turnOf, viewFor, type Room } from '../room';
 
 /** Una stanza di persone vere: ognuna manda le scelte con il momento che ha davanti, come fa l'app. */
@@ -318,4 +318,79 @@ describe('avanzamenti doppi del narratore', () => {
     expect(t.as(me, msg).ignored).toBe(true);
     expect(t.g.nightStep).toBe('tenente');
   });
+});
+
+describe('ogni scelta ripetuta', () => {
+  /** Cosa farebbe adesso questa persona. */
+  function choice(view: RoomView, rand: () => number): ClientMsg | null {
+    const { task, me } = view;
+    if (!task) return null;
+    const any = (list: Choice[]) => {
+      const ok = list.filter((c) => !c.reason);
+      return ok.length ? ok[Math.floor(rand() * ok.length)].id : null;
+    };
+    switch (task.k) {
+      case 'suspect': return task.done ? null : { t: 'suspect', target: any(task.choices) };
+      case 'wolves': {
+        const lead = task.picks[task.pack[0].id];
+        if (task.ready[me.pid!]) return null;
+        if (task.agreed) return { t: 'wolfReady', ready: true };
+        if (me.pid === task.pack[0].id) return lead ? null : { t: 'wolfPick', pick: { kind: 'uccidi', target: any(task.victims)! } };
+        return lead ? { t: 'wolfPick', pick: lead } : null;
+      }
+      case 'protect': return { t: 'protect', target: any(task.choices)! };
+      case 'lupetto': case 'medium': return task.acked ? null : { t: 'ack' };
+      case 'see': return task.result ? (task.acked ? null : { t: 'ack' }) : { t: 'see', targets: [any(task.choices)!] };
+      case 'copy': return task.result ? (task.acked ? null : { t: 'ack' }) : { t: 'copy', target: any(task.choices)! };
+      case 'revive': return task.left ? { t: 'revive', target: any(task.choices) } : null;
+      case 'owl': return { t: 'owl', target: any(task.choices) };
+      case 'puppet': return { t: 'puppet', target: any(task.choices)! };
+      case 'gossip': return { t: 'gossip', target: any(task.choices)! };
+      case 'scare': {
+        const lead = task.picks[task.ghosts[0].id];
+        if (me.pid === task.ghosts[0].id) return lead ? null : { t: 'scare', target: any(task.choices)! };
+        return lead && !task.picks[me.pid!] ? { t: 'scare', target: lead } : null;
+      }
+      case 'pair': return { t: 'pair', pair: null };
+      case 'coinPower': return task.mine ? null : { t: 'coinPower', power: (task.runoff ?? (['doppioVoto', 'scudo', 'rimanda'] as const))[0] };
+      case 'coinTarget': return task.mine ? null : { t: 'coinTarget', target: any(task.choices)! };
+      case 'vote': return task.mine !== undefined ? null : { t: 'vote', target: rand() < 0.1 ? null : any(task.choices) };
+      case 'discuss': return task.ready ? null : { t: 'readyToVote', ready: true };
+    }
+  }
+
+  for (const mode of ['remoto', 'auto'] as const)
+    it(`${mode}: partite intere con ogni messaggio arrivato due volte, senza errori e senza effetti in più`, () => {
+      const seen = new Set<string>();
+      for (const seed of [3, 4]) {
+        const { t, ids, narrator } = table(mode, { players: 18, seed, extras: [...EXTRA_ROLES.slice(0, 12), 'fantasma'] });
+        let s = seed;
+        const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+        const over = () => t.g.phase === 'fine';
+        for (let i = 0; i < 4000 && !over(); i++) {
+          let moved = false;
+          for (const id of ids) {
+            if (over()) break;
+            t.now = Math.max(t.now, t.room.pending.openAt ?? 0);
+            const pick = choice(viewFor(t.room, id, t.now), rand);
+            if (!pick) continue;
+            const msg = t.now_(pick);
+            const first = t.send(id, msg);
+            expect(first.error, `${msg.t} ${t.g.nightStep}`).toBeUndefined();
+            moved = true;
+            const state = () => JSON.stringify({ ...t.room, usedAt: 0 });
+            const after = state();
+            const again = t.send(id, msg);
+            expect(again.error, `${msg.t} ripetuto`).toBeUndefined();
+            expect(state() === after, `${msg.t} ripetuto cambia la partita`).toBe(true);
+            seen.add(msg.t);
+          }
+          if (moved || over()) continue;
+          if (mode === 'remoto' && !t.send(narrator, t.now_({ t: 'next' })).error) continue;
+          t.tick();
+        }
+        expect(t.g.phase).toBe('fine');
+      }
+      expect([...seen].sort()).toEqual(expect.arrayContaining(['ack', 'copy', 'gossip', 'owl', 'protect', 'puppet', 'readyToVote', 'revive', 'scare', 'see', 'suspect', 'vote', 'wolfPick', 'wolfReady']));
+    }, 30_000);
 });

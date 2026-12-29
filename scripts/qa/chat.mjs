@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { createRequire } from 'node:module';
 import { Player, createRoom, localBase, sleep } from './client.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const { values: o } = parseArgs({ options: { base: { type: 'string', default: 'http://127.0.0.1:8787' }, foto: { type: 'string' } } });
 const base = localBase(o.base);
 let failed = 0;

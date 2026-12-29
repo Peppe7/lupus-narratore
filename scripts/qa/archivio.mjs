@@ -5,7 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { Player, createRoom, localBase } from './client.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const { values: o } = parseArgs({ options: { base: { type: 'string', default: 'http://127.0.0.1:8787' }, foto: { type: 'string' } } });
 const base = localBase(o.base);
 if (o.foto) mkdirSync(o.foto, { recursive: true });

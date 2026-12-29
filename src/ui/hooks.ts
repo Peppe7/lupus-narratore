@@ -30,14 +30,19 @@ export function useSettled(scene: string): () => boolean {
  */
 export function useModal() {
   const dialog = useRef<HTMLDialogElement>(null);
+  // Chi l'ha aperta, prima che un autoFocus sposti il fuoco dentro la finestra: chiudendosi lo riprende.
+  const [opener] = useState(() => document.activeElement);
   useLayoutEffect(() => {
     const node = dialog.current!;
     // Il pulsante che la finestra vuole già scelto (autoFocus): aprendosi il dialogo sceglierebbe il primo.
     const first = document.activeElement;
     node.showModal();
     if (first instanceof HTMLElement && node.contains(first)) first.focus();
-    return () => node.close();
-  }, []);
+    return () => {
+      node.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
   return dialog;
 }
 
