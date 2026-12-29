@@ -98,7 +98,7 @@ describe('universi', () => {
     expect(UNIVERSES.classico.characters).toBeUndefined();
   });
 
-  it('in Harry Potter il cittadino è un babbano e la pettegola un pettegolo, altrove no', () => {
+  it('il cittadino è un contadino nel villaggio e un babbano in Harry Potter, dove la pettegola è un pettegolo', () => {
     const hp = (t: string) => inUniverse('harrypotter', t);
     expect(onCard('harrypotter', 'cittadino')).toEqual({ name: 'Babbano', the: 'un babbano' });
     expect(onCard('harrypotter', 'pettegola')).toEqual({ name: 'Pettegolo', the: 'il pettegolo' });
@@ -109,14 +109,18 @@ describe('universi', () => {
     expect(hp('Un pettegolezzo in cittadina.')).toBe('Un pettegolezzo in cittadina.');
     expect([isFeminine('harrypotter', 'pettegola'), isFeminine('harrypotter', 'guaritrice'), isFeminine('classico', 'pettegola')]).toEqual([false, true, true]);
     for (const id of ['classico', 'pirati', undefined] as const)
-      for (const r of ROLE_ORDER) expect(onCard(id, r)).toEqual({ name: CAST[r].name, the: CAST[r].the });
+      for (const r of ROLE_ORDER)
+        expect(onCard(id, r)).toEqual(r === 'cittadino' && id !== 'pirati' ? { name: 'Contadino', the: 'un contadino' } : { name: CAST[r].name, the: CAST[r].the });
   });
 
-  it('in Harry Potter nessun testo di gioco dice «pettegola» o «cittadino», ma i nomi di chi gioca restano', () => {
-    const OLD = /pettegol[ae]|cittadin/i;
+  it.each([
+    ['harrypotter', /pettegol[ae]|cittadin|contadin/i],
+    ['classico', /cittadin|babban/i],
+    ['pirati', /contadin|babban/i],
+  ] as const)('in %s nessun testo di gioco usa i nomi degli altri universi, ma i nomi di chi gioca restano', (universe, OLD) => {
     for (const r of ROLE_ORDER)
       for (const coins of [true, false]) {
-        const { name, plural, power, limits, special } = roleInfo(r, coins, 'harrypotter');
+        const { name, plural, power, limits, special } = roleInfo(r, coins, universe);
         expect([name, plural, power, ...limits, ...special].join(' ')).not.toMatch(OLD);
       }
     const extras = EXTRA_ROLES.slice();
@@ -126,7 +130,7 @@ describe('universi', () => {
     const only = (texts: string[]) => texts.map((t) => t.replace(/\b(Pettegola|Cittadino)\b/g, '')).join(' | ');
     for (const discover of [true, false])
       for (let seed = 1; seed <= 6; seed++) {
-        let g = createGame({ players: discover ? players.map((p) => ({ ...p, role: null })) : players, discover, wolves: 1, extras, universe: 'harrypotter', seed });
+        let g = createGame({ players: discover ? players.map((p) => ({ ...p, role: null })) : players, discover, wolves: 1, extras, universe, seed });
         let n = seed;
         const rand = () => (n = (n * 1664525 + 1013904223) >>> 0) / 2 ** 32;
         const seen: string[] = [];
@@ -146,11 +150,11 @@ describe('universi', () => {
         expect(g.phase).toBe('fine');
         const record = toRecord(g, '');
         seen.push(storyText(buildStory(record)));
-        for (const s of chronicle(g.log, 'harrypotter')) seen.push(...[...s.rows, ...s.outcome].map((r) => `${r.who} ${r.text}`));
+        for (const s of chronicle(g.log, universe)) seen.push(...[...s.rows, ...s.outcome].map((r) => `${r.who} ${r.text}`));
         expect(only(seen)).not.toMatch(OLD);
         // Il nome di chi gioca non cambia.
         expect(seen.join(' ')).toMatch(/\bPettegola\b/);
-        expect(seen.join(' ')).not.toMatch(/\bBabbano (?:è|ha|e)\b/);
+        expect(seen.join(' ')).not.toMatch(/\b(?:Babbano|Contadino) (?:è|ha|e)\b/);
       }
   });
 

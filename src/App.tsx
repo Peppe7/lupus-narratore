@@ -12,7 +12,7 @@ import { BookIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/ic
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
 import { useArchive, useScrollTop, useWakeLock } from './ui/hooks';
-import { gameMusic, enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, unlockAudio } from './ui/sounds';
+import { gameMusic, lobbyMusic, enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic, stopMusic, unlockAudio } from './ui/sounds';
 import { Game, sceneOf } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RulesScreen, SummaryScreen } from './ui/screens/Info';
@@ -86,6 +86,7 @@ export default function App() {
   // Musica: quella scelta di notte, una più tranquilla di giorno e fuori dalla partita.
   const scene = !inGame || !game || game.phase === 'fine' ? 'attesa' : game.phase === 'notte' ? 'notte' : 'giorno';
   const world = game?.settings.universe;
+  const waiting = inGame && view !== 'setup' ? 'attesa' : lobbyMusic(settings.universe);
   const musicOn = settings.music && !settings.muted;
   const musicWasOn = useRef(false);
   useEffect(() => {
@@ -94,10 +95,10 @@ export default function App() {
     if (musicOn) {
       // Nelle opzioni si può ascoltare il brano della notte: non lo si copre con quello d'attesa.
       if (scene === 'notte') void startMusic(gameMusic(world, true, settings.musicTrack), v);
-      else if (!inSettings) void startMusic(scene === 'giorno' ? gameMusic(world, false) : scene, v * (scene === 'giorno' ? DAY_LEVEL : LOBBY_LEVEL));
+      else if (!inSettings) void startMusic(scene === 'giorno' ? gameMusic(world, false) : waiting, v * (scene === 'giorno' ? DAY_LEVEL : LOBBY_LEVEL));
     } else if (!inSettings || musicWasOn.current) stopMusic(0.5);
     musicWasOn.current = musicOn;
-  }, [musicOn, world, settings.musicTrack, scene, view, settings.musicVolume]);
+  }, [musicOn, world, waiting, settings.musicTrack, scene, view, settings.musicVolume]);
 
   // Voce del narratore: legge la frase di ogni passo, una volta sola.
   const voiceOn = settings.voice && !settings.muted && inGame;

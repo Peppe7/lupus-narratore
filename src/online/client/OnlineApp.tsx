@@ -37,7 +37,7 @@ import { useWakeLock } from '../../ui/hooks';
 import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
-import { gameMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
+import { gameMusic, lobbyMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { GameModePicker, EXTRA_TEXT, GhostCount } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
@@ -599,12 +599,14 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number):
     [],
   );
 
-  const track = !phase || phase === 'fine' ? 'attesa' : gameMusic(view?.config.universe, phase === 'notte');
+  // Finché la stanza non risponde vale l'universo scelto su questo telefono, come all'ingresso.
+  const universe = view ? view.config.universe : loadSettings().universe;
+  const track = !phase ? lobbyMusic(universe) : phase === 'fine' ? 'attesa' : gameMusic(universe, phase === 'notte');
   const volume = prefs.musicVolume ?? MUSIC_VOLUME;
   useEffect(() => {
     if (!audio.music) stopMusic(0.2);
     else {
-      const scale = track === 'attesa' ? LOBBY_LEVEL : phase === 'notte' ? 1 : DAY_LEVEL;
+      const scale = !phase || phase === 'fine' ? LOBBY_LEVEL : phase === 'notte' ? 1 : DAY_LEVEL;
       const epoch = g?.musicSince != null && track.includes('-') ? g.musicSince - offset : undefined;
       void startMusic(track, volume * scale, epoch);
     }

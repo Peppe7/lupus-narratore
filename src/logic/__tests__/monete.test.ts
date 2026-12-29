@@ -110,7 +110,8 @@ describe('partita senza monete', () => {
 
   it('le schede dei ruoli non parlano di monete, e con le monete non cambiano', () => {
     for (const role of ROLE_ORDER) {
-      expect(roleInfo(role)).toBe(ROLES[role]);
+      // I pirati usano i nomi di gioco così come sono.
+      expect(roleInfo(role, true, 'pirati')).toBe(ROLES[role]);
       const { power, limits, special } = roleInfo(role, false);
       expect([power, ...limits, ...special].join(' '), role).not.toMatch(COINS);
       expect(power && limits.length, role).toBeTruthy();
