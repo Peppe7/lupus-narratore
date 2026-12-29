@@ -83,16 +83,9 @@ export function aliveCounts(state: GameState): { wolves: number; village: number
 
 /**
  * Chi vince adesso (null = si continua). Il criceto mannaro conta tra i non lupi.
- * Lo scemo eliminato al voto ha precedenza dopo la notte successiva.
  */
 export function checkWinner(state: GameState): Winner | null {
   if (state.phase === 'fine') return state.winner;
-  if (state.day?.fool) return null;
-  const voted = playerById(state, state.lastVoted);
-  if (voted?.role === 'scemo' && !voted.alive) {
-    if (state.phase === 'notte') return null;
-    if (state.phase === 'mattina') return 'scemo';
-  }
   const { wolves, village } = aliveCounts(state);
   if (wolves === 0) return 'villaggio';
   return wolves >= village ? 'lupi' : null;
@@ -101,6 +94,11 @@ export function checkWinner(state: GameState): Winner | null {
 /** Il criceto mannaro ancora vivo vince insieme ai lupi. Vale per la partita e per lo storico. */
 export function hamsterWinner<P extends { role?: Role; alive: boolean }>(g: { winner: Winner | null; players: readonly P[] }): P | undefined {
   return g.winner === 'lupi' ? g.players.find((p) => p.role === 'criceto' && p.alive) : undefined;
+}
+
+/** Lo scemo del villaggio fuori per il voto: se vince il villaggio, vince anche lui. Se torna in vita deve farsi eliminare di nuovo. */
+export function votedOutFool(state: GameState): Player | undefined {
+  return state.players.find((p) => p.role === 'scemo' && !p.alive && p.death?.vote);
 }
 
 export interface Availability {
@@ -308,35 +306,6 @@ export function seerAnswer(state: GameState, id: string): boolean {
   const p = playerById(state, id);
   if (!p) return false;
   return isWolf(state, p) || state.draft.falseTrail === id;
-}
-
-/**
- * Il ruolo chiamato dovrebbe scegliere, ma non può indicare nessuno: il turno passa.
- * Succede solo nella notte dopo l'uscita dello scemo, che si gioca anche con pochissimi vivi.
- */
-export function nobodyToPick(state: GameState): boolean {
-  if (state.phase !== 'notte') return false;
-  const none = (error: (state: GameState, id: string) => string | null) => alivePlayers(state).every((p) => error(state, p.id));
-  switch (state.nightStep) {
-    case 'lupi':
-      return none(victimError);
-    case 'tenente':
-      return none(protectTargetError);
-    case 'burattinaio':
-      return none(puppetTargetError);
-    case 'pettegola':
-      return none(gossipTargetError);
-    case 'fantasma':
-      return none(scareTargetError);
-    case 'veggente':
-    case 'mitomane': {
-      if (mythoMustCopy(state) && state.nightStep === 'mitomane') return none(copyTargetError);
-      const who = seerOfStep(state);
-      return !!who && !seerResult(state, who) && none((s, id) => seerTargetError(s, id, who));
-    }
-    default:
-      return false;
-  }
 }
 
 /** Il lupetto verrà trasformato alla risoluzione di questa notte? */

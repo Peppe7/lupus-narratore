@@ -20,7 +20,6 @@ import {
   mythoMustCopy,
   nameOf,
   nightSteps,
-  nobodyToPick,
   normalizeExtras,
   pairLeft,
   parseBackup,
@@ -33,6 +32,7 @@ import {
   toRecord,
   validateAction,
   victoryLines,
+  votedOutFool,
   withExtra,
   type ExtraRole,
   type GameAction,
@@ -308,48 +308,77 @@ describe('Cupido', () => {
 });
 
 describe('scemo del villaggio', () => {
-  it('se resuscitato perde la vittoria, ma può riprovare al voto successivo', () => {
-    const { g, id } = table(['scemo', 'guaritrice', 'criceto']);
-    const target = id('scemo');
-    let s = out(night(g, { kill: id('cittadino'), see: id('tenente') }), target);
-    s = night(act(s, { type: 'NEXT' }), { revive: target, kill: id('guaritrice'), see: id('tenente') });
-    expect(s.phase).toBe('mattina');
-    expect(alive(s, target)).toBe(true);
-    expect(s.fool).toBeFalsy();
-    s = night(act(out(s, target), { type: 'NEXT' }), { see: id('tenente') });
-    expect(alive(s, id('criceto'))).toBe(true);
-    expect(s.winner).toBe('scemo');
-  });
+  /** Lo scemo esce al voto e la partita continua. */
+  const castOut = (extras: ExtraRole[] = []) => {
+    const { g, id } = table(['scemo', ...extras]);
+    return { id, s: against(toVote(night(killOff(g, [id('lupo', 1)]), { kill: id('cittadino') })), id('scemo')) };
+  };
 
-  it('se il legame porta via l’ultimo lupo, attende comunque la notte senza attacco', () => {
-    const { g, id } = table(['scemo', 'cupido']);
-    const start = killOff(g, [id('lupo', 1)]);
-    const s = out(night(start, { kill: id('cittadino'), cupid: [id('scemo'), id('lupo')] }), id('scemo'));
-    expect(s.winner).toBeNull();
-    const next = act(s, { type: 'NEXT' });
-    expect(nightSteps(next)).not.toContain('lupi');
-    expect(night(next).winner).toBe('scemo');
-  });
-
-  it('vince da solo alla prossima alba', () => {
-    const { g, id } = table(['scemo']);
-    let s = against(toVote(night(g, { kill: id('cittadino') })), id('scemo'));
-    expect(s.day).toMatchObject({ eliminated: id('scemo'), fool: true });
-    expect(s.phase).toBe('giorno');
-    expect(dayOutcomeLines(s, false).join(' ')).toContain('fino all’alba');
-    expect(s.winner).toBeNull();
-    s = night(act(s, { type: 'NEXT' }));
-    expect(s).toMatchObject({ phase: 'fine', winner: 'scemo', fool: id('scemo') });
-    expect(victoryLines(s, false)).toEqual(['Vince lo scemo del villaggio.']);
+  it('uscito al voto, vince insieme al villaggio', () => {
+    const { id, s: voted } = castOut();
+    expect(voted).toMatchObject({ phase: 'giorno', winner: null, day: { step: 'esito', eliminated: id('scemo') } });
+    expect(votedOutFool(voted)?.id).toBe(id('scemo'));
+    // Il suo ruolo resta segreto e la partita va avanti.
+    expect(dayOutcomeLines(voted, false)).toHaveLength(1);
+    const dawn = night(act(voted, { type: 'NEXT' }), { kill: id('cittadino', 1) });
+    expect(dawn).toMatchObject({ phase: 'mattina', winner: null });
+    const s = out(dawn, id('lupo'));
+    expect(s).toMatchObject({ phase: 'fine', winner: 'villaggio', fool: id('scemo') });
+    expect(victoryLines(s, false).slice(1)).toEqual(['Ha vinto anche lo scemo del villaggio.']);
+    expect(describeEntry(s.log.at(-1)!)).toMatchObject({ text: 'vincono il villaggio e lo scemo del villaggio' });
     const r = toRecord(s, '2026-01-01T00:00:00.000Z');
     expect(r.fool).toBe(nameOf(s, id('scemo')));
     expect(parseBackup([r])[0].fool).toBe(r.fool);
+    expect(buildStory(r).ending).toMatch(/lo scemo del villaggio: aveva vinto pure lui/);
     const stats = computeStats([r]);
-    expect(stats.foolWins).toBe(1);
-    expect(stats.foolSoloPct).toBe(100);
+    expect(stats).toMatchObject({ foolWins: 1, foolSoloPct: 0, villageWins: 1 });
     const won = Object.fromEntries(stats.players.map((p) => [p.name, p.won]));
-    expect(won[r.fool!]).toBe(1);
-    expect(won[nameOf(s, id('lupo'))]).toBe(0);
+    expect([won[r.fool!], won[nameOf(s, id('veggente'))], won[nameOf(s, id('lupo'))]]).toEqual([1, 1, 0]);
+  });
+
+  it('se vincono i lupi perde, anche subito dopo il suo voto', () => {
+    const { g, id } = table(['scemo']);
+    const left = [id('lupo'), id('scemo'), id('veggente'), id('tenente')];
+    const s = out(night(killOff(g, g.players.map((p) => p.id).filter((x) => !left.includes(x))), { kill: id('tenente'), protect: id('veggente') }), id('scemo'));
+    // Uno contro uno: la parità vale subito, senza un’altra notte.
+    expect(s).toMatchObject({ phase: 'fine', winner: 'lupi' });
+    expect(s.fool ?? null).toBeNull();
+    expect(victoryLines(s, false)).toHaveLength(1);
+  });
+
+  it('se è vivo quando vince il villaggio, perde', () => {
+    const { g, id } = table(['scemo']);
+    const s = out(night(killOff(g, [id('lupo', 1)]), { kill: id('cittadino') }), id('lupo'));
+    expect(s.winner).toBe('villaggio');
+    expect(s.fool ?? null).toBeNull();
+    expect(s.log.at(-1)!.text).toBe('Vince il villaggio.');
+  });
+
+  it('se torna in vita deve farsi eliminare di nuovo', () => {
+    const { id, s: voted } = castOut(['guaritrice']);
+    const back = night(act(voted, { type: 'NEXT' }), { revive: id('scemo'), kill: id('cittadino', 1) });
+    expect(alive(back, id('scemo'))).toBe(true);
+    expect(votedOutFool(back)).toBeUndefined();
+    const over = out(back, id('lupo'));
+    expect(over.winner).toBe('villaggio');
+    expect(over.fool ?? null).toBeNull();
+    // Sbranato dopo il ritorno: non è uscito al voto.
+    const eaten = night(act(out(back, null), { type: 'NEXT' }), { kill: id('scemo'), protect: id('tenente') });
+    expect(alive(eaten, id('scemo'))).toBe(false);
+    expect(votedOutFool(eaten)).toBeUndefined();
+    expect(votedOutFool(out(back, id('scemo')))?.id).toBe(id('scemo'));
+  });
+
+  it('se il legame porta via con lui l’ultimo lupo, vincono subito insieme', () => {
+    const { g, id } = table(['scemo', 'cupido']);
+    const s = out(night(killOff(g, [id('lupo', 1)]), { kill: id('cittadino'), cupid: [id('scemo'), id('lupo')] }), id('scemo'));
+    expect(s).toMatchObject({ phase: 'fine', winner: 'villaggio', fool: id('scemo') });
+  });
+
+  it('le partite vecchie vinte da solo restano sue', () => {
+    const { id, s } = castOut();
+    const r = toRecord({ ...s, phase: 'fine', winner: 'scemo', fool: id('scemo') }, '2026-01-01T00:00:00.000Z');
+    expect(computeStats([r])).toMatchObject({ foolWins: 1, foolSoloPct: 100, villageWins: 0 });
   });
 
   it('di notte, o per il legame di Cupido, perde', () => {
@@ -357,44 +386,7 @@ describe('scemo del villaggio', () => {
     expect(night(g, { kill: id('scemo'), protect: id('tenente') }).fool ?? null).toBeNull();
     const s = out(night(g, { kill: id('cittadino'), cupid: [id('scemo'), id('tenente')] }), id('tenente'));
     expect(alive(s, id('scemo'))).toBe(false);
-    expect(s.fool ?? null).toBeNull();
-  });
-});
-
-describe('notte dopo lo scemo: chi non può indicare nessuno passa', () => {
-  /** Restano vivi solo i ruoli dati; lo scemo è uscito al voto ieri. */
-  const after = (extras: ExtraRole[], roles: Role[], patch: (id: (role: Role) => string) => Partial<GameState> = () => ({})) => {
-    const { g, id } = table(['scemo', ...extras]);
-    const left = roles.map((r) => id(r));
-    const s = killOff(g, g.players.map((p) => p.id).filter((x) => !left.includes(x)));
-    return { id, s: { ...s, night: 4, lastVoted: id('scemo'), ...patch(id) } };
-  };
-  const cases: [string, ExtraRole[], Role[], string, Parameters<typeof after>[2]?][] = [
-    ['lupo solo', [], ['lupo'], 'I lupi non hanno nessuno da attaccare.'],
-    ['pettegola con il solo lupo già indicato', ['pettegola'], ['lupo', 'pettegola'], 'La pettegola non ha nessuno da indicare.', (id) => ({ lastGossip: id('lupo') })],
-    ['burattinaio solo', ['burattinaio'], ['burattinaio'], 'Il burattinaio non ha nessuno da scegliere.'],
-    ['fantasma solo', ['fantasma'], ['fantasma'], 'Il fantasma non ha nessuno da spaventare.'],
-    ['veggente solo', [], ['veggente'], 'Il veggente non ha nessuno da interrogare.'],
-    ['tenente solo, protetto ieri', [], ['tenente'], 'Il tenente non ha nessuno da proteggere.', (id) => ({ lastProtected: id('tenente') })],
-    ['mitomane veggente solo', ['mitomane'], ['mitomane'], 'Il mitomane non ha nessuno da indicare.', () => ({ mythoman: 'veggente' })],
-    ['mitomane risorto solo', ['mitomane'], ['mitomane'], 'Il mitomane non ha nessuno da indicare.', () => ({ mythoReborn: true })],
-  ];
-  it.each(cases)('%s', (_, extras, roles, text, patch) => {
-    let s = act(after(extras, roles, patch).s, { type: 'NEXT' });
-    while (s.phase === 'notte') {
-      s = act(s, randomMove(s, () => 0) ?? { type: 'NEXT' });
-    }
-    expect(s.log.filter((l) => l.text === text)).toHaveLength(1);
-    expect(describeEntry(s.log.find((l) => l.text === text)!)?.text).toMatch(/^non (ha|hanno) nessuno/);
-    expect(s).toMatchObject({ phase: 'fine', winner: 'scemo' });
-  });
-
-  it('chi ha ancora qualcuno da indicare non può passare', () => {
-    let s = act(after(['burattinaio'], ['lupo', 'burattinaio']).s, { type: 'NEXT' });
-    while (s.nightStep === 'sospetti') s = act(s, { type: 'SUSPECT', target: null });
-    expect(s.nightStep).toBe('lupi');
-    expect(nobodyToPick(s)).toBe(false);
-    expect(validateAction(s, { type: 'NEXT' })).toBeTruthy();
+    expect(votedOutFool(s)).toBeUndefined();
   });
 });
 
@@ -499,9 +491,9 @@ describe('truccavoti', () => {
     const [a, b] = [id('veggente'), id('scemo')];
     let s = runoff(toVote(night(g, { kill: id('cittadino'), rig: [a, b] })), a, b);
     s = act(s, { type: 'DAY_ELIMINATE', target: a });
-    expect(s.day).toMatchObject({ eliminated: b, fool: true, swapped: [a, b] });
+    expect(s.day).toMatchObject({ eliminated: b, swapped: [a, b] });
     expect(s.winner).toBeNull();
-    expect(night(act(s, { type: 'NEXT' })).winner).toBe('scemo');
+    expect(votedOutFool(s)?.id).toBe(b);
   });
 });
 
@@ -532,6 +524,6 @@ describe('tutti i ruoli insieme', () => {
       expect(storyText(buildStory(r))).not.toMatch(/undefined|[{}]/);
       expect(parseBackup([r])).toHaveLength(1);
     }
-    for (const k of ['penitenza', 'pettegolezzo', 'spavento', 'frecce', 'cuore', 'trucco', 'scambio', 'scemo']) expect([...seen], k).toContain(k);
+    for (const k of ['penitenza', 'pettegolezzo', 'spavento', 'frecce', 'cuore', 'trucco', 'scambio']) expect([...seen], k).toContain(k);
   });
 });

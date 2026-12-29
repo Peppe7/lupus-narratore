@@ -80,7 +80,6 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const UNRECORDED: readonly string[] = [
   'Vince lo scemo del villaggio.',
-  'Era lo scemo del villaggio. Se resta fuori fino all’alba, vince da solo.',
   'Ha vinto anche il criceto mannaro.',
 ];
 

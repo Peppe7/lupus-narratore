@@ -41,7 +41,6 @@ import {
   nameOf,
   needsCoinDecision,
   nightSteps,
-  nobodyToPick,
   normalizeExtras,
   onCard,
   owlTargetError,
@@ -1132,7 +1131,6 @@ function autoDelay(room: Room, g: GameState): { ms: number; variant: string; flo
     return pend.acks[who.id] ? { ms: 1500, floor: true, variant: 'ok' } : { ms: 20000, variant: 'attesa' };
   };
   if (g.phase === 'notte') {
-    if (nobodyToPick(g)) return cover();
     switch (g.nightStep) {
       case 'intro':
         return { ms: 1500, variant: '' };
@@ -1423,7 +1421,6 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
     };
   };
   if (g.phase === 'notte') {
-    if (nobodyToPick(g)) return null;
     switch (g.nightStep) {
       case 'sospetti':
         if (!g.draft.suspectOrder.includes(p.id)) return null;
@@ -1546,7 +1543,6 @@ function waitingText(room: Room, g: GameState, seesAll: boolean): string | null 
   if (atTable(room)) return null;
   const pend = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
   const alive = alivePlayers(g);
-  if (nobodyToPick(g)) return null;
   if (g.phase === 'notte' && g.nightStep === 'sospetti') {
     const done = g.draft.suspectOrder.filter((id) => id in pend.suspects).length;
     return `Sospetti: ${done} di ${g.draft.suspectOrder.length}`;

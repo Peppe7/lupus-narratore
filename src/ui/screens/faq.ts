@@ -94,14 +94,9 @@ export const rulings: Ruling[] = [
     answer: 'No. La guaritrice riporta in vita solo la persona scelta. Il vecchio legame è sciolto.',
   },
   {
-    roles: ['guaritrice', 'scemo', 'criceto'],
+    roles: ['scemo', 'guaritrice', 'lupo'],
     question: 'Lo scemo del villaggio esce al voto. La partita finisce subito?',
-    answer: 'No. Si gioca la notte anche se i lupi hanno raggiunto la parità. Se all’alba è ancora morto, vince da solo anche con il criceto vivo. Se risorge, si verificano le normali condizioni di vittoria.',
-  },
-  {
-    roles: ['scemo', 'lupo', 'pettegola'],
-    question: 'Nella notte dopo l’uscita dello scemo un ruolo non ha nessuno da indicare. Che cosa succede?',
-    answer: 'Il ruolo si chiama lo stesso, ma il turno passa senza una scelta. Capita solo quando restano pochissimi vivi.',
+    answer: 'No, continua come dopo ogni voto e il suo ruolo resta segreto. Se alla fine vince il villaggio e lui è ancora fuori, vince anche lui. Se vincono i lupi perde. Se la guaritrice lo riporta in vita, deve farsi eliminare di nuovo.',
   },
   {
     roles: ['guaritrice', 'criceto', 'veggente'],
@@ -121,7 +116,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['gufo', 'truccavoti', 'scemo'],
     question: 'Lo scambio al ballottaggio può far vincere lo scemo del villaggio?',
-    answer: 'Sì. Il gufo indica Marco. Al ballottaggio Marco riceve 8 voti e lo scemo 2. Il truccavoti li scambia ed esce lo scemo. Per vincere deve restare morto fino all’alba.',
+    answer: 'Sì. Il gufo indica Marco. Al ballottaggio Marco riceve 8 voti e lo scemo 2. Il truccavoti li scambia ed esce lo scemo. Se poi vince il villaggio, vince anche lui.',
   },
   {
     roles: ['criceto', 'lupo', 'cittadino'],

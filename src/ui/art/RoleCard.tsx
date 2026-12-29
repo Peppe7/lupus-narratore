@@ -358,9 +358,10 @@ function Emblem({ role, uid, w, h, universe }: { role: Role; uid: string; w: num
 
 function teamLabel(role: Role): string {
   if (role === 'lupetto' || role === 'mitomane') return 'villaggio, poi forse lupo';
-  if (role === 'criceto') return 'se è vivo, vince con i lupi';
+  if (role === 'criceto') return 'lupi, se resta vivo';
+  if (role === 'scemo') return 'villaggio, se esce al voto';
   const team = ROLES[role].team;
-  return team === 'lupi' ? 'squadra dei lupi' : team === 'villaggio' ? 'squadra del villaggio' : 'gioca da solo';
+  return team === 'lupi' ? 'squadra dei lupi' : 'squadra del villaggio';
 }
 
 /** Il disegno della carta quando manca l'illustrazione: la scena nel villaggio classico, lo stemma negli altri universi. */

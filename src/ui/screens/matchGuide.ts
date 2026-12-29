@@ -63,9 +63,9 @@ export function matchGuide(coins: boolean): Chapter[] {
     {
       title: 'La fine della partita', role: 'criceto',
       steps: [
-        ['Prima lo scemo del villaggio', 'Se esce direttamente al voto, anche per uno scambio, giocate comunque la notte successiva. Se all’alba è ancora morto, vince da solo. Se risorge, proseguite con i controlli qui sotto.'],
-        ['Poi le due fazioni', 'Il villaggio vince quando non restano lupi vivi. I lupi vincono quando sono almeno tanti quanti tutti gli altri vivi. Indemoniato e truccavoti vincono col branco ma nel conteggio sono non lupi. Se nessuna condizione è soddisfatta, continuate a giocare.'],
-        ['Infine il criceto mannaro', 'Se vincono i lupi e il criceto è ancora vivo, vince insieme a loro. Se vince il villaggio perde, anche da vivo.'],
+        ['Le due fazioni', 'Il villaggio vince quando non restano lupi vivi. I lupi vincono quando sono almeno tanti quanti tutti gli altri vivi. Indemoniato e truccavoti vincono col branco ma nel conteggio sono non lupi. Se nessuna condizione è soddisfatta, continuate a giocare.'],
+        ['Il criceto mannaro', 'Se vincono i lupi e il criceto è ancora vivo, vince insieme a loro. Se vince il villaggio perde, anche da vivo.'],
+        ['Lo scemo del villaggio', 'Se vince il villaggio e lo scemo è fuori perché eliminato al voto, anche per uno scambio, vince insieme al villaggio. Se è vivo, è morto in un altro modo o vincono i lupi, perde.'],
         ['Per la prossima partita', 'Dopo almeno dieci partite, se i lupi vincono più del 70% delle volte provate a toglierne uno. Se domina il villaggio, provate ad aggiungerne uno.'],
       ],
       example: 'Anna accusa Marco. Su cinque voti, tre bastano per eliminarlo. Era l’unico lupo. Vince il villaggio, compresi Luca e Nico.',

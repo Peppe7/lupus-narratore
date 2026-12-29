@@ -23,7 +23,6 @@ import {
   inUniverse,
   onCard,
   nightSteps,
-  nobodyToPick,
   onStage,
   owlTargetError,
   isFeminine,
@@ -185,7 +184,6 @@ function DeadCall({ role, closing = `Buonanotte ${roleCall(role)}.`, why }: { ro
 export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
   const unknown = identifyRole(g);
   if (unknown) return <Identify g={g} dispatch={dispatch} role={unknown} />;
-  if (nobodyToPick(g)) return <NobodyToPick g={g} dispatch={dispatch} role={g.nightStep === 'lupi' ? 'lupo' : (g.nightStep as SpecialRole)} />;
   switch (g.nightStep) {
     case 'intro':
       return <Intro g={g} dispatch={dispatch} />;
@@ -264,37 +262,6 @@ function Call({ g, children }: { g: GameState; children: ReactNode }) {
   const recognized = g.night === 1 && g.discovering !== undefined && !identifyRole(g);
   const mood = !recognized && nightMood(g, flavor);
   return <Say>{mood && `${mood} `}{children}</Say>;
-}
-
-/* ---------------- Chiamato, ma senza nessuno da indicare ---------------- */
-
-function NobodyToPick({ g, dispatch, role }: StepProps & { role: SpecialRole }) {
-  const w = useWords();
-  const many = role === 'fantasma' && playersWithRole(g, role).length > 1;
-  return (
-    <Stage
-      g={g}
-      accent={role}
-      art={<RoleScene role={role} width={92} />}
-      who={
-        <>
-          {w(wakeTitle(role, many))}
-          {(role === 'lupo' || role === 'fantasma') && <span className="who-names">{onStage(g).map((p) => p.name).join(' · ')}</span>}
-        </>
-      }
-    >
-      <Call g={g}>{w(wakeCall(role, many))}</Call>
-      <DeadCall
-        role={role}
-        closing={`Buonanotte ${roleCall(role, many)}.`}
-        why="Stanotte non può indicare nessuno: il turno passa, ma la chiamata va fatta lo stesso."
-      />
-      <Below g={g} />
-      <ActionBar>
-        <NextButton g={g} dispatch={dispatch} label="Avanti" />
-      </ActionBar>
-    </Stage>
-  );
 }
 
 /* ---------------- 1. Il villaggio si addormenta ---------------- */

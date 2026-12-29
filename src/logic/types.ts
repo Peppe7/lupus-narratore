@@ -16,9 +16,9 @@ export type ExtraRole =
   | 'truccavoti'
   | 'mitomane';
 export type Role = 'lupo' | 'veggente' | 'tenente' | 'cittadino' | ExtraRole;
-/** Il criceto mannaro e lo scemo del villaggio stanno ognuno per conto suo, anche se il criceto vince insieme ai lupi. */
+/** Criceto mannaro e scemo del villaggio stanno ognuno per conto suo, anche se il primo vince con i lupi e il secondo con il villaggio. */
 export type Team = 'lupi' | 'villaggio' | 'criceto' | 'scemo';
-/** Chi può chiudere la partita: anche lo scemo può vincere da solo. Il criceto da solo resta per lo storico delle vecchie regole. */
+/** Chi vince la partita: lupi o villaggio. Criceto e scemo da soli restano per lo storico delle vecchie regole. */
 export type Winner = Team;
 /** Due nomi scelti insieme (Cupido, truccavoti). */
 export type Pair = [string, string];
@@ -30,7 +30,8 @@ export interface Player {
   /** Ruolo non ancora scoperto: carte distribuite coperte, si scopre nella prima notte. */
   hidden?: boolean;
   /** Quando e come è morto. */
-  death?: { phase: 'notte' | 'giorno'; n: number };
+  /** `vote`: è uscito lui al voto, non per il legame di Cupido. */
+  death?: { phase: 'notte' | 'giorno'; n: number; vote?: boolean };
 }
 
 /** Ruoli che si svegliano di notte e si scoprono nella prima notte. */
@@ -133,8 +134,6 @@ export interface DayState {
   swapped?: Pair | null;
   /** Legato da Cupido a chi è uscito: esce anche lui. */
   heartbroken?: string | null;
-  /** Lo scemo deve restare fuori fino alla prossima alba. */
-  fool?: boolean;
 }
 
 /** Evento strutturato per il racconto della partita (i nomi, non gli id: così vale anche nello storico). */
@@ -230,7 +229,7 @@ export interface GameState {
   lastGossip?: string | null;
   /** Ultima penitenza estratta: non esce due volte di fila. */
   lastPenance?: string | null;
-  /** Lo scemo del villaggio che si è fatto eliminare: ha vinto. */
+  /** Lo scemo del villaggio, quando ha vinto. */
   fool?: string | null;
   doubleVote: string | null;
   /** Indicato dal gufo: ballottaggio salvo eliminazione diretta. */

@@ -6,7 +6,6 @@ import {
   isLupettoTransformed,
   lupettoWillTransform,
   nameOf,
-  nobodyToPick,
   mediumAnswer,
   mythoMustCopy,
   pairLeft,
@@ -72,10 +71,6 @@ export function reminders(state: GameState): string[] {
       if (unknown === 'scemo') push('Lo scemo del villaggio non ha poteri di notte: si sveglia solo adesso per farsi riconoscere.');
       if (unknown === 'indemoniato') push('L’indemoniato non ha poteri e non conosce i lupi: si sveglia solo adesso per farsi riconoscere.');
       if (unknown === 'medium' || unknown === 'guaritrice') push('Il suo potere comincia dalla seconda notte.');
-      return r;
-    }
-    if (nobodyToPick(state)) {
-      push('Lo scemo è uscito al voto: la notte si gioca fino all’alba, anche se qualcuno non ha più nessuno da indicare.');
       return r;
     }
     switch (state.nightStep) {

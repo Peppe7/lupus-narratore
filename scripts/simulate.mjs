@@ -47,12 +47,13 @@ function simulate({ extras, coins }, seed) {
 console.log(`10 bot, 16 con tutti i ruoli · ${games} partite per scenario · semi da ${firstSeed} a ${firstSeed + games - 1}`);
 console.table(scenarios.map((scenario) => {
   const { extras, coins } = scenario;
-  const wins = { lupi: 0, villaggio: 0, scemo: 0 };
+  const wins = { lupi: 0, villaggio: 0 };
   const stalls = [];
   let nights = 0;
   let transformations = 0;
-  // Il criceto mannaro vivo vince insieme ai lupi.
+  // Il criceto mannaro vivo vince insieme ai lupi, lo scemo uscito al voto insieme al villaggio.
   let hamster = 0;
+  let fool = 0;
   for (let seed = firstSeed; seed < firstSeed + games; seed++) {
     const g = simulate(scenario, seed);
     if (!g.winner) {
@@ -60,6 +61,7 @@ console.table(scenarios.map((scenario) => {
       continue;
     }
     wins[g.winner]++;
+    if (g.fool) fool++;
     if (g.winner === 'lupi' && g.players.some((p) => p.role === 'criceto' && p.alive)) hamster++;
     nights += g.night;
     if (g.lupettoTransformedNight !== null) transformations++;
@@ -72,7 +74,7 @@ console.table(scenarios.map((scenario) => {
     lupi: pct(wins.lupi),
     villaggio: pct(wins.villaggio),
     'di cui col criceto': pct(hamster),
-    scemo: pct(wins.scemo),
+    'di cui con lo scemo': pct(fool),
     'notti medie': done ? (nights / done).toFixed(2) : '—',
     'lupetto trasformato': pct(transformations),
     stalli: stalls.length,
