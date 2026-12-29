@@ -33,7 +33,7 @@ import {
 import type { NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
-import { useWakeLock } from '../../ui/hooks';
+import { useSettled, useWakeLock } from '../../ui/hooks';
 import { local, usePersistent, withDefaults } from '../../ui/safeStorage';
 import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
@@ -58,7 +58,8 @@ import { Shell, type SkyMode } from './Shell';
 import { TableNarrator } from './TableNarrator';
 import { createRoomCode, forgetRoom, GUEST, guestKey, lastRoom, openGuest, rememberRoom, pageUrl, saveName, savedName, useRoom } from './connection';
 
-type Send = (msg: ClientMsg) => void;
+/** Falso se il messaggio non è partito. */
+type Send = (msg: ClientMsg) => boolean;
 
 /* ====================== Preferenze audio del telefono ====================== */
 
@@ -965,6 +966,17 @@ const Hush = () => (
   </div>
 );
 
+/**
+ * Manda le mosse insieme al momento della partita che si ha davanti: se intanto è passato, il server non le usa per quello
+ * dopo. Quelle di un doppio tocco, finite su una schermata appena arrivata, non partono nemmeno.
+ */
+function usePlay(view: RoomView, send: Send): Send {
+  const { turn } = view.game!;
+  const { task } = view;
+  const settled = useSettled([turn, task?.k, !!task && 'result' in task && !!task.result].join('|'));
+  return (msg) => (msg.t === 'wolfChat' || settled()) && send({ ...msg, turn });
+}
+
 function GameScreen({
   view,
   send,
@@ -980,6 +992,7 @@ function GameScreen({
 }) {
   const g = view.game!;
   const { me, task } = view;
+  const play = usePlay(view, send);
   const narrator = me.narrator;
   const ghost = !narrator && me.alive === false && g.phase !== 'fine';
 
@@ -991,7 +1004,7 @@ function GameScreen({
 
   if (isCard(view)) return <TableCard view={view} send={send} onLeave={onLeave} />;
   if (g.phase === 'fine') return <Victory view={view} send={send} onLeave={onLeave} />;
-  if (narrator) return <NarratorPanel view={view} send={send} offset={offset} />;
+  if (narrator) return <NarratorPanel view={view} send={play} offset={offset} />;
 
   return (
     <div className={`screen play table phase-${g.phase}`}>
@@ -1014,12 +1027,12 @@ function GameScreen({
           talking ? (
             <Telling view={view} />
           ) : task ? (
-            <TaskPanel view={view} task={task} send={send} />
+            <TaskPanel view={view} task={task} send={play} />
           ) : (
             <Sleeping view={view} />
           )
         ) : (
-          <DayArea view={view} send={send} offset={offset} talking={talking} />
+          <DayArea view={view} send={play} offset={offset} talking={talking} />
         )}
       </div>
       <aside className="t-players"><Roster view={view} /></aside>
@@ -1755,7 +1768,7 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
       )}
       {day?.step === 'discussione' && g.timer && <TimerView timer={g.timer} offset={offset} />}
       {task?.k === 'discuss' && (
-        <button className={`btn wide ${task.ready ? 'sel' : ''}`} onClick={() => send({ t: 'readyToVote' })}>
+        <button className={`btn wide ${task.ready ? 'sel' : ''}`} onClick={() => send({ t: 'readyToVote', ready: !task.ready })}>
           {task.ready ? 'Sei pronto a votare ✓' : 'Sono pronto a votare'}
         </button>
       )}
@@ -2045,6 +2058,8 @@ function SeeAll({ view }: { view: RoomView }) {
 function NarratorPanel({ view, send, offset }: { view: RoomView; send: Send; offset: number }) {
   const g = view.game!;
   const day = g.day;
+  /** Vista da cui è partito l'avanzamento: finché il server non risponde il pulsante resta spento. */
+  const [asked, setAsked] = useState<RoomView | null>(null);
   const step =
     g.phase === 'notte'
       ? `Notte ${g.night} · ${g.awake}`
@@ -2104,7 +2119,7 @@ function NarratorPanel({ view, send, offset }: { view: RoomView; send: Send; off
         <SeeAll view={view} />
       </aside>
       <div className="actionbar">
-        <button className="btn primary wide" disabled={!g.canNext} onClick={() => send({ t: 'next' })}>
+        <button className="btn primary wide" disabled={!g.canNext || asked === view} onClick={() => send({ t: 'next' }) && setAsked(view)}>
           {g.canNext ? nextLabel(view) : 'Aspetta i giocatori…'}
         </button>
       </div>

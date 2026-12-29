@@ -4,10 +4,11 @@
  * via WebSocket e manda a ognuno la sua vista. La logica sta in src/online/room.ts.
  */
 import { DurableObject } from 'cloudflare:workers';
-import type { ClientMsg, ServerMsg } from '../src/online/protocol';
+import { diff } from '../src/online/patch';
+import type { ClientMsg, RoomView, ServerMsg } from '../src/online/protocol';
 import { universeOf, type UniverseId } from '../src/logic/universes';
 import { isOwnerKey } from '../src/online/owner';
-import { dropClaim, handle, isAbandoned, MAX_MEMBERS, newRoom, nextWake, roomLife, setOnline, setOwner, sync, tick, upgradeRoom, viewFor, type Outcome, type Room } from '../src/online/room';
+import { dropClaim, handle, isAbandoned, isOldDuplicate, MAX_MEMBERS, newRoom, nextWake, roomLife, setOnline, setOwner, sync, tick, turnOf, upgradeRoom, viewFor, type Outcome, type Room } from '../src/online/room';
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
@@ -36,7 +37,14 @@ interface Attachment {
   memberId: string | null;
   /** Codice del dispositivo che aspetta la conferma per riprendersi il posto. */
   claim?: string;
+  /** L'app sa ricevere le sole differenze. */
+  patch?: boolean;
 }
+
+/** Scelte che per gli altri cambiano solo un conteggio, finché non chiudono lo scrutinio. */
+const COUNTED: ClientMsg['t'][] = ['suspect', 'vote', 'coinPower', 'coinTarget', 'readyToVote'];
+/** In una votazione arrivano tutte insieme: gli altri le vedono raggruppate, chi ha scelto ha subito la conferma. */
+const GROUP_MS = 80;
 
 const attachment = (ws: WebSocket) => (ws.deserializeAttachment() as Attachment | null) ?? { memberId: null };
 
@@ -75,6 +83,10 @@ export class RoomDO extends DurableObject<Env> {
   private room: Room | null = null;
   /** Ultimo segno di vita di ogni connessione. */
   private seen = new WeakMap<WebSocket, number>();
+  /** Ultima vista mandata a ogni connessione. Se il server si riaddormenta si perde, e si riparte da una vista intera. */
+  private sent = new WeakMap<WebSocket, { memberId: string; rev: number; view: RoomView }>();
+  /** Conteggi ancora da mandare. Finché aspetta il server resta sveglio; se cadesse, cadrebbero anche le connessioni. */
+  private group: ReturnType<typeof setTimeout> | null = null;
 
   /** Null se la stanza non è mai stata creata, o è stata cancellata. */
   private async load(): Promise<Room | null> {
@@ -144,6 +156,11 @@ export class RoomDO extends DurableObject<Env> {
       return;
     }
     const att = attachment(ws);
+    if (msg.t === 'sync') {
+      this.sent.delete(ws);
+      return this.show(ws, null);
+    }
+    if (isOldDuplicate(room, msg, Date.now())) return this.show(ws, null);
     let base = room;
     let out: Outcome;
     try {
@@ -162,6 +179,14 @@ export class RoomDO extends DurableObject<Env> {
     // Durante l'attesa la stanza può essere stata cancellata: non va salvata di nuovo.
     if (!this.room) return tell(ws, { t: 'error', message: NO_ROOM });
     if (out.closeRoom) return this.erase(true);
+    if (msg.t === 'join') {
+      // Chi entra o rientra riparte da una vista intera.
+      this.sent.delete(ws);
+      if (!!att.patch !== (msg.patch === true)) {
+        att.patch = msg.patch === true;
+        ws.serializeAttachment(att);
+      }
+    }
     if (out.memberId && out.memberId !== att.memberId) {
       att.memberId = out.memberId;
       delete att.claim;
@@ -170,7 +195,18 @@ export class RoomDO extends DurableObject<Env> {
       att.claim = msg.token;
       ws.serializeAttachment(att);
     }
+    if (out.room === base && att.memberId && msg.t !== 'join') {
+      // Niente di nuovo per gli altri: un errore, o una scelta per un momento già passato.
+      for (const s of this.socketsOf(att.memberId)) this.show(s, out.error ?? null);
+      return;
+    }
+    const counted = !out.error && COUNTED.includes(msg.t) && !!base.game && !!out.room.game && turnOf(base) === turnOf(out.room);
     if (out.room !== base) await this.save(out.room);
+    if (counted) {
+      this.show(ws, null, msg.t);
+      this.group ??= setTimeout(() => this.broadcast({}), GROUP_MS);
+      return;
+    }
     await this.settle(msg.t, msg.t === 'leave' ? att.memberId : null);
     if (msg.t === 'leave' && !out.error && isAbandoned(this.room)) return this.erase();
     if (out.error && !att.memberId) {
@@ -216,10 +252,10 @@ export class RoomDO extends DurableObject<Env> {
         const member = room.members.find((m) => m.token === att.claim);
         if (member) {
           const out = handle(room, null, { t: 'join', name: member.name, token: att.claim }, Date.now(), rand);
-          ws.serializeAttachment({ memberId: member.id } satisfies Attachment);
+          ws.serializeAttachment({ memberId: member.id, patch: att.patch } satisfies Attachment);
           await this.save(out.room);
         } else if (!room.claims?.some((c) => c.token === att.claim)) {
-          ws.serializeAttachment({ memberId: null } satisfies Attachment);
+          ws.serializeAttachment({ memberId: null, patch: att.patch } satisfies Attachment);
           tell(ws, { t: 'error', message: 'Il rientro non è stato confermato. Se sei davvero tu, avvisa chi gestisce la stanza e riprova.', back: true });
         }
       }
@@ -228,7 +264,7 @@ export class RoomDO extends DurableObject<Env> {
 
   /** Un telefono chiuso di colpo può sembrare ancora collegato: gli si chiede un cenno, e se tace si libera il posto. */
   private async release(memberId: string): Promise<boolean> {
-    const mine = () => this.ctx.getWebSockets().filter((s) => attachment(s).memberId === memberId);
+    const mine = () => this.socketsOf(memberId);
     const asked = Date.now();
     for (const s of mine()) tell(s, { t: 'check' });
     await new Promise((r) => setTimeout(r, 2500));
@@ -280,23 +316,37 @@ export class RoomDO extends DurableObject<Env> {
     this.broadcast({});
   }
 
+  private socketsOf = (memberId: string) => this.ctx.getWebSockets().filter((s) => attachment(s).memberId === memberId);
+
   /** Manda a ogni telefono la sua vista (e l'eventuale errore a chi ha sbagliato). */
   private broadcast(errors: Record<string, string | null>, ack?: { ws: WebSocket; action: ClientMsg['t'] }) {
-    const room = this.room;
-    if (!room) return;
-    const now = Date.now();
+    clearTimeout(this.group);
+    this.group = null;
     for (const ws of this.ctx.getWebSockets()) {
-      if (ws.readyState !== WebSocket.OPEN) continue;
-      const att = attachment(ws);
-      if (!att.memberId || !room.members.some((m) => m.id === att.memberId)) continue;
-      try {
-        const view = viewFor(room, att.memberId, now, errors[att.memberId] ?? null);
-        // Soltanto il mittente riceve la conferma, senza rivelare le azioni notturne agli altri.
-        ws.send(JSON.stringify({ t: 'view', view, received: ack?.ws === ws ? ack.action : undefined } satisfies ServerMsg));
-      } catch {
-        /* connessione chiusa */
-      }
+      // Soltanto il mittente riceve la conferma, senza rivelare le azioni notturne agli altri.
+      this.show(ws, errors[attachment(ws).memberId ?? ''] ?? null, ack?.ws === ws ? ack.action : undefined);
     }
+  }
+
+  /** La vista di chi sta a questa connessione: intera la prima volta, poi solo quello che cambia rispetto alla sua di prima. */
+  private show(ws: WebSocket, error: string | null, received?: ClientMsg['t']) {
+    const room = this.room;
+    const { memberId, patch } = attachment(ws);
+    if (!room || ws.readyState !== WebSocket.OPEN || !memberId || !room.members.some((m) => m.id === memberId)) return;
+    let view: RoomView;
+    try {
+      view = viewFor(room, memberId, Date.now(), error);
+    } catch (e) {
+      // Il problema di uno non deve lasciare gli altri senza aggiornamenti.
+      return console.error('Vista non disponibile', e);
+    }
+    if (!patch) return tell(ws, { t: 'view', view, received });
+    const last = this.sent.get(ws);
+    const rev = (last?.rev ?? 0) + 1;
+    this.sent.set(ws, { memberId, rev, view });
+    // Una vista vale solo per la persona per cui è stata fatta.
+    if (last?.memberId === memberId) tell(ws, { t: 'patch', base: last.rev, rev, patch: diff(last.view, view), received });
+    else tell(ws, { t: 'view', view, rev, received });
   }
 }
 

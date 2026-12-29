@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toRecord, type GameState } from '../logic';
 import { reopenFinished, saveFinished } from './storage';
 
@@ -7,6 +7,21 @@ export function useScrollTop(scene: string) {
   useLayoutEffect(() => {
     document.querySelector('.main')?.scrollTo({ top: 0 });
   }, [scene]);
+}
+
+/** Il secondo tocco di un doppio tocco arriva entro questo tempo. */
+const DOUBLE_TAP_MS = 400;
+
+/**
+ * Dice se quello che si ha davanti c'è da abbastanza tempo da averlo potuto scegliere. Il primo tocco cambia la schermata
+ * in pochi istanti: il secondo, dato nello stesso gesto, finirebbe sul pulsante arrivato al suo posto.
+ */
+export function useSettled(scene: string): () => boolean {
+  const since = useRef(0);
+  useLayoutEffect(() => {
+    since.current = performance.now();
+  }, [scene]);
+  return useCallback(() => performance.now() - since.current > DOUBLE_TAP_MS, []);
 }
 
 /** Mette nello storico la partita conclusa; se si annulla la fine, la toglie. */

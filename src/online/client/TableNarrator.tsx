@@ -33,7 +33,7 @@ export function TableNarrator({
   onLeave,
 }: {
   view: RoomView;
-  send: (msg: ClientMsg) => void;
+  send: (msg: ClientMsg) => boolean;
   offset: number;
   sky: SkyMode;
   /** Pulsanti della barra in alto. */

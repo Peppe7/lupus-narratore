@@ -234,6 +234,20 @@ export function stepKey(g: GameState): string {
   return [g.night, g.phase, g.nightStep, g.day?.step ?? '', g.day?.round ?? '', g.morning?.coinDecision ? 1 : 0].join('|');
 }
 
+/** Il momento preciso a cui si riferisce una scelta: partita, notte o giorno, passo e scrutinio. Contiene solo cose che sanno tutti. */
+export function turnOf(room: Room): string {
+  const g = room.game!;
+  const p = room.pending.key === stepKey(g) ? room.pending : null;
+  return [g.id, stepKey(g), p?.coinPowerRunoff ? 2 : 1, p?.coinWinner ?? '', p?.coinTargetRunoff ? 2 : 1].join('|');
+}
+
+/**
+ * Voto di un'app di prima, che non dice a quale scrutinio appartiene. Mentre il narratore annuncia il ballottaggio non
+ * si può ancora votare: se arriva adesso è il doppione di quello appena chiuso.
+ */
+export const isOldDuplicate = (room: Room, msg: ClientMsg, now: number): boolean =>
+  msg.t === 'vote' && msg.turn === undefined && room.game?.day?.round === 2 && now < (room.pending.openAt ?? 0);
+
 /* ---------------- Chi è chi ---------------- */
 
 export function isNarrator(room: Room, memberId: string): boolean {
@@ -366,6 +380,8 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       else room.members = room.members.filter((m) => !m.bot);
       return { room };
     case 'start': {
+      // Un secondo tocco: le carte sono già state date.
+      if (host && room.stage === 'gioco') return { room: room0 };
       if (!host || room.stage !== 'lobby') return fail('Solo chi gestisce la stanza può iniziare.');
       // Le carte non vanno a chi non c'è, se non lo decide chi gestisce la stanza.
       const away = room.members.filter((m) => !m.bot && !m.online);
@@ -762,6 +778,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   const fail = (error: string): Outcome => ({ room: room0, error });
   const g = room.game;
   if (room.stage !== 'gioco' || !g) return fail('La partita non è cominciata.');
+  // La scelta era per un altro momento: un doppio tocco o un messaggio in ritardo. Chi l'ha mandata riceve quello di adesso.
+  if (msg.turn !== undefined && msg.turn !== turnOf(room)) return { room: room0 };
   const narrator = isNarrator(room, memberId);
 
   if (atTable(room) || msg.t === 'table') {
@@ -956,7 +974,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     }
     case 'readyToVote': {
       if (g.phase !== 'giorno' || g.day?.step !== 'discussione') return fail('Non è il momento.');
-      pend.readyToVote[p.id] = !pend.readyToVote[p.id];
+      pend.readyToVote[p.id] = msg.ready === undefined ? !pend.readyToVote[p.id] : msg.ready === true;
       break;
     }
     default:
@@ -1287,7 +1305,7 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
     case 'discuss':
       // Pronti solo quando lo sono tutte le persone vere ancora vive.
       return autoNarrating(room) && !task.ready && humans(alivePlayers(g)).every((x) => pend.readyToVote[x.id])
-        ? { t: 'readyToVote' }
+        ? { t: 'readyToVote', ready: true }
         : null;
   }
 }
@@ -1638,6 +1656,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       shortDiscussion: shortDiscussion(room),
       deadline: task || narrator || g.phase !== 'notte' ? room.pending.deadline?.at ?? null : null,
       id: g.id,
+      turn: turnOf(room),
       restarted: !!room.restarted,
       night: g.night,
       phase: g.phase,

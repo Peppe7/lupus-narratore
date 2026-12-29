@@ -174,9 +174,9 @@ export class Player {
         const b = a && pick(task.choices.filter((c) => c.id !== a));
         return { t: 'pair', pair: a && b ? [a, b] : null };
       }
-      case 'coinPower': return task.mine ? null : { t: 'coinPower', power: (task.runoff ?? ['doppioVoto', 'scudo', 'rimanda'])[Math.floor(this.rand() * (task.runoff?.length ?? 3))], ballot: task.ballot };
-      case 'coinTarget': return task.mine ? null : { t: 'coinTarget', target: pick(task.choices), ballot: task.ballot };
-      case 'vote': return task.mine !== undefined ? null : { t: 'vote', target: this.rand() < 0.1 ? null : pick(task.choices), ballot: task.ballot };
+      case 'coinPower': return task.mine ? null : { t: 'coinPower', power: (task.runoff ?? ['doppioVoto', 'scudo', 'rimanda'])[Math.floor(this.rand() * (task.runoff?.length ?? 3))] };
+      case 'coinTarget': return task.mine ? null : { t: 'coinTarget', target: pick(task.choices) };
+      case 'vote': return task.mine !== undefined ? null : { t: 'vote', target: this.rand() < 0.1 ? null : pick(task.choices) };
       case 'discuss': return task.ready ? null : { t: 'readyToVote', ready: true };
     }
     return null;
@@ -188,10 +188,10 @@ export class Player {
     const msg = this.move();
     if (!msg) return;
     // La stessa richiesta non parte due volte nello stesso momento, nemmeno se arriva un'altra vista prima della risposta.
-    const key = JSON.stringify([g.id, g.night, g.phase, g.nightStep, g.day?.step, g.day?.round, msg.t, msg.ballot, msg.pick, msg.target && msg.t === 'scare' ? msg.target : 0, this.view.task.result ? 1 : 0, this.view.task.runoff ? 1 : 0]);
+    const key = JSON.stringify([g.id, g.night, g.phase, g.nightStep, g.day?.step, g.day?.round, g.turn, msg.t, msg.pick, msg.target && msg.t === 'scare' ? msg.target : 0, this.view.task.result ? 1 : 0, this.view.task.runoff ? 1 : 0]);
     if (this.sent.has(key)) return;
     this.sent.add(key);
-    this.send(msg);
+    this.send({ ...msg, turn: g.turn });
   }
 }
 
