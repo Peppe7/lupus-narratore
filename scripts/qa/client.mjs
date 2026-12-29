@@ -30,12 +30,31 @@ export async function createRoom(base) {
   throw new Error('Nessuna stanza disponibile.');
 }
 
+/** Prima della fine chi gioca vede solo la propria carta e, se è un lupo, il branco. */
+export function leaksIn({ me, game, task, full, log, reminders, table, claims }) {
+  if (!game || me.narrator || (game.phase === 'fine' && !table)) return [];
+  const out = [];
+  if (me.seesAll || full || log.length || reminders.length) out.push('vista di chi narra');
+  if (game.nextBlock || game.canNext) out.push('comandi di chi narra');
+  if (claims.length && !me.manages) out.push('richieste di rientro');
+  for (const p of game.players) {
+    if (p.id === me.pid || p.role === undefined) continue;
+    if (!me.wolf || !p.wolf) out.push(`ruolo di un altro (${p.role}) a ${me.role}`);
+  }
+  if (!me.pid && task) out.push('compito a chi non gioca');
+  const owner = { protect: 'tenente', lupetto: 'lupetto', medium: 'medium', revive: 'guaritrice', copy: 'mitomane', owl: 'gufo', puppet: 'burattinaio', gossip: 'pettegola' };
+  if (task && ((owner[task.k] && owner[task.k] !== me.role) || (task.role && task.role !== me.role) || (task.k === 'wolves' && !me.wolf) || (task.k === 'scare' && !me.ghost))) out.push(`compito ${task.k} a ${me.role}`);
+  return out;
+}
+
 export class Player {
   view = null;
   errors = [];
   outs = [];
   stats = { messages: 0, chars: 0, views: 0, patches: 0, resyncs: 0 };
   sent = new Set();
+  /** Cose segrete arrivate a chi non doveva averle. */
+  leaks = new Set();
   auto = false;
   listeners = new Set();
 
@@ -100,8 +119,8 @@ export class Player {
   update(view, received) {
     if (view.error) this.errors.push(view.error);
     if (received) this.received = received;
-    // Con le stanze più vecchie della partita in corso non si torna indietro.
     this.view = view;
+    for (const what of leaksIn(view)) this.leaks.add(what);
     if (this.auto) this.act();
   }
 
