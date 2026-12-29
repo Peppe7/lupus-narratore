@@ -141,12 +141,6 @@ export function revivesLeft(state: GameState): number {
   return Math.max(0, MAX_REVIVES - (state.revives ?? 0));
 }
 
-/** La guaritrice può ancora riportare in vita qualcuno? Finché può, i morti non devono scoprire i ruoli. */
-export function reviveStillPossible(state: GameState): boolean {
-  if (state.phase === 'fine' || !roleInGame(state, 'guaritrice') || !revivesLeft(state)) return false;
-  return !!state.discovering || roleAlive(state, 'guaritrice');
-}
-
 export function reviveTargetError(state: GameState, id: string): string | null {
   const p = playerById(state, id);
   if (!p) return 'Giocatore sconosciuto.';

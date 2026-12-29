@@ -52,7 +52,6 @@ import {
   puppetTargetError,
   reminders,
   renameRoles,
-  reviveStillPossible,
   reviveTargetError,
   revivesLeft,
   roleAlive,
@@ -1591,11 +1590,10 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
   const g = room.game;
   const p = playerOf(room, memberId);
   const ended = g?.phase === 'fine';
-  // Finché la guaritrice può riportare in vita qualcuno, chi è fuori non scopre i ruoli: potrebbe tornare.
   // Al tavolo i telefoni fanno da carte: ognuno vede solo la sua, anche da fuori e a partita finita.
   const table = atTable(room);
-  // Il fantasma gioca anche da morto: se vedesse i ruoli, saprebbe chi spaventare.
-  const seesAll = narrator || (!table && ((!!p && !p.alive && p.role !== 'fantasma' && !!g && !reviveStillPossible(g)) || !!ended));
+  // Chi è fuori dorme come gli altri e scopre le carte solo alla fine. Mostrarle prima direbbe anche che la guaritrice non può più agire.
+  const seesAll = narrator || (!table && !!ended);
   const meWolf = !!g && !!p && isWolf(g, p);
 
   const members: MemberView[] = room.members.map((x) => ({

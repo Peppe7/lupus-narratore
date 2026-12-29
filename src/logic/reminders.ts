@@ -1,4 +1,5 @@
 import {
+  deadPlayers,
   awakeWolves,
   bracciaAvailability,
   coinsOn,
@@ -11,7 +12,6 @@ import {
   pairLeft,
   playerById,
   playersWithRole,
-  reviveStillPossible,
   revivesLeft,
   roleAlive,
   roleCount,
@@ -78,7 +78,8 @@ export function reminders(state: GameState): string[] {
         push('Chiama ogni ruolo anche se è morto, per non rivelarlo.');
         if (isLupettoTransformed(state)) push('Il lupetto è trasformato: stanotte si sveglia con i lupi.');
         if (state.shield) push(`Scudo attivo su ${nameOf(state, state.shield)} per questa notte.`);
-        if (reviveStillPossible(state)) push('C’è la guaritrice: chi muore può tornare, quindi non svelare i ruoli a chi è fuori.');
+        if (deadPlayers(state).length)
+          push(`Anche chi è fuori dorme tutta la notte e non scopre i ruoli fino alla fine.${roleInGame(state, 'fantasma') ? ' Solo i fantasmi aprono gli occhi, quando li chiami.' : ''}`);
         if (state.coinsHeld) push('Monete rimandate: restano 2, stanotte non se ne aggiungono.');
         break;
       case 'sospetti': {

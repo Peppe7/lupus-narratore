@@ -28,7 +28,6 @@ import {
   randomMove,
   randomVote,
   reminders,
-  reviveStillPossible,
   seerAnswer,
   storyText,
   testTable,
@@ -532,7 +531,6 @@ describe('tutti i ruoli insieme', () => {
         if (s.phase === 'giorno' && s.day!.step === 'esito') for (const l of dayOutcomeLines(s, true)) expect(l).not.toMatch(/undefined|[{}]/);
       }
       expect(s.phase, `seme ${seed}`).toBe('fine');
-      expect(reviveStillPossible(s)).toBe(false);
       for (const l of s.log) {
         expect(describeEntry(l), l.text).not.toBeUndefined();
         if (l.ev) seen.add(l.ev.k);

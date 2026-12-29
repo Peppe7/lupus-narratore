@@ -14,6 +14,11 @@ export const rulings: Ruling[] = [
     answer: 'No, mai: né al voto né di notte, qualunque sia il ruolo. Il narratore annuncia solo il nome e chi esce tiene la carta segreta. I ruoli si scoprono a fine partita. Solo il medium viene a sapere, in segreto, se chi è uscito al voto era un lupo.',
   },
   {
+    roles: ['cittadino', 'guaritrice', 'fantasma'],
+    question: 'Chi è fuori può restare sveglio di notte o guardare le carte degli altri?',
+    answer: 'No. Dorme tutte le notti e scopre i ruoli solo a fine partita, al tavolo e online, anche se nessuno può più riportarlo in vita. Solo i fantasmi aprono gli occhi quando vengono chiamati.',
+  },
+  {
     roles: ['tenente', 'lupetto', 'lupo'],
     question: 'Il lupetto protetto si trasforma se viene morso?',
     answer: 'No. Il tenente blocca il morso. Il lupetto sopravvive e resta con il villaggio.',

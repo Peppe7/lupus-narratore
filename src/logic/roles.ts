@@ -208,7 +208,7 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Al mattino il narratore annuncia solo il nome di chi torna in vita.',
       'Chi torna in vita riprende il ruolo della sua carta: il lupetto trasformato è di nuovo un lupetto, il mitomane sceglie di nuovo chi imitare. I poteri già usati non si ricaricano.',
       'Se muore la stessa notte, la risurrezione vale lo stesso.',
-      'Finché può ancora usare il potere, i morti non devono scoprire i ruoli degli altri.',
+      'I morti dormono tutte le notti e non scoprono i ruoli degli altri fino alla fine, anche quando lei non può più agire.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alivePlayers, playersWithRole, scaredToday, type ExtraRole, type GameState, type Role } from '../../logic';
+import { alivePlayers, nightSteps, playersWithRole, scaredToday, type ExtraRole, type GameState, type Role } from '../../logic';
 import type { ClientMsg, NarratorMode } from '../protocol';
 import { handle, newRoom, nextWake, sync, tick, viewFor, type Room } from '../room';
 
@@ -50,8 +50,8 @@ describe('nuovi ruoli online', () => {
     const v = t.view(ghost);
     expect(v).toMatchObject({ task: { k: 'scare' }, full: null, log: [], me: { alive: false, seesAll: false } });
     expect(v.game!.players.filter((p) => p.role).map((p) => p.id)).toEqual([ghost]);
-    // Un altro morto vede tutto, ma non sceglie.
-    expect(t.view(other)).toMatchObject({ task: null, me: { seesAll: true } });
+    // Un altro morto dorme: non vede e non sceglie.
+    expect(t.view(other)).toMatchObject({ task: null, full: null, log: [], game: { waiting: null }, me: { seesAll: false } });
     expect(t.as(other, { t: 'scare', target: t.who('lupo').id }).error).toBeTruthy();
     expect(t.as(ghost, { t: 'suspect', target: null }).error).toBeTruthy();
     expect(t.as(ghost, { t: 'scare', target: ghost }).error).toBeTruthy();
@@ -165,6 +165,26 @@ describe('chi esce al voto', () => {
         expect([v.full, v.log, v.game!.fool]).toEqual([null, [], null]);
       }
     }
+  });
+});
+
+describe('chi è fuori', () => {
+  it('dorme tutta la notte e scopre le carte solo alla fine, anche senza guaritrice', () => {
+    const t = table('auto', ['fantasma', 'indemoniato']);
+    const [a, wolf] = [t.who('cittadino').id, t.who('lupo', 1).id];
+    for (const nightStep of nightSteps(t.g)) {
+      t.set({ players: dead(t.g, [a, wolf]), nightStep });
+      const v = t.view(a);
+      expect(v, nightStep).toMatchObject({ task: null, full: null, log: [], me: { seesAll: false } });
+      expect(v.game!.players.filter((p) => p.role).map((p) => p.id), nightStep).toEqual([a]);
+      // Dei sospetti si vede solo quanti mancano, come per tutti; degli altri turni niente.
+      if (nightStep !== 'sospetti') expect(v.game!.waiting, nightStep).toBeNull();
+      // Il lupo fuori ricorda il branco, ma non segue la caccia.
+      expect(t.view(wolf), nightStep).toMatchObject({ task: null, full: null, log: [] });
+    }
+    t.set({ phase: 'fine', winner: 'lupi' });
+    expect(t.view(a)).toMatchObject({ me: { seesAll: true } });
+    expect(t.view(a).game!.players.every((p) => p.role)).toBe(true);
   });
 });
 

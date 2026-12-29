@@ -192,8 +192,8 @@ quello che quella persona può sapere.
   - *Narratore Automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti;
   - *Narratore al Tavolo*: siete insieme, senza carte vere. Vedi [sotto](#narratore-al-tavolo).
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
-- Chi è fuori dal gioco vede tutte le carte solo quando non può più tornare in vita. Chi ha il ruolo del fantasma non le vede
-  mai: continua a giocare. A fine partita si rivelano tutti i ruoli.
+- Chi è fuori dal gioco dorme tutte le notti e non vede le carte degli altri, anche se non può più tornare in vita. Il fantasma
+  continua a giocare. A fine partita si rivelano tutti i ruoli.
 - Chi è stato colpito dalle frecce di Cupido lo legge sul proprio telefono, senza sapere con chi è legato.
 - La falsa traccia sul veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
   Una traccia riesce se altera almeno una visione. Altrimenti conta come sprecata.

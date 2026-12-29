@@ -248,8 +248,8 @@ describe('stanza online', () => {
     playNight(t, victim.id, false);
     expect(t.g.phase).toBe('mattina');
     expect(t.g.players.find((p) => p.id === victim.id)!.alive).toBe(false);
-    // Il morto adesso vede tutto.
-    expect(viewFor(t.room, t.member(victim.id), t.now).full).not.toBeNull();
+    // Il morto non scopre le carte degli altri.
+    expect(viewFor(t.room, t.member(victim.id), t.now)).toMatchObject({ full: null, log: [], me: { seesAll: false } });
     t.ok(narr, { t: 'next' });
     t.ok(narr, { t: 'timer', action: 'start' });
     expect(t.room.timer?.endsAt).toBe(t.now + 3 * 60_000);

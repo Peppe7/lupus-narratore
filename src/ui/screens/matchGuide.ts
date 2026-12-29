@@ -35,7 +35,7 @@ export function matchGuide(coins: boolean): Chapter[] {
       steps: [
         ['Prima di annunciare i nomi', 'L’app risolve attacco e protezioni, poi lo sguardo del veggente. Se muore una persona legata da Cupido, muore anche l’altra. Infine si applica l’eventuale risurrezione.'],
         ['«Buongiorno villaggio»', 'Chi narra annuncia i morti e chi torna in gioco, senza svelare ruoli o cause. Legge gli eventuali avvisi del gufo, della pettegola, del fantasma e del burattinaio.'],
-        ['Chi esce', 'Non parla, non vota e tiene la carta segreta. Solo i fantasmi continuano ad agire di notte. Controllate se qualcuno ha vinto. Se la partita continua, passate al giorno.'],
+        ['Chi esce', 'Non parla, non vota e tiene la carta segreta. Di notte dorme come gli altri e scopre i ruoli solo a fine partita. Solo i fantasmi aprono ancora gli occhi, quando vengono chiamati. Controllate se qualcuno ha vinto. Se la partita continua, passate al giorno.'],
       ],
       example: '«Stanotte non è morto nessuno». Il narratore non dice che Sara ha salvato Luca. Tutti e sette possono discutere e votare.',
     },

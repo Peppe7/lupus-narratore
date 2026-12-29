@@ -348,9 +348,7 @@ function Room({
     // Uscita l'ultima persona la stanza non c'è più: inutile proporre di tornarci.
     onLeave(!isLastHere(view));
   };
-  // Chi guarda da fuori ha in mano l'elenco delle carte: a ogni passo della notte resta dov'è.
-  const watching = view.me.seesAll && !view.me.narrator;
-  const scene = !g ? view.stage : table ? g.id : `${g.id}|${g.night}|${g.phase}|${g.day?.step}|${g.day?.round}|${watching ? '' : g.nightStep}`;
+  const scene = !g ? view.stage : table ? g.id : `${g.id}|${g.night}|${g.phase}|${g.day?.step}|${g.day?.round}|${g.nightStep}`;
 
   const banners = (
     <>
@@ -995,15 +993,13 @@ function GameScreen({
       <aside className="t-card">
         {ghost && (
           <p className="ghost-banner">
-            {me.seesAll
-              ? 'Sei fuori dal gioco: vedi tutto, ma non puoi parlare né fare segni ai vivi.'
-              : me.role === 'fantasma'
-                ? 'Sei fuori, ma da fantasma continui a giocare: ogni notte puoi ancora spaventare qualcuno. Non parli e non voti, e i ruoli degli altri restano segreti.'
-                : 'Sei fuori dal gioco, ma la guaritrice può ancora riportarti in vita: finché può farlo, i ruoli degli altri restano segreti anche per te.'}
+            {me.role === 'fantasma'
+              ? 'Sei fuori, ma da fantasma continui a giocare: ogni notte puoi ancora spaventare qualcuno. Non parli e non voti, e i ruoli degli altri restano segreti.'
+              : 'Sei fuori dal gioco. Di notte dormi come tutti, di giorno non parli e non voti. Le carte degli altri si scoprono a fine partita.'}
           </p>
         )}
         {me.struck && <Struck />}
-        {!(ghost && me.seesAll) && <MyCard view={view} />}
+        <MyCard view={view} />
       </aside>
       <div className="t-main">
         {g.phase === 'notte' ? (
@@ -1012,13 +1008,13 @@ function GameScreen({
           ) : task ? (
             <TaskPanel view={view} task={task} send={send} />
           ) : (
-            <Sleeping view={view} ghost={ghost} />
+            <Sleeping view={view} />
           )
         ) : (
           <DayArea view={view} send={send} offset={offset} talking={talking} />
         )}
       </div>
-      <aside className="t-players">{ghost && me.seesAll ? <SeeAll view={view} /> : <Roster view={view} />}</aside>
+      <aside className="t-players"><Roster view={view} /></aside>
     </div>
   );
 }
@@ -1163,13 +1159,13 @@ function NightTrail({ view }: { view: RoomView }) {
   );
 }
 
-function Sleeping({ view, ghost }: { view: RoomView; ghost: boolean }) {
+function Sleeping({ view }: { view: RoomView }) {
   const g = view.game!;
   return (
     <section className="sleep">
       <NightDial step={g.nightStep} />
-      <p className="sleep-title">{ghost ? g.awake : 'Chiudi gli occhi e dormi'}</p>
-      <p className="muted">{ghost ? 'Guardi dall’aldilà.' : g.awake}</p>
+      <p className="sleep-title">Chiudi gli occhi e dormi</p>
+      <p className="muted">{g.awake}</p>
       {g.waiting && <p className="muted small">{g.waiting}</p>}
       <NightTrail view={view} />
     </section>
@@ -1414,7 +1410,7 @@ function PastChoices({ view }: { view: RoomView }) {
 }
 
 function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'suspect' }>; send: Send }) {
-  if (task.done) return <Sleeping view={view} ghost={false} />;
+  if (task.done) return <Sleeping view={view} />;
   return (
     <Wake role="cittadino" title="Indica un sospettato">
       <p className="muted small">
@@ -1924,7 +1920,7 @@ function TimerView({ timer, offset }: { timer: NonNullable<RoomView['game']>['ti
   );
 }
 
-/* ---------- Narratore e chi è fuori ---------- */
+/* ---------- Carte scoperte: chi narra e, alla fine, tutti ---------- */
 
 const AWAKE_ROLE: Partial<Record<NightStep, Role>> = { lupi: 'lupo' };
 

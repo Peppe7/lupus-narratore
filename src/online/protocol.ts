@@ -264,7 +264,7 @@ export interface Me {
   became?: MythoRole | null;
   /** Legato da Cupido a qualcuno: chi sia l'altro non lo sa. */
   struck?: boolean;
-  /** Narratore, o morto che non può più tornare in vita: vede tutto. */
+  /** Vede tutto: chi narra, e tutti a partita finita. */
   seesAll: boolean;
   /** Tutto quello che ha fatto e scoperto, notte per notte e giorno per giorno. */
   notes: Note[];

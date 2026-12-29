@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXTRA_ROLES, describeEntry, reviveStillPossible, type ExtraRole } from '../../logic';
+import { EXTRA_ROLES, describeEntry, type ExtraRole } from '../../logic';
 import type { ClientMsg } from '../protocol';
 import { handle, newRoom, nextWake, playingMembers, sync, tick, viewFor, type Room } from '../room';
 
@@ -75,9 +75,9 @@ describe('giocatori di prova', () => {
           for (const id of [a, b, ...more]) {
             const v = viewFor(t.room, id, t.now);
             const k = v.task;
-            // Finché la guaritrice può riportare qualcuno, chi è fuori non vede i ruoli degli altri.
+            // Chi è fuori non vede i ruoli degli altri fino alla fine.
             if (!v.me.narrator && !v.me.wolf && v.me.alive === false && v.game!.phase !== 'fine')
-              expect(v.game!.players.some((x) => x.id !== v.me.pid && x.role)).toBe(v.me.role !== 'fantasma' && !reviveStillPossible(t.room.game!));
+              expect(v.game!.players.some((x) => x.id !== v.me.pid && x.role)).toBe(false);
             const pick = (c: { id: string; reason: string | null }[]) => c.find((x) => !x.reason)!.id;
             if (v.game!.canNext) send(id, { t: 'next' });
             else if (k?.k === 'suspect' && !k.done) send(id, { t: 'suspect', target: null });

@@ -14,7 +14,6 @@ import {
   mediumAnswer,
   morningLines,
   nightSteps,
-  reviveStillPossible,
   revivesLeft,
   seerAnswer,
   tallySuspicions,
@@ -123,20 +122,17 @@ describe('guaritrice', () => {
     expect(s.draft.aliveAtStart).toContain('p10');
     s = night(s, { kill: 'p6', revive: 'p11' });
     expect(revivesLeft(s)).toBe(0);
-    expect(reviveStillPossible(s)).toBe(false);
     s = day(s, null);
     s = playUntilTenente(s, { wolves: { kind: 'uccidi', target: 'p11' } });
     while (s.nightStep !== 'guaritrice') s = s.nightStep === 'tenente' ? act(s, { type: 'PROTECT', target: 'p5' }) : s.nightStep === 'veggente' ? act(act(s, { type: 'SEE', targets: ['p1'] }), { type: 'NEXT' }) : act(s, { type: 'NEXT' });
     expect(validateAction(s, { type: 'REVIVE', target: 'p12' })).toMatch(/tutte le risurrezioni/);
     expect(validateAction(s, { type: 'NEXT' })).toBeNull();
   });
-  it('se muore la stessa notte la risurrezione vale; poi i morti possono sapere tutto', () => {
+  it('se muore la stessa notte la risurrezione vale', () => {
     let s = day(night(game(), { kill: 'p10' }), null);
-    expect(reviveStillPossible(s)).toBe(true);
     s = night(s, { kill: 'p7', revive: 'p10' });
     expect(s.players.find((p) => p.id === 'p7')!.alive).toBe(false);
     expect(s.players.find((p) => p.id === 'p10')!.alive).toBe(true);
-    expect(reviveStillPossible(s)).toBe(false);
   });
 });
 
