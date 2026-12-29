@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { EXTRA_ROLES, isWolf, type ExtraRole, type GameState, type Pair } from '../../logic';
+import type { ClientMsg, NarratorMode } from '../protocol';
+import { handle, isNarrator, newRoom, nextWake, tick, viewFor, type Room } from '../room';
+
+/**
+ * Se un segreto cambia e la vista di chi non lo sa resta identica, dalla vista non si può ricavare.
+ * Si giocano partite intere e, a ogni passo, per ogni persona si cambia tutto ciò che non deve sapere.
+ */
+const lcg = (seed: number) => {
+  let s = seed;
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+};
+
+/** La stessa stanza con altri segreti: `me` è il posto di chi guarda (o niente, per chi non gioca). */
+function otherSecrets(room: Room, me: string | undefined, rand: () => number): Room {
+  const r = structuredClone(room);
+  const g = r.game!;
+  const mine = g.players.find((p) => p.id === me);
+  const meWolf = !!mine && isWolf(g, mine);
+  const pick = <T,>(list: T[]) => list[Math.floor(rand() * list.length)];
+  // Le carte degli altri si scambiano fra loro; un lupo conosce il branco, quindi solo quelle di chi non ne fa parte.
+  // Il medium sa se chi è uscito al voto era un lupo.
+  const free = g.players.filter((p) => p.id !== me && !(meWolf && isWolf(g, p)) && !(mine?.role === 'medium' && p.id === g.lastVoted));
+  const wolves = new Set(g.players.filter((p) => isWolf(g, p)).map((p) => p.id));
+  // Vivi con vivi e fuori con fuori: così gli stessi ruoli restano in gioco, come sarebbe in un'altra partita possibile.
+  for (const group of [free.filter((p) => p.alive), free.filter((p) => !p.alive)]) {
+    const roles = group.map((p) => p.role);
+    for (let i = roles.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [roles[i], roles[j]] = [roles[j], roles[i]];
+    }
+    group.forEach((p, i) => (p.role = roles[i]));
+  }
+  // Per un lupo nessun altro deve diventare lupo con lo scambio (lupetto o mitomane trasformati sono già nel branco).
+  if (meWolf && g.players.some((p) => isWolf(g, p) !== wolves.has(p.id))) free.forEach((p, i) => (p.role = room.game!.players.find((x) => x.id === free[i].id)!.role));
+  const others = g.players.filter((p) => p.id !== me).map((p) => p.id);
+  const someone = () => pick(others);
+  const role = mine?.role;
+  const step = g.nightStep;
+  const d = g.draft;
+  // Le scelte della notte, tranne quelle di chi guarda.
+  if (!meWolf) {
+    if (d.wolves) d.wolves = { kind: 'uccidi', target: d.wolves.kind === 'uccidi' && role === 'lupetto' && step === 'lupetto' ? d.wolves.target : someone() };
+    if (role !== 'veggente' && !(role === 'mitomane' && g.mythoman === 'veggente')) d.falseTrail = someone();
+    r.pending.wolf = { ...r.pending.wolf, trail: someone() };
+    r.pending.wolfChat = [{ n: 1, from: someone(), name: 'X', text: 'SEGRETO' }];
+    r.pending.wolfPicks = { [someone()]: { kind: 'uccidi', target: someone() } };
+    r.pending.wolfTrails = { [someone()]: someone() };
+    r.pending.wolfReady = { [someone()]: true };
+    r.pending.wolfError = 'SEGRETO';
+  }
+  if (role !== 'tenente' && !(role === 'lupetto' && step === 'lupetto')) { d.protect = someone(); g.lastProtected = someone(); }
+  if (role !== 'veggente') d.seer = { targets: [someone()], results: {} };
+  if (role !== 'mitomane') { d.mythoSeer = { targets: [someone()], results: {} }; d.copy = { target: someone(), becomes: 'lupo' }; }
+  if (role !== 'pettegola') { d.gossip = someone(); g.lastGossip = someone(); }
+  if (role !== 'guaritrice') { d.revive = someone(); g.revives = 1; }
+  if (role !== 'truccavoti') { g.rigged = [others[0], others[1]] as Pair; g.used = { ...g.used, truccavoti: !g.used.truccavoti }; }
+  if (role !== 'cupido') g.used = { ...g.used, cupido: !g.used.cupido };
+  if (role !== 'medium') g.lastVoted = someone();
+  d.owl = someone();
+  d.puppet = { id: someone(), what: 'SEGRETO' };
+  if (!g.ghosts?.includes(me ?? '')) { d.scare = someone(); r.pending.scares = { [someone()]: someone() }; }
+  if (g.lovers && !g.lovers.includes(me ?? '')) g.lovers = [others[2], others[1]] as Pair;
+  else if (g.lovers) g.lovers = [me!, someone()] as Pair;
+  g.log = [{ n: 1, phase: 'notte', text: 'SEGRETO' }];
+  g.powers = { ...g.powers, tracceRiuscite: 9 };
+  g.rngSeed = 123;
+  if (g.morning) g.morning = { ...g.morning, victim: { id: someone(), fate: 'protetto' }, dead: g.phase === 'notte' ? someone() : g.morning.dead };
+  // I voti ancora aperti: si sa quanti sono, non quali.
+  for (const votes of [r.pending.votes, r.pending.coinTarget] as Record<string, string | null>[])
+    for (const id of Object.keys(votes)) if (id !== me) votes[id] = someone();
+  for (const id of Object.keys(r.pending.suspects)) if (id !== me) r.pending.suspects[id] = someone();
+  for (const id of Object.keys(r.notes)) if (id !== me) r.notes[id] = [{ k: 'notte', n: 1, mark: 'lupo', label: 'SEGRETO', text: 'SEGRETO' }];
+  for (const p of g.players) if (p.id !== me && p.death) p.death = { phase: 'notte', n: 99 };
+  return r;
+}
+
+function* rooms(mode: NarratorMode, extras: ExtraRole[], seed: number, coins = true): Generator<[Room, number]> {
+  const rand = lcg(seed);
+  let now = 1000;
+  let room = newRoom('SEGRE');
+  const send = (id: string | null, msg: ClientMsg) => {
+    const out = handle(room, id, msg, now, rand);
+    room = out.room;
+    return out;
+  };
+  const host = send(null, { t: 'join', name: 'Anna', token: 'segretezza-1' }).memberId!;
+  send(host, { t: 'config', config: { mode, extras, coins } });
+  if (mode !== 'auto') send(host, { t: 'narrator', id: host });
+  send(host, { t: 'bots', fill: true });
+  if (mode === 'auto') room.members[0].bot = true;
+  expect(send(host, { t: 'start' }).error).toBeUndefined();
+  for (let i = 0; i < 1500 && room.game!.phase !== 'fine'; i++) {
+    yield [room, now];
+    const wake = nextWake(room);
+    if (wake != null) {
+      now = Math.max(now, wake);
+      room = tick(room, now, rand);
+    } else if (mode === 'auto') return;
+    else if (send(host, { t: 'next' }).error) return;
+  }
+}
+
+const ALL: ExtraRole[] = [...EXTRA_ROLES, 'fantasma'];
+const TABLES: [string, NarratorMode, ExtraRole[], boolean][] = [
+  ['automatico, tutti i ruoli, Party', 'auto', ALL, true],
+  ['automatico, tutti i ruoli, Classica', 'auto', ALL, false],
+  ['remoto, tutti i ruoli', 'remoto', ALL, true],
+  ['remoto, senza ruoli in più', 'remoto', [], true],
+];
+
+describe('la vista di ognuno non dipende da ciò che non deve sapere', () => {
+  it.each(TABLES)('%s', (_, mode, extras, coins) => {
+    const phases = new Set<string>();
+    let checked = 0;
+    for (const seed of [3, 8]) {
+      const rand = lcg(seed + 100);
+      for (const [room, now] of rooms(mode, extras, seed, coins)) {
+        const g: GameState = room.game!;
+        phases.add(g.phase === 'notte' ? g.nightStep : g.phase);
+        for (const m of room.members) {
+          if (isNarrator(room, m.id)) continue;
+          const pid = room.seat[m.id];
+          const view = viewFor(room, m.id, now);
+          expect(view.full).toBeNull();
+          expect(view.log).toEqual([]);
+          expect(view.reminders).toEqual([]);
+          const other = viewFor(otherSecrets(room, pid, rand), m.id, now);
+          expect(other, `${m.name} (${g.players.find((p) => p.id === pid)?.role}), notte ${g.night}, ${g.phase} ${g.nightStep}, seme ${seed}`).toEqual(view);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+    expect(phases).toContain('lupi');
+    expect(phases).toContain('giorno');
+  });
+});
