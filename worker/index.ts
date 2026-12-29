@@ -86,10 +86,17 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   /** `used`: qualcuno sta usando la stanza (non è solo l'orologio del gioco). */
-  private async save(room: Room, used = true) {
+  private async save(room: Room, used = true): Promise<void> {
     if (used || !room.usedAt) room = { ...room, usedAt: Date.now() };
     this.room = room;
-    await this.ctx.storage.put('room', room);
+    try {
+      await this.ctx.storage.put('room', room);
+    } catch (e) {
+      // Troppo grande per essere salvata: si rinuncia alle mosse annullabili più vecchie, non alla partita.
+      if (!room.past?.length) throw e;
+      console.error('Stanza troppo grande: restano solo gli ultimi annullamenti', e);
+      return this.save({ ...room, past: room.past.length > 10 ? room.past.slice(-10) : [] }, used);
+    }
     await this.ctx.storage.setAlarm(nextWake(room) ?? Math.max(Date.now() + 3_600_000, room.usedAt! + roomLife(room)));
   }
 
