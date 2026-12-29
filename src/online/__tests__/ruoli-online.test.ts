@@ -189,7 +189,7 @@ describe('chi è fuori', () => {
 });
 
 describe('chi torna in vita', () => {
-  it('il mitomane lo legge sul telefono e la notte dopo sceglie di nuovo', () => {
+  it('il mitomane risorto conserva il branco e non ricopia', () => {
     const t = table('remoto', ['mitomane', 'guaritrice']);
     const m = t.who('mitomane').id;
     t.set({ players: dead(t.g, [m]), night: 3, mythoman: 'lupo', nightStep: 'giro', draft: { ...t.g.draft, wolves: { kind: 'uccidi', target: t.who('cittadino').id }, revive: m } });
@@ -197,6 +197,42 @@ describe('chi torna in vita', () => {
     expect(t.g.morning?.revived).toBe(m);
     expect(t.view(m).me.notes.at(-1)).toMatchObject({ label: 'Di nuovo in vita' });
     t.set({ phase: 'notte', night: 4, nightStep: 'mitomane', draft: { ...t.g.draft, copy: null } });
-    expect(t.view(m).task).toMatchObject({ k: 'copy' });
+    expect(t.view(m).task).toBeNull();
+    expect(t.view(m).me).toMatchObject({ wolf: true, became: 'lupo' });
+    t.set({ nightStep: 'lupi' });
+    expect(t.view(m).task).toMatchObject({ k: 'wolves' });
+  });
+});
+
+describe('regole della partita completa online', () => {
+  it.each(['remoto', 'auto'] as const)('il lupo morto vede anche i nuovi lupi ma non agisce (%s)', (mode) => {
+    const t = table(mode, ['lupetto', 'mitomane']);
+    const wolf = t.who('lupo').id;
+    t.set({ players: dead(t.g, [wolf]), night: 3, nightStep: 'lupi', lupettoTransformedNight: 2, mythoman: 'lupo' });
+    const v = t.view(wolf);
+    expect(v.task).toBeNull();
+    expect(v.game!.players.filter((p) => p.wolf)).toHaveLength(4);
+    expect(v.game!.players.filter((p) => p.role && !p.wolf)).toHaveLength(0);
+  });
+
+  it('lo spaventato sceglie potere e destinatario delle monete', () => {
+    const t = table('remoto', ['fantasma']);
+    const scared = t.who('veggente').id;
+    t.set({ phase: 'mattina', coins: 2, morning: { scared, coinDecision: null } as GameState['morning'] });
+    expect(t.view(scared).task?.k).toBe('coinPower');
+    for (const p of alivePlayers(t.g)) expect(t.as(p.id, { t: 'coinPower', power: 'scudo' }).error).toBeUndefined();
+    expect(t.view(scared).task?.k).toBe('coinTarget');
+    expect(t.as(scared, { t: 'coinTarget', target: scared }).error).toBeUndefined();
+  });
+
+  it('al ballottaggio decisivo anche due astensioni totali producono un esito', () => {
+    const t = table('remoto', []);
+    t.set({ phase: 'giorno', day: { step: 'voto', decisive: true, round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } });
+    for (const round of [1, 2]) {
+      expect(t.g.day?.round).toBe(round);
+      for (const p of alivePlayers(t.g)) expect(t.as(p.id, { t: 'vote', target: null }).error).toBeUndefined();
+    }
+    expect(t.g.day).toMatchObject({ drawn: true, step: 'esito' });
+    expect(t.g.day?.eliminated).toBeTruthy();
   });
 });

@@ -159,9 +159,9 @@ export function copyTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
-/** Il mitomane deve ancora scegliere chi imitare? Succede nella prima notte e in quella dopo una risurrezione. */
+/** Il mitomane deve ancora scegliere chi imitare? Solo nella prima notte, anche se poi risorge. */
 export function mythoMustCopy(state: GameState): boolean {
-  return (state.night === 1 || !!state.mythoReborn) && roleAlive(state, 'mitomane') && !state.draft.copy;
+  return state.night === 1 && roleAlive(state, 'mitomane') && !state.draft.copy;
 }
 
 /** Cosa dice il narratore al medium: chi è uscito al voto e se era un lupo (null = nessuno). */
@@ -405,12 +405,22 @@ export function dayVoteResult(state: GameState, tally: Record<string, number> | 
       )
     : { top: confirmed ? [other(confirmed)] : [], winner: confirmed && other(confirmed), runoff: [] };
   const tie = top.length > 1;
-  if (state.day?.round === 2) return { winner, tie, runoff: [], swapped };
+  if (state.day?.round === 2) {
+    if (state.day.decisive && !winner && tally) {
+      // Tutti a zero sono pari. L'estrazione avviene solo alla conferma.
+      const leaders = top.length ? top : dayCandidates(state).map((p) => p.id);
+      if (leaders.length === 1) return { winner: leaders[0], tie: false, runoff: [], swapped };
+      return { winner: null, tie: true, runoff: [], swapped, draw: leaders };
+    }
+    return { winner, tie, runoff: [], swapped };
+  }
   const owl = state.owlToday;
   if (owl && playerById(state, owl)?.alive && !top.includes(owl)) {
     // Anche se tutti si astengono, si vota per confermare o salvare l'indicato.
     return { winner: null, tie, runoff: [...top, owl], swapped };
   }
+  if (state.day?.decisive && !winner && !runoff.length)
+    return { winner: null, tie, runoff: dayCandidates(state).map((p) => p.id), swapped };
   return { winner, tie, runoff, swapped };
 }
 

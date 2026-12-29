@@ -73,6 +73,7 @@ export function Game({ hidden, g, moves, dispatch, sounds, home = 'Home', onHome
       {/* Sulla plancia si vede già chi è fuori. */}
       {g.phase !== 'fine' && !phones && <Fallen g={g} />}
       <BotTurn g={g} dispatch={dispatch} />
+      {g.day?.drawn && <p className="hint">Parità al ballottaggio decisivo. L’app ha sorteggiato chi esce tra i più votati.</p>}
       {body}
       <div className="undo-row">
         <button className="btn ghost small" disabled={!moves} onClick={() => dispatch({ type: 'UNDO' })}>
@@ -149,6 +150,7 @@ function Morning({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
   return (
     <>
       <Phrase step={`Mattina del giorno ${g.night} · Leggi ad alta voce`} say={<MultiLine lines={lines} />} />
+      {m.scared && needCoins && <p className="hint">Sulle monete vota anche chi è spaventato.</p>}
       {needCoins && <CoinChoice g={g} dispatch={dispatch} />}
       {m.coinDecision && <CoinDecisionNote g={g} d={m.coinDecision} />}
       {!needCoins && <Board g={g} />}
@@ -179,7 +181,7 @@ function CoinDecisionNote({ g, d }: { g: GameState; d: CoinDecision }) {
       ? coinDeferral[d.reason ?? 'scelta']
       : d.kind === 'doppioVoto'
         ? `Doppio voto a ${nameOf(g, d.target)}: oggi vale 2 voti.`
-        : `Scudo a ${nameOf(g, d.target)}: la prossima notte non può essere ucciso né trasformato.`;
+        : `Scudo a ${nameOf(g, d.target)}: la prossima notte blocca solo il morso e la conseguente trasformazione.`;
   return (
     <div className="callout">
       <CoinIcon size={28} />
@@ -377,12 +379,13 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
   const [i, setI] = useState(0);
   const [elim, setElim] = useState<string | null | undefined>(undefined);
   const [blocked, setBlocked] = useBlocked();
-  const title = day.round === 2 ? 'Ballottaggio' : 'Votazione';
+  const decisive = day.decisive && day.round === 2;
+  const title = decisive ? 'Ballottaggio decisivo' : day.round === 2 ? 'Ballottaggio' : 'Votazione';
   const owl = day.round === 1 && g.owlToday && g.players.find((p) => p.id === g.owlToday)?.alive ? g.owlToday : null;
 
   const done = i >= voters.length;
   const tally = useMemo(() => tallyDayVotes(g, votes), [g, votes]);
-  const { winner, runoff, swapped } = dayVoteResult(g, tally);
+  const { winner, runoff, swapped, draw } = dayVoteResult(g, tally);
   const manual = elim ? dayVoteResult(g, null, elim) : null;
   const needed = dayMajority(g);
 
@@ -407,15 +410,17 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
               : 'È il momento di votare. Ognuno indichi chi eliminare.'
         }
       />
-      <p className="hint">Maggioranza assoluta · almeno <strong>{needed} voti</strong>. Le astensioni non abbassano la soglia.</p>
-      <div className="seg wide-seg" role="tablist">
+      {decisive
+        ? <p className="hint">Esce il più votato dopo gli eventuali scambi. In parità l’app sorteggia tra i primi, anche a zero voti.</p>
+        : <p className="hint">Maggioranza assoluta · almeno <strong>{needed} voti</strong>. Le astensioni non abbassano la soglia.</p>}
+      {!decisive && <div className="seg wide-seg" role="tablist">
         <button className={`seg-btn${mode === 'voti' ? ' sel' : ''}`} onClick={() => setMode('voti')}>
           Voto per voto
         </button>
         <button className={`seg-btn${mode === 'eliminato' ? ' sel' : ''}`} onClick={() => setMode('eliminato')}>
           Esito del tavolo
         </button>
-      </div>
+      </div>}
 
       {mode === 'voti' ? (
         done ? (
@@ -423,7 +428,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
             <TallyView g={g} tally={tally} />
             <p className="progress">
               {swapped && `I voti di ${listNames(swapped.map((id) => nameOf(g, id)))} si scambiano. `}
-              {winner
+              {draw ? `Alla conferma si sorteggia tra ${listNames(draw.map((id) => nameOf(g, id)))}.` : winner
                 ? `Esce ${nameOf(g, winner)}.`
                 : runoff.length
                   ? `Al ballottaggio: ${runoff.map((id) => nameOf(g, id)).join(', ')}.`
@@ -514,7 +519,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
                   ? 'Scegli l’esito'
                   : owl
                     ? `Ballottaggio per ${nameOf(g, owl)}`
-                    : 'Conferma: nessuno'}
+                    : day.decisive ? 'Ballottaggio tra tutti' : 'Conferma: nessuno'}
             </button>
           </ActionBar>
         </>

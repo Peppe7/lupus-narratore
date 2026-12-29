@@ -46,7 +46,7 @@ dialog.guide:has(.manual) { background-color: var(--bar-solid, #060b1e); }
 .manual .folio-intro small { color: var(--primary); }
 .manual .folio-intro h2 { margin: 6px 0; font-size: clamp(1.14rem,4vw,1.55rem); }
 .manual .folio-intro p { margin: 0; font-size: .94rem; }
-.manual .folio-intro .rolecard { width: min(24%,100px); height: auto; margin-right: 6px; transform: rotate(6deg); }
+.manual .folio-intro .rolecard { width: min(24%,100px); height: auto; margin-right: 10px; transform: rotate(6deg); }
 .manual .contents { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr)); gap: 0 20px; }
 .manual .contents button, .manual .chapter button {
   display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 2px;

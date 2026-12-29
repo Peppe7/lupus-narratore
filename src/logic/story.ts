@@ -159,7 +159,10 @@ export function buildStory(r: GameRecord): Story {
       case 'zittito':
         return [say('zittito', { x: ev.who })];
       case 'traccia':
-        if (ev.wasted) return [`La falsa traccia si perse. ${ev.who} era il veggente.`];
+        if (ev.wasted) {
+          const role = player(ev.who)?.role === 'mitomane' ? 'il mitomane diventato veggente' : 'il veggente';
+          return [`La falsa traccia si perse. ${ev.who} era ${role}.`];
+        }
         return [say('traccia', { x: ev.who })];
       case 'visione':
         return ev.seen.map((s) => {

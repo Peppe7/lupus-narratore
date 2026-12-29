@@ -96,6 +96,7 @@ const RULES: Rule[] = [
   [/^(Votazione|Ballottaggio): (.+)\.$/, (m) => row('voto', m[1], m[2])],
   [/^Parità tra (.+): si rivota/, (m) => row('voto', 'Parità', `si rivota tra ${m[1]}`)],
   [/^Al ballottaggio: (.+)\.$/, (m) => row('voto', 'Al ballottaggio', m[1])],
+  [/^Parità al ballottaggio decisivo\. Sorteggio tra (.+)\.$/, (m) => row('voto', 'Sorteggio', m[1])],
   [/^Parità anche al ballottaggio/, () => end('voto', 'Esito', 'ancora parità, non esce nessuno')],
   [/^Nessuno è eliminato.*$/, (m) => end('voto', 'Esito', m[0])],
   [/^Il villaggio elimina (.+)\.$/, (m) => end('voto', m[1], 'esce per voto del villaggio', 'morte')],

@@ -1,4 +1,6 @@
+import { nextRandom } from './rng';
 import {
+  alivePlayers,
   bracciaAvailability,
   checkWinner,
   coinDeferral,
@@ -230,6 +232,7 @@ export function validateAction(state: GameState, action: GameAction): string | n
 
     case 'DAY_ELIMINATE': {
       if (state.phase !== 'giorno' || state.day?.step !== 'voto') return 'Non è il momento della votazione.';
+      if (state.day.decisive && state.day.round === 2) return 'Ballottaggio decisivo: registra i singoli voti.';
       if (action.target === null) return null;
       const ok = dayCandidates(state).some((p) => p.id === action.target);
       return ok ? manualMajorityError(state, action.target) : `${nameOf(state, action.target)} non è votabile in questo turno.`;
@@ -372,7 +375,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           ? 'I lupi incrociano le braccia.'
           : `I lupi scelgono ${nameOf(s, action.choice.target)}.`,
       );
-      if (falseTrail && playerById(s, falseTrail)?.role === 'veggente')
+      const marked = playerById(s, falseTrail);
+      if (falseTrail && (marked?.role === 'veggente' || (marked?.role === 'mitomane' && s.mythoman === 'veggente')))
         s = wasteTrailOnSeer(s, falseTrail);
       else if (falseTrail)
         s = addLog(s, 'notte', `Falsa traccia su ${nameOf(s, falseTrail)}.`, { k: 'traccia', who: nameOf(s, falseTrail) });
@@ -542,12 +546,19 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 }
 
 function finishVote(state: GameState, tally: Record<string, number> | null, confirmed?: string | null): GameState {
-  const { winner, tie, runoff, swapped } = dayVoteResult(state, tally, confirmed);
+  const { winner, tie, runoff, swapped, draw } = dayVoteResult(state, tally, confirmed);
   if (swapped) {
     // Il trucco si scopre solo adesso, e vale una volta sola.
     const [who, other] = swapped.map((id) => nameOf(state, id));
     state = addLog(state, 'giorno', `Voti truccati: ${who} e ${other} si scambiano i voti.`, { k: 'scambio', who, other });
     state = { ...state, rigged: null, day: { ...state.day!, swapped } };
+  }
+  if (draw?.length) {
+    const [random, rngSeed] = nextRandom(state.rngSeed);
+    const chosen = draw[Math.floor(random * draw.length)];
+    state = addLog({ ...state, rngSeed, day: { ...state.day!, drawn: true } }, 'giorno',
+      `Parità al ballottaggio decisivo. Sorteggio tra ${draw.map((id) => nameOf(state, id)).join(', ')}.`);
+    return eliminate(state, chosen, tally);
   }
   if (winner) return eliminate(state, winner, tally);
   if (runoff.length) {
@@ -639,7 +650,7 @@ function eliminate(state: GameState, id: string, tally: Record<string, number> |
   const players = state.players.map((p) =>
     p.id === id ? { ...p, alive: false, death: { phase: 'giorno' as const, n: state.night, vote: true } } : p,
   );
-  let s: GameState = { ...state, players };
+  let s: GameState = { ...state, players, quietNights: 0 };
   const out = playerById(s, id)!;
   const turned = out.role === 'lupetto' || out.role === 'mitomane' ? { turned: isWolf(s, out) } : {};
   s = addLog(s, 'giorno', `Il villaggio elimina ${out.name}.`, { k: 'eliminato', who: out.name, ...turned });
@@ -733,7 +744,7 @@ function applyNext(state: GameState): GameState {
     return {
       ...state,
       phase: 'giorno',
-      day: { step: 'discussione', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false },
+      day: { step: 'discussione', decisive: (state.quietNights ?? 0) >= 3, round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false },
     };
   }
   if (state.phase === 'giorno') {
@@ -873,14 +884,11 @@ export function resolveNight(state: GameState): GameState {
         return { ...rest, alive: true };
       }),
     };
-    // Chi risorge riprende il ruolo della sua carta: niente branco, e il mitomane sceglie di nuovo.
-    if (back.role === 'lupetto') s = { ...s, lupettoTransformedNight: null };
-    if (back.role === 'mitomane') s = { ...s, mythoman: null, mythoReborn: true };
     s = addLog(s, 'notte', `${back.name} torna in vita.`, { k: 'risorto', who: back.name });
   }
 
   // Il mitomane prende il ruolo imitato.
-  if (d.copy) s = { ...s, mythoman: d.copy.becomes, mythoReborn: false };
+  if (d.copy) s = { ...s, mythoman: d.copy.becomes };
 
   if (d.falseTrail) {
     // Anche con due visioni nella stessa notte, il branco spende un solo potere.
@@ -907,7 +915,8 @@ export function resolveNight(state: GameState): GameState {
   const owlAlive = ifAlive(d.owl);
   const penance = ifAlive(d.puppet?.id) ? d.puppet! : null;
   if (penance) s = addLog(s, 'notte', penanceLine(nameOf(s, penance.id), penance.what), { k: 'penitenza', who: nameOf(s, penance.id), what: penance.what });
-  const scared = ifAlive(d.scare);
+  // Si contano i vivi all’alba, dopo il legame di Cupido e l’eventuale risurrezione.
+  const scared = alivePlayers(s).length <= 3 ? null : ifAlive(d.scare);
   if (scared) s = addLog(s, 'notte', scaredLine(nameOf(s, scared)), { k: 'spavento', who: nameOf(s, scared) });
   const morning: MorningState = {
     night: n,
@@ -927,7 +936,9 @@ export function resolveNight(state: GameState): GameState {
     capped,
     coinDecision: null,
   };
-  s = { ...s, phase: 'mattina', morning, owlToday: owlAlive };
+  const changed = dead || seerDead || lover || back || victim?.fate === 'trasformato' || d.copy?.becomes;
+  const quietNights = changed ? 0 : (state.quietNights ?? 0) + 1;
+  s = { ...s, phase: 'mattina', morning, owlToday: owlAlive, quietNights };
   const winner = checkWinner(s);
   if (winner) return endGame(s, winner);
   return s;

@@ -56,10 +56,11 @@ export const ROLES: Record<Role, RoleInfo> = {
     limits: [
       'Non possono scegliere come vittima un altro lupo (nemmeno il lupetto già trasformato).',
       'Braccia incrociate: una volta a partita e solo se il villaggio ha almeno 1 moneta. Nessuno sbranato, monete azzerate.',
-      'Una volta a partita puoi lasciare una falsa traccia su un non lupo vivo. Se il veggente lo guarda quella notte, vedrà un lupo. Sul veggente stesso la traccia si consuma senza effetto.',
+      'Una volta a partita puoi lasciare una falsa traccia su un non lupo vivo. Se il veggente lo guarda quella notte, vedrà un lupo. Sul veggente o sul mitomane già diventato veggente la traccia si consuma senza effetto.',
     ],
     special: [
       'Il lupetto trasformato si sveglia con i lupi dalla notte successiva alla trasformazione.',
+      'Online, in modalità Remoto o Automatico, i lupi morti vedono ancora il branco aggiornato. Non partecipano alla caccia.',
     ],
   },
   veggente: {
@@ -93,7 +94,7 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Ogni notte il narratore lo chiama e gli fa SÌ (trasformato o già lupo) o NO.',
       'Dalla notte dopo la trasformazione si sveglia con i lupi; il suo passo diventa solo di copertura.',
       'Nella notte in cui si trasforma conta ancora come innocente (veggente e monete).',
-      'Se muore e torna in vita è di nuovo un lupetto, dalla parte del villaggio.',
+      'Se torna in vita conserva il ruolo che aveva alla morte. Se era diventato lupo, resta lupo.',
     ],
   },
   tenente: {
@@ -131,7 +132,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     ],
     special: [
       'Al mattino il narratore annuncia chi ha indicato il gufo, senza dire chi è il gufo.',
-      'L’indicato esce subito solo se riceve la maggioranza assoluta. Altrimenti va al ballottaggio con chi è in testa, oppure da solo se tutti si astengono.',
+      'L’indicato esce subito solo se riceve la maggioranza assoluta. Se non è in testa, sfida i primi anche se qualcuno ha la maggioranza. Se è in testa senza maggioranza, vale il ballottaggio ordinario. Se tutti si astengono, va al ballottaggio da solo.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
@@ -179,14 +180,15 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Fantasmi',
     team: 'villaggio',
     optional: true,
-    power: 'Ogni notte spaventa un giocatore vivo, che il giorno dopo non può votare. Continua a farlo anche da morto.',
+    power: 'Anche da morto, sceglie ogni notte chi perde il voto di eliminazione. Con tre vivi o meno all’alba votano tutti.',
     limits: [
       'I fantasmi in partita possono essere fino a 3: si svegliano insieme e spaventano una persona sola.',
       'Non possono spaventare un fantasma.',
-      'Se la persona spaventata muore nella notte, l’effetto si perde.',
+      'Lo spavento si annulla se la persona muore o se all’alba restano al massimo tre vivi, dopo le risurrezioni.',
     ],
     special: [
-      'Al mattino il narratore annuncia chi è spaventato. Non vota nemmeno al ballottaggio, ma può essere votato.',
+      'Al mattino il narratore annuncia chi è spaventato. Salta entrambi i turni di eliminazione, ma può essere votato.',
+      'Anche chi è spaventato vota sul potere delle monete e sul destinatario. Non può ricevere il doppio voto.',
       'Il voto che manca non si conta: la maggioranza si calcola su chi può votare.',
       'Da morto agisce ancora di notte, ma non parla, non vota e non scopre i ruoli degli altri.',
       'Finché è vivo, il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
@@ -206,7 +208,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     ],
     special: [
       'Al mattino il narratore annuncia solo il nome di chi torna in vita.',
-      'Chi torna in vita riprende il ruolo della sua carta: il lupetto trasformato è di nuovo un lupetto, il mitomane sceglie di nuovo chi imitare. I poteri già usati non si ricaricano.',
+      'Chi risorge conserva il ruolo che aveva alla morte, incluse le trasformazioni del lupetto e del mitomane. I poteri già usati non si ricaricano.',
       'Se muore la stessa notte, la risurrezione vale lo stesso.',
       'I morti dormono tutte le notti e non scoprono i ruoli degli altri fino alla fine, anche quando lei non può più agire.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
@@ -315,10 +317,10 @@ export const ROLES: Record<Role, RoleInfo> = {
     team: 'villaggio',
     optional: true,
     power: 'La prima notte sceglie chi imitare: se è un lupo diventa lupo, se è il veggente diventa veggente.',
-    limits: ['Sceglie una volta sola, nella prima notte. Se muore e torna in vita, la notte dopo sceglie di nuovo.', 'Se imita chiunque altro resta un abitante senza poteri.'],
+    limits: ['Sceglie una volta sola, nella prima notte. Se risorge mantiene il risultato della prima scelta.', 'Se imita chiunque altro resta un abitante senza poteri.'],
     special: [
       'Diventato lupo, dalla seconda notte si sveglia con il branco.',
-      'Diventato veggente, dalla seconda notte interroga una persona a notte. Il veggente non lo sa.',
+      'Diventato veggente, dalla seconda notte interroga una persona a notte. Ha gli stessi privilegi del veggente, compresa l’immunità alla falsa traccia. Il veggente non lo sa.',
       'Il narratore lo chiama tutte le notti, qualunque cosa sia diventato.',
       'Il suo voto nei sospetti non conta per le monete.',
     ],

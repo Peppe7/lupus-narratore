@@ -102,8 +102,8 @@ export function reminders(state: GameState): string[] {
         push('Non possono scegliere un lupo come vittima.');
         push(bracciaLine(state));
         push(falseTrailLine(state));
-        if (!state.used.falsaTraccia) push('I lupi possono indicare un non lupo vivo. Sul veggente la traccia si consuma senza effetto. Non rivelarlo al branco.');
-        if (state.shield) push(`${nameOf(state, state.shield)} ha lo scudo: stanotte non può essere ucciso né trasformato.`);
+        if (!state.used.falsaTraccia) push('I lupi possono indicare un non lupo vivo. Sul veggente e sul mitomane già veggente la traccia si consuma senza effetto. Non rivelarlo al branco.');
+        if (state.shield) push(`${nameOf(state, state.shield)} ha lo scudo: blocca solo il morso e la conseguente trasformazione.`);
         if (hamsterAround(state)) push('Se scelgono il criceto mannaro non sbranano nessuno: non far capire niente.');
         break;
       }
@@ -167,7 +167,7 @@ export function reminders(state: GameState): string[] {
             ? `Si svegliano ${ghosts.map((p) => p.name).join(', ')}, vivi e morti: indicano insieme una persona sola.`
             : `Tocca a ${ghosts[0]?.name ?? 'chi è il fantasma'}${ghosts[0]?.alive === false ? ', anche se è fuori dal gioco' : ''}.`,
         );
-        push('Domattina annuncerai chi non può votare.');
+        push('Con tre vivi o meno all’alba lo spavento si annulla. Altrimenti annuncia chi salta il voto di eliminazione.');
         break;
       }
       case 'cupido':
@@ -196,13 +196,12 @@ export function reminders(state: GameState): string[] {
           const n = revivesLeft(state);
           push(n ? `Risurrezioni rimaste: ${n}. Può anche non usarle.` : 'Risurrezioni finite: chiama comunque, aspetta qualche secondo, poi chiudi.');
           push('Domattina annuncerai solo il nome di chi torna.');
-          if (n) push('Chi torna riprende il ruolo della sua carta: il lupetto trasformato è di nuovo lupetto, il mitomane sceglie di nuovo chi imitare.');
+          if (n) push('Chi torna conserva il ruolo che aveva alla morte. Il mitomane non sceglie di nuovo.');
         }
         break;
       case 'mitomane':
         push(deadRoleLine(state, 'mitomane', 'Il mitomane'));
         if (roleAlive(state, 'mitomane')) {
-          if (mythoMustCopy(state) && state.night > 1) push('È tornato in vita: sceglie di nuovo chi imitare.');
           if (mythoMustCopy(state)) push('Se imita un lupo diventa lupo, se imita il veggente diventa veggente; altrimenti non cambia niente.');
           else if (state.mythoman === 'veggente') push('È diventato veggente: ogni notte indica una persona e riceve SÌ o NO.');
           else if (state.night > 1) push('Stanotte non ha niente da fare: chiama e chiudi per copertura.');
@@ -216,7 +215,7 @@ export function reminders(state: GameState): string[] {
     push('Non rivelare mai il motivo per cui qualcuno si è salvato.');
     if (morningDeaths(state).length || state.morning?.revived) push('Di chi esce o torna in vita annuncia solo il nome, mai il ruolo.');
     if (state.coins >= 2 && !state.morning?.coinDecision)
-      push('Potere e destinatario richiedono la maggioranza assoluta dei vivi. Se manca anche al ballottaggio, si rimanda.');
+      push('Per potere e destinatario votano tutti i vivi, anche chi è spaventato. Serve la maggioranza assoluta. Se manca anche al ballottaggio, si rimanda.');
   } else if (state.phase === 'giorno') {
     if (state.day?.step === 'esito' && state.day.eliminated) push('Chi esce tiene la carta segreta: non annunciare il suo ruolo, qualunque sia.');
     const penance = state.morning?.penance;
@@ -229,7 +228,9 @@ export function reminders(state: GameState): string[] {
     if (state.doubleVote) push(`${nameOf(state, state.doubleVote)} ha il doppio voto: vale 2 (contato in automatico).`);
     if (state.owlToday && state.day?.round === 1 && state.players.find((p) => p.id === state.owlToday)?.alive)
       push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}. Va al ballottaggio se non riceve la maggioranza assoluta, anche se tutti si astengono.`);
-    if (state.day?.round === 2 && state.day.candidates)
+    if (state.day?.decisive)
+      push('Terzo giorno senza cambiamenti. Al ballottaggio esce il più votato. In parità si sorteggia tra i primi, anche con zero voti.');
+    else if (state.day?.round === 2 && state.day.candidates)
       push(`Ballottaggio per ${state.day.candidates.map((id) => nameOf(state, id)).join(', ')}. Senza maggioranza assoluta non esce nessuno.`);
     else push('Per eliminare serve la maggioranza assoluta. Altrimenti si rivota tra i primi due, inclusi i pari merito.');
   }

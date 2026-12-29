@@ -967,7 +967,7 @@ function Ghosts({ g, dispatch }: StepProps) {
         {many
           ? 'I fantasmi, vivi o morti, si mettono d’accordo su una persona sola: tocca il nome e conferma.'
           : 'Il fantasma indica chi spaventare, anche se è già fuori dal gioco: tocca il nome e conferma.'}{' '}
-        Domani quella persona non vota.
+        Salta il voto di eliminazione solo se all’alba restano almeno quattro vivi.
       </Todo>
       <PlayerGrid
         g={g}

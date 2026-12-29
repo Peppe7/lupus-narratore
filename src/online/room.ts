@@ -712,11 +712,12 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
   }
 }
 
-/** Chi torna in vita riprende il ruolo della sua carta: lupetto e mitomane devono saperlo. */
+/** Il risorto conserva il ruolo che aveva alla morte. */
 function noteRebirth(room: Room, g: GameState) {
   const p = playerById(g, g.morning?.revived);
-  if (p?.role === 'lupetto') note(room, p.id, 'notte', g.night, 'lupetto', 'Di nuovo in vita', 'sei un lupetto e stai con il villaggio');
-  else if (p?.role === 'mitomane') note(room, p.id, 'notte', g.night, 'mitomane', 'Di nuovo in vita', 'la prossima notte scegli di nuovo chi imitare');
+  if (p?.role !== 'lupetto' && p?.role !== 'mitomane') return;
+  const role = becameOf(g, p) ?? (p.role === 'lupetto' ? 'lupetto' : 'abitante senza poteri');
+  note(room, p.id, 'notte', g.night, p.role, 'Di nuovo in vita', `resti ${role}`);
 }
 
 /** La risposta che lupetto e medium ricevono senza scegliere: va negli appunti quando l'hanno vista. */

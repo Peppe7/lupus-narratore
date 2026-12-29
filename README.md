@@ -17,7 +17,7 @@ in segreto e nell’app si annota chi ha quale ruolo.
 - **Composizione a scelta**: da 3 a 30 giocatori, narratore escluso; numero di lupi deciso dal narratore; veggente e tenente
   sempre uno; ruoli facoltativi **lupetto**, **medium**, **gufo**, **burattinaio** (una penitenza al giorno), **pettegola**
   (confronta le fazioni di due persone), **fantasma** (da uno a tre, giocano anche da morti), **guaritrice** (riporta in vita,
-  2 volte a partita; chi torna riprende il ruolo della sua carta), **Cupido** (lega due destini), **scemo del villaggio** (se esce al voto, vince con il villaggio), **criceto mannaro**
+  2 volte a partita; chi torna conserva il ruolo che aveva alla morte), **Cupido** (lega due destini), **scemo del villaggio** (se esce al voto, vince con il villaggio), **criceto mannaro**
   (se è vivo, vince con i lupi),
   **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
@@ -193,9 +193,9 @@ quello che quella persona può sapere.
   - *Narratore al Tavolo*: siete insieme, senza carte vere. Vedi [sotto](#narratore-al-tavolo).
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
 - Chi è fuori dal gioco dorme tutte le notti e non vede le carte degli altri, anche se non può più tornare in vita. Il fantasma
-  continua a giocare. A fine partita si rivelano tutti i ruoli.
+  continua a giocare. In Remoto e Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
 - Chi è stato colpito dalle frecce di Cupido lo legge sul proprio telefono, senza sapere con chi è legato.
-- La falsa traccia sul veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
+- La falsa traccia sul veggente o sul mitomane già veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
   Una traccia riesce se altera almeno una visione. Altrimenti conta come sprecata.
 
 ### Narratore al Tavolo
@@ -229,6 +229,19 @@ Senza maggioranza si rivota una volta fra i primi due, inclusi i pari merito. Se
 nessuno esce oppure si conservano le monete. Con il Gufo si applica la regola speciale descritta nella sua scheda.
 Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a voce.
 
+### Regole per le partite complete
+
+[Scarica il promemoria delle otto regole (PDF)](public/regole-lupus.pdf)
+
+- Il lupetto e il mitomane conservano il ruolo che avevano alla morte. Il mitomane non imita di nuovo.
+- Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato salta i due voti di eliminazione ma vota sulle monete.
+- Il gufo può imporre il ballottaggio anche contro chi ha la maggioranza. Il truccavoti scambia i totali pesati solo se entrambi i prescelti sono finalisti.
+- Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
+- Al terzo giorno consecutivo senza morti, risurrezioni o cambi di ruolo il primo turno resta a maggioranza assoluta.
+  Se tutti si astengono passano tutti i vivi, oppure il solo indicato del gufo. Al ballottaggio decisivo si registrano
+  i singoli voti. Dopo eventuali scambi esce il più votato, con sorteggio tra i primi in parità, anche a zero voti.
+  La regola vale in tutte le modalità e non riguarda le monete.
+
 ### Tempi e recupero online
 
 Valgono per Narratore Remoto e Narratore Automatico.
@@ -238,7 +251,7 @@ scrutinio 45. La sala consente di raddoppiare questi tempi. Chi non risponde si 
 Per le azioni obbligatorie il server sorteggia un bersaglio valido senza spendere poteri facoltativi.
 Per il branco sceglie tra le vittime proposte, oppure fra tutti i bersagli validi se mancano proposte.
 Con l’opzione antistallo, dopo due cicli senza eliminazioni e un’altra notte senza vittime, si vota entro
-un minuto anche con il Narratore Remoto. Serve sempre la maggioranza assoluta.
+un minuto anche con il Narratore Remoto. Questa opzione cambia solo il tempo della discussione.
 
 Chi gestisce la stanza può mettere in pausa, prolungare la discussione ordinaria e proporre di tornare
 in sala senza salvare. Per interrompere serve il sì di oltre metà delle persone, inclusi narratore e

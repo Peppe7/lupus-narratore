@@ -106,6 +106,7 @@ export function RulesScreen({ coins: activeCoins, initialFaq = false }: { coins?
             </button>)}
             <button onClick={() => jump(cards.current)}><b>✦</b>Le carte dei ruoli</button>
           </div>
+          <a className="btn ghost wide" href={`${import.meta.env.BASE_URL}regole-lupus.pdf`} download>Scarica le 8 regole per il gruppo (PDF)</a>
         </nav>}
         {sections.length > 0 && <div className="folio">
           {sections.map(c => <section key={c.number} className="chapter" id={prefix + c.number} tabIndex={-1}>

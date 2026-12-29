@@ -995,7 +995,9 @@ function GameScreen({
           <p className="ghost-banner">
             {me.role === 'fantasma'
               ? 'Sei fuori, ma da fantasma continui a giocare: ogni notte puoi ancora spaventare qualcuno. Non parli e non voti, e i ruoli degli altri restano segreti.'
-              : 'Sei fuori dal gioco. Di notte dormi come tutti, di giorno non parli e non voti. Le carte degli altri si scoprono a fine partita.'}
+              : me.wolf
+                ? 'Sei fuori. Puoi ancora vedere il branco sulla tua carta, ma non parli, non voti e non partecipi all’attacco.'
+                : 'Sei fuori dal gioco. Di notte dormi come tutti, di giorno non parli e non voti. Le carte degli altri si scoprono a fine partita.'}
           </p>
         )}
         {me.struck && <Struck />}
@@ -1486,7 +1488,7 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
         <>
           <h3>Falsa traccia? (una volta a partita)</h3>
           <p className="muted small">
-            Se stanotte il veggente guarda quella persona, gli sembrerà {FOE}. Sul veggente stesso la traccia si consuma senza effetto.
+            Se stanotte il veggente guarda quella persona, gli sembrerà {FOE}. Sul veggente e sul mitomane già veggente la traccia si consuma senza effetto.
             {!alone && ' Anche qui dovete proporre la stessa persona; tocca di nuovo un nome per toglierlo.'}
           </p>
           <Grid
@@ -1613,7 +1615,7 @@ function ScareTask({ view, task, send }: { view: RoomView; task: Extract<Task, {
       title={many ? 'Tocca a voi, fantasmi' : `Tocca a te, ${roleCall('fantasma')}`}
       text={
         <>
-          {many ? 'Chi volete' : 'Chi vuoi'} spaventare? Domani non voterà.
+          {many ? 'Chi volete' : 'Chi vuoi'} spaventare? Salta il voto di eliminazione solo se all’alba restano almeno quattro vivi.
           {many && ` Con te ${others.length > 1 ? 'ci sono' : 'c’è'} ${listNames(others)}: dovete proporre la stessa persona.`}
           {many && mine && ` Hai proposto ${nameIn(view, mine)}: ora aspetta gli altri, o cambia idea.`}
         </>
@@ -1723,6 +1725,9 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
   return (
     <>
       <SayBox key={step} lines={g.say} step={step} />
+      {day?.decisive && day.step !== 'esito' && <p className="callout">Terzo giorno senza cambiamenti. Al ballottaggio esce il più votato, con sorteggio in caso di parità.</p>}
+      {day?.drawn && <p className="callout">Parità risolta con un sorteggio tra i primi.</p>}
+      {g.phase === 'mattina' && g.scared && task && (task.k === 'coinPower' || task.k === 'coinTarget') && <p className="hint">Sulle monete vota anche chi è spaventato.</p>}
       {talking && view.task && <Hush />}
       {g.coinResult && <p className="callout">{g.coinResult}</p>}
       {g.owlToday && day?.step !== 'esito' && day?.round === 1 && (
@@ -1795,11 +1800,15 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
         {task.double && <span className="badge">doppio voto</span>}
       </h3>
       <p className="hint">
-        Maggioranza assoluta · {task.needed} voti. {task.round === 1
+        {view.game?.day?.decisive
+          ? task.round === 1
+            ? `Servono ${task.needed} voti. Se manca la maggioranza si va al ballottaggio anche con zero voti.`
+            : 'Conta il totale dopo gli eventuali scambi. Anche con zero voti si sorteggia tra i candidati alla pari.'
+          : <>Maggioranza assoluta · {task.needed} voti. {task.round === 1
           ? 'Se nessuno la raggiunge si va al ballottaggio, salvo astensione totale senza Gufo.'
           : task.choices.length === 1
             ? 'Per salvare il candidato, astieniti.'
-            : 'Senza maggioranza non esce nessuno.'}
+            : 'Senza maggioranza non esce nessuno.'}</>}
       </p>
       <PastChoices view={view} />
       <Grid view={view} choices={task.choices} selected={[task.mine]} onPick={(id) => send({ t: 'vote', target: id })} />
@@ -2025,6 +2034,8 @@ function NarratorPanel({ view, send, offset }: { view: RoomView; send: Send; off
         <p className="narr-banner">Sei il narratore: leggi ad alta voce su Discord e vai avanti quando è il momento.</p>
         {g.phase === 'notte' && <NightTrail view={view} />}
         <SayBox lines={g.say} step={step} />
+        {day?.decisive && day.step !== 'esito' && <p className="callout">Ballottaggio decisivo. Esce il più votato, con sorteggio in caso di parità.</p>}
+        {day?.drawn && <p className="callout">Parità risolta con un sorteggio tra i primi.</p>}
         {g.waiting && <p className="waiting">{g.waiting}</p>}
         {g.phase === 'notte' && !g.canNext && g.nextBlock && <p className="muted small">In attesa: {g.nextBlock}</p>}
         {day?.step === 'discussione' && (
@@ -2104,6 +2115,7 @@ function Victory({ view, send, onLeave }: { view: RoomView; send: Send; onLeave:
   return (
     <div className="screen">
       <SayBox lines={g.say} />
+      {g.day?.drawn && <p className="callout">Parità risolta con un sorteggio tra i primi.</p>}
       <section className={`victory ${cls}`}>
         {g.winner === 'lupi' ? (
           <HowlingWolf className="v-art" />

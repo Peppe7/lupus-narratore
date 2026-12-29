@@ -9,6 +9,16 @@ export interface Ruling {
 
 export const rulings: Ruling[] = [
   {
+    roles: ['lupo', 'veggente', 'mitomane'],
+    question: 'La falsa traccia funziona sul mitomane diventato veggente?',
+    answer: 'No. Come sul veggente originale si consuma senza effetto. Una traccia su un altro bersaglio può ingannare entrambi.',
+  },
+  {
+    roles: ['lupo', 'cittadino'],
+    question: 'Quando scatta il ballottaggio decisivo?',
+    answer: 'Al terzo giorno consecutivo senza morti, risurrezioni o cambi di ruolo. Il primo turno resta a maggioranza assoluta. Al ballottaggio esce il più votato dopo gli eventuali scambi. In parità si sorteggia tra i primi, anche se tutti hanno zero voti.',
+  },
+  {
     roles: ['cittadino', 'lupo', 'scemo'],
     question: 'Quando qualcuno esce si dice che ruolo aveva?',
     answer: 'No, mai: né al voto né di notte, qualunque sia il ruolo. Il narratore annuncia solo il nome e chi esce tiene la carta segreta. I ruoli si scoprono a fine partita. Solo il medium viene a sapere, in segreto, se chi è uscito al voto era un lupo.',
@@ -16,7 +26,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['cittadino', 'guaritrice', 'fantasma'],
     question: 'Chi è fuori può restare sveglio di notte o guardare le carte degli altri?',
-    answer: 'No. Dorme tutte le notti e scopre i ruoli solo a fine partita, al tavolo e online, anche se nessuno può più riportarlo in vita. Solo i fantasmi aprono gli occhi quando vengono chiamati.',
+    answer: 'No. Dorme tutte le notti e scopre i ruoli solo a fine partita, al tavolo e online, anche se nessuno può più riportarlo in vita. Solo i fantasmi aprono gli occhi quando vengono chiamati. Online, in modalità Remoto o Automatico, i lupi morti continuano a vedere i nomi di tutto il branco, inclusi i nuovi lupi.',
   },
   {
     roles: ['tenente', 'lupetto', 'lupo'],
@@ -71,7 +81,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['fantasma'], coins: true,
     question: 'Chi è spaventato può ricevere il doppio voto?',
-    answer: 'No. Non vota in nessuno dei due turni di eliminazione e non conta per la loro maggioranza.',
+    answer: 'No. Salta entrambi i turni di eliminazione e non conta per la loro maggioranza. Vota però sul potere delle monete e sul destinatario.',
   },
   {
     roles: ['fantasma', 'gufo'],
@@ -121,7 +131,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['guaritrice', 'lupetto', 'mitomane'],
     question: 'Che cosa diventa il lupetto trasformato se torna in vita? E il mitomane?',
-    answer: 'Tornano al ruolo della loro carta. Il lupetto sta di nuovo con il villaggio e può essere trasformato ancora. Il mitomane, la notte dopo, sceglie di nuovo chi imitare.',
+    answer: 'Conservano il ruolo che avevano alla morte. Il lupetto trasformato resta lupo. Il mitomane resta lupo, veggente o abitante senza poteri e non sceglie di nuovo.',
   },
   {
     roles: ['mitomane', 'lupetto', 'cittadino'],
@@ -141,6 +151,6 @@ export const rulings: Ruling[] = [
   {
     roles: ['fantasma', 'guaritrice'],
     question: 'Tre fantasmi possono togliere tre voti?',
-    answer: 'No. Anche da morti scelgono insieme una sola persona. Se uno risorge, il gruppo continua a spaventare una sola persona.',
+    answer: 'No. Anche da morti scelgono insieme una sola persona. Se all’alba restano tre vivi o meno lo spavento si annulla per tutti.',
   },
 ];

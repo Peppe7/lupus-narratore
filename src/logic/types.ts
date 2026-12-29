@@ -122,6 +122,9 @@ export interface MorningState {
 }
 
 export interface DayState {
+  /** Al terzo giorno senza cambiamenti il ballottaggio deve eliminare qualcuno. */
+  decisive?: boolean;
+  drawn?: boolean;
   step: 'discussione' | 'voto' | 'esito';
   round: 1 | 2;
   /** Candidati votabili: null = tutti i vivi, al ballottaggio solo i finalisti. */
@@ -217,8 +220,8 @@ export interface GameState {
   revives?: number;
   /** Cosa è diventato il mitomane, dalla mattina dopo la scelta. */
   mythoman?: MythoRole | null;
-  /** Il mitomane è tornato in vita e non ha ancora scelto di nuovo chi imitare. */
-  mythoReborn?: boolean;
+  /** Notti consecutive senza cambiamenti, azzerate anche dalle eliminazioni diurne. */
+  quietNights?: number;
   /** Chi è stato eliminato al voto il giorno prima: lo chiede il medium. */
   lastVoted?: string | null;
   /** Legati da Cupido: se muore uno muore anche l'altro, e il legame finisce. */

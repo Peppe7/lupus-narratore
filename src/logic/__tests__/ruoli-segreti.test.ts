@@ -90,7 +90,9 @@ function night(state: GameState, plan: Plan = {}): GameState {
         guaritrice: () => ({ type: 'REVIVE', target: plan.revive ?? null }),
         cupido: () => ({ type: 'CUPID', pair: plan.cupid ?? null }),
         truccavoti: () => ({ type: 'RIG', pair: plan.rig ?? null }),
-        mitomane: () => free((target) => ({ type: 'COPY', target }), plan.copy),
+        mitomane: () => mythoMustCopy(s)
+          ? free((target) => ({ type: 'COPY', target }), plan.copy)
+          : free((target) => ({ type: 'SEE', targets: [target] })),
       };
       s = act(s, moves[s.nightStep]!());
     }
@@ -406,39 +408,48 @@ describe('scemo del villaggio', () => {
   });
 });
 
-describe('chi risorge torna al ruolo della sua carta', () => {
+describe('chi risorge conserva il ruolo alla morte', () => {
   const isWolfNow = (s: GameState, id: string) => isWolf(s, s.players.find((p) => p.id === id)!);
   /** La notte dopo l'uscita al voto, la guaritrice lo riporta in vita. */
   const back = (s: GameState, target: string, kill: string) => night(act(out(s, target), { type: 'NEXT' }), { revive: target, kill });
 
-  it('il lupetto trasformato torna lupetto e può essere trasformato di nuovo', () => {
+  it('il lupetto trasformato rimane nel branco', () => {
     const { g, id } = table(['lupetto', 'guaritrice']);
     const cub = id('lupetto');
     let s = night(g, { kill: cub, protect: id('tenente') });
     expect(isWolfNow(s, cub)).toBe(true);
     s = back(s, cub, id('cittadino'));
     expect(alive(s, cub)).toBe(true);
-    expect(isWolfNow(s, cub)).toBe(false);
-    expect(awakeWolves(s).map((p) => p.id)).not.toContain(cub);
+    expect(isWolfNow(s, cub)).toBe(true);
+    expect(awakeWolves(s).map((p) => p.id)).toContain(cub);
     // Il racconto ricorda che al voto era un lupo.
     expect(s.log.find((l) => l.ev?.k === 'eliminato')!.ev).toMatchObject({ turned: true });
     expect(storyText(buildStory(toRecord({ ...s, phase: 'fine', winner: 'villaggio' }, '2026-01-01T00:00:00.000Z')))).toMatch(/Era il lupetto, ormai diventato lupo\./);
-    s = night(act(out(s, null), { type: 'NEXT' }), { kill: cub, protect: id('lupo') });
-    expect(isWolfNow(s, cub)).toBe(true);
+    expect(s.lupettoTransformedNight).toBe(1);
   });
 
-  it('il mitomane torna mitomane e la notte dopo sceglie di nuovo, una volta sola', () => {
+  it.each(['lupo', 'veggente', 'cittadino'] as const)('il mitomane che ha copiato %s non sceglie di nuovo', (role) => {
     const { g, id } = table(['mitomane', 'guaritrice']);
     const m = id('mitomane');
-    let s = night(g, { copy: id('lupo'), kill: id('cittadino') });
-    expect(isWolfNow(s, m)).toBe(true);
+    let s = night(g, { copy: id(role), kill: id('cittadino') });
     s = back(s, m, id('cittadino', 1));
-    expect(s).toMatchObject({ mythoman: null, mythoReborn: true });
-    expect(isWolfNow(s, m)).toBe(false);
-    s = night(act(out(s, null), { type: 'NEXT' }), { copy: id('veggente'), kill: id('cittadino', 2) });
-    expect(s).toMatchObject({ mythoman: 'veggente', mythoReborn: false });
+    expect(s.mythoman).toBe(role === 'cittadino' ? null : role);
+    expect(isWolfNow(s, m)).toBe(role === 'lupo');
     s = act(out(s, null), { type: 'NEXT' });
     expect(mythoMustCopy(s)).toBe(false);
+    s = night(s, { kill: id('cittadino', 2) });
+    expect(!!s.draft.mythoSeer).toBe(role === 'veggente');
+  });
+
+  it('una traccia sul mitomane veggente si consuma senza ingannare il veggente', () => {
+    const { g, id } = table(['mitomane']);
+    const next = act(out(night(g, { copy: id('veggente') }), null), { type: 'NEXT' });
+    const m = id('mitomane');
+    const s = act({ ...next, nightStep: 'lupi' }, { type: 'WOLVES', choice: { kind: 'uccidi', target: id('tenente') }, falseTrail: m });
+    expect(seerAnswer(s, m)).toBe(false);
+    expect(s.draft.falseTrail).toBeNull();
+    expect(s.used.falsaTraccia).toBe(true);
+    expect(s.powers.tracceSprecate).toBe(1);
   });
 
   it('i poteri già usati non si ricaricano', () => {
@@ -540,5 +551,76 @@ describe('tutti i ruoli insieme', () => {
       expect(parseBackup([r])).toHaveLength(1);
     }
     for (const k of ['penitenza', 'pettegolezzo', 'spavento', 'frecce', 'cuore', 'trucco', 'scambio']) expect([...seen], k).toContain(k);
+  });
+});
+
+describe('spavento e ballottaggio decisivo', () => {
+  it('lo spavento dipende dai vivi dopo morti e risurrezioni', () => {
+    const { g, id } = table(['fantasma', 'guaritrice']);
+    const keep = [id('lupo'), id('guaritrice'), id('fantasma'), id('cittadino')];
+    const start = killOff({ ...g, night: 2 }, g.players.filter((p) => !keep.includes(p.id)).map((p) => p.id));
+    const plan = { kill: id('cittadino'), scare: id('lupo') };
+    const three = night(start, plan);
+    expect(three.morning?.scared).toBeNull();
+    expect(dayVoters(three)).toHaveLength(3);
+    const four = night(start, { ...plan, revive: id('cittadino', 1) });
+    expect(four.morning?.scared).toBe(id('lupo'));
+    expect(dayVoters(four)).toHaveLength(3);
+  });
+
+  function thirdDay() {
+    const { g, id } = table(['criceto']);
+    let s = g;
+    for (let n = 1; n <= 3; n++) {
+      s = toVote(night(s, { kill: id('criceto') }));
+      expect(!!s.day?.decisive).toBe(n === 3);
+      if (n < 3) s = act(cast(s, {}), { type: 'NEXT' });
+    }
+    return { s, id };
+  }
+
+  it('tre notti sul criceto e astensione totale portano al sorteggio tra tutti', () => {
+    const { s } = thirdDay();
+    const runoff = cast(s, {});
+    expect(runoff.day?.candidates).toHaveLength(s.players.length);
+    expect(validateAction(runoff, { type: 'DAY_ELIMINATE', target: null })).toMatch(/singoli voti/);
+    const final = cast(runoff, {});
+    expect(final.day?.drawn).toBe(true);
+    expect(final.day?.eliminated).toBeTruthy();
+    expect(cast(runoff, {}).day?.eliminated).toBe(final.day?.eliminated);
+    expect(final.quietNights).toBe(0);
+    expect(final.log.every((l) => !!describeEntry(l))).toBe(true);
+  });
+
+  it('conserva il primo turno, poi scambia i totali pesati prima di applicare la maggioranza relativa', () => {
+    const { s, id } = thirdDay();
+    const a = id('cittadino'), b = id('cittadino', 1);
+    const x = id('tenente'), y = id('veggente');
+    expect(against(s, a).day?.eliminated).toBe(a);
+    const runoff = cast({ ...s, rigged: [a, b], doubleVote: x }, { [x]: a, [y]: b });
+    const final = cast(runoff, { [x]: a, [y]: b });
+    expect(final.day).toMatchObject({ eliminated: b, swapped: [a, b] });
+    expect(final.day?.drawn).toBeFalsy();
+  });
+
+  it('sorteggia solo tra i primi e rispetta il gufo anche in caso di astensione', () => {
+    const { s, id } = thirdDay();
+    const a = id('cittadino'), b = id('cittadino', 1);
+    const votes = { [id('tenente')]: a, [id('veggente')]: b };
+    const final = cast(cast(s, {}), votes);
+    expect(final.day?.drawn).toBe(true);
+    expect([a, b]).toContain(final.day?.eliminated);
+    const single = cast({ ...s, owlToday: a }, {});
+    expect(single.day?.candidates).toEqual([a]);
+    expect(cast(single, {}).day?.eliminated).toBe(a);
+  });
+
+  it('una morte, un ritorno o una trasformazione interrompe lo stallo', () => {
+    const { g, id } = table(['lupetto', 'guaritrice', 'criceto']);
+    const start = { ...g, quietNights: 2, night: 3 };
+    expect(night(start, { kill: id('cittadino') }).quietNights).toBe(0);
+    expect(night(start, { kill: id('lupetto') }).quietNights).toBe(0);
+    const dead = id('cittadino');
+    expect(night(killOff(start, [dead]), { kill: id('criceto'), revive: dead }).quietNights).toBe(0);
   });
 });
