@@ -221,3 +221,36 @@ describe('partite cominciate quando il fantasma era una carta', () => {
     expect(rolesToIdentify(g)).toContain('fantasma');
   });
 });
+
+describe('chi risorge smette di essere un fantasma', () => {
+  /** p1, p2 lupi · p3 tenente · p4 veggente · p5 guaritrice · p6–p8 cittadini. */
+  const eight = () => {
+    const roles: Role[] = ['lupo', 'lupo', 'tenente', 'veggente', 'guaritrice', 'cittadino', 'cittadino', 'cittadino'];
+    return createGame({ players: roles.map((role, i) => ({ name: `G${i + 1}`, role })), extras: ['guaritrice', 'fantasma'], wolves: 2, coins: false, seed: 3 });
+  };
+
+  it('anche se la partita finisce proprio in quell’alba', () => {
+    let s = day(night(eight(), { kill: 'p6' }), 'p2');
+    expect(ghosts(s)).toEqual(['p6', 'p2']);
+    s = day(night(s, { kill: 'p7' }), null);
+    s = day(night(s, { kill: 'p8' }), null);
+    expect(ghosts(s)).toEqual(['p6', 'p2', 'p7']);
+    const end = night(s, { kill: 'p3', revive: 'p2' });
+    expect(end).toMatchObject({ phase: 'fine', winner: 'lupi' });
+    expect(end.players.find((p) => p.id === 'p2')!.alive).toBe(true);
+    expect(ghosts(end)).toEqual(['p6', 'p7']);
+    expect((boardTags(end).p2 ?? []).map((t) => t.text)).not.toContain('fantasma');
+    // A partita finita non diventa fantasma nessun altro e nessuno agisce più.
+    expect(end.log.filter((e) => /diventa un fantasma/.test(e.text))).toHaveLength(3);
+    expect(actorsNow(end)).toEqual([]);
+    expect(validateAction(end, { type: 'NEXT' })).toBe('La partita è finita.');
+  });
+
+  it('il posto liberato va a chi muore nella stessa notte', () => {
+    let s = day(night(eight(), { kill: 'p6' }), null);
+    s = day(night(s, { kill: 'p7' }), null);
+    s = night(s, { kill: 'p8', revive: 'p6' });
+    expect(s.phase).toBe('mattina');
+    expect(ghosts(s)).toEqual(['p7', 'p8']);
+  });
+});

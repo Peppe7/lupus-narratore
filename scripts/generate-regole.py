@@ -44,9 +44,10 @@ RULES = [
      'l’eliminazione e il ballottaggio.'),
     ('Partita in stallo',
      'Al terzo giorno consecutivo senza morti né risurrezioni, il primo voto richiede ancora la maggioranza. Se nessuno '
-     'o una sola persona riceve voti, vanno al ballottaggio tutti i vivi. Se l’unico nome è quello del Gufo, va da solo '
-     'ed esce. Al ballottaggio esce il più votato dopo gli scambi. In parità si sorteggia tra i primi, anche a zero '
-     'voti. Le trasformazioni segrete non interrompono il conto.'),
+     'o una sola persona riceve voti, vanno al ballottaggio tutti i vivi. Se il Gufo ha indicato un altro vivo, contro '
+     'l’unica persona votata si sfidano solo in due. Se l’unico nome è quello del Gufo, va da solo ed esce. Al '
+     'ballottaggio esce il più votato dopo gli scambi. In parità si sorteggia tra i primi, anche a zero voti. Le '
+     'trasformazioni segrete non interrompono il conto.'),
 ]
 
 for name in ('DejaVuSans', 'DejaVuSans-Bold', 'DejaVuSerif-Bold'):

@@ -243,7 +243,8 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
 - Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
 - Al terzo giorno consecutivo senza morti né risurrezioni il primo turno resta a maggioranza assoluta. Le trasformazioni
   non interrompono il conto, altrimenti si scoprirebbero. Se nessuno o una sola persona riceve voti passano tutti i vivi;
-  l’indicato del gufo, se è l’unico nome, passa da solo ed esce. Al ballottaggio decisivo si registrano
+  se però il gufo ha indicato una persona viva, contro l’unica persona votata si sfidano solo in due, e se l’indicato è
+  l’unico nome passa da solo ed esce. Al ballottaggio decisivo si registrano
   i singoli voti. Dopo eventuali scambi esce il più votato, con sorteggio tra i primi in parità, anche a zero voti.
   La regola vale in tutte le modalità e non riguarda le monete.
 

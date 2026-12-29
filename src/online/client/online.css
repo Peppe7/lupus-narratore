@@ -1189,6 +1189,8 @@
   gap: 6px;
   max-height: 190px;
   overflow-y: auto;
+  /* Chi rilegge i messaggi di prima resta dov'è: ci pensa WolfChat, uguale in tutti i browser. */
+  overflow-anchor: none;
 }
 .wolf-chat li {
   justify-self: start;
@@ -1290,7 +1292,7 @@
 
 
 /* Mentre si scrive in chat, il pulsante in basso non copre la tastiera e il testo. */
-.wake:has(.wolf-chat input:focus) > .actionbar {
+.wake:has(.wolf-chat form:focus-within) > .actionbar {
   position: static;
 }
 

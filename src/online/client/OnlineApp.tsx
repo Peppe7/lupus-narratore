@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CAST,
@@ -1581,17 +1581,31 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
 function WolfChat({ task, me, send }: { task: Extract<Task, { k: 'wolves' }>; me: string; send: Send }) {
   const [text, setText] = useState('');
   const list = useRef<HTMLUListElement>(null);
-  const n = task.chat.length;
-  useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [n]);
+  /** Il primo messaggio in vista e la sua altezza, se si stanno rileggendo quelli di prima. */
+  const reading = useRef<{ li: Element; top: number } | null>(null);
+  const top = (el: Element) => el.getBoundingClientRect().top;
+  const last = task.chat.at(-1);
+  const newest = last && `${last.n ?? task.chat.length}`;
+  // Il server tiene solo gli ultimi messaggi: conta quale è l'ultimo, non quanti sono.
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const held = last?.from === me ? null : reading.current;
+    if (!held) box.scrollTop = box.scrollHeight;
+    else if (held.li.isConnected) box.scrollTop += top(held.li) - top(box) - held.top;
+  }, [newest]);
+  const onScroll = () => {
+    const box = list.current!;
+    const li = box.scrollHeight - box.scrollTop - box.clientHeight > 40 && [...box.children].find((x) => x.getBoundingClientRect().bottom > top(box));
+    reading.current = li ? { li, top: top(li) - top(box) } : null;
+  };
   return (
     <section className="wolf-chat" aria-label="Chat del branco">
       <p className="muted small">Chat del branco: la leggete solo voi, e si cancella appena finisce il vostro turno.</p>
-      {n > 0 && (
-        <ul ref={list} aria-live="polite">
+      {last && (
+        <ul ref={list} aria-live="polite" onScroll={onScroll}>
           {task.chat.map((m, i) => (
-            <li key={i} className={m.from === me ? 'mine' : ''}>
+            <li key={m.n ?? i} className={m.from === me ? 'mine' : ''}>
               {m.from !== me && <strong>{m.name}</strong>}
               <span>{m.text}</span>
             </li>
@@ -1607,7 +1621,8 @@ function WolfChat({ task, me, send }: { task: Extract<Task, { k: 'wolves' }>; me
         }}
       >
         <input value={text} maxLength={200} onChange={(e) => setText(e.target.value)} placeholder="Scrivi al branco" aria-label="Scrivi al branco" autoComplete="off" enterKeyHint="send" />
-        <button className="btn" disabled={!text.trim()}>
+        {/* Il campo tiene il fuoco: perdendolo, la barra in basso tornerebbe al suo posto sotto il dito e il tocco andrebbe perso. */}
+        <button className="btn" disabled={!text.trim()} onMouseDown={(e) => e.preventDefault()}>
           Invia
         </button>
       </form>

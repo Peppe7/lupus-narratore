@@ -857,7 +857,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       if (step !== 'lupi' || !isWolf(g, p)) return fail('Non è il turno dei lupi.');
       const text = String(msg.text).trim().slice(0, 200);
       if (!text) return { room: room0 };
-      pend.wolfChat = [...(pend.wolfChat ?? []), { from: p.id, name: p.name, text }].slice(-60);
+      const chat = pend.wolfChat ?? [];
+      pend.wolfChat = [...chat, { n: (chat.at(-1)?.n ?? chat.length) + 1, from: p.id, name: p.name, text }].slice(-60);
       return { room };
     }
     case 'wolfTrail': {

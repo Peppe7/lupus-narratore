@@ -34,6 +34,8 @@ export type WolfPick = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
 
 /** Messaggio fra lupi: esiste solo durante il loro turno, poi sparisce. */
 export interface WolfMsg {
+  /** Numero progressivo nel turno: ne restano solo gli ultimi, quindi il posto nell'elenco non basta a riconoscerlo. Manca nei turni già iniziati prima. */
+  n?: number;
   from: string;
   name: string;
   text: string;

@@ -667,9 +667,8 @@ function eliminate(state: GameState, id: string, tally: Record<string, number> |
 /** Chi esce diventa fantasma, finché c'è posto. Chi torna in vita lascia il suo a chi esce dopo, non a chi era già fuori. */
 function raiseGhosts(state: GameState, phase: 'notte' | 'giorno', fallen: string[]): GameState {
   if (!state.ghosts) return state;
-  const left = state.ghosts.filter((id) => !playerById(state, id)!.alive);
-  const added = fallen.slice(0, MAX_GHOSTS - left.length);
-  return added.reduce<GameState>((s, id) => addLog(s, phase, `${nameOf(s, id)} diventa un fantasma.`), { ...state, ghosts: [...left, ...added] });
+  const added = fallen.slice(0, Math.max(0, MAX_GHOSTS - state.ghosts.length));
+  return added.reduce<GameState>((s, id) => addLog(s, phase, `${nameOf(s, id)} diventa un fantasma.`), { ...state, ghosts: [...state.ghosts, ...added] });
 }
 
 /** Se è morto uno dei due legati da Cupido muore anche l'altro; con loro finisce il legame. */
@@ -893,6 +892,8 @@ export function resolveNight(state: GameState): GameState {
         const { death: _death, ...rest } = p;
         return { ...rest, alive: true };
       }),
+      // Chi risorge smette subito di essere un fantasma, anche se la partita finisce proprio all'alba.
+      ...(s.ghosts && { ghosts: s.ghosts.filter((id) => id !== back.id) }),
     };
     s = addLog(s, 'notte', `${back.name} torna in vita.`, { k: 'risorto', who: back.name });
   }
