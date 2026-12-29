@@ -17,7 +17,8 @@ in segreto e nell’app si annota chi ha quale ruolo.
 - **Composizione a scelta**: da 3 a 30 giocatori, narratore escluso; numero di lupi deciso dal narratore; veggente e tenente
   sempre uno; ruoli facoltativi **lupetto**, **medium**, **gufo**, **burattinaio** (una penitenza al giorno), **pettegola**
   (confronta le fazioni di due persone), **fantasma** (da uno a tre, giocano anche da morti), **guaritrice** (riporta in vita,
-  2 volte a partita), **Cupido** (lega due destini), **scemo del villaggio** (vince da solo se resta morto fino all’alba dopo l’eliminazione al voto), **criceto mannaro**,
+  2 volte a partita; chi torna riprende il ruolo della sua carta), **Cupido** (lega due destini), **scemo del villaggio** (vince da solo se resta morto fino all’alba dopo l’eliminazione al voto), **criceto mannaro**
+  (se è vivo, vince con i lupi),
   **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.

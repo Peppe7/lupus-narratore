@@ -3,6 +3,7 @@ import {
   awakeWolves,
   coinsOn,
   currentSuspectCaller,
+  hamsterWinner,
   pairLeft,
   playersWithRole,
   revivesLeft,
@@ -77,6 +78,7 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
   for (const id of g.lovers ?? []) add(id, 'frecciato');
   for (const id of g.rigged ?? []) add(id, 'voti da scambiare');
   add(g.fool, 'ha vinto', 'bene');
+  add(hamsterWinner(g)?.id, 'ha vinto', 'bene');
   return tags;
 }
 

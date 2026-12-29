@@ -41,6 +41,7 @@ import {
   nameOf,
   needsCoinDecision,
   nightSteps,
+  nobodyToPick,
   normalizeExtras,
   onCard,
   owlTargetError,
@@ -645,6 +646,7 @@ function apply(room: Room, action: GameAction): string | null {
   if (!next) return 'Mossa sconosciuta.';
   room.game = next;
   noteMove(room, g, action);
+  if (g.phase === 'notte' && next.phase !== 'notte') noteRebirth(room, next);
   if (next.night !== g.night) {
     room.quietCycles = g.day?.eliminated || g.morning?.dead || g.morning?.seerDead ? 0 : (room.quietCycles ?? 0) + 1;
   }
@@ -710,6 +712,13 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
       for (const p of dayVoters(g)) note(room, p.id, 'giorno', g.night, 'voto', label, name(action.votes[p.id]), action.votes[p.id]);
     }
   }
+}
+
+/** Chi torna in vita riprende il ruolo della sua carta: lupetto e mitomane devono saperlo. */
+function noteRebirth(room: Room, g: GameState) {
+  const p = playerById(g, g.morning?.revived);
+  if (p?.role === 'lupetto') note(room, p.id, 'notte', g.night, 'lupetto', 'Di nuovo in vita', 'sei un lupetto e stai con il villaggio');
+  else if (p?.role === 'mitomane') note(room, p.id, 'notte', g.night, 'mitomane', 'Di nuovo in vita', 'la prossima notte scegli di nuovo chi imitare');
 }
 
 /** La risposta che lupetto e medium ricevono senza scegliere: va negli appunti quando l'hanno vista. */
@@ -1123,6 +1132,7 @@ function autoDelay(room: Room, g: GameState): { ms: number; variant: string; flo
     return pend.acks[who.id] ? { ms: 1500, floor: true, variant: 'ok' } : { ms: 20000, variant: 'attesa' };
   };
   if (g.phase === 'notte') {
+    if (nobodyToPick(g)) return cover();
     switch (g.nightStep) {
       case 'intro':
         return { ms: 1500, variant: '' };
@@ -1413,6 +1423,7 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
     };
   };
   if (g.phase === 'notte') {
+    if (nobodyToPick(g)) return null;
     switch (g.nightStep) {
       case 'sospetti':
         if (!g.draft.suspectOrder.includes(p.id)) return null;
@@ -1535,6 +1546,7 @@ function waitingText(room: Room, g: GameState, seesAll: boolean): string | null 
   if (atTable(room)) return null;
   const pend = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
   const alive = alivePlayers(g);
+  if (nobodyToPick(g)) return null;
   if (g.phase === 'notte' && g.nightStep === 'sospetti') {
     const done = g.draft.suspectOrder.filter((id) => id in pend.suspects).length;
     return `Sospetti: ${done} di ${g.draft.suspectOrder.length}`;

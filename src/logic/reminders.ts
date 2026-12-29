@@ -6,6 +6,7 @@ import {
   isLupettoTransformed,
   lupettoWillTransform,
   nameOf,
+  nobodyToPick,
   mediumAnswer,
   mythoMustCopy,
   pairLeft,
@@ -71,6 +72,10 @@ export function reminders(state: GameState): string[] {
       if (unknown === 'scemo') push('Lo scemo del villaggio non ha poteri di notte: si sveglia solo adesso per farsi riconoscere.');
       if (unknown === 'indemoniato') push('L’indemoniato non ha poteri e non conosce i lupi: si sveglia solo adesso per farsi riconoscere.');
       if (unknown === 'medium' || unknown === 'guaritrice') push('Il suo potere comincia dalla seconda notte.');
+      return r;
+    }
+    if (nobodyToPick(state)) {
+      push('Lo scemo è uscito al voto: la notte si gioca fino all’alba, anche se qualcuno non ha più nessuno da indicare.');
       return r;
     }
     switch (state.nightStep) {
@@ -195,11 +200,13 @@ export function reminders(state: GameState): string[] {
           const n = revivesLeft(state);
           push(n ? `Risurrezioni rimaste: ${n}. Può anche non usarle.` : 'Risurrezioni finite: chiama comunque, aspetta qualche secondo, poi chiudi.');
           push('Domattina annuncerai solo il nome di chi torna.');
+          if (n) push('Chi torna riprende il ruolo della sua carta: il lupetto trasformato è di nuovo lupetto, il mitomane sceglie di nuovo chi imitare.');
         }
         break;
       case 'mitomane':
         push(deadRoleLine(state, 'mitomane', 'Il mitomane'));
         if (roleAlive(state, 'mitomane')) {
+          if (mythoMustCopy(state) && state.night > 1) push('È tornato in vita: sceglie di nuovo chi imitare.');
           if (mythoMustCopy(state)) push('Se imita un lupo diventa lupo, se imita il veggente diventa veggente; altrimenti non cambia niente.');
           else if (state.mythoman === 'veggente') push('È diventato veggente: ogni notte indica una persona e riceve SÌ o NO.');
           else if (state.night > 1) push('Stanotte non ha niente da fare: chiama e chiudi per copertura.');

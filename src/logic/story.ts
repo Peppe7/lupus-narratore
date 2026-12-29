@@ -1,4 +1,5 @@
 import { hashString, villageName } from './flavor';
+import { hamsterWinner } from './rules';
 import type { GameRecord, LogEntry, Role, StoryEvent } from './types';
 import { inUniverse, universeOf } from './universes';
 
@@ -174,7 +175,7 @@ export function buildStory(r: GameRecord): Story {
         return [say(ev.power, { x: ev.who ?? '' })];
       case 'eliminato': {
         const p = player(ev.who);
-        const text = p ? ((p.role === 'lupetto' || p.role === 'mitomane') && p.team === 'lupi' ? `Era il ${p.role}, ormai diventato lupo.` : reveal(p.role)) : '';
+        const text = p ? ((p.role === 'lupetto' || p.role === 'mitomane') && (ev.turned ?? p.team === 'lupi') ? `Era il ${p.role}, ormai diventato lupo.` : reveal(p.role)) : '';
         return [`${say('eliminato', { x: ev.who })} ${text}`.trim()];
       }
       case 'salvi':
@@ -243,7 +244,11 @@ export function buildStory(r: GameRecord): Story {
         ? `Lupi e villaggio si diedero battaglia fino all’ultimo, ma a ${borgo} l’ultima risata fu del criceto mannaro. Vince il criceto.`
         : `L’ultimo lupo cadde e ${borgo} tornò a dormire sonni tranquilli. Vince il villaggio.`;
 
-  const ending = r.fool && r.winner !== 'scemo' ? `${end} E da qualche parte, fuori dal paese, rideva anche ${r.fool}, lo scemo del villaggio: aveva vinto pure lui.` : end;
+  const hamster = hamsterWinner(r);
+  const ending =
+    end +
+    (hamster ? ` Con loro fece festa ${hamster.name}, il criceto mannaro: era ancora vivo e aveva vinto anche lui.` : '') +
+    (r.fool && r.winner !== 'scemo' ? ` E da qualche parte, fuori dal paese, rideva anche ${r.fool}, lo scemo del villaggio: aveva vinto pure lui.` : '');
 
   const names = (pred: (p: GameRecord['players'][number]) => boolean) =>
     r.players

@@ -150,3 +150,39 @@ describe('nuovi ruoli online', () => {
     expect(t.view(me).game!.day!.swapped).toEqual(pair);
   });
 });
+
+describe('notte dopo lo scemo, con uno o due vivi', () => {
+  const cases: [string, ExtraRole[], Role[], GameState['nightStep'], ((id: (r: Role) => string) => Partial<GameState>)?][] = [
+    ['lupo solo', ['scemo'], ['lupo'], 'lupi'],
+    ['pettegola con il solo lupo già indicato', ['scemo', 'pettegola'], ['lupo', 'pettegola'], 'pettegola', (id) => ({ lastGossip: id('lupo') })],
+    ['burattinaio solo', ['scemo', 'burattinaio'], ['burattinaio'], 'burattinaio'],
+    ['fantasma solo', ['scemo', 'fantasma'], ['fantasma'], 'fantasma'],
+    ['veggente solo', ['scemo'], ['veggente'], 'veggente'],
+    ['tenente solo, protetto ieri', ['scemo'], ['tenente'], 'tenente', (id) => ({ lastProtected: id('tenente') })],
+  ];
+  it.each(cases)('%s: il turno passa da solo e la partita finisce', (_, extras, roles, nightStep, patch) => {
+    const t = table('auto', extras);
+    const id = (r: Role) => t.who(r).id;
+    const left = roles.map(id);
+    t.set({ players: dead(t.g, t.g.players.map((p) => p.id).filter((x) => !left.includes(x))), night: 4, lastVoted: id('scemo'), nightStep, ...patch?.(id) });
+    expect(left.map((x) => t.view(x).task)).toEqual(left.map(() => null));
+    t.wait();
+    expect(t.g.nightStep).not.toBe(nightStep);
+    // Chi resta con un bersaglio non risponde: decide il tempo, e all'alba vince lo scemo.
+    for (let i = 0; i < 60 && t.g.phase === 'notte'; i++) t.wait();
+    expect(t.g).toMatchObject({ phase: 'fine', winner: 'scemo' });
+  });
+});
+
+describe('chi torna in vita', () => {
+  it('il mitomane lo legge sul telefono e la notte dopo sceglie di nuovo', () => {
+    const t = table('remoto', ['mitomane', 'guaritrice']);
+    const m = t.who('mitomane').id;
+    t.set({ players: dead(t.g, [m]), night: 3, mythoman: 'lupo', nightStep: 'giro', draft: { ...t.g.draft, wolves: { kind: 'uccidi', target: t.who('cittadino').id }, revive: m } });
+    expect(t.send(t.room.hostId, { t: 'next' }).error).toBeUndefined();
+    expect(t.g.morning?.revived).toBe(m);
+    expect(t.view(m).me.notes.at(-1)).toMatchObject({ label: 'Di nuovo in vita' });
+    t.set({ phase: 'notte', night: 4, nightStep: 'mitomane', draft: { ...t.g.draft, copy: null } });
+    expect(t.view(m).task).toMatchObject({ k: 'copy' });
+  });
+});

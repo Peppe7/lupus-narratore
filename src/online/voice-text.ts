@@ -78,10 +78,16 @@ export function split(template: string): (Clip | Slot)[] {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const UNRECORDED: readonly string[] = [
+  'Vince lo scemo del villaggio.',
+  'Era lo scemo del villaggio. Se resta fuori fino all’alba, vince da solo.',
+  'Ha vinto anche il criceto mannaro.',
+];
+
 /** I pezzi per dire una frase, o null se manca una registrazione. */
 export function clipsFor(line: string, names: string[], has: (text: string) => boolean): Clip[] | null {
   // Nuove battute senza registrazione: usa la stessa sintesi locale dei nomi.
-  if (line === 'Vince lo scemo del villaggio.' || line === 'Era lo scemo del villaggio. Se resta fuori fino all’alba, vince da solo.')
+  if (UNRECORDED.includes(line))
     return [{ text: SOMEONE, say: line, gap: 0.6 }];
   const plain = split(line);
   if (plain.every((c) => !('slot' in c) && has(c.text))) return plain as Clip[];

@@ -5,6 +5,7 @@ import {
   PENANCES,
   actorsNow,
   alivePlayers,
+  awakeWolves,
   buildStory,
   computeStats,
   createGame,
@@ -13,11 +14,15 @@ import {
   dayVoters,
   describeEntry,
   isStruck,
+  isWolf,
   maxExtras,
   morningLines,
+  mythoMustCopy,
   nameOf,
   nightSteps,
+  nobodyToPick,
   normalizeExtras,
+  pairLeft,
   parseBackup,
   randomMove,
   randomVote,
@@ -353,6 +358,86 @@ describe('scemo del villaggio', () => {
     const s = out(night(g, { kill: id('cittadino'), cupid: [id('scemo'), id('tenente')] }), id('tenente'));
     expect(alive(s, id('scemo'))).toBe(false);
     expect(s.fool ?? null).toBeNull();
+  });
+});
+
+describe('notte dopo lo scemo: chi non può indicare nessuno passa', () => {
+  /** Restano vivi solo i ruoli dati; lo scemo è uscito al voto ieri. */
+  const after = (extras: ExtraRole[], roles: Role[], patch: (id: (role: Role) => string) => Partial<GameState> = () => ({})) => {
+    const { g, id } = table(['scemo', ...extras]);
+    const left = roles.map((r) => id(r));
+    const s = killOff(g, g.players.map((p) => p.id).filter((x) => !left.includes(x)));
+    return { id, s: { ...s, night: 4, lastVoted: id('scemo'), ...patch(id) } };
+  };
+  const cases: [string, ExtraRole[], Role[], string, Parameters<typeof after>[2]?][] = [
+    ['lupo solo', [], ['lupo'], 'I lupi non hanno nessuno da attaccare.'],
+    ['pettegola con il solo lupo già indicato', ['pettegola'], ['lupo', 'pettegola'], 'La pettegola non ha nessuno da indicare.', (id) => ({ lastGossip: id('lupo') })],
+    ['burattinaio solo', ['burattinaio'], ['burattinaio'], 'Il burattinaio non ha nessuno da scegliere.'],
+    ['fantasma solo', ['fantasma'], ['fantasma'], 'Il fantasma non ha nessuno da spaventare.'],
+    ['veggente solo', [], ['veggente'], 'Il veggente non ha nessuno da interrogare.'],
+    ['tenente solo, protetto ieri', [], ['tenente'], 'Il tenente non ha nessuno da proteggere.', (id) => ({ lastProtected: id('tenente') })],
+    ['mitomane veggente solo', ['mitomane'], ['mitomane'], 'Il mitomane non ha nessuno da indicare.', () => ({ mythoman: 'veggente' })],
+    ['mitomane risorto solo', ['mitomane'], ['mitomane'], 'Il mitomane non ha nessuno da indicare.', () => ({ mythoReborn: true })],
+  ];
+  it.each(cases)('%s', (_, extras, roles, text, patch) => {
+    let s = act(after(extras, roles, patch).s, { type: 'NEXT' });
+    while (s.phase === 'notte') {
+      s = act(s, randomMove(s, () => 0) ?? { type: 'NEXT' });
+    }
+    expect(s.log.filter((l) => l.text === text)).toHaveLength(1);
+    expect(describeEntry(s.log.find((l) => l.text === text)!)?.text).toMatch(/^non (ha|hanno) nessuno/);
+    expect(s).toMatchObject({ phase: 'fine', winner: 'scemo' });
+  });
+
+  it('chi ha ancora qualcuno da indicare non può passare', () => {
+    let s = act(after(['burattinaio'], ['lupo', 'burattinaio']).s, { type: 'NEXT' });
+    while (s.nightStep === 'sospetti') s = act(s, { type: 'SUSPECT', target: null });
+    expect(s.nightStep).toBe('lupi');
+    expect(nobodyToPick(s)).toBe(false);
+    expect(validateAction(s, { type: 'NEXT' })).toBeTruthy();
+  });
+});
+
+describe('chi risorge torna al ruolo della sua carta', () => {
+  const isWolfNow = (s: GameState, id: string) => isWolf(s, s.players.find((p) => p.id === id)!);
+  /** La notte dopo l'uscita al voto, la guaritrice lo riporta in vita. */
+  const back = (s: GameState, target: string, kill: string) => night(act(out(s, target), { type: 'NEXT' }), { revive: target, kill });
+
+  it('il lupetto trasformato torna lupetto e può essere trasformato di nuovo', () => {
+    const { g, id } = table(['lupetto', 'guaritrice']);
+    const cub = id('lupetto');
+    let s = night(g, { kill: cub, protect: id('tenente') });
+    expect(isWolfNow(s, cub)).toBe(true);
+    s = back(s, cub, id('cittadino'));
+    expect(alive(s, cub)).toBe(true);
+    expect(isWolfNow(s, cub)).toBe(false);
+    expect(awakeWolves(s).map((p) => p.id)).not.toContain(cub);
+    // Il racconto ricorda che al voto era un lupo.
+    expect(s.log.find((l) => l.ev?.k === 'eliminato')!.ev).toMatchObject({ turned: true });
+    expect(storyText(buildStory(toRecord({ ...s, phase: 'fine', winner: 'villaggio' }, '2026-01-01T00:00:00.000Z')))).toMatch(/Era il lupetto, ormai diventato lupo\./);
+    s = night(act(out(s, null), { type: 'NEXT' }), { kill: cub, protect: id('lupo') });
+    expect(isWolfNow(s, cub)).toBe(true);
+  });
+
+  it('il mitomane torna mitomane e la notte dopo sceglie di nuovo, una volta sola', () => {
+    const { g, id } = table(['mitomane', 'guaritrice']);
+    const m = id('mitomane');
+    let s = night(g, { copy: id('lupo'), kill: id('cittadino') });
+    expect(isWolfNow(s, m)).toBe(true);
+    s = back(s, m, id('cittadino', 1));
+    expect(s).toMatchObject({ mythoman: null, mythoReborn: true });
+    expect(isWolfNow(s, m)).toBe(false);
+    s = night(act(out(s, null), { type: 'NEXT' }), { copy: id('veggente'), kill: id('cittadino', 2) });
+    expect(s).toMatchObject({ mythoman: 'veggente', mythoReborn: false });
+    s = act(out(s, null), { type: 'NEXT' });
+    expect(mythoMustCopy(s)).toBe(false);
+  });
+
+  it('i poteri già usati non si ricaricano', () => {
+    const { g, id } = table(['cupido', 'guaritrice']);
+    const s = back(night(g, { cupid: [id('lupo'), id('cittadino', 4)], kill: id('cittadino') }), id('cupido'), id('cittadino', 1));
+    expect(alive(s, id('cupido'))).toBe(true);
+    expect(pairLeft(s, 'cupido')).toBe(false);
   });
 });
 

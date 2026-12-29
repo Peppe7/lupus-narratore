@@ -26,7 +26,7 @@ export function matchGuide(coins: boolean): Chapter[] {
         ['I lupi attaccano', 'Il branco concorda una vittima viva che non sia un lupo. Una volta a partita può lasciare una falsa traccia su un non lupo vivo, che quella notte apparirà come lupo al veggente. Sul veggente stesso la traccia si spreca.'],
         ['Il tenente protegge', 'Sceglie una persona, anche se stesso. Non può proteggere la stessa persona due notti di fila. Se c’è il lupetto, ora riceve il segnale della trasformazione.'],
         ['Il veggente indaga', 'Indica un’altra persona viva. Il narratore risponde in segreto con un sì o un no alla domanda «È un lupo?». La risposta rimane privata.'],
-        ['Prima di svegliare il villaggio', 'Seguite le altre chiamate indicate dall’app. Il mitomane sceglie chi imitare solo la prima notte. Le trasformazioni e i cambi di potere valgono dall’alba. Per i confronti della pettegola conta la fazione di inizio notte.'],
+        ['Prima di svegliare il villaggio', 'Seguite le altre chiamate indicate dall’app. Il mitomane sceglie chi imitare la prima notte, e di nuovo solo se muore e torna in vita. Le trasformazioni e i cambi di potere valgono dall’alba. Per i confronti della pettegola conta la fazione di inizio notte.'],
       ],
       example: 'Marco attacca Luca. Senza conoscere la scelta del lupo, Sara protegge proprio Luca. Anna interroga Eva e riceve un no. Nessuno parla.',
     },
@@ -56,7 +56,7 @@ export function matchGuide(coins: boolean): Chapter[] {
       title: 'La notte successiva', role: 'medium',
       steps: [
         ['Il ciclo ricomincia', 'Se nessuno ha vinto, richiudete gli occhi. Ripetete la notte, il risveglio e il voto. Chi narra continua a chiamare anche i ruoli morti o con poteri già usati, lasciando qualche secondo di silenzio.'],
-        ['Dalla seconda notte', 'Il medium scopre se chi è uscito al voto era un lupo. La pettegola può confrontare due scelte consecutive. La guaritrice può riportare in vita una persona già morta prima di questa notte, al massimo due volte a partita.'],
+        ['Dalla seconda notte', 'Il medium scopre se chi è uscito al voto era un lupo. La pettegola può confrontare due scelte consecutive. La guaritrice può riportare in vita una persona già morta prima di questa notte, al massimo due volte a partita. Chi torna in vita riprende il ruolo della sua carta.'],
       ],
       example: 'Marco attacca Nico. Sara protegge Anna. Anna interroga Marco e riceve un sì. All’alba esce Nico. Restano cinque giocatori.',
     },
@@ -65,10 +65,10 @@ export function matchGuide(coins: boolean): Chapter[] {
       steps: [
         ['Prima lo scemo del villaggio', 'Se esce direttamente al voto, anche per uno scambio, giocate comunque la notte successiva. Se all’alba è ancora morto, vince da solo. Se risorge, proseguite con i controlli qui sotto.'],
         ['Poi le due fazioni', 'Il villaggio vince quando non restano lupi vivi. I lupi vincono quando sono almeno tanti quanti tutti gli altri vivi. Indemoniato e truccavoti vincono col branco ma nel conteggio sono non lupi. Se nessuna condizione è soddisfatta, continuate a giocare.'],
-        ['Infine il criceto mannaro', 'Se una fazione ha raggiunto il suo obiettivo e il criceto è ancora vivo, la vittoria va soltanto a lui. Altrimenti vince la fazione che ha raggiunto il suo obiettivo.'],
+        ['Infine il criceto mannaro', 'Se vincono i lupi e il criceto è ancora vivo, vince insieme a loro. Se vince il villaggio perde, anche da vivo.'],
         ['Per la prossima partita', 'Dopo almeno dieci partite, se i lupi vincono più del 70% delle volte provate a toglierne uno. Se domina il villaggio, provate ad aggiungerne uno.'],
       ],
-      example: 'Anna accusa Marco. Su cinque voti, tre bastano per eliminarlo. Era l’unico lupo e in questa partita non c’è il criceto. Vince il villaggio, compresi Luca e Nico.',
+      example: 'Anna accusa Marco. Su cinque voti, tre bastano per eliminarlo. Era l’unico lupo. Vince il villaggio, compresi Luca e Nico.',
     },
   );
   if (coins) chapters.push({

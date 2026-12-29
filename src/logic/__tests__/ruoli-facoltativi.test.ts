@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { describeEntry } from '../chronicle';
+import { victoryLines } from '../flavor';
 import { validateAction } from '../reducer';
 import { morningLines } from '../reminders';
-import { checkWinner, identifyRole, nightSteps, seerAnswer } from '../rules';
+import { checkWinner, hamsterWinner, identifyRole, nightSteps, seerAnswer } from '../rules';
 import { compositionFor, createGame, maxWolves, validateSetup } from '../setup';
-import { toRecord } from '../stats';
+import { computeStats, toRecord } from '../stats';
 import { buildStory } from '../story';
 import type { ExtraRole, GameState, Role, WolfChoice } from '../types';
-import { NONE, act, killOff } from './helpers';
+import { NONE, act, killOff, playNight } from './helpers';
 
 /**
  * Tavolo di prova con i ruoli facoltativi (11 giocatori):
@@ -101,25 +103,48 @@ describe('criceto mannaro', () => {
     expect(morningLines(s)[0]).toBe('Buongiorno villaggio. Stanotte ci hanno lasciato Anna e Paolo.');
   });
 
-  it('se è vivo quando la partita finisce, vince lui', () => {
-    let s = killOff(newGame(), ['p2']);
+  /** Restano un lupo, il veggente e il criceto (o un cittadino): i lupi sbranano e raggiungono la parità. */
+  const wolvesWin = (last: string) => {
+    const left = ['p1', 'p3', last];
+    const s = killOff(newGame(), ROSTER.map((_, i) => `p${i + 1}`).filter((id) => !left.includes(id)));
     expect(checkWinner(s)).toBeNull();
-    s = night(s, { wolves: { kind: 'uccidi', target: 'p6' } });
-    s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
-    s = act(s, { type: 'DAY_ELIMINATE', target: 'p1' });
-    expect(s.phase).toBe('fine');
-    expect(s.winner).toBe('criceto');
+    const dawn = playNight(s, { wolves: { kind: 'uccidi', target: 'p3' }, see: ['p1'] });
+    return act(dawn, { type: 'NEXT' }); // il gufo è morto: un passo in più
+  };
+
+  it('se è vivo vince insieme ai lupi', () => {
+    const s = wolvesWin('p10');
+    expect(s).toMatchObject({ phase: 'fine', winner: 'lupi' });
+    expect(hamsterWinner(s)?.id).toBe('p10');
+    expect(victoryLines(s, false).slice(1)).toEqual(['Ha vinto anche il criceto mannaro.']);
+    expect(describeEntry(s.log.at(-1)!)).toMatchObject({ text: 'vincono i lupi e il criceto mannaro' });
     const record = toRecord(s, '2026-01-01T00:00:00Z');
     expect(record.players.find((p) => p.name === 'Paolo')!.team).toBe('criceto');
-    expect(buildStory(record).ending).toMatch(/criceto/);
+    expect(buildStory(record).ending).toMatch(/criceto mannaro: era ancora vivo/);
+    const stats = computeStats([record]);
+    expect(stats).toMatchObject({ wolfWins: 1, wolfPct: 100, hamsterWins: 0, hamsterShared: 1 });
+    expect(Object.fromEntries(stats.players.map((p) => [p.name, p.won]))).toMatchObject({ Lupo1: 1, Lupo2: 1, Paolo: 1, Anna: 0 });
   });
 
-  it('se è morto vince la squadra normale', () => {
-    let s = killOff(newGame(), ['p2', 'p10']);
-    s = night(s, { wolves: { kind: 'uccidi', target: 'p6' } });
+  it('se è morto quando vincono i lupi, perde', () => {
+    const s = wolvesWin('p6');
+    expect(s.winner).toBe('lupi');
+    expect(hamsterWinner(s)).toBeUndefined();
+    expect(victoryLines(s, false)).toHaveLength(1);
+  });
+
+  it('se vince il villaggio perde, anche se è vivo', () => {
+    let s = night(killOff(newGame(), ['p2']), { wolves: { kind: 'uccidi', target: 'p6' } });
     s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
     s = act(s, { type: 'DAY_ELIMINATE', target: 'p1' });
-    expect(s.winner).toBe('villaggio');
+    expect(s).toMatchObject({ phase: 'fine', winner: 'villaggio' });
+    expect(hamsterWinner(s)).toBeUndefined();
+    expect(computeStats([toRecord(s, '2026-01-01T00:00:00Z')]).players.find((p) => p.name === 'Paolo')!.won).toBe(0);
+  });
+
+  it('le partite vecchie vinte da solo restano sue', () => {
+    const r = { ...toRecord(wolvesWin('p10'), '2026-01-01T00:00:00Z'), winner: 'criceto' as const };
+    expect(computeStats([r])).toMatchObject({ hamsterWins: 1, hamsterShared: 0, wolfWins: 0 });
   });
 });
 

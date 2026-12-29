@@ -1,5 +1,5 @@
 import { listNames, morningDeaths, morningLines } from './reminders';
-import { nameOf } from './rules';
+import { hamsterWinner, nameOf } from './rules';
 import type { GameState } from './types';
 import { universeOf, type UniverseId, type UniverseLines } from './universes';
 
@@ -109,6 +109,7 @@ const WIN_WOLVES = [
   'Vi avevo detto di guardarvi bene intorno. Troppo tardi: vincono i lupi.',
 ];
 
+/** Solo per le partite finite con la vecchia regola, quando il criceto vinceva da solo. */
 const WIN_HAMSTER = [
   'Tra lupi e villaggio, a ridere è il criceto mannaro: la vittoria è sua.',
   'Nessuno ci aveva pensato, e il criceto mannaro se la ride: vince lui.',
@@ -187,9 +188,13 @@ export function dayOutcomeLines(state: GameState, on: boolean): string[] {
   ];
 }
 
-/** Con la vittoria dello scemo, se durante la partita si è fatto eliminare. */
+/** Con chi ha vinto insieme agli altri: il criceto con i lupi e, nelle partite vecchie, lo scemo. */
 export function victoryLines(state: GameState, on: boolean): string[] {
-  return [victoryLine(state, on), ...(state.fool && state.winner !== 'scemo' ? ['Ha vinto anche lo scemo del villaggio.'] : [])];
+  return [
+    victoryLine(state, on),
+    ...(hamsterWinner(state) ? ['Ha vinto anche il criceto mannaro.'] : []),
+    ...(state.fool && state.winner !== 'scemo' ? ['Ha vinto anche lo scemo del villaggio.'] : []),
+  ];
 }
 
 export function victoryLine(state: GameState, on: boolean): string {

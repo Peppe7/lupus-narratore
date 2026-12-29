@@ -2,7 +2,7 @@ import { Chronicle } from '../Chronicle';
 import { NightRecap } from '../NightRecap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameRecord } from '../../logic';
-import { CAST, WIN, POWER_LABELS, cleanName, computeStats, onCard, parseBackup, type PowerKey } from '../../logic';
+import { CAST, WIN, POWER_LABELS, cleanName, computeStats, hamsterWinner, onCard, parseBackup, type PowerKey } from '../../logic';
 import { ScrollIcon } from '../art/icons';
 import { clearRecords, deleteRecord, listRecords, loadRoster, putRecords } from '../storage';
 import { StorySheet } from './Story';
@@ -33,7 +33,7 @@ export function HistoryScreen({
   const stats = useMemo(() => computeStats(records ?? []), [records]);
 
   /** Vittorie del criceto mannaro e dello scemo del villaggio. */
-  const solo = stats.hamsterWins > 0 || stats.foolWins > 0;
+  const others = stats.hamsterWins > 0 || stats.hamsterShared > 0 || stats.foolWins > 0;
 
   const exportJSON = async () => {
     const data = { app: 'lupus-narratore', version: 1, exportedAt: new Date().toISOString(), games: records ?? [], roster: loadRoster() };
@@ -107,6 +107,7 @@ export function HistoryScreen({
         <p className="muted">
           {stats.games === 1 ? '1 partita' : `${stats.games} partite`} · durata media {stats.avgNights} notti
           {stats.foolWins > 0 && ` · lo scemo del villaggio ha vinto ${stats.foolWins === 1 ? '1 volta' : `${stats.foolWins} volte`}`}
+          {stats.hamsterShared > 0 && ` · il criceto mannaro ha vinto con i lupi ${stats.hamsterShared === 1 ? '1 volta' : `${stats.hamsterShared} volte`}`}
         </p>
       </section>
 
@@ -136,7 +137,7 @@ export function HistoryScreen({
                 <th>Vinte</th>
                 <th>da lupo</th>
                 <th>da villaggio</th>
-                {solo && <th>da solo</th>}
+                {others && <th>scemo o criceto</th>}
               </tr>
             </thead>
             <tbody>
@@ -147,7 +148,7 @@ export function HistoryScreen({
                   <td>{p.won}</td>
                   <td>{p.wonAsWolf}</td>
                   <td>{p.wonAsVillage}</td>
-                  {solo && <td>{p.won - p.wonAsWolf - p.wonAsVillage}</td>}
+                  {others && <td>{p.won - p.wonAsWolf - p.wonAsVillage}</td>}
                 </tr>
               ))}
             </tbody>
@@ -203,6 +204,7 @@ export function HistoryScreen({
             <button className="game-row-head" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
               <strong>
                 {WIN[r.winner]}
+                {hamsterWinner(r) && ' (e il criceto)'}
                 {r.fool && r.winner !== 'scemo' && ' (e lo scemo)'}
               </strong>
               <span>{formatDate(r.endedAt || r.date)}</span>

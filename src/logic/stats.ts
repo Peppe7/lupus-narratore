@@ -1,6 +1,6 @@
 import { universeOf } from './universes';
 import { renameRoles } from './renamed';
-import { playerById, teamOf } from './rules';
+import { hamsterWinner, playerById, teamOf } from './rules';
 import type { GameRecord, GameState, PowerCounts, Team, Winner } from './types';
 
 export function toRecord(state: GameState, endedAt: string): GameRecord {
@@ -38,7 +38,10 @@ export interface Stats {
   games: number;
   wolfWins: number;
   villageWins: number;
+  /** Vittorie da solo, con la vecchia regola. */
   hamsterWins: number;
+  /** Vittorie del criceto insieme ai lupi. */
+  hamsterShared: number;
   /** Vittorie dello scemo, incluse quelle personali dello storico. */
   foolWins: number;
   wolfPct: number;
@@ -117,6 +120,7 @@ export function computeStats(records: GameRecord[]): Stats {
   const wolfWins = records.filter((r) => r.winner === 'lupi').length;
   const villageWins = records.filter((r) => r.winner === 'villaggio').length;
   const hamsterWins = records.filter((r) => r.winner === 'criceto').length;
+  const hamsterShared = records.filter(hamsterWinner).length;
   const foolWins = records.filter((r) => r.winner === 'scemo' || r.fool).length;
   const byName = new Map<string, PlayerStats>();
   const powers = Object.fromEntries(POWER_KEYS.map((k) => [k, { games: 0, total: 0, pct: 0 }])) as Stats['powers'];
@@ -127,7 +131,7 @@ export function computeStats(records: GameRecord[]): Stats {
       const key = p.name.trim().toLocaleLowerCase('it');
       const s = byName.get(key) ?? { name: p.name.trim(), played: 0, won: 0, wonAsWolf: 0, wonAsVillage: 0 };
       s.played++;
-      if (p.team === r.winner || (p.role === 'scemo' && p.name === r.fool)) {
+      if (p.team === r.winner || p === hamsterWinner(r) || (p.role === 'scemo' && p.name === r.fool)) {
         s.won++;
         if (p.team === 'lupi') s.wonAsWolf++;
         else if (p.team === 'villaggio') s.wonAsVillage++;
@@ -146,6 +150,7 @@ export function computeStats(records: GameRecord[]): Stats {
     wolfWins,
     villageWins,
     hamsterWins,
+    hamsterShared,
     foolWins,
     wolfPct: pct(wolfWins, games),
     villagePct: pct(villageWins, games),

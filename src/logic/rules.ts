@@ -82,8 +82,8 @@ export function aliveCounts(state: GameState): { wolves: number; village: number
 }
 
 /**
- * Chi vince adesso (null = si continua). Il criceto mannaro conta tra i non lupi;
- * se è vivo quando la partita finisce, la vittoria è sua. Lo scemo eliminato al voto ha precedenza dopo la notte successiva.
+ * Chi vince adesso (null = si continua). Il criceto mannaro conta tra i non lupi.
+ * Lo scemo eliminato al voto ha precedenza dopo la notte successiva.
  */
 export function checkWinner(state: GameState): Winner | null {
   if (state.phase === 'fine') return state.winner;
@@ -94,11 +94,13 @@ export function checkWinner(state: GameState): Winner | null {
     if (state.phase === 'mattina') return 'scemo';
   }
   const { wolves, village } = aliveCounts(state);
-  let team: Winner | null = null;
-  if (wolves === 0) team = 'villaggio';
-  else if (wolves >= village) team = 'lupi';
-  if (team && roleAlive(state, 'criceto')) return 'criceto';
-  return team;
+  if (wolves === 0) return 'villaggio';
+  return wolves >= village ? 'lupi' : null;
+}
+
+/** Il criceto mannaro ancora vivo vince insieme ai lupi. Vale per la partita e per lo storico. */
+export function hamsterWinner<P extends { role?: Role; alive: boolean }>(g: { winner: Winner | null; players: readonly P[] }): P | undefined {
+  return g.winner === 'lupi' ? g.players.find((p) => p.role === 'criceto' && p.alive) : undefined;
 }
 
 export interface Availability {
@@ -165,9 +167,9 @@ export function copyTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
-/** Il mitomane deve ancora scegliere chi imitare (solo nella prima notte)? */
+/** Il mitomane deve ancora scegliere chi imitare? Succede nella prima notte e in quella dopo una risurrezione. */
 export function mythoMustCopy(state: GameState): boolean {
-  return state.night === 1 && roleAlive(state, 'mitomane') && !state.draft.copy;
+  return (state.night === 1 || !!state.mythoReborn) && roleAlive(state, 'mitomane') && !state.draft.copy;
 }
 
 /** Cosa dice il narratore al medium: chi è uscito al voto e se era un lupo (null = nessuno). */
@@ -306,6 +308,35 @@ export function seerAnswer(state: GameState, id: string): boolean {
   const p = playerById(state, id);
   if (!p) return false;
   return isWolf(state, p) || state.draft.falseTrail === id;
+}
+
+/**
+ * Il ruolo chiamato dovrebbe scegliere, ma non può indicare nessuno: il turno passa.
+ * Succede solo nella notte dopo l'uscita dello scemo, che si gioca anche con pochissimi vivi.
+ */
+export function nobodyToPick(state: GameState): boolean {
+  if (state.phase !== 'notte') return false;
+  const none = (error: (state: GameState, id: string) => string | null) => alivePlayers(state).every((p) => error(state, p.id));
+  switch (state.nightStep) {
+    case 'lupi':
+      return none(victimError);
+    case 'tenente':
+      return none(protectTargetError);
+    case 'burattinaio':
+      return none(puppetTargetError);
+    case 'pettegola':
+      return none(gossipTargetError);
+    case 'fantasma':
+      return none(scareTargetError);
+    case 'veggente':
+    case 'mitomane': {
+      if (mythoMustCopy(state) && state.nightStep === 'mitomane') return none(copyTargetError);
+      const who = seerOfStep(state);
+      return !!who && !seerResult(state, who) && none((s, id) => seerTargetError(s, id, who));
+    }
+    default:
+      return false;
+  }
 }
 
 /** Il lupetto verrà trasformato alla risoluzione di questa notte? */

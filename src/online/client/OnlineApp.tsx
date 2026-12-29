@@ -4,6 +4,7 @@ import {
   CAST,
   FOE,
   WIN,
+  hamsterWinner,
   EXTRA_ROLES,
   capital,
   cleanName as tidyName,
@@ -1389,7 +1390,7 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
           view={view}
           role="mitomane"
           title={`Tocca a te, ${roleCall('mitomane')}`}
-          text="Chi vuoi imitare? Se è un lupo diventi lupo, se è il veggente diventi veggente. Scegli solo stanotte."
+          text="Chi vuoi imitare? Se è un lupo diventi lupo, se è il veggente diventi veggente. Scegli una volta sola."
           choices={task.choices}
           onConfirm={(id) => send({ t: 'copy', target: id })}
         />
@@ -1985,7 +1986,7 @@ function SeeAll({ view }: { view: RoomView }) {
                           {onCard(view.config.universe, p.role!).name}
                           {p.became && ` → ${p.became}`}
                           {view.full?.lovers?.includes(p.id) && ' · frecciato'}
-                          {g.fool === p.id && ' · ha vinto'}
+                          {(g.fool === p.id || hamsterWinner(g)?.id === p.id) && ' · ha vinto'}
                         </span>
                         <span className="who-fate">{f}</span>
                       </button>

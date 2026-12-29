@@ -13,6 +13,7 @@ import {
   falseTrailAvailability,
   falseTrailTargetError,
   gossipTargetError,
+  hamsterWinner,
   heartbroken,
   identifyRole,
   identifyTargetError,
@@ -23,6 +24,7 @@ import {
   nameOf,
   needsCoinDecision,
   needsIdentify,
+  nobodyToPick,
   owlTargetError,
   pairError,
   pairLeft,
@@ -239,6 +241,7 @@ function validateNext(state: GameState): string | null {
   const unknown = identifyRole(state);
   if (unknown) return `Prima indica ${identifyWho(state, unknown)}.`;
   if (state.phase === 'notte') {
+    if (nobodyToPick(state)) return null;
     switch (state.nightStep) {
       case 'intro':
       case 'lupetto':
@@ -638,9 +641,11 @@ function eliminate(state: GameState, id: string, tally: Record<string, number> |
     p.id === id ? { ...p, alive: false, death: { phase: 'giorno' as const, n: state.night } } : p,
   );
   let s: GameState = { ...state, players };
-  s = addLog(s, 'giorno', `Il villaggio elimina ${nameOf(s, id)}.`, { k: 'eliminato', who: nameOf(s, id) });
+  const out = playerById(s, id)!;
+  const turned = out.role === 'lupetto' || out.role === 'mitomane' ? { turned: isWolf(s, out) } : {};
+  s = addLog(s, 'giorno', `Il villaggio elimina ${out.name}.`, { k: 'eliminato', who: out.name, ...turned });
   s = { ...s, day: { ...s.day!, step: 'esito', eliminated: id, lastTally: tally, finalTie: false } };
-  if (playerById(s, id)!.role === 'scemo') {
+  if (out.role === 'scemo') {
     s = { ...s, day: { ...s.day!, fool: true } };
   }
   const [chained, lover] = breakHearts(s, 'giorno');
@@ -668,7 +673,14 @@ function endGame(state: GameState, winner: Winner): GameState {
     const who = nameOf(state, state.lastVoted!);
     state = addLog({ ...state, fool: state.lastVoted }, 'mattina', `${who}, lo scemo del villaggio, vince dopo la notte.`, { k: 'scemo', who });
   }
-  const text = winner === 'scemo' ? 'Vince lo scemo del villaggio.' : winner === 'lupi' ? 'Vincono i lupi.' : winner === 'criceto' ? 'Vince il criceto mannaro.' : 'Vince il villaggio.';
+  const text =
+    winner === 'scemo'
+      ? 'Vince lo scemo del villaggio.'
+      : winner === 'villaggio'
+        ? 'Vince il villaggio.'
+        : hamsterWinner({ ...state, winner })
+          ? 'Vincono i lupi e il criceto mannaro.'
+          : 'Vincono i lupi.';
   const s = addLog(state, state.phase === 'giorno' ? 'giorno' : 'mattina', text, {
     k: 'vittoria',
     team: winner,
@@ -676,9 +688,24 @@ function endGame(state: GameState, winner: Winner): GameState {
   return { ...s, winner, phase: 'fine' };
 }
 
+/** Il turno passa perché chi è chiamato non può indicare nessuno. */
+const NOBODY_TO_PICK: Partial<Record<NightStep, string>> = {
+  lupi: 'I lupi non hanno nessuno da attaccare.',
+  tenente: 'Il tenente non ha nessuno da proteggere.',
+  veggente: 'Il veggente non ha nessuno da interrogare.',
+  burattinaio: 'Il burattinaio non ha nessuno da scegliere.',
+  pettegola: 'La pettegola non ha nessuno da indicare.',
+  fantasma: 'Il fantasma non ha nessuno da spaventare.',
+  mitomane: 'Il mitomane non ha nessuno da indicare.',
+};
+
 function applyNext(state: GameState): GameState {
   if (state.phase === 'notte') {
-    switch (state.nightStep) {
+    const step = state.nightStep;
+    // Il fantasma sceglie anche da morto; gli altri ruoli, se sono morti, seguono la chiamata di copertura.
+    if (nobodyToPick(state) && (step === 'lupi' || step === 'fantasma' || roleAlive(state, step as SpecialRole)))
+      return setStep(addLog(state, 'notte', NOBODY_TO_PICK[step]!), stepAfter(state, step));
+    switch (step) {
       case 'intro':
         return setStep(state, stepAfter(state, 'intro'));
       case 'tenente':
@@ -867,11 +894,14 @@ export function resolveNight(state: GameState): GameState {
         return { ...rest, alive: true };
       }),
     };
+    // Chi risorge riprende il ruolo della sua carta: niente branco, e il mitomane sceglie di nuovo.
+    if (back.role === 'lupetto') s = { ...s, lupettoTransformedNight: null };
+    if (back.role === 'mitomane') s = { ...s, mythoman: null, mythoReborn: true };
     s = addLog(s, 'notte', `${back.name} torna in vita.`, { k: 'risorto', who: back.name });
   }
 
   // Il mitomane prende il ruolo imitato.
-  if (d.copy) s = { ...s, mythoman: d.copy.becomes };
+  if (d.copy) s = { ...s, mythoman: d.copy.becomes, mythoReborn: false };
 
   if (d.falseTrail) {
     // Anche con due visioni nella stessa notte, il branco spende un solo potere.

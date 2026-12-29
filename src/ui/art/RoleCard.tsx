@@ -358,6 +358,7 @@ function Emblem({ role, uid, w, h, universe }: { role: Role; uid: string; w: num
 
 function teamLabel(role: Role): string {
   if (role === 'lupetto' || role === 'mitomane') return 'villaggio, poi forse lupo';
+  if (role === 'criceto') return 'se è vivo, vince con i lupi';
   const team = ROLES[role].team;
   return team === 'lupi' ? 'squadra dei lupi' : team === 'villaggio' ? 'squadra del villaggio' : 'gioca da solo';
 }

@@ -6,6 +6,7 @@ import {
   currentSuspectCaller,
   dayCandidates,
   deadPlayers,
+  nobodyToPick,
   pairLeft,
   playersWithRole,
   victimError,
@@ -22,7 +23,7 @@ function shuffled<T>(items: readonly T[], rand: Rand): T[] {
 
 /** Chi deve scegliere in questo momento della notte (nessuno, se basta andare avanti). */
 export function actorsNow(g: GameState): Player[] {
-  if (g.phase !== 'notte' || g.discovering) return [];
+  if (g.phase !== 'notte' || g.discovering || nobodyToPick(g)) return [];
   switch (g.nightStep) {
     case 'intro':
     case 'giro':
@@ -62,7 +63,7 @@ export function randomMove(g: GameState, rand: Rand): GameAction | null {
   if (!actorsNow(g).length) return null;
   switch (g.nightStep) {
     case 'sospetti':
-      return first((target) => ({ type: 'SUSPECT', target }));
+      return first((target) => ({ type: 'SUSPECT', target })) ?? { type: 'SUSPECT', target: null };
     case 'lupi':
       return first((target) => ({ type: 'WOLVES', choice: { kind: 'uccidi', target } }), alive.filter((id) => !victimError(g, id)));
     case 'tenente':
@@ -70,7 +71,7 @@ export function randomMove(g: GameState, rand: Rand): GameAction | null {
     case 'veggente':
       return first((target) => ({ type: 'SEE', targets: [target] }));
     case 'gufo':
-      return first((target) => ({ type: 'OWL', target }));
+      return first((target) => ({ type: 'OWL', target })) ?? { type: 'OWL', target: null };
     case 'burattinaio':
       return first((target) => ({ type: 'PUPPET', target }));
     case 'pettegola':

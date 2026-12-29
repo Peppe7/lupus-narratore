@@ -1,5 +1,5 @@
 import type { LogEntry, Role } from './types';
-import { inUniverse, type UniverseId } from './universes';
+import { capital, inUniverse, type UniverseId } from './universes';
 
 /** Cronaca della partita: il registro messo in ordine, notte per notte e giorno per giorno. */
 
@@ -55,6 +55,8 @@ const RULES: Rule[] = [
   [/^I lupi sono: (.+)\.$/, (m) => row('lupo', 'Lupi', `sono ${m[1]}`)],
   [new RegExp(`^(${Object.keys(NAMES).join('|')}): (.+)\\.$`), (m) => row(NAMES[m[1]], m[1], `${m[1] === 'Fantasmi' ? 'sono' : 'è'} ${m[2]}`)],
   [/^I lupi incrociano le braccia/, () => row('lupo', 'Lupi', 'incrociano le braccia: nessuna vittima')],
+  [/^I lupi (non hanno .+)\.$/, (m) => row('lupo', 'Lupi', m[1])],
+  [/^Il (tenente|veggente|mitomane) (non ha .+)\.$/, (m) => row(m[1] as Role, capital(m[1]), m[2])],
   [/^I lupi scelgono (.+)\.$/, (m) => row('lupo', 'Lupi', `attaccano ${m[1]}`)],
   [/^I lupi zittiscono (.+)\.$/, (m) => row('lupo', 'Lupi', `zittiscono ${m[1]}`)],
   [/^Falsa traccia su (.+)\.$/, (m) => row('lupo', 'Lupi', `lasciano una falsa traccia su ${m[1]}`)],
@@ -99,7 +101,7 @@ const RULES: Rule[] = [
   [/^Parità anche al ballottaggio/, () => end('voto', 'Esito', 'ancora parità, non esce nessuno')],
   [/^Nessuno è eliminato.*$/, (m) => end('voto', 'Esito', m[0])],
   [/^Il villaggio elimina (.+)\.$/, (m) => end('voto', m[1], 'esce per voto del villaggio', 'morte')],
-  [/^(Vincono i lupi|Vince lo scemo del villaggio|Vince il .+)\.$/, (m) => end('fine', 'Fine', m[1].replace('V', 'v'), 'svolta')],
+  [/^(Vincono i lupi(?: e il criceto mannaro)?|Vince lo scemo del villaggio|Vince il .+)\.$/, (m) => end('fine', 'Fine', m[1].replace('V', 'v'), 'svolta')],
 ];
 
 /** La riga per una voce del registro; undefined se la frase non è prevista. */

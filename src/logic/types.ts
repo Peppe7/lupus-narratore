@@ -16,9 +16,9 @@ export type ExtraRole =
   | 'truccavoti'
   | 'mitomane';
 export type Role = 'lupo' | 'veggente' | 'tenente' | 'cittadino' | ExtraRole;
-/** Il criceto mannaro e lo scemo del villaggio giocano ognuno per conto suo. */
+/** Il criceto mannaro e lo scemo del villaggio stanno ognuno per conto suo, anche se il criceto vince insieme ai lupi. */
 export type Team = 'lupi' | 'villaggio' | 'criceto' | 'scemo';
-/** Chi può chiudere la partita: anche lo scemo può vincere da solo. */
+/** Chi può chiudere la partita: anche lo scemo può vincere da solo. Il criceto da solo resta per lo storico delle vecchie regole. */
 export type Winner = Team;
 /** Due nomi scelti insieme (Cupido, truccavoti). */
 export type Pair = [string, string];
@@ -60,7 +60,7 @@ export interface NightDraft {
   owl?: string | null;
   /** Chi viene riportato in vita stanotte dalla guaritrice. */
   revive?: string | null;
-  /** Chi ha imitato il mitomane (prima notte) e cosa diventa. */
+  /** Chi ha imitato il mitomane stanotte e cosa diventa. */
   copy?: { target: string; becomes: MythoRole | null } | null;
   /** Visione del mitomane diventato veggente. */
   mythoSeer?: SeerResult | null;
@@ -150,7 +150,8 @@ export type StoryEvent =
   | { k: 'fiutato'; who: string }
   | { k: 'diviso' }
   | { k: 'monete'; power: 'doppioVoto' | 'scudo' | 'rimanda'; who?: string }
-  | { k: 'eliminato'; who: string }
+  /** turned: lupetto o mitomane che in quel momento era un lupo (assente nelle partite vecchie). */
+  | { k: 'eliminato'; who: string; turned?: boolean }
   | { k: 'salvi'; tie: boolean }
   | { k: 'gufo'; who: string }
   | { k: 'pelliccia'; who: string }
@@ -215,8 +216,10 @@ export interface GameState {
   used: { braccia: boolean; falsaTraccia: boolean; cupido?: boolean; truccavoti?: boolean };
   /** Risurrezioni già avvenute. */
   revives?: number;
-  /** Cosa è diventato il mitomane (dopo la prima notte). */
+  /** Cosa è diventato il mitomane, dalla mattina dopo la scelta. */
   mythoman?: MythoRole | null;
+  /** Il mitomane è tornato in vita e non ha ancora scelto di nuovo chi imitare. */
+  mythoReborn?: boolean;
   /** Chi è stato eliminato al voto il giorno prima: lo chiede il medium. */
   lastVoted?: string | null;
   /** Legati da Cupido: se muore uno muore anche l'altro, e il legame finisce. */

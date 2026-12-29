@@ -99,9 +99,19 @@ export const rulings: Ruling[] = [
     answer: 'No. Si gioca la notte anche se i lupi hanno raggiunto la parità. Se all’alba è ancora morto, vince da solo anche con il criceto vivo. Se risorge, si verificano le normali condizioni di vittoria.',
   },
   {
+    roles: ['scemo', 'lupo', 'pettegola'],
+    question: 'Nella notte dopo l’uscita dello scemo un ruolo non ha nessuno da indicare. Che cosa succede?',
+    answer: 'Il ruolo si chiama lo stesso, ma il turno passa senza una scelta. Capita solo quando restano pochissimi vivi.',
+  },
+  {
     roles: ['guaritrice', 'criceto', 'veggente'],
     question: 'Può risorgere il criceto mannaro ucciso dal veggente?',
     answer: 'Sì. La guaritrice può sceglierlo dalla notte seguente, qualunque sia stata la causa della morte.',
+  },
+  {
+    roles: ['guaritrice', 'lupetto', 'mitomane'],
+    question: 'Che cosa diventa il lupetto trasformato se torna in vita? E il mitomane?',
+    answer: 'Tornano al ruolo della loro carta. Il lupetto sta di nuovo con il villaggio e può essere trasformato ancora. Il mitomane, la notte dopo, sceglie di nuovo chi imitare.',
   },
   {
     roles: ['mitomane', 'lupetto', 'cittadino'],
@@ -115,8 +125,8 @@ export const rulings: Ruling[] = [
   },
   {
     roles: ['criceto', 'lupo', 'cittadino'],
-    question: 'Perché il villaggio può perdere anche se elimina l’ultimo lupo?',
-    answer: 'Se il criceto mannaro è vivo quando il villaggio o i lupi raggiungono il loro obiettivo, la vittoria è sua soltanto.',
+    question: 'Quando vince il criceto mannaro?',
+    answer: 'Insieme ai lupi, se è vivo quando vincono loro. Se vince il villaggio perde, anche se è ancora vivo.',
   },
   {
     roles: ['fantasma', 'guaritrice'],

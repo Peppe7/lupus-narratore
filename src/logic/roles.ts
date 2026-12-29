@@ -93,6 +93,7 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Ogni notte il narratore lo chiama e gli fa SÌ (trasformato o già lupo) o NO.',
       'Dalla notte dopo la trasformazione si sveglia con i lupi; il suo passo diventa solo di copertura.',
       'Nella notte in cui si trasforma conta ancora come innocente (veggente e monete).',
+      'Se muore e torna in vita è di nuovo un lupetto, dalla parte del villaggio.',
     ],
   },
   tenente: {
@@ -204,7 +205,8 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Non può riportare in vita se stessa.',
     ],
     special: [
-      'Chi torna in vita riprende il suo ruolo; al mattino il narratore annuncia solo il nome.',
+      'Al mattino il narratore annuncia solo il nome di chi torna in vita.',
+      'Chi torna in vita riprende il ruolo della sua carta: il lupetto trasformato è di nuovo un lupetto, il mitomane sceglie di nuovo chi imitare. I poteri già usati non si ricaricano.',
       'Se muore la stessa notte, la risurrezione vale lo stesso.',
       'Finché può ancora usare il potere, i morti non devono scoprire i ruoli degli altri.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
@@ -236,13 +238,15 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Criceti mannari',
     team: 'criceto',
     optional: true,
-    power: 'Gioca da solo: se è vivo quando vincono i lupi o il villaggio, vince lui al loro posto.',
+    power: 'Se è vivo quando vincono i lupi, vince insieme a loro.',
     limits: [
       'I lupi non possono ucciderlo: se lo attaccano, nessuno viene sbranato.',
       'Se il veggente lo interroga, risulta NO salvo falsa traccia. Muore a fine notte salvo protezione del tenente, anche se lo guarda il mitomane veggente.',
       'Al voto del giorno muore come tutti.',
+      'Se vince il villaggio perde, anche se è vivo.',
     ],
     special: [
+      'Non è un lupo: non conosce il branco e il branco non conosce lui.',
       'Di notte non si sveglia; con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.',
       'Per lupi e villaggio conta come un non lupo.',
       'Il suo voto nei sospetti non conta per le monete.',
@@ -309,7 +313,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     team: 'villaggio',
     optional: true,
     power: 'La prima notte sceglie chi imitare: se è un lupo diventa lupo, se è il veggente diventa veggente.',
-    limits: ['Sceglie una volta sola, nella prima notte.', 'Se imita chiunque altro resta un abitante senza poteri.'],
+    limits: ['Sceglie una volta sola, nella prima notte. Se muore e torna in vita, la notte dopo sceglie di nuovo.', 'Se imita chiunque altro resta un abitante senza poteri.'],
     special: [
       'Diventato lupo, dalla seconda notte si sveglia con il branco.',
       'Diventato veggente, dalla seconda notte interroga una persona a notte. Il veggente non lo sa.',

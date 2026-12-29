@@ -13,6 +13,7 @@ import {
   dayOutcomeLines,
   dayVoteResult,
   dayVoters,
+  hamsterWinner,
   listNames,
   majorityNeeded,
   manualMajorityError,
@@ -586,7 +587,7 @@ export function RoleList({ g }: { g: GameState }) {
             {p.hidden ? 'da scoprire' : onCard(g.settings.universe, p.role).name}
             {p.role === 'lupetto' && g.lupettoTransformedNight !== null ? ` (lupo dalla notte ${g.lupettoTransformedNight})` : ''}
             {p.role === 'mitomane' && g.mythoman ? ` (${g.mythoman})` : ''}
-            {g.fool === p.id ? ' (ha vinto)' : ''}
+            {g.fool === p.id || hamsterWinner(g)?.id === p.id ? ' (ha vinto)' : ''}
             {g.lovers?.includes(p.id) ? ' · frecciato' : ''}
           </span>
           <span className="rl-state">
