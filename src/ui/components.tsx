@@ -268,16 +268,6 @@ export function Board({ g, players = [], selected = [], onPick, reason, onBlocke
   );
 }
 
-export function DeadRole() {
-  return (
-    <div className="dead-role card-panel">
-      <p className="big">Ruolo morto</p>
-      <p>Chiama, aspetta qualche secondo, poi chiudi.</p>
-    </div>
-  );
-}
-
-
 /* ---------- Schermo coperto ---------- */
 
 export function Cover({ onUncover }: { onUncover: () => void }) {

@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, isValidElement, useContext, type ReactNode } from 'react';
+import { createContext, useContext } from 'react';
 import type { UniverseId } from '../../logic';
 import { UNIVERSES, UNIVERSE_IDS, inUniverse, universeOf } from '../../logic';
 
@@ -11,17 +11,6 @@ export const useWords = () => {
   const { id } = useUniverse();
   return (text: string) => inUniverse(id, text);
 };
-
-const reword = (node: ReactNode, w: (text: string) => string): ReactNode =>
-  Children.map(node, (c) => {
-    if (typeof c === 'string') return w(c);
-    return isValidElement<{ children?: ReactNode }>(c) && c.props.children ? cloneElement(c, undefined, reword(c.props.children, w)) : c;
-  });
-
-/** Una pagina di testo con i nomi dell'universo attivo: cambia tutto quello che c'è scritto dentro. */
-export function Worded({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={className}>{reword(children, useWords())}</div>;
-}
 
 /** Scelta dell'universo, con un'anteprima dei personaggi. */
 export function UniversePicker({

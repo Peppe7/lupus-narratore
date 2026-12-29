@@ -1,4 +1,4 @@
-import { renameRoles, upgradeGame, type ExtraRole, type GameHistory, type GameRecord, type SetupPlayer, type UniverseId } from '../logic';
+import { renameRoles, upgradeGame, type ExtraRole, type GameHistory, type GameRecord, type GameState, type SetupPlayer, type UniverseId } from '../logic';
 import type { MusicTrack } from './sounds';
 
 const KEY_GAME = 'lupus.partita.v1';
@@ -6,6 +6,7 @@ const KEY_ROSTER = 'lupus.rubrica.v1';
 const KEY_SETTINGS = 'lupus.impostazioni.v1';
 const KEY_SETUP = 'lupus.preparazione.v1';
 const KEY_ARCHIVED = 'lupus.archiviate.v1';
+const KEY_VOTES = 'lupus.voti.v1';
 
 /** Mosse annullabili che si salvano sul telefono: in memoria sono di più, ma lo spazio è limitato. */
 const SAVED_UNDO = 60;
@@ -72,16 +73,65 @@ function writeJSON(key: string, value: unknown): boolean {
   }
 }
 
+/**
+ * Un passo annullabile, come differenza da quello dopo: solo le voci cambiate. Il registro si allunga e basta,
+ * quindi ne resta la lunghezza; intero in ogni passo, in 30 peserebbe milioni di caratteri a ogni tocco.
+ */
+interface Step {
+  was: Record<string, unknown>;
+  log?: number;
+  /** Voci che prima non c'erano. */
+  not?: string[];
+}
+type Fields = Record<string, unknown>;
+
+function toStep(before: GameState, after: GameState): Step {
+  const a = before as unknown as Fields;
+  const b = after as unknown as Fields;
+  const { log } = before;
+  const grew = Array.isArray(log) && Array.isArray(after.log) && log.length <= after.log.length && log.every((e, i) => e === after.log[i]);
+  const was = Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== b[k] && !(k === 'log' && grew)));
+  const not = Object.keys(b).filter((k) => a[k] === undefined && b[k] !== undefined);
+  return { was, ...(grew && { log: log.length }), ...(not.length > 0 && { not }) };
+}
+
+function fromStep(s: Step, after: GameState): GameState {
+  const g = { ...after, ...s.was } as unknown as Fields;
+  if (s.log !== undefined) g.log = s.log === after.log.length ? after.log : after.log.slice(0, s.log);
+  for (const k of s.not ?? []) delete g[k];
+  return g as unknown as GameState;
+}
+
 export function loadGame(): GameHistory | null {
-  const h = readJSON<GameHistory>(KEY_GAME);
-  if (!h || !h.present || ![1, 2].includes(h.present.version) || !Array.isArray(h.past)) return null;
-  return { past: h.past.map(upgradeGame), present: upgradeGame(h.present) };
+  // `past` intero: salvataggi di prima.
+  const h = readJSON<{ present: GameState; past?: GameState[]; steps?: Step[] }>(KEY_GAME);
+  if (!h || !h.present || ![1, 2].includes(h.present.version)) return null;
+  if (Array.isArray(h.past)) return { past: h.past.map(upgradeGame), present: upgradeGame(h.present) };
+  if (!Array.isArray(h.steps)) return null;
+  const past: GameState[] = [];
+  for (let i = h.steps.length - 1; i >= 0; i--) past.push(fromStep(h.steps[i], past.at(-1) ?? h.present));
+  return { past: past.reverse(), present: h.present };
 }
 /** Se lo spazio non basta rinuncia prima alle mosse annullabili: la partita in corso conta di più. */
 export function saveGame(h: GameHistory | null): boolean {
   if (!h) return writeJSON(KEY_GAME, null);
-  return [SAVED_UNDO, 10, 0].some((n) => writeJSON(KEY_GAME, { past: n ? h.past.slice(-n) : [], present: h.present }));
+  const past = h.past.slice(-SAVED_UNDO);
+  const steps = past.map((s, i) => toStep(s, past[i + 1] ?? h.present));
+  return [SAVED_UNDO, 10, 0].some((n) => writeJSON(KEY_GAME, { steps: n ? steps.slice(-n) : [], present: h.present }));
 }
+
+/** I voti già segnati prima di confermare. `key` dice di quale votazione sono: per un'altra non valgono. */
+export interface VotesDraft {
+  key: string;
+  votes: Record<string, string | null>;
+  /** A chi tocca. */
+  next: number;
+}
+export function loadVotes(key: string): VotesDraft | null {
+  const d = readJSON<VotesDraft>(KEY_VOTES);
+  return d?.key === key ? d : null;
+}
+export const saveVotes = (d: VotesDraft | null) => writeJSON(KEY_VOTES, d);
 
 export function loadRoster(): string[] {
   const r = readJSON<string[]>(KEY_ROSTER);

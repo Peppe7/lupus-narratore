@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EXTRA_ROLES, UNIVERSE_IDS, nightSteps, wakeCall, type GameState } from '../../logic';
-import { newGame } from '../../logic/__tests__/helpers';
+import { CLASSIC, EXTRA_ROLES, UNIVERSE_IDS, WIN_EMPTY, morningDeaths, nameOf, nightSteps, universeOf, victoryLines, wakeCall, type GameState } from '../../logic';
+import { act, bigGame, newGame, nextMove } from '../../logic/__tests__/helpers';
 import { FIXED_LINES, calledRole, nightMood, sayLines, tableLines } from '../narration';
 
 describe('narrazione della notte', () => {
@@ -46,6 +46,39 @@ describe('narrazione della notte', () => {
       }
       for (let night = 2; night <= 15; night++)
         expect(nightMood({ ...step, night }, true)).not.toBe(nightMood({ ...step, night: night - 1 }, true));
+    }
+  });
+
+  it('a partita finita si dice prima chi è uscito per ultimo, poi chi ha vinto', () => {
+    const g = newGame();
+    const end = { ...g, phase: 'fine' as const, winner: 'villaggio' as const };
+    const vote = { step: 'esito' as const, round: 1 as const, candidates: null, lastTally: null, eliminated: 'p2', finalTie: false };
+    expect(sayLines({ ...end, day: vote }, false)).toEqual(['Il villaggio ha eliminato Lupo2.', ...victoryLines(end, false)]);
+    expect(tableLines({ ...end, day: vote }, false)[0]).toBe('Il villaggio ha eliminato Lupo2.');
+    let seed = 1;
+    const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    const seen = { alba: 0, voto: 0 };
+    for (let k = 0; k < 40; k++) {
+      let s = { ...bigGame(12, ['guaritrice', 'gufo'], k + 1), id: `g${k}` };
+      while (s.phase !== 'fine') s = act(s, nextMove(s, rand));
+      const said = sayLines(s).join(' ');
+      const last = s.day?.eliminated ? [s.day.eliminated] : morningDeaths(s);
+      seen[s.day?.eliminated ? 'voto' : 'alba']++;
+      expect(last.length).toBeGreaterThan(0);
+      for (const id of last) expect(said).toContain(nameOf(s, id));
+      expect(sayLines(s).slice(-victoryLines(s, true).length)).toEqual(victoryLines(s, true));
+    }
+    expect(seen.alba).toBeGreaterThan(0);
+    expect(seen.voto).toBeGreaterThan(0);
+  });
+
+  it('se non è rimasto nessuno il villaggio vince senza festa, e l’alba non dice mai come si è morti', () => {
+    const g = newGame();
+    for (const universe of UNIVERSE_IDS) {
+      const none: GameState = { ...g, phase: 'fine', winner: 'villaggio', settings: { universe }, players: g.players.map((p) => ({ ...p, alive: false })) };
+      expect(sayLines(none)).toEqual([WIN_EMPTY]);
+      const { death, two } = universeOf(universe).lines ?? CLASSIC;
+      for (const line of [...death, ...two]) expect(line).not.toMatch(/lup[oi]|branco|criceto|veggente|cupido/i);
     }
   });
 

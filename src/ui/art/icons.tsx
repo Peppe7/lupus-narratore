@@ -359,15 +359,6 @@ export function SunIcon(p: P) {
   );
 }
 
-export function CardsIcon(p: P) {
-  return (
-    <Svg {...p}>
-      <rect x="8" y="12" width="28" height="42" rx="4" fill="none" stroke="currentColor" strokeWidth="4" transform="rotate(-10 22 33)" />
-      <rect x="28" y="10" width="28" height="42" rx="4" fill="currentColor" transform="rotate(8 42 31)" />
-    </Svg>
-  );
-}
-
 export function ScrollIcon(p: P) {
   return (
     <Svg {...p}>

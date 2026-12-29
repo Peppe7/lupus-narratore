@@ -327,6 +327,8 @@ describe('Narratore al Tavolo', () => {
     let most = 0;
     for (let i = 0; i < 1200 && t.g.phase !== 'fine'; i++) {
       t.move(anyMove(t.g, t.rand));
+      // Ogni tanto il server si ferma e rilegge la stanza: i passi annullabili devono restare condivisi.
+      if (i % 50 === 0) t.room = upgradeRoom(structuredClone(t.room));
       most = Math.max(most, serialize(t.room).length);
     }
     expect(t.room.past!.length).toBe(60);

@@ -25,6 +25,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
+      includeManifestIcons: false,
       manifest: {
         id: '/',
         name: 'LUPUS! – Cronache di un villaggio',
@@ -45,7 +46,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a,webp,jpeg,pdf}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a,webp,pdf}'],
         ...voiceCache,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',

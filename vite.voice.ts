@@ -15,7 +15,8 @@ export function voiceFiles(folder: 'dist' | 'dist-online'): Plugin {
 
 // A ogni nuova registrazione aggiornare anche ?v= in voice.ts e la pulizia delle vecchie cache.
 export const voiceCache: VitePWAOptions['workbox'] = {
-  globIgnores: ['voce/**'],
+  // Le icone grandi servono solo al telefono quando installa l'app; `lupus*` e `narratore*` sono quelle di prima.
+  globIgnores: ['voce/**', 'icons/{lupus,narratore}*', 'icons/cronache-{512,maskable}.png'],
   runtimeCaching: [{
     // Il percorso può includere il nome del repository prima di /voce/.
     urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/voce\/[0-9a-f]{8}\.m4a$/.test(url.pathname) && url.searchParams.get('v') === '7',

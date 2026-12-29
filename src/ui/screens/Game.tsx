@@ -33,6 +33,8 @@ import { RoleScene } from '../art/RoleCard';
 import { HowlingWolf, Village } from '../art/Scene';
 import { Blocked, Board, Phrase, PlayerGrid, Remind, useBlocked } from '../components';
 import { playSound } from '../sounds';
+import { loadVotes, saveVotes } from '../storage';
+import { pauseTimer, stopBell } from '../timer';
 import { Night } from './Night';
 import { ActionBar, NextButton, usePrefs, type Dispatch } from './shared';
 import { StorySheet } from './Story';
@@ -46,6 +48,8 @@ interface Props {
   g: GameState;
   /** Mosse che si possono ancora annullare. */
   moves: number;
+  /** Numero della mossa: cresce anche quando `moves` è al massimo. Serve ai suoni. */
+  turn?: number;
   dispatch: Dispatch;
   sounds: boolean;
   /** Pulsante accanto a «Nuova partita». */
@@ -57,8 +61,18 @@ interface Props {
 /** Cambia a ogni passo: la pagina torna in cima. */
 export const sceneOf = (g: GameState) => `${g.phase}-${g.nightStep}-${g.night}-${g.day?.step}-${g.day?.round}-${g.draft.suspectIndex}`;
 
-export function Game({ hidden, g, moves, dispatch, sounds, home = 'Home', onHome, onNewGame }: Props) {
-  useAmbientSounds(g, moves, sounds);
+export function Game({ hidden, g, moves, turn = moves, dispatch, sounds, home = 'Home', onHome, onNewGame }: Props) {
+  useAmbientSounds(g, turn, sounds);
+  const step = g.day?.step;
+  // Finita la votazione, o annullata, i voti segnati a metà non servono più.
+  useEffect(() => {
+    if (step !== 'voto') saveVotes(null);
+  }, [step]);
+  // Fuori dalla discussione la campana non suona; se ci si torna annullando, il timer riprende da dov'era.
+  useEffect(() => {
+    if (step !== 'discussione') pauseTimer();
+  }, [step]);
+  useEffect(() => stopBell, []);
   const { phones } = usePrefs();
   const key = `${g.night}-${g.phase}-${g.nightStep}-${g.day?.step ?? ''}-${g.day?.round ?? ''}`;
 
@@ -126,18 +140,18 @@ function Fallen({ g }: { g: GameState }) {
   );
 }
 
-function useAmbientSounds(g: GameState, moves: number, enabled: boolean) {
-  const prev = useRef<{ len: number; phase: string; step: string } | null>(null);
+function useAmbientSounds(g: GameState, turn: number, enabled: boolean) {
+  const prev = useRef<{ turn: number; phase: string; step: string } | null>(null);
   useEffect(() => {
-    const cur = { len: moves, phase: g.phase, step: g.nightStep };
+    const cur = { turn, phase: g.phase, step: g.nightStep };
     const before = prev.current;
     prev.current = cur;
-    if (!enabled || !before || cur.len <= before.len) return; // niente suoni all'avvio o dopo "Annulla"
+    if (!enabled || !before || cur.turn <= before.turn) return; // niente suoni all'avvio o dopo "Annulla"
     if (cur.phase === 'notte' && cur.step === 'intro' && before.phase !== 'notte') playSound('gufo', .32);
     else if (cur.phase === 'notte' && cur.step === 'lupi' && before.step !== 'lupi') playSound('ululato', .28);
     else if (cur.phase === 'mattina' && before.phase === 'notte') playSound('gallo');
     else if (cur.phase === 'fine' && before.phase !== 'fine') playSound(g.winner === 'lupi' ? 'ululato' : 'gallo');
-  }, [moves, g.phase, g.nightStep, g.winner, enabled]);
+  }, [turn, g.phase, g.nightStep, g.winner, enabled]);
 }
 
 /* ====================== MATTINA ====================== */
@@ -375,8 +389,12 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
     return [...all.filter((p) => !bots?.has(p.id)), ...all.filter((p) => bots?.has(p.id))];
   }, [g, bots]);
   const cands = dayCandidates(g);
-  const [votes, setVotes] = useState<Record<string, string | null>>({});
-  const [i, setI] = useState(0);
+  // Se la pagina si ricarica a metà si riprende da chi doveva votare.
+  const voteKey = [g.id, g.night, day.round, ...voters.map((p) => p.id), '', ...cands.map((p) => p.id)].join('|');
+  const [draft] = useState(() => loadVotes(voteKey));
+  const [votes, setVotes] = useState<Record<string, string | null>>(draft?.votes ?? {});
+  const [i, setI] = useState(draft?.next ?? 0);
+  useEffect(() => void saveVotes({ key: voteKey, votes, next: i }), [voteKey, votes, i]);
   const [elim, setElim] = useState<string | null | undefined>(undefined);
   const [blocked, setBlocked] = useBlocked();
   const decisive = day.decisive && day.round === 2;

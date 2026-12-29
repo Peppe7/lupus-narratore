@@ -169,7 +169,9 @@ function nightCall(g: GameState, flavor: boolean): string[] {
 }
 
 export function sayLines(g: GameState, flavor = true): string[] {
-  if (g.phase === 'fine') return victoryLines(g, flavor);
+  // L'ultima uscita si annuncia prima di chi ha vinto: dalla schermata finale non si torna indietro a leggerla.
+  if (g.phase === 'fine')
+    return [...(g.day?.eliminated ? dayOutcomeLines(g, flavor) : g.morning ? morningLinesFlavored(g, flavor) : []), ...victoryLines(g, flavor)];
   if (g.phase === 'notte') {
     if (g.nightStep === 'intro' && flavor && g.night === 1 && (g.settings.universe ?? 'classico') === 'classico')
       return [...LA_PORTA];

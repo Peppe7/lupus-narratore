@@ -25,6 +25,8 @@ const WARN_MS = 60_000;
 let state: TimerState | null = read();
 const listeners = new Set<() => void>();
 let timeouts: number[] = [];
+/** Rintocchi ancora da suonare. */
+let strokes: number[] = [];
 
 function read(): TimerState | null {
   try {
@@ -53,12 +55,20 @@ export function remainingOf(t: TimerState, now = Date.now()): number {
 
 /** Tre rintocchi di campana e, dove si può, una vibrazione. */
 export function ringBell(times = 3, volume = 1, preview = false) {
-  for (let i = 0; i < times; i++) window.setTimeout(() => void playSound('campana', volume, preview), i * 1700);
+  stopBell();
+  void playSound('campana', volume, preview);
+  for (let i = 1; i < times; i++) strokes.push(window.setTimeout(() => void playSound('campana', volume, preview), i * 1700));
   try {
     navigator.vibrate?.(times > 1 ? [400, 200, 400, 200, 400] : 200);
   } catch {
     /* non supportato */
   }
+}
+
+/** I rintocchi che mancano non suonano più. */
+export function stopBell() {
+  strokes.forEach((t) => window.clearTimeout(t));
+  strokes = [];
 }
 
 /** Controlla avviso e fine (anche al ritorno nell'app) e programma i prossimi. */
@@ -97,6 +107,7 @@ export function startTimer(key: string, minutes: number) {
 }
 
 export function pauseTimer() {
+  stopBell();
   if (!state || state.endAt === null) return;
   set({ ...state, remainingMs: remainingOf(state), endAt: null });
 }
@@ -107,6 +118,7 @@ export function resumeTimer() {
 }
 
 export function addMinute() {
+  stopBell();
   if (!state) return;
   const extra = 60_000;
   const totalMs = state.totalMs + extra;
@@ -115,6 +127,7 @@ export function addMinute() {
 }
 
 export function resetTimer() {
+  stopBell();
   set(null);
 }
 
