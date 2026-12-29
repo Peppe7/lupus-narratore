@@ -240,7 +240,7 @@ export function buildStory(r: GameRecord): Story {
 
   const wolves = r.players.filter((p) => p.role === 'lupo').length;
   const vars = { borgo, n: String(r.players.length), lupi: String(wolves) };
-  const intro = u.story ? fill(u.story.intro, vars) : `C’erano una volta ${r.players.length} abitanti a ${borgo}. Tranquilli, si fa per dire: tra loro si nascondevano ${wolves} lupi.`;
+  const intro = u.story ? fill(u.story.intro, vars) : `C’erano una volta ${r.players.length} abitanti a ${borgo}. Tranquilli, si fa per dire: tra loro si nascondev${wolves === 1 ? 'a un lupo' : `ano ${wolves} lupi`}.`;
   // Morti tutti nella stessa notte, lupi compresi: il villaggio ha vinto, ma non c'è nessuno che torni a dormire.
   const end = r.winner === 'villaggio' && !r.players.some((p) => p.alive)
     ? 'Alla fine non rimase nessuno, nemmeno i lupi. Vince il villaggio.'

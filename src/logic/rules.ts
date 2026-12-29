@@ -396,7 +396,7 @@ export function manualMajorityError(state: GameState, target: string): string | 
   const others = dayVoters(state).filter((p) => p.id !== target);
   const max = others.length + Number(others.some((p) => p.id === state.doubleVote));
   const needed = dayMajority(state);
-  return max < needed ? `Può ricevere al massimo ${max} voti. Per la maggioranza ne servono ${needed}.` : null;
+  return max < needed ? `Può ricevere al massimo ${max === 1 ? '1 voto' : `${max} voti`}. Per la maggioranza ne servono ${needed}.` : null;
 }
 
 /**

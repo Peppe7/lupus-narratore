@@ -166,7 +166,7 @@ export function HistoryScreen({
                 <span>{POWER_LABELS[k]}</span>
                 <span className="bar" style={{ width: `${stats.powers[k].pct}%` }} />
                 <span className="muted">
-                  {stats.powers[k].pct}% delle partite · {stats.powers[k].total} volte
+                  {stats.powers[k].pct.toLocaleString('it-IT')}% delle partite · {stats.powers[k].total} {stats.powers[k].total === 1 ? 'volta' : 'volte'}
                 </span>
               </li>
             ))}

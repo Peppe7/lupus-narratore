@@ -322,13 +322,13 @@ function actorProblem(g: GameState, action: GameAction, truth: Role[]): string |
 const MAX_MOVES = 20_000;
 
 /** Gioca una partita fino in fondo e si ferma al primo problema. */
-export function playChecked(table: Table): { game: GameState; actions: GameAction[]; failure: Failure | null } {
+export function playChecked(table: Table): { start: GameState; game: GameState; actions: GameAction[]; failure: Failure | null } {
   const rand = random(table.seed);
   const { game: start, truth } = deal(table);
   const actions: GameAction[] = [];
   let g = start;
   const fail = (problem: string, action: GameAction | null, after = g) => ({
-    game: g, actions, failure: { table, problem, night: g.night, phase: g.phase, step: g.phase === 'giorno' ? g.day!.step : g.nightStep, action, before: g, after, actions },
+    start, game: g, actions, failure: { table, problem, night: g.night, phase: g.phase, step: g.phase === 'giorno' ? g.day!.step : g.nightStep, action, before: g, after, actions },
   });
   const first = stateProblem(g);
   if (first) return fail(first, null);
@@ -351,7 +351,7 @@ export function playChecked(table: Table): { game: GameState; actions: GameActio
     const a = anyMove(g, rand, truth);
     if (gameReducer(g, a) !== g) return fail('la partita finita continua', a, gameReducer(g, a));
   }
-  return { game: g, actions, failure: null };
+  return { start, game: g, actions, failure: null };
 }
 
 /** Le stesse mosse danno la stessa partita, anche salvando e riaprendo a ogni passo, e annullare riporta indietro. */

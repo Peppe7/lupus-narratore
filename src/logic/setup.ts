@@ -1,4 +1,4 @@
-import { inUniverse, universeOf, type UniverseId } from './universes';
+import { inUniverse, onCard, universeOf, type UniverseId } from './universes';
 import { shuffle } from './rng';
 import { ROLE_ORDER } from './roles';
 import type { ExtraCard, ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer } from './types';
@@ -170,7 +170,7 @@ export function validateSetup(
     for (const r of Object.keys(want) as Role[]) {
       const label = inUniverse(opts.universe, labels[r]);
       if (have[r] !== want[r] && !missing.length) {
-        errors.push(`Con ${n} giocatori servono ${want[r]} ${label}: ne hai assegnati ${have[r]}.`);
+        errors.push(`Con ${n} giocatori ${want[r] === 1 ? `serve 1 ${onCard(opts.universe, r).name}` : `servono ${want[r]} ${label}`}: ne hai assegnati ${have[r]}.`);
       } else if (have[r] > want[r]) {
         errors.push(`Troppi ${label}: ${have[r]} invece di ${want[r]}.`);
       }

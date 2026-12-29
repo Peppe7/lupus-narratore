@@ -341,7 +341,7 @@ export default function App() {
             }}
           />
         </TopBar>
-        <main className="main" aria-hidden={covered}>
+        <main className="main">
           {!saved && active && (
             <p className="blocked-inline" role="alert">
               Il telefono non riesce a salvare la partita: lo spazio è finito o il browser non lo permette (navigazione privata, cookie bloccati). Non chiudere e non ricaricare l’app finché non finisce.

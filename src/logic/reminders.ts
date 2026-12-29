@@ -44,7 +44,7 @@ export function bracciaLine(state: GameState): string | null {
   if (!coinsOn(state)) return null;
   if (state.used.braccia) return 'Braccia incrociate: già usate.';
   const a = bracciaAvailability(state);
-  return a.ok ? `Braccia incrociate: disponibili (${state.coins} monete).` : 'Braccia incrociate: non disponibili (0 monete).';
+  return a.ok ? `Braccia incrociate: disponibili (${state.coins === 1 ? '1 moneta' : `${state.coins} monete`}).` : 'Braccia incrociate: non disponibili (0 monete).';
 }
 
 export function falseTrailLine(state: GameState): string {
@@ -62,8 +62,7 @@ export function reminders(state: GameState): string[] {
     const unknown = identifyRole(state);
     if (unknown) {
       push(
-        unknown === 'lupo'
-          || (unknown === 'fantasma' && roleCount(state, unknown) > 1)
+        (unknown === 'lupo' || unknown === 'fantasma') && roleCount(state, unknown) > 1
           ? `Carte coperte: tocca i ${roleCount(state, unknown)} giocatori che aprono gli occhi.`
           : 'Carte coperte: tocca chi apre gli occhi.',
       );

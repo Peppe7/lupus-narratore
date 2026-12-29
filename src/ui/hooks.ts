@@ -24,6 +24,23 @@ export function useSettled(scene: string): () => boolean {
   return useCallback(() => performance.now() - since.current > DOUBLE_TAP_MS, []);
 }
 
+/**
+ * Finestra sopra tutto il resto: finché è aperta quello che c'è dietro non si tocca, non si raggiunge da tastiera e
+ * non lo leggono i lettori di schermo; chiudendosi restituisce il fuoco a chi l'ha aperta.
+ */
+export function useModal() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    // Il pulsante che la finestra vuole già scelto (autoFocus): aprendosi il dialogo sceglierebbe il primo.
+    const first = document.activeElement;
+    node.showModal();
+    if (first instanceof HTMLElement && node.contains(first)) first.focus();
+    return () => node.close();
+  }, []);
+  return dialog;
+}
+
 /** Mette nello storico la partita conclusa; se si annulla la fine, la toglie. */
 export function useArchive(game: GameState | null, enabled = true) {
   const id = enabled ? game?.id : undefined;

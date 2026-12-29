@@ -1,20 +1,13 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useModal } from '../../ui/hooks';
 
 /**
- * Finestra con una domanda, sopra tutto il resto. Il dialogo nativo tiene il fuoco al suo interno e lo restituisce
- * chiudendosi; se non ci sta tutta (tanti nomi, telefono piccolo, testo ingrandito) scorre intera, pulsanti compresi.
+ * Finestra con una domanda. Se non ci sta tutta (tanti nomi, telefono piccolo, testo ingrandito) scorre intera,
+ * pulsanti compresi.
  */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const node = dialog.current!;
-    // Il pulsante che la finestra vuole già scelto (autoFocus): aprendosi il dialogo sceglierebbe il primo.
-    const first = document.activeElement;
-    node.showModal();
-    if (first instanceof HTMLElement && node.contains(first)) first.focus();
-    return () => node.close();
-  }, []);
+  const dialog = useModal();
   return createPortal(
     <dialog
       ref={dialog}

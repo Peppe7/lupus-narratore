@@ -824,7 +824,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           <section className="bots card-panel">
             <p>
               {bots > 0
-                ? `Partita di prova: ${bots} giocatori finti scelgono a caso${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende il posto di uno di loro.`
+                ? `Partita di prova: ${bots === 1 ? '1 giocatore finto sceglie' : `${bots} giocatori finti scelgono`} a caso${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende ${bots === 1 ? 'il suo posto' : 'il posto di uno di loro'}.`
                 : config.mode === 'tavolo'
                   ? 'Vuoi provare senza altri telefoni? I posti liberi li occupano giocatori finti: nel loro turno chi narra tocca un pulsante e scelgono a caso.'
                   : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}

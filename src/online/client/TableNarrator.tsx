@@ -71,7 +71,6 @@ export function TableNarrator({
       className="assistant at-table"
       universe={universeOf(view.config.universe).id}
       scene={`${tab}|${sceneOf(g)}`}
-      covered={covered}
       top={
         <TopBar game={g} onCover={() => setCovered(true)}>
           {tools}
