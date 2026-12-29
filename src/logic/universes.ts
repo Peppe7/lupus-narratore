@@ -89,7 +89,7 @@ const classico: Universe = {
   id: 'classico',
   name: 'Villaggio',
   chronicle: 'Cronache di un villaggio',
-  tagline: 'Lupi e cittadini, il gioco di sempre',
+  tagline: 'Lupi e contadini, il gioco di sempre',
   places: [
     'Borgo Malaluna',
     'San Lupino',
@@ -102,6 +102,7 @@ const classico: Universe = {
     'Castel Mezzanotte',
     'San Fiutino',
   ],
+  words: { cittadino: 'contadino', cittadini: 'contadini' },
 };
 
 const harrypotter: Universe = {
@@ -337,7 +338,7 @@ export function universeOf(id: unknown): Universe {
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * Un testo con i nomi che i ruoli hanno nell'universo: in Harry Potter «La pettegola» diventa «Il pettegolo».
+ * Un testo con i nomi che i ruoli hanno nell'universo: in Harry Potter «La pettegola» diventa «Il pettegolo», nel villaggio il cittadino è un contadino.
  * Va usato prima di inserire i nomi di chi gioca, perché qualcuno potrebbe chiamarsi come un ruolo.
  */
 export function inUniverse(id: unknown, text: string): string {

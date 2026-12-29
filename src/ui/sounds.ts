@@ -16,14 +16,22 @@ export const MUSIC_TRACKS: Record<MusicTrack, { label: string; file: string }> =
   insistente: { label: 'Tensione', file: 'notte-insistente.m4a' },
 };
 
-/** Musica fuori dalla notte: di giorno e nell'attesa (ingresso, sala, fine partita). */
-type Theme = `${'onepiece' | 'harrypotter'}-${'giorno' | 'notte'}`;
+/** Musica fuori dalla notte: di giorno e nell'attesa. One Piece e Harry Potter hanno i loro brani, a fine partita suona quello comune. */
+type Theme = `${'onepiece' | 'harrypotter'}-${'giorno' | 'notte' | 'attesa'}`;
 export type Ambience = MusicTrack | 'giorno' | 'attesa' | Theme;
 
+const themeOf = (universe: string | undefined) => (universe === 'pirati' ? 'onepiece' : universe === 'harrypotter' ? 'harrypotter' : null);
+
 export function gameMusic(universe: string | undefined, night: boolean, fallback: MusicTrack = 'inquietante'): Ambience {
-  if (universe === 'pirati' || universe === 'harrypotter')
-    return `${universe === 'pirati' ? 'onepiece' : 'harrypotter'}-${night ? 'notte' : 'giorno'}`;
+  const theme = themeOf(universe);
+  if (theme) return `${theme}-${night ? 'notte' : 'giorno'}`;
   return night ? fallback : 'giorno';
+}
+
+/** Prima della partita: ingresso, sala e preparazione. */
+export function lobbyMusic(universe: string | undefined): Ambience {
+  const theme = themeOf(universe);
+  return theme ? `${theme}-attesa` : 'attesa';
 }
 
 const trackFile = (t: Ambience) => (!(t in MUSIC_TRACKS) ? `${t}.m4a` : MUSIC_TRACKS[t as MusicTrack].file);

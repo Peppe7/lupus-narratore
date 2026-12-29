@@ -42,7 +42,7 @@ function CardEntry({ role, id, coins, related }: { role: Role; id: UniverseId; c
       <div className="reading">
         <div className="card-intro">
           <RoleCard role={role} width={124} universe={id} />
-          <div><em>{character?.who ?? CAST[role].who}</em><p>{info.power}</p></div>
+          <div><em>{inUniverse(id, character?.who ?? CAST[role].who)}</em><p>{info.power}</p></div>
         </div>
         {info.limits.length > 0 && <><h3>Limiti</h3><ul>{info.limits.map(t => <li key={t}>{t}</li>)}</ul></>}
         {info.special.length > 0 && <><h3>Da ricordare</h3><ul>{info.special.map(t => <li key={t}>{t}</li>)}</ul></>}
