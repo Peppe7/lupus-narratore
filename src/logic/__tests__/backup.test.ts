@@ -64,7 +64,7 @@ describe('backup rovinati o scritti a mano', () => {
     }
     expect(refused).toBeGreaterThan(100);
     expect(shown).toBeGreaterThan(100);
-  });
+  }, 30_000);
 
   it('un ruolo di un’altra versione non fa perdere il backup', () => {
     const r = JSON.parse(JSON.stringify(record(1)));

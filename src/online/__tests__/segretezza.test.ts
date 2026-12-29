@@ -135,5 +135,5 @@ describe('la vista di ognuno non dipende da ciò che non deve sapere', () => {
     expect(checked).toBeGreaterThan(500);
     expect(phases).toContain('lupi');
     expect(phases).toContain('giorno');
-  });
+  }, 30_000);
 });

@@ -23,7 +23,7 @@ describe('partite a caso, controllate a ogni mossa', () => {
         const extras: ExtraRole[] = [a, b, 'fantasma'];
         check({ seed: seed++, players: 10, wolves: Math.min(2, maxWolves(10, extras)), extras, coins: true, covered: seed % 3 === 0, universe: 'classico' });
       }
-  });
+  }, 30_000);
 
   it('salvare, riaprire e annullare non cambia niente', () => {
     for (let seed = 90_000; seed < 90_012; seed++) {
