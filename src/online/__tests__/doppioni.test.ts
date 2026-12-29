@@ -173,22 +173,23 @@ describe('voti doppi e in ritardo', () => {
     expect(dayMajority(t.g)).toBeLessThanOrEqual(19);
   });
 
-  it('le app di prima, senza il nome dello scrutinio, votano come sempre; durante l’annuncio del ballottaggio il doppione si riconosce', () => {
-    const { t } = table('auto');
-    t.vote();
-    const voters = t.alive();
-    const [a, b] = voters;
-    const msg = (i: number): ClientMsg => ({ t: 'vote', target: i === 0 ? b : i === 1 ? a : i % 2 ? a : b });
-    for (const [i, pid] of voters.entries()) {
-      expect(isOldDuplicate(t.room, msg(i), t.now)).toBe(false);
-      expect(t.as(pid, msg(i)).error).toBeUndefined();
+  it('le app di prima, senza il nome dello scrutinio, votano come sempre; il doppione appena comincia il ballottaggio si riconosce', () => {
+    for (const mode of ['remoto', 'auto'] as const) {
+      const { t } = table(mode);
+      t.vote();
+      const voters = t.alive();
+      const [a, b] = voters;
+      const msg = (i: number): ClientMsg => ({ t: 'vote', target: i === 0 ? b : i === 1 ? a : i % 2 ? a : b });
+      for (const [i, pid] of voters.entries()) {
+        expect(isOldDuplicate(t.room, msg(i), t.now)).toBe(false);
+        expect(t.as(pid, msg(i)).error).toBeUndefined();
+      }
+      expect(t.g.day!.round).toBe(2);
+      expect(isOldDuplicate(t.room, msg(voters.length - 1), t.now + 300)).toBe(true);
+      // Chi dice lo scrutinio non passa da qui, e dopo il primo secondo si vota.
+      expect(isOldDuplicate(t.room, t.now_(msg(2)), t.now + 300)).toBe(false);
+      expect(isOldDuplicate(t.room, msg(2), t.now + 1000)).toBe(false);
     }
-    expect(t.g.day!.round).toBe(2);
-    expect(t.room.pending.openAt!).toBeGreaterThan(t.now);
-    expect(isOldDuplicate(t.room, msg(voters.length - 1), t.now)).toBe(true);
-    // Chi dice lo scrutinio non passa da qui, e finito l'annuncio si vota.
-    expect(isOldDuplicate(t.room, t.now_(msg(2)), t.now)).toBe(false);
-    expect(isOldDuplicate(t.room, msg(2), t.room.pending.openAt!)).toBe(false);
   });
 });
 

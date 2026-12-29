@@ -51,8 +51,11 @@ export interface WolfDraft {
  * doppio tocco o una rete lenta, la scelta non vale per quello dopo. Le app di prima non lo mandano.
  */
 export type ClientMsg = { turn?: string } & (
-  /** `back`: «sono io», per riprendersi il posto da un altro dispositivo. `patch`: sa ricevere le sole differenze. */
-  | { t: 'join'; name: string; token: string; back?: boolean; key?: string; patch?: boolean }
+  /**
+   * `back`: «sono io», per riprendersi il posto da un altro dispositivo. `patch`: sa ricevere le sole differenze.
+   * `page`: la pagina aperta; quando si ricollega, la sua connessione di prima non conta più.
+   */
+  | { t: 'join'; name: string; token: string; back?: boolean; key?: string; patch?: boolean; page?: string }
   | { t: 'config'; config: Partial<RoomConfig> }
   | { t: 'narrator'; id: string | null }
   | { t: 'kick'; id: string }

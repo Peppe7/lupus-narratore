@@ -19,6 +19,7 @@ import { RulesScreen, SummaryScreen } from './ui/screens/Info';
 import { session } from './ui/safeStorage';
 import { SettingsScreen } from './ui/screens/Settings';
 import { Setup, type SetupStage } from './ui/screens/Setup';
+import { resetTimer } from './ui/timer';
 import { PrefsContext } from './ui/screens/shared';
 import {
   loadPlayable,
@@ -174,6 +175,7 @@ export default function App() {
   const abandon = () => {
     if (!game) return;
     if (!confirm('Abbandonare la partita in corso e prepararne una nuova?')) return;
+    resetTimer();
     setHistory(null);
     setInGame(false);
     setSetupDraft(game.players.map((p) => ({ name: p.name, role: null })));
@@ -199,6 +201,8 @@ export default function App() {
       id: newId(),
       now: new Date().toISOString(),
     });
+    // Il timer della partita di prima non deve suonare in questa.
+    resetTimer();
     setHistory(initHistory(g));
     setInGame(true);
     setStage(null);

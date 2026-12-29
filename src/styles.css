@@ -1830,6 +1830,34 @@ h3 {
   margin: 30px 0;
 }
 
+/* ---------------- Tanti nomi ---------------- */
+
+.name-list {
+  margin: 0 0 12px;
+}
+.name-list summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.name-list summary::before {
+  content: '▸';
+}
+.name-list[open] summary::before {
+  content: '▾';
+}
+.name-list summary::-webkit-details-marker {
+  display: none;
+}
+.name-list ul {
+  margin: 0;
+  padding-left: 22px;
+  overflow-wrap: anywhere;
+}
+
 /* ---------------- Copri schermo ---------------- */
 
 .cover {

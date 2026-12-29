@@ -43,6 +43,7 @@ import { GameModePicker, EXTRA_TEXT, GhostSwitch } from '../../ui/screens/shared
 import { StorySheet } from '../../ui/screens/Story';
 import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
+import { NameList, namesOrCount } from '../../ui/NameList';
 import { Notes } from '../../ui/Notes';
 import { Chronicle } from '../../ui/Chronicle';
 import { NightRecap } from '../../ui/NightRecap';
@@ -275,6 +276,41 @@ function Room({
   // Con lo schermo spento il telefono si scollega e il turno scade. Al tavolo chi gioca lo usa solo come carta.
   useWakeLock(!out && !!view?.game && view.game.phase !== 'fine' && !isCard(view));
 
+  // Uscita l'ultima persona la stanza non c'è più: inutile proporre di tornarci.
+  const last = useRef(false);
+  const leave = () => {
+    last.current = !!view && isLastHere(view);
+    conn.leave();
+  };
+  /** Uscire libera il posto (o lo passa a un bot), e gli altri non restano ad aspettare: si va via quando il server conferma. */
+  const gone = !!out && !!conn.leaving;
+  useEffect(() => {
+    if (gone) onLeave(!last.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
+  if (gone) return null;
+  if (conn.leaving === 'senza-risposta') {
+    return (
+      <Shell sky="notte" scene="uscita">
+        <div className="screen">
+          <h1 className="title">Uscita non confermata</h1>
+          <p role="alert">
+            {status === 'online' ? 'Il server non ha ancora risposto.' : 'Manca la connessione.'} Per gli altri potresti risultare ancora al tavolo. Appena la
+            connessione torna si esce da soli.
+          </p>
+          <button className="btn primary wide" onClick={conn.leave}>
+            Riprova adesso
+          </button>
+          <button className="btn wide" onClick={conn.stay}>
+            Resta nella stanza
+          </button>
+          <button className="btn ghost wide" onClick={() => onLeave(!last.current)}>
+            Chiudi senza aspettare
+          </button>
+        </div>
+      </Shell>
+    );
+  }
   if (out) {
     return (
       <Shell sky="notte" scene="fuori">
@@ -341,18 +377,14 @@ function Room({
         : g.phase === 'fine' && g.winner === 'lupi' && !(table && !view.me.narrator)
           ? 'sangue'
           : 'giorno';
-  /** Uscire libera il posto (o lo passa a un bot): gli altri non restano ad aspettare. */
-  const leave = () => {
-    send({ t: 'leave' });
-    // Uscita l'ultima persona la stanza non c'è più: inutile proporre di tornarci.
-    onLeave(!isLastHere(view));
-  };
   const scene = !g ? view.stage : table ? g.id : `${g.id}|${g.night}|${g.phase}|${g.day?.step}|${g.day?.round}|${g.nightStep}`;
 
   const banners = (
     <>
       {status !== 'online' ? (
         <p className="notice toast" role="status">Riconnessione in corso. Attendi prima di scegliere.</p>
+      ) : conn.leaving ? (
+        <p className="notice toast" role="status">Esco dalla stanza…</p>
       ) : conn.feedback && <div className="receipt" role="status">{conn.feedback}</div>}
       {view.error && <p className="blocked-inline toast">{view.error}</p>}
       <SessionActions key={g?.id} view={view} send={send} />
@@ -497,6 +529,7 @@ function RestartSheet({ send, onClose }: { send: Send; onClose: () => void }) {
 function AwaySheet({ view, send, onClose }: { view: RoomView; send: Send; onClose: () => void }) {
   const away = view.members.filter((m) => !m.online && !m.bot);
   const many = away.length > 1;
+  const names = away.map((m) => m.name);
   const go = (what: 'togli' | 'tieni') => {
     send({ t: 'start', away: what });
     onClose();
@@ -508,8 +541,9 @@ function AwaySheet({ view, send, onClose }: { view: RoomView; send: Send; onClos
   return (
     <Sheet title={many ? 'Mancano alcune persone' : 'Manca una persona'} onClose={onClose}>
       <p>
-        <strong>{listNames(away.map((m) => m.name))}</strong> {many ? 'non risultano in linea' : 'non risulta in linea'}. Forse {many ? 'hanno' : 'ha'} solo lo schermo spento.
+        <strong>{namesOrCount(names, listNames)}</strong> {many ? 'non risultano in linea' : 'non risulta in linea'}. Forse {many ? 'hanno' : 'ha'} solo lo schermo spento.
       </p>
+      <NameList names={names} label="Chi manca" />
       <button className="btn primary wide" autoFocus onClick={onClose}>
         Aspetta ancora
       </button>
@@ -1820,7 +1854,7 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
           ? 'Chi vuoi eliminare?'
           : task.choices.length === 1
             ? `Vuoi eliminare ${nameIn(view, task.choices[0].id)}?`
-            : 'Ballottaggio: chi esce?'}
+            : `Ballottaggio${task.choices.length > 2 ? ` tra ${task.choices.length} persone` : ''}: chi esce?`}
         {task.double && <span className="badge">doppio voto</span>}
       </h3>
       <p className="hint">

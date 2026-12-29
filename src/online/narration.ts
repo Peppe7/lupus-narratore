@@ -136,6 +136,11 @@ export function calledRole(step: NightStep): Role | null {
   return step === 'lupi' ? 'lupo' : step;
 }
 
+/** Oltre questo numero i nomi non si leggono più uno per uno: ci vorrebbero minuti prima di poter votare. */
+const SPOKEN_NAMES = 5;
+/** Un ballottaggio con tanti nomi: ognuno li trova da scegliere sul proprio schermo. */
+export const CROWDED_RUNOFF = 'Ballottaggio: i nomi sono sullo schermo.';
+
 /** Frasi fisse ({x} = un nome): servono a registrare la voce. */
 export const FIXED_LINES: readonly string[] = [
   SUSPECTS,
@@ -145,6 +150,7 @@ export const FIXED_LINES: readonly string[] = [
   ...DISCUSS,
   ...VOTE,
   'Ballottaggio tra {x} e {x}.',
+  CROWDED_RUNOFF,
   ASK_TRAIL,
   '{x}, indica un sospettato.',
 ];
@@ -182,12 +188,11 @@ export function sayLines(g: GameState, flavor = true): string[] {
   if (g.phase === 'mattina') return morningLinesFlavored(g, flavor);
   const day = g.day!;
   if (day.step === 'discussione') return [rotatingLine(g, 'discussione', DISCUSS, flavor)];
-  if (day.step === 'voto')
-    return [
-      day.round === 2 && day.candidates?.length !== 1
-        ? `Ballottaggio tra ${listNames(dayCandidates(g).map((p) => p.name))}.`
-        : rotatingLine(g, 'voto', VOTE, flavor),
-    ];
+  if (day.step === 'voto') {
+    if (day.round === 1 || day.candidates?.length === 1) return [rotatingLine(g, 'voto', VOTE, flavor)];
+    const names = dayCandidates(g).map((p) => p.name);
+    return [names.length > SPOKEN_NAMES ? CROWDED_RUNOFF : `Ballottaggio tra ${listNames(names)}.`];
+  }
   return dayOutcomeLines(g, flavor);
 }
 

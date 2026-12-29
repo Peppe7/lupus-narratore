@@ -144,7 +144,7 @@ await Promise.all(table.map((p) => p.until((v) => v.game.day?.step === 'voto')))
 const living = host.view.game.players.filter((p) => p.alive).map((p) => p.id);
 for (const p of table) {
   const { task, me } = p.view;
-  if (task?.k === 'vote') p.send({ t: 'vote', target: living[(living.indexOf(me.pid) + 1) % living.length], ballot: task.ballot });
+  if (task?.k === 'vote') p.send({ t: 'vote', target: living[(living.indexOf(me.pid) + 1) % living.length], turn: p.view.game.turn });
 }
 await host.until((v) => v.game.day?.round === 2, 8000, 'ballottaggio');
 await sleep(200);

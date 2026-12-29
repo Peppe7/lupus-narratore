@@ -112,6 +112,8 @@ const POWERS: CoinPower[] = ['doppioVoto', 'scudo', 'rimanda'];
 export interface Pending {
   deadline?: { at: number; kind: string };
   key: string;
+  /** Quando è cominciato questo momento. */
+  since?: number;
   suspects: Record<string, string | null>;
   /** Quando il narratore automatico ha finito di parlare. */
   openAt?: number;
@@ -242,11 +244,11 @@ export function turnOf(room: Room): string {
 }
 
 /**
- * Voto di un'app di prima, che non dice a quale scrutinio appartiene. Mentre il narratore annuncia il ballottaggio non
- * si può ancora votare: se arriva adesso è il doppione di quello appena chiuso.
+ * Voto di un'app di prima, che non dice a quale scrutinio appartiene. Nel primo secondo di un ballottaggio nessuno ha
+ * avuto il tempo di leggere i nomi: è il doppione di quello che ha appena chiuso la votazione.
  */
 export const isOldDuplicate = (room: Room, msg: ClientMsg, now: number): boolean =>
-  msg.t === 'vote' && msg.turn === undefined && room.game?.day?.round === 2 && now < (room.pending.openAt ?? 0);
+  msg.t === 'vote' && msg.turn === undefined && room.game?.day?.round === 2 && now < (room.pending.since ?? 0) + 1000;
 
 /* ---------------- Chi è chi ---------------- */
 
@@ -1031,7 +1033,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     if (atTable(room)) return room;
     const key = stepKey(g);
     if (room.pending.key !== key) {
-      room.pending = emptyPending(key);
+      room.pending = { ...emptyPending(key), since: now };
       if (autoNarrating(room)) {
         room.pending.openAt = now + speechMs(sayLines(g), g.players.map((p) => p.name));
         room.pending.floor = between(rand, 10000, 14000);

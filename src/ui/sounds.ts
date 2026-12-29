@@ -255,7 +255,7 @@ export async function playSound(name: SoundName, volume = 1, preview = false) {
     const buf = await loadAudio(BASE + `${name}.m4a`);
     // Spenti nel frattempo, o app in secondo piano: il suono non deve partire più tardi.
     if (mine !== soundsTurn || a !== ctx || hiddenNow()) return;
-    if (a.state !== 'running') void a.resume();
+    if (a.state !== 'running') void a.resume().catch(() => undefined);
     const src = a.createBufferSource();
     const g = a.createGain();
     g.gain.value = volume;
@@ -335,18 +335,21 @@ export async function startMusic(track: Ambience, volume = 0.7, epoch?: number) 
   const gen = ++generation;
   try {
     const night = track in MUSIC_TRACKS;
-    const [buf, crickets] = await Promise.all([loadAudio(BASE + trackFile(track)), night ? loadAudio(BASE + 'grilli.m4a') : null]);
+    // Si scaricano insieme, ma la musica non aspetta i grilli: senza, o se arrivano tardi, suona lo stesso.
+    const crickets = night ? loadAudio(BASE + 'grilli.m4a').catch(() => null) : null;
+    const buf = await loadAudio(BASE + trackFile(track));
     if (gen !== generation || a !== ctx) return; // nel frattempo è stata fermata o cambiata
-    if (a.state !== 'running') void a.resume();
+    if (a.state !== 'running') void a.resume().catch(() => undefined);
     const out = a.createGain();
     const gain = a.createGain();
     gain.gain.setValueAtTime(target(track), a.currentTime);
     out.connect(gain).connect(a.destination);
     const position = elapsed();
     const started = a.currentTime - position;
-    const sources = [loopSource(a, buf, out, 1, position, track.includes('-'))];
-    if (crickets) sources.push(loopSource(a, crickets, out, 0.45));
-    music = { track, gain, out, sources, epoch, started };
+    const now: Playing = { track, gain, out, sources: [loopSource(a, buf, out, 1, position, track.includes('-'))], epoch, started };
+    music = now;
+    const extra = await crickets;
+    if (extra && music === now && a === ctx) now.sources.push(loopSource(a, extra, out, 0.45));
   } catch {
     /* audio non disponibile */
   }

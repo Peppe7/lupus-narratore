@@ -48,4 +48,24 @@ describe('campana della discussione', () => {
     // Un rintocco leggero all'ultimo minuto, tre alla fine.
     expect(playSound).toHaveBeenCalledTimes(4);
   });
+
+  it('abbandonata la partita, o cominciatane una nuova, non suona più niente e non resta niente da riprendere', () => {
+    const saved = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (k: string) => saved.get(k) ?? null,
+      setItem: (k: string, v: string) => void saved.set(k, v),
+      removeItem: (k: string) => void saved.delete(k),
+    });
+    for (const when of [0, 30_000, 60_100]) {
+      playSound.mockClear();
+      timer.startTimer('vecchia', 1);
+      expect(saved.has('lupus.timer.v1')).toBe(true);
+      vi.advanceTimersByTime(when);
+      const heard = playSound.mock.calls.length;
+      timer.resetTimer();
+      vi.advanceTimersByTime(65_000);
+      expect(playSound).toHaveBeenCalledTimes(heard);
+      expect(saved.has('lupus.timer.v1')).toBe(false);
+    }
+  });
 });

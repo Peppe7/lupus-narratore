@@ -39,6 +39,8 @@ interface Attachment {
   claim?: string;
   /** L'app sa ricevere le sole differenze. */
   patch?: boolean;
+  /** Pagina da cui arriva la connessione. */
+  page?: string;
 }
 
 /** Scelte che per gli altri cambiano solo un conteggio, finché non chiudono lo scrutinio. */
@@ -182,15 +184,15 @@ export class RoomDO extends DurableObject<Env> {
     if (msg.t === 'join') {
       // Chi entra o rientra riparte da una vista intera.
       this.sent.delete(ws);
-      if (!!att.patch !== (msg.patch === true)) {
-        att.patch = msg.patch === true;
-        ws.serializeAttachment(att);
-      }
+      att.patch = msg.patch === true;
+      att.page = typeof msg.page === 'string' ? msg.page.slice(0, 40) : undefined;
+      ws.serializeAttachment(att);
     }
     if (out.memberId && out.memberId !== att.memberId) {
       att.memberId = out.memberId;
       delete att.claim;
       ws.serializeAttachment(att);
+      if (att.page) this.replaced(ws, out.memberId, att.page);
     } else if (out.waiting && msg.t === 'join') {
       att.claim = msg.token;
       ws.serializeAttachment(att);
@@ -252,10 +254,10 @@ export class RoomDO extends DurableObject<Env> {
         const member = room.members.find((m) => m.token === att.claim);
         if (member) {
           const out = handle(room, null, { t: 'join', name: member.name, token: att.claim }, Date.now(), rand);
-          ws.serializeAttachment({ memberId: member.id, patch: att.patch } satisfies Attachment);
+          ws.serializeAttachment({ memberId: member.id, patch: att.patch, page: att.page } satisfies Attachment);
           await this.save(out.room);
         } else if (!room.claims?.some((c) => c.token === att.claim)) {
-          ws.serializeAttachment({ memberId: null, patch: att.patch } satisfies Attachment);
+          ws.serializeAttachment({ memberId: null, patch: att.patch, page: att.page } satisfies Attachment);
           tell(ws, { t: 'error', message: 'Il rientro non è stato confermato. Se sei davvero tu, avvisa chi gestisce la stanza e riprova.', back: true });
         }
       }
@@ -314,6 +316,18 @@ export class RoomDO extends DurableObject<Env> {
     await this.save(next, false);
     await this.settle('ping', null);
     this.broadcast({});
+  }
+
+  /**
+   * La stessa pagina si è ricollegata: la connessione di prima, magari caduta senza dirlo, non parla più per questa
+   * persona. Un «esci» rimasto per strada non la fa uscire dopo che è rientrata.
+   */
+  private replaced(ws: WebSocket, memberId: string, page: string) {
+    for (const s of this.socketsOf(memberId)) {
+      if (s === ws || attachment(s).page !== page) continue;
+      s.serializeAttachment({ memberId: null } satisfies Attachment);
+      s.close(4000, 'pagina ricollegata');
+    }
   }
 
   private socketsOf = (memberId: string) => this.ctx.getWebSockets().filter((s) => attachment(s).memberId === memberId);

@@ -278,6 +278,47 @@ describe('server della stanza', () => {
     expect(me.view!.error).toBeNull();
   });
 
+  it('chi esce ha la conferma dal server; un «esci» rimasto per strada non vale dopo il rientro', async () => {
+    const all = await voting(6);
+    const me = all[2];
+    const { id, name } = room!.members.find((m) => m.id === me.view!.me.id)!;
+    const { token } = room!.members.find((m) => m.id === id)!;
+    const join: ClientMsg = { t: 'join', name, token, patch: true, page: 'pagina-1' };
+    const connect = async (msg: ClientMsg) => {
+      const s = socket();
+      sockets.push(s);
+      await say(s, msg);
+      return s;
+    };
+    const first = await connect(join);
+    // La stessa pagina si ricollega: la connessione di prima si chiude e non parla più per lui.
+    const second = await connect(join);
+    expect(first.readyState).toBe(3);
+    await say(first, { t: 'leave' });
+    await server.webSocketClose(first);
+    expect(room!.members.find((m) => m.id === id)).toMatchObject({ online: true });
+    expect(room!.members.find((m) => m.id === id)!.left).toBeFalsy();
+    // Un'altra scheda, o un altro telefono, resta collegata.
+    const other = await connect({ ...join, page: 'pagina-2' });
+    expect(second.readyState).toBe(1);
+    await say(second, { t: 'leave' });
+    expect(second.inbox.at(-1)).toEqual({ t: 'out', message: 'Hai lasciato la stanza.' });
+    expect(other.inbox.at(-1)!.t).toBe('out');
+    expect(room!.members.find((m) => m.id === id)).toMatchObject({ online: false, left: true, substitute: true });
+    // Finché si gioca può rientrare al suo posto.
+    const back = await connect(join);
+    expect(back.view!.me.id).toBe(id);
+    expect(room!.members.find((m) => m.id === id)!.left).toBeFalsy();
+  });
+
+  it('uscita l’ultima persona la stanza si cancella, e chi è uscito lo sa', async () => {
+    const only = await enter(0);
+    await say(only, { t: 'leave' });
+    expect(only.inbox.at(-1)!.t).toBe('out');
+    expect(room).toBeUndefined();
+    expect((await enter(0)).inbox).toEqual([{ t: 'error', message: expect.any(String) }]);
+  });
+
   it('due schede della stessa persona vedono la stessa cosa, e la seconda conferma non fa danni', async () => {
     const all = await voting(6);
     const wolfSeat = playersWithRole(room!.game!, 'lupo')[0].id;
