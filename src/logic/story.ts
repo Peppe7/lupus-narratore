@@ -130,6 +130,8 @@ export function buildStory(r: GameRecord): Story {
   const u = universeOf(r.universe);
   const borgo = villageName(r.id, r.universe);
   const reveal = (role: Role): string => {
+    // Un backup può venire da una versione con altri ruoli.
+    if (!Object.hasOwn(ROLE_REVEAL, role)) return '';
     return (role === 'lupo' && u.story?.revealWolf) || inUniverse(u.id, ROLE_REVEAL[role]);
   };
   // Le varianti dello stesso tipo si alternano, così la stessa frase non si ripete di seguito.
@@ -243,7 +245,7 @@ export function buildStory(r: GameRecord): Story {
   const end = r.winner === 'villaggio' && !r.players.some((p) => p.alive)
     ? 'Alla fine non rimase nessuno, nemmeno i lupi. Vince il villaggio.'
     : u.story
-    ? fill(u.story.endings[r.winner], vars)
+    ? fill(u.story.endings[r.winner] ?? '', vars)
     : r.winner === 'scemo' ? 'All’alba lo scemo del villaggio era ancora fuori. Ha vinto lui!' : r.winner === 'lupi'
       ? `Alla fine i lupi erano tanti quanti gli abitanti: ${borgo} diventò la loro tana. Vincono i lupi.`
       : r.winner === 'criceto'

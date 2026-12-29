@@ -40,6 +40,32 @@ afterEach(() => {
   }
 });
 
+describe('due schede sulla stessa partita', () => {
+  it('ognuna si accorge se l’altra è andata avanti, non delle proprie mosse', async () => {
+    phone('ok');
+    const a = await load();
+    vi.resetModules();
+    const b = await load();
+    const first = initHistory(bigGame(8, []));
+    expect(a.gameChangedElsewhere()).toBe(false);
+    a.saveGame(first);
+    expect(a.gameChangedElsewhere()).toBe(false);
+    expect(b.gameChangedElsewhere()).toBe(true);
+    expect(b.loadPlayable()!.present).toEqual(first.present);
+    expect(b.gameChangedElsewhere()).toBe(false);
+
+    const second = historyReducer(first, { type: 'NEXT' });
+    a.saveGame(second);
+    expect(b.gameChangedElsewhere()).toBe(true);
+    expect(b.loadPlayable()).toMatchObject({ present: second.present, past: second.past });
+    // Chi segue non riscrive niente: l'altra scheda non deve credere a una mossa in più.
+    expect(a.gameChangedElsewhere()).toBe(false);
+    a.saveGame(null);
+    expect(b.gameChangedElsewhere()).toBe(true);
+    expect(b.loadPlayable()).toBeNull();
+  });
+});
+
 describe('telefono che non lascia salvare', () => {
   for (const kind of ['negata', 'piena'] as const)
     it(`memoria ${kind}: i valori restano finché la pagina è aperta`, async () => {

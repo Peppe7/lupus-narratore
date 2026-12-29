@@ -1,4 +1,4 @@
-import { isPlayable, normalizeExtras, renameRoles, ROLES, universeOf, upgradeGame, type ExtraRole, type GameHistory, type GameRecord, type GameState, type SetupPlayer, type UniverseId } from '../logic';
+import { isPlayable, normalizeExtras, readRecords, renameRoles, ROLES, universeOf, upgradeGame, type ExtraRole, type GameHistory, type GameRecord, type GameState, type SetupPlayer, type UniverseId } from '../logic';
 import { isRecord, local, withDefaults } from './safeStorage';
 import { MUSIC_TRACKS, type MusicTrack } from './sounds';
 
@@ -100,8 +100,14 @@ export function loadGame(): GameHistory | null {
   for (let i = h.steps.length - 1; i >= 0; i--) past.push(fromStep(h.steps[i], past.at(-1) ?? h.present));
   return { past: past.reverse(), present: h.present };
 }
+/** La partita com'era l'ultima volta che questa scheda l'ha letta o scritta. */
+let known: string | null = null;
+/** Un'altra scheda aperta sulla stessa app è andata avanti con la partita. */
+export const gameChangedElsewhere = () => local.get(KEY_GAME) !== known;
+
 /** La partita salvata, se è ancora intera: con un salvataggio rovinato l'app si apre comunque, senza partita. */
 export function loadPlayable(): GameHistory | null {
+  known = local.get(KEY_GAME);
   const h = loadGame();
   if (!h || !isPlayable(h.present)) return null;
   // Le mosse annullabili illeggibili si perdono, insieme a quelle di prima.
@@ -110,10 +116,11 @@ export function loadPlayable(): GameHistory | null {
 
 /** Se lo spazio non basta rinuncia prima alle mosse annullabili: la partita in corso conta di più. */
 export function saveGame(h: GameHistory | null): boolean {
-  if (!h) return writeJSON(KEY_GAME, null);
-  const past = h.past.slice(-SAVED_UNDO);
-  const steps = past.map((s, i) => toStep(s, past[i + 1] ?? h.present));
-  return [SAVED_UNDO, 10, 0].some((n) => writeJSON(KEY_GAME, { steps: n ? steps.slice(-n) : [], present: h.present }));
+  const past = h?.past.slice(-SAVED_UNDO) ?? [];
+  const steps = past.map((s, i) => toStep(s, past[i + 1] ?? h!.present));
+  const ok = h ? [SAVED_UNDO, 10, 0].some((n) => writeJSON(KEY_GAME, { steps: n ? steps.slice(-n) : [], present: h.present })) : writeJSON(KEY_GAME, null);
+  known = local.get(KEY_GAME);
+  return ok;
 }
 
 /** I voti già segnati prima di confermare. `key` dice di quale votazione sono: per un'altra non valgono. */
@@ -190,8 +197,8 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 }
 
 export async function listRecords(): Promise<GameRecord[]> {
-  const all = (await tx<GameRecord[]>('readonly', (s) => s.getAll())) ?? [];
-  return renameRoles(all).sort((a, b) => (b.endedAt || b.date).localeCompare(a.endedAt || a.date));
+  const all = (await tx<unknown[]>('readonly', (s) => s.getAll())) ?? [];
+  return readRecords(all).sort((a, b) => (b.endedAt || b.date).localeCompare(a.endedAt || a.date));
 }
 
 export const putRecord = (r: GameRecord) => tx('readwrite', (s) => s.put(r));
@@ -202,19 +209,29 @@ const archived = () => {
   return Array.isArray(ids) ? ids : [];
 };
 
-/** Mette nello storico una partita finita, una volta sola: riaprendo l'app non cambia ora e non torna se è stata eliminata. */
-export async function saveFinished(r: GameRecord): Promise<void> {
-  if (archived().includes(r.id)) return;
-  await putRecord(r);
-  writeJSON(KEY_ARCHIVED, [...archived().filter((id) => id !== r.id), r.id].slice(-30));
+/** Fine e annullamento si seguono in fretta: ognuno aspetta che quello di prima abbia scritto tutto. */
+let archiving: Promise<unknown> = Promise.resolve();
+function inTurn(job: () => Promise<void>): Promise<void> {
+  const mine = archiving.then(job);
+  archiving = mine.catch(() => undefined);
+  return mine;
 }
 
+/** Mette nello storico una partita finita, una volta sola: riaprendo l'app non cambia ora e non torna se è stata eliminata. */
+export const saveFinished = (r: GameRecord): Promise<void> =>
+  inTurn(async () => {
+    if (archived().includes(r.id)) return;
+    await putRecord(r);
+    writeJSON(KEY_ARCHIVED, [...archived().filter((id) => id !== r.id), r.id].slice(-30));
+  });
+
 /** La fine è stata annullata: la partita esce dallo storico e potrà rientrarci. */
-export async function reopenFinished(id: string): Promise<void> {
-  const ids = archived();
-  if (ids.includes(id)) writeJSON(KEY_ARCHIVED, ids.filter((x) => x !== id));
-  await deleteRecord(id);
-}
+export const reopenFinished = (id: string): Promise<void> =>
+  inTurn(async () => {
+    const ids = archived();
+    if (ids.includes(id)) writeJSON(KEY_ARCHIVED, ids.filter((x) => x !== id));
+    await deleteRecord(id);
+  });
 
 export const clearRecords = () => tx('readwrite', (s) => s.clear());
 

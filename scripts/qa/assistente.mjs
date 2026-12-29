@@ -44,6 +44,8 @@ function morning(step) {
 
 async function open(g) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  // Il controllo della manutenzione chiede al sito pubblico: le prove non devono toccarlo.
+  await context.route(/workers\.dev/, (r) => r.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   const errors = [];

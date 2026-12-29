@@ -1,7 +1,7 @@
 import { universeOf } from './universes';
 import { renameRoles } from './renamed';
 import { hamsterWinner, playerById, teamOf } from './rules';
-import type { GameRecord, GameState, PowerCounts, Team, Winner } from './types';
+import type { GameRecord, GameState, LogEntry, PowerCounts, Team, Winner } from './types';
 
 export function toRecord(state: GameState, endedAt: string): GameRecord {
   if (!state.winner) throw new Error('La partita non è conclusa.');
@@ -163,35 +163,62 @@ export function computeStats(records: GameRecord[]): Stats {
   };
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const isText = (v: unknown): v is string => typeof v === 'string';
+
+/** Gli eventi si leggono per campi: basta che quelli presenti abbiano la forma giusta. */
+function isEvent(ev: unknown): ev is NonNullable<LogEntry['ev']> {
+  if (!isObject(ev) || !isText(ev.k)) return false;
+  if (ev.k === 'monete') return ['doppioVoto', 'scudo', 'rimanda'].includes(ev.power as string) && (ev.who === undefined || isText(ev.who));
+  if (ev.k === 'visione') return Array.isArray(ev.seen) && ev.seen.every((s) => isObject(s) && isText(s.who));
+  return ['who', 'other', 'target', 'what'].every((k) => ev[k] === undefined || isText(ev[k]));
+}
+
+const isTally = (v: unknown): v is NonNullable<LogEntry['votes']> =>
+  Array.isArray(v) && v.every((x) => isObject(x) && (x.target === null || isText(x.target)) && Array.isArray(x.by) && x.by.every(isText));
+
+/** Una riga illeggibile del registro si salta; di una leggibile si tiene quello che è intero. */
+function readLog(log: unknown): LogEntry[] {
+  if (!Array.isArray(log)) return [];
+  return (log as unknown[]).flatMap((e) => {
+    if (!isObject(e) || !isText(e.text) || !isCount(e.n) || !['notte', 'mattina', 'giorno'].includes(e.phase as string)) return [];
+    const { ev, votes, ...line } = e;
+    return [{ ...line, ...(isEvent(ev) && { ev }), ...(isTally(votes) && { votes }) } as unknown as LogEntry];
+  });
+}
+
+const isRecordPlayer = (p: unknown): p is GameRecord['players'][number] => isObject(p) && isText(p.name) && isTeam(p.team) && isText(p.role);
+
+/** I campi che le schermate leggono, tutti della forma giusta: quello che manca o è rovinato vale come assente. */
+function mend(r: Record<string, unknown>): Omit<GameRecord, 'id' | 'winner'> {
+  const powers = Object.entries(isObject(r.powers) ? r.powers : {}).filter(([k, n]) => (POWER_KEYS as string[]).includes(k) && isCount(n));
+  return {
+    date: isText(r.date) ? r.date : '',
+    endedAt: isText(r.endedAt) ? r.endedAt : '',
+    players: Array.isArray(r.players) ? r.players.filter(isRecordPlayer) : [],
+    ...(isText(r.fool) ? { fool: r.fool } : {}),
+    nights: isCount(r.nights) ? r.nights : 0,
+    log: readLog(r.log),
+    powers: { ...emptyPowers(), ...Object.fromEntries(powers) },
+    ...(r.universe && r.universe !== 'classico' ? { universe: universeOf(r.universe as GameRecord['universe']).id } : {}),
+  };
+}
+
+/** Lo storico salvato sul telefono: una partita rovinata si vede (e si può eliminare) senza nascondere le altre. */
+export const readRecords = (list: readonly unknown[]): GameRecord[] =>
+  renameRoles(list)
+    .filter(isObject)
+    .map((r) => ({ ...r, fool: undefined, universe: undefined, ...mend(r) }) as unknown as GameRecord);
+
 /** Valida in modo difensivo un file di backup importato. */
 export function parseBackup(json: unknown): GameRecord[] {
   const list = renameRoles(Array.isArray(json) ? json : (json as { games?: unknown })?.games);
   if (!Array.isArray(list)) throw new Error('File non valido: manca l’elenco delle partite.');
-  return list.map((g, i) => {
-    const r = g as Partial<GameRecord>;
-    if (
-      typeof r?.id !== 'string' ||
-      !isWinner(r.winner) ||
-      !Array.isArray(r.players) ||
-      typeof r.nights !== 'number'
-    )
-      throw new Error(`Partita ${i + 1} non valida.`);
-    for (const p of r.players) {
-      if (typeof p?.name !== 'string' || !isTeam(p.team) || typeof p.role !== 'string')
-        throw new Error(`Partita ${i + 1}: giocatore non valido.`);
-    }
-    return {
-      id: r.id,
-      date: typeof r.date === 'string' ? r.date : '',
-      endedAt: typeof r.endedAt === 'string' ? r.endedAt : '',
-      players: r.players,
-      winner: r.winner,
-      ...(typeof r.fool === 'string' ? { fool: r.fool } : {}),
-      nights: r.nights,
-      log: Array.isArray(r.log) ? r.log : [],
-      powers: { ...emptyPowers(), ...(r.powers ?? {}) },
-      ...(r.universe && r.universe !== 'classico' ? { universe: universeOf(r.universe).id } : {}),
-    } as GameRecord;
+  return list.map((r: unknown, i) => {
+    if (!isObject(r) || !isText(r.id) || !isWinner(r.winner) || !Array.isArray(r.players) || !isCount(r.nights)) throw new Error(`Partita ${i + 1} non valida.`);
+    if (!r.players.every(isRecordPlayer)) throw new Error(`Partita ${i + 1}: giocatore non valido.`);
+    return { id: r.id, winner: r.winner, ...mend(r) };
   });
 }
 

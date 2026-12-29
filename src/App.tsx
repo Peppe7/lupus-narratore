@@ -22,6 +22,7 @@ import { Setup, type SetupStage } from './ui/screens/Setup';
 import { resetTimer } from './ui/timer';
 import { PrefsContext } from './ui/screens/shared';
 import {
+  gameChangedElsewhere,
   loadPlayable,
   loadRoster,
   loadSettings,
@@ -66,7 +67,27 @@ export default function App() {
   useEffect(() => void saveSettings(settings), [settings]);
   useEffect(() => void saveRoster(roster), [roster]);
   useEffect(() => void saveSetup(setupDraft), [setupDraft]);
-  useEffect(() => setSaved(saveGame(history)), [history]);
+  /** La partita letta da un'altra scheda: è già salvata, riscriverla la rimanderebbe indietro. */
+  const elsewhere = useRef<GameHistory | null>(null);
+  useEffect(() => {
+    if (!history || history !== elsewhere.current) setSaved(saveGame(history));
+  }, [history]);
+  // Con l'app aperta in due schede si va avanti da una sola: l'altra la segue, invece di riscrivere la partita com'era.
+  useEffect(() => {
+    const follow = () => {
+      if (!gameChangedElsewhere()) return;
+      const h = loadPlayable();
+      elsewhere.current = h;
+      if (h?.present.day?.step !== 'discussione') resetTimer();
+      setHistory(h);
+    };
+    window.addEventListener('storage', follow);
+    document.addEventListener('visibilitychange', follow);
+    return () => {
+      window.removeEventListener('storage', follow);
+      document.removeEventListener('visibilitychange', follow);
+    };
+  }, []);
 
   // iOS sblocca l'audio solo dentro un gesto: lo facciamo al primo tocco.
   useEffect(() => {
