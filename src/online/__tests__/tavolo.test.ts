@@ -24,7 +24,7 @@ function seeded(seed: number) {
 }
 
 const ALL: ExtraRole[] = ['lupetto', 'medium', 'gufo', 'guaritrice', 'criceto', 'indemoniato', 'mitomane'];
-/** Tutti i ruoli in più, con due fantasmi: servono almeno 17 persone. */
+/** Tutti i ruoli in più e i fantasmi: servono almeno 15 persone. */
 const FULL: ExtraRole[] = [...EXTRA_ROLES, 'fantasma'];
 
 /** Una stanza con chi gestisce al tavolo (m1) e un'altra persona che narra (m2). */
@@ -265,8 +265,8 @@ describe('Narratore al Tavolo', () => {
         send(me, { t: 'config', config: { mode: 'tavolo', extras } });
         send(me, { t: 'narrator', id: me });
         expect(send(me, { t: 'bots', fill: true }).error).toBeUndefined();
-        // Il tavolo cresce se i ruoli scelti non ci stanno.
-        expect(playingMembers(room)).toHaveLength(Math.max(10, 3 + extras.length));
+        // Il tavolo cresce se i ruoli scelti non ci stanno; i fantasmi non occupano un posto.
+        expect(playingMembers(room)).toHaveLength(extras.length ? 3 + EXTRA_ROLES.length : 10);
         expect(send(me, { t: 'start' }).error).toBeUndefined();
         const move = (action: GameAction | { type: 'UNDO' }) =>
           expect(send(me, { t: 'table', action, seq: viewFor(room, me, 1000).table!.seq }).error).toBeUndefined();

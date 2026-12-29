@@ -1,5 +1,6 @@
 import {
   deadPlayers,
+  ghostsOf,
   awakeWolves,
   bracciaAvailability,
   coinsOn,
@@ -79,7 +80,7 @@ export function reminders(state: GameState): string[] {
         if (isLupettoTransformed(state)) push('Il lupetto è trasformato: stanotte si sveglia con i lupi.');
         if (state.shield) push(`Scudo attivo su ${nameOf(state, state.shield)} per questa notte.`);
         if (deadPlayers(state).length)
-          push(`Anche chi è fuori dorme tutta la notte e non scopre i ruoli fino alla fine.${roleInGame(state, 'fantasma') ? ' Solo i fantasmi aprono gli occhi, quando li chiami.' : ''}`);
+          push(`Anche chi è fuori dorme tutta la notte e non scopre i ruoli fino alla fine.${ghostsOf(state).length ? ' Solo i fantasmi aprono gli occhi, quando li chiami.' : ''}`);
         if (state.coinsHeld) push('Monete rimandate: restano 2, stanotte non se ne aggiungono.');
         break;
       case 'sospetti': {
@@ -161,11 +162,11 @@ export function reminders(state: GameState): string[] {
           );
         break;
       case 'fantasma': {
-        const ghosts = playersWithRole(state, 'fantasma');
+        const ghosts = ghostsOf(state);
         push(
           ghosts.length > 1
-            ? `Si svegliano ${ghosts.map((p) => p.name).join(', ')}, vivi e morti: indicano insieme una persona sola.`
-            : `Tocca a ${ghosts[0]?.name ?? 'chi è il fantasma'}${ghosts[0]?.alive === false ? ', anche se è fuori dal gioco' : ''}.`,
+            ? `Si svegliano ${ghosts.map((p) => p.name).join(', ')}: indicano insieme una persona sola.`
+            : `Tocca a ${ghosts[0].name}${ghosts[0].alive ? '' : ', anche se è fuori dal gioco'}.`,
         );
         push('Con tre vivi o meno all’alba lo spavento si annulla. Altrimenti annuncia chi salta il voto di eliminazione.');
         break;
@@ -214,10 +215,12 @@ export function reminders(state: GameState): string[] {
   } else if (state.phase === 'mattina') {
     push('Non rivelare mai il motivo per cui qualcuno si è salvato.');
     if (morningDeaths(state).length || state.morning?.revived) push('Di chi esce o torna in vita annuncia solo il nome, mai il ruolo.');
+    push(newGhostsLine(state));
     if (state.coins >= 2 && !state.morning?.coinDecision)
       push('Per potere e destinatario votano tutti i vivi, anche chi è spaventato. Serve la maggioranza assoluta. Se manca anche al ballottaggio, si rimanda.');
   } else if (state.phase === 'giorno') {
     if (state.day?.step === 'esito' && state.day.eliminated) push('Chi esce tiene la carta segreta: non annunciare il suo ruolo, qualunque sia.');
+    if (state.day?.step === 'esito') push(newGhostsLine(state));
     const penance = state.morning?.penance;
     if (penance && state.players.find((p) => p.id === penance.id)?.alive) push(penanceLine(nameOf(state, penance.id), penance.what));
     const scared = scaredToday(state);
@@ -237,6 +240,16 @@ export function reminders(state: GameState): string[] {
   return r;
 }
 
+/** Chi è appena uscito ed è diventato fantasma: da stanotte va svegliato anche lui. */
+function newGhostsLine(state: GameState): string | null {
+  const fallen = state.phase === 'mattina' ? morningDeaths(state) : [state.day?.eliminated, state.day?.heartbroken];
+  const names = (state.ghosts ?? []).filter((id) => fallen.includes(id)).map((id) => nameOf(state, id));
+  if (!names.length) return null;
+  return names.length > 1
+    ? `${listNames(names)} diventano fantasmi: dalla prossima notte aprono gli occhi quando chiami i fantasmi.`
+    : `${names[0]} diventa un fantasma: dalla prossima notte apre gli occhi quando chiami ${state.ghosts!.length > 1 ? 'i fantasmi' : 'il fantasma'}.`;
+}
+
 /** Morti della notte, nell'ordine del tavolo: così l'ordine non rivela chi è morto per cosa. */
 export function morningDeaths(state: GameState): string[] {
   const m = state.morning;
@@ -252,7 +265,7 @@ export const listNames = (names: string[]): string => names.join(', ').replace(/
 export function suspectRolesText(count: (role: Role) => number, universe?: UniverseId): string {
   const roles = listNames(
     SUSPECT_ROLES.filter((r) => r === 'cittadino' || count(r)).map((r) =>
-      r === 'cittadino' || (r === 'fantasma' && count(r) > 1) ? ROLES[r].plural.toLowerCase() : r === 'cupido' ? 'Cupido' : r,
+      r === 'cittadino' ? ROLES[r].plural.toLowerCase() : r === 'cupido' ? 'Cupido' : r,
     ),
   );
   return inUniverse(universe, roles);

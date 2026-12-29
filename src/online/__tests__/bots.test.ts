@@ -43,9 +43,9 @@ describe('giocatori di prova', () => {
     send(a, { t: 'config', config: { mode: 'auto' } });
     send(a, { t: 'bots', fill: true });
     expect(playingMembers(t.room)).toHaveLength(10);
-    send(a, { t: 'config', config: { extras: [...EXTRA_ROLES, 'fantasma', 'fantasma'] } });
-    expect(playingMembers(t.room)).toHaveLength(18);
-    expect(new Set(t.room.members.map((m) => m.name)).size).toBe(18);
+    send(a, { t: 'config', config: { extras: [...EXTRA_ROLES, 'fantasma'] } });
+    expect(playingMembers(t.room)).toHaveLength(15);
+    expect(new Set(t.room.members.map((m) => m.name)).size).toBe(15);
     expect(send(a, { t: 'start' }).error).toBeUndefined();
     send(a, { t: 'restart', to: 'sala' });
   });
@@ -54,7 +54,7 @@ describe('giocatori di prova', () => {
     ['gufo'],
     ['lupetto', 'criceto'],
     ['lupetto', 'medium', 'guaritrice', 'indemoniato', 'mitomane'],
-    ['burattinaio', 'pettegola', 'fantasma', 'fantasma', 'cupido', 'scemo', 'truccavoti'],
+    ['burattinaio', 'pettegola', 'fantasma', 'guaritrice', 'cupido', 'scemo', 'truccavoti'],
   ];
   for (const [mode, extras] of (['auto', 'remoto'] as const).flatMap((m) => SETS.map((x) => [m, x] as const))) {
     it(`due persone e i bot arrivano alla fine (narratore ${mode}, ${extras.join(' ')})`, { timeout: 30_000 }, () => {

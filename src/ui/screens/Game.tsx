@@ -135,7 +135,7 @@ function Fallen({ g }: { g: GameState }) {
   if (!out.length) return null;
   return (
     <p className="fallen-line">
-      <strong>Eliminati ({out.length}):</strong> {out.map((p) => p.name).join(', ')}
+      <strong>Eliminati ({out.length}):</strong> {out.map((p) => (g.ghosts?.includes(p.id) ? `${p.name} (fantasma)` : p.name)).join(', ')}
     </p>
   );
 }

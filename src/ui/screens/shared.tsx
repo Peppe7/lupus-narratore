@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { ExtraRole, GameAction, GameState } from '../../logic';
-import { MAX_GHOSTS, ghostCount, validateAction, withExtra } from '../../logic';
+import type { ExtraCard, ExtraRole, GameAction, GameState } from '../../logic';
+import { MAX_GHOSTS, toggleExtra, validateAction } from '../../logic';
+import { RoleScene } from '../art/RoleCard';
 import { CoinIcon, MoonIcon } from '../art/icons';
 
 export type Dispatch = (a: GameAction | { type: 'UNDO' }) => void;
@@ -55,13 +56,12 @@ export const PrefsContext = createContext<Prefs>({ flavor: true, say: () => {}, 
 
 export const usePrefs = () => useContext(PrefsContext);
 
-/** Cosa fa ogni ruolo facoltativo, in poche parole. */
-export const EXTRA_TEXT: Record<ExtraRole, string> = {
+/** Cosa fa ogni carta facoltativa, in poche parole. */
+export const EXTRA_TEXT: Record<ExtraCard, string> = {
   lupetto: 'Se i lupi lo mordono, diventa lupo',
   gufo: 'Manda qualcuno al ballottaggio',
   burattinaio: 'Dà una penitenza per il giorno dopo',
   pettegola: 'Svela se due persone sono alleate',
-  fantasma: 'Toglie il voto a uno, anche da morto',
   cupido: 'Lega due persone: muoiono insieme',
   scemo: 'Se esce al voto, vince con il villaggio',
   truccavoti: 'Scambia i voti di due al ballottaggio',
@@ -100,39 +100,26 @@ export function GameModePicker({ coins, disabled = false, onChange }: {
   );
 }
 
-/** Quanti fantasmi mettere in partita: è l'unico ruolo facoltativo che può esserci più volte. */
-export function GhostCount({
-  extras,
-  room,
-  disabled = false,
-  onChange,
-}: {
+/** I fantasmi non occupano una carta: qui si decide soltanto se chi esce può diventarlo. */
+export function GhostSwitch({ extras, disabled = false, onChange }: {
   extras: readonly ExtraRole[];
-  /** Ruoli in più che ci stanno ancora. */
-  room: number;
   disabled?: boolean;
   onChange: (extras: ExtraRole[]) => void;
 }) {
-  const n = ghostCount(extras);
-  if (!n) return null;
-  const set = (x: number) => onChange(withExtra(extras, 'fantasma', x));
+  const on = extras.includes('fantasma');
   return (
-    <div className="ghost-count">
-      <span>
-        <strong>Quanti fantasmi?</strong>
-        <span className="muted small">Insieme spaventano una persona sola a notte.</span>
-      </span>
-      <div className="stepper" role="group" aria-label="Numero di fantasmi">
-        <button className="btn small" aria-label="Un fantasma in meno" disabled={disabled || n <= 1} onClick={() => set(n - 1)}>
-          −
-        </button>
-        <strong key={n} className="wolf-num">
-          {n}
-        </strong>
-        <button className="btn small" aria-label="Un fantasma in più" disabled={disabled || n >= MAX_GHOSTS || room <= 0} onClick={() => set(n + 1)}>
-          +
-        </button>
-      </div>
-    </div>
+    <section className="ghost-pick">
+      <h2>Fantasmi</h2>
+      <button className={`extra-card role-fantasma${on ? ' on' : ''}`} aria-pressed={on} disabled={disabled} onClick={() => onChange(toggleExtra(extras, 'fantasma'))}>
+        <RoleScene role="fantasma" width={44} />
+        <span>
+          <strong>Chi esce diventa fantasma</strong>
+          <span className="extra-state">{on ? '✓ In partita' : 'Toglie il voto a uno, ogni notte'}</span>
+        </span>
+      </button>
+      <p className="muted small">
+        Nessuno lo è all’inizio e non occupa una carta: lo diventano i primi {MAX_GHOSTS} che escono. Se uno torna in vita, il suo posto va a chi esce dopo.
+      </p>
+    </section>
   );
 }

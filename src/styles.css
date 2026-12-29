@@ -543,11 +543,10 @@ h3 {
   gap: 10px;
   margin-top: 16px;
   padding: 10px;
-  background: var(--bar-bg);
+  /* Piena: sotto i pulsanti le scritte che scorrono non devono trasparire. */
+  background: var(--bar-solid);
   border: 1px solid var(--border);
   border-radius: 18px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .actionbar .btn.primary {
   flex: 1;
@@ -580,7 +579,8 @@ h3 {
 .phrase {
   text-align: center;
   padding: 18px 16px 20px;
-  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  /* Il colore resta anche dove i pannelli sostituiscono la sfumatura: senza, la frase finirebbe sul paesaggio. */
+  background: linear-gradient(180deg, var(--panel-2), var(--panel)) var(--panel);
 }
 .phrase-step {
   font-size: 0.8rem;
@@ -781,20 +781,6 @@ h3 {
 }
 .bot-turn p {
   flex: 1 1 200px;
-}
-.ghost-count {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 10px;
-}
-.ghost-count > span {
-  display: flex;
-  flex-direction: column;
-}
-.ghost-count .wolf-num {
-  color: var(--primary);
 }
 .switch-row {
   display: flex;
@@ -2634,10 +2620,18 @@ h3 {
 
 /* ---------------- Ruoli facoltativi ---------------- */
 
-.extra-pick {
+.extra-pick,
+.ghost-pick {
   margin: 0 0 14px;
 }
-.extra-pick h2 {
+.ghost-pick .extra-card {
+  width: 100%;
+}
+.ghost-pick p {
+  margin: 8px 0 0;
+}
+.extra-pick h2,
+.ghost-pick h2 {
   font-size: 1rem;
   margin: 0 0 8px;
 }

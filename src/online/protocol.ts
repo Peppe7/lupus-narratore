@@ -118,6 +118,8 @@ export interface PlayerPublic {
   id: string;
   name: string;
   alive: boolean;
+  /** È diventato un fantasma dopo l'uscita: lo sanno tutti, perché tocca ai primi. */
+  ghost?: boolean;
   /** Ruolo: visibile solo a fine partita, al narratore, ai morti e (per i compagni) ai lupi. */
   role?: Role;
   /** Il lupetto trasformato appare come lupo ai compagni. */
@@ -174,7 +176,7 @@ export type Task =
   | { k: 'puppet'; choices: Choice[] }
   /** `last`: chi ha indicato la notte prima, da confrontare con la nuova scelta. */
   | { k: 'gossip'; choices: Choice[]; last: string | null }
-  /** `picks`: proposta di ogni fantasma, vivo o morto. */
+  /** `picks`: proposta di ogni fantasma. */
   | { k: 'scare'; choices: Choice[]; picks: Record<string, string>; ghosts: { id: string; name: string }[] }
   | { k: 'pair'; role: PairRole; choices: Choice[] }
   | { k: 'coinPower'; mine: string | null; votes: number; voters: number; runoff?: CoinPower[] }
@@ -262,6 +264,8 @@ export interface Me {
   alive?: boolean;
   /** Lupetto o mitomane: cosa è diventato. */
   became?: MythoRole | null;
+  /** È uscito ed è diventato un fantasma. */
+  ghost?: boolean;
   /** Legato da Cupido a qualcuno: chi sia l'altro non lo sa. */
   struck?: boolean;
   /** Vede tutto: chi narra, e tutti a partita finita. */

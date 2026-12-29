@@ -12,6 +12,7 @@ import {
   ballot,
   becameOf,
   bracciaAvailability,
+  calledPlayers,
   capital,
   cleanName,
   coinDeferral,
@@ -28,6 +29,7 @@ import {
   falseTrailAvailability,
   falseTrailTargetError,
   gameReducer,
+  ghostsOf,
   gossipTargetError,
   inUniverse,
   isStruck,
@@ -47,7 +49,6 @@ import {
   pairLeft,
   pairTargetError,
   playerById,
-  playersWithRole,
   protectTargetError,
   puppetTargetError,
   reminders,
@@ -688,7 +689,7 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
     case 'GOSSIP':
       return night('pettegola', 'pettegola', 'Hai indicato', name(action.target), action.target);
     case 'SCARE':
-      for (const p of playersWithRole(g, 'fantasma')) note(room, p.id, 'notte', g.night, 'fantasma', 'Spaventato', name(action.target), action.target);
+      for (const p of ghostsOf(g)) note(room, p.id, 'notte', g.night, 'fantasma', 'Spaventato', name(action.target), action.target);
       return;
     case 'CUPID':
       if (!action.pair) return;
@@ -752,10 +753,10 @@ const HELD: ClientMsg['t'][] = ['protect', 'owl', 'revive', 'puppet', 'gossip', 
 
 /** Con questa proposta i fantasmi sono tutti d'accordo? */
 const scareAgreed = (pend: Pending, g: GameState, pid: string, target: string) =>
-  playersWithRole(g, 'fantasma').every((x) => x.id === pid || pend.scares?.[x.id] === target);
+  ghostsOf(g).every((x) => x.id === pid || pend.scares?.[x.id] === target);
 
-/** Il fantasma sceglie anche da fuori, ma solo nel suo turno. */
-const hauntsNow = (g: GameState, p: Player) => g.phase === 'notte' && g.nightStep === 'fantasma' && p.role === 'fantasma';
+/** Un fantasma sceglie da fuori, ma solo nel suo turno. */
+const hauntsNow = (g: GameState, p: Player) => g.phase === 'notte' && g.nightStep === 'fantasma' && ghostsOf(g).includes(p);
 
 function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: number, rand: Rand): Outcome {
   const fail = (error: string): Outcome => ({ room: room0, error });
@@ -1397,7 +1398,7 @@ const AWAKE: Partial<Record<GameState['nightStep'], string>> = {
 
 function awakeLine(g: GameState): string {
   const role = calledRole(g.nightStep);
-  return role ? inUniverse(g.settings.universe, wakeTitle(role, playersWithRole(g, role).length > 1)) : AWAKE[g.nightStep] ?? '';
+  return role ? inUniverse(g.settings.universe, wakeTitle(role, calledPlayers(g, role).length > 1)) : AWAKE[g.nightStep] ?? '';
 }
 
 function choicesOf(_g: GameState, players: Player[], reason: (id: string) => string | null): Choice[] {
@@ -1484,12 +1485,12 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
         if (p.role !== 'pettegola') return null;
         return { k: 'gossip', choices: choicesOf(g, alive, (id) => gossipTargetError(g, id)), last: g.lastGossip ?? null };
       case 'fantasma':
-        if (p.role !== 'fantasma') return null;
+        if (!hauntsNow(g, p)) return null;
         return {
           k: 'scare',
           choices: choicesOf(g, alive, (id) => scareTargetError(g, id)),
           picks: pend.scares ?? {},
-          ghosts: playersWithRole(g, 'fantasma').map((x) => ({ id: x.id, name: x.name })),
+          ghosts: ghostsOf(g).map((x) => ({ id: x.id, name: x.name })),
         };
       case 'cupido':
       case 'truccavoti': {
@@ -1566,7 +1567,7 @@ function waitingText(room: Room, g: GameState, seesAll: boolean): string | null 
   const role = g.phase === 'notte' ? calledRole(g.nightStep) : null;
   // Solo se c'è davvero una scelta da fare: altrimenti il ruolo è chiamato per copertura.
   if (seesAll && role && role !== 'medium' && validateAction(g, { type: 'NEXT' })) {
-    const ghosts = role === 'fantasma' ? playersWithRole(g, role) : [];
+    const ghosts = role === 'fantasma' ? ghostsOf(g) : [];
     if (ghosts.length > 1) return `I fantasmi si mettono d’accordo: hanno proposto ${Object.keys(pend.scares ?? {}).length} di ${ghosts.length}`;
     if (ghosts.length || roleAlive(g, role)) return `${capital(onCard(g.settings.universe, role).the)} sta scegliendo…`;
   }
@@ -1612,8 +1613,11 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
   let game: PublicGame | null = null;
   const task = g && p && room.stage === 'gioco' && room.pausedAt == null ? taskFor(room, g, p) : null;
   if (g && room.stage === 'gioco') {
+    const ghosts = ghostsOf(g);
     const players: PlayerPublic[] = g.players.map((x) => {
       const pub: PlayerPublic = { id: x.id, name: x.name, alive: x.alive };
+      // Quando il fantasma era una carta, chi l'aveva restava un segreto.
+      if (!x.alive && ghosts.includes(x) && (g.ghosts || seesAll)) pub.ghost = true;
       if (g.phase === 'giorno' && g.day?.step === 'voto') pub.voted = x.id in room.pending.votes;
       if (seesAll || x.id === p?.id) {
         pub.role = x.role;
@@ -1681,6 +1685,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       wolf: meWolf,
       became: g && p ? becameOf(g, p) : null,
       alive: p?.alive,
+      ghost: !!g && !!p && !p.alive && ghostsOf(g).includes(p),
       struck: !!g && !!p && isStruck(g, p.id),
       seesAll,
       // Le stanze aperte prima dell'aggiornamento hanno appunti di solo testo.

@@ -2,12 +2,12 @@ import { validateAction } from './reducer';
 import {
   alivePlayers,
   awakeWolves,
+  calledPlayers,
   coinTargetError,
   currentSuspectCaller,
   dayCandidates,
   deadPlayers,
   pairLeft,
-  playersWithRole,
   victimError,
 } from './rules';
 import type { GameAction, GameState, Pair, Player } from './types';
@@ -34,7 +34,7 @@ export function actorsNow(g: GameState): Player[] {
     case 'lupi':
       return awakeWolves(g);
     default:
-      return validateAction(g, { type: 'NEXT' }) ? playersWithRole(g, g.nightStep) : [];
+      return validateAction(g, { type: 'NEXT' }) ? calledPlayers(g, g.nightStep) : [];
   }
 }
 

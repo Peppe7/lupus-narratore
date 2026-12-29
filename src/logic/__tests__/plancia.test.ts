@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alivePlayers, boardFacts, boardTags, createGame, dayVoters, EXTRA_ROLES, gameReducer, onStage, randomMove, randomVote, ROLE_ORDER,
+  alivePlayers, boardFacts, boardTags, createGame, dayVoters, gameReducer, onStage, randomMove, randomVote,
   validateAction, type GameAction, type GameState, type Role,
 } from '..';
+import { ALL_EXTRAS, DECK } from './helpers';
 
-const roles: Role[] = [...ROLE_ORDER.filter((r) => r !== 'cittadino'), 'lupo', 'lupo', 'cittadino'];
+const roles: Role[] = [...DECK, 'lupo', 'lupo', 'cittadino'];
 const game = (coins = true) =>
-  createGame({ players: roles.map((role, i) => ({ name: `${role} ${i}`, role })), wolves: 3, extras: EXTRA_ROLES, seed: 4, coins });
+  createGame({ players: roles.map((role, i) => ({ name: `${role} ${i}`, role })), wolves: 3, extras: ALL_EXTRAS, seed: 4, coins });
 const id = (g: GameState, role: Role) => g.players.find((p) => p.role === role)!.id;
 const texts = (g: GameState, role: Role) => (boardTags(g)[id(g, role)] ?? []).map((t) => t.text);
 const act = (g: GameState, a: GameAction) => {
@@ -42,7 +43,7 @@ describe('plancia di chi narra', () => {
     g = act(at(g, 'giro'), { type: 'NEXT' });
     expect(g.phase).toBe('mattina');
     expect(g.players.find((p) => p.role === 'cittadino')!.alive).toBe(false);
-    expect(texts(g, 'cittadino')).toEqual([]);
+    expect(texts(g, 'cittadino')).toEqual(['fantasma']);
     expect(texts(g, 'medium')).toEqual(['indicato per il ballottaggio', 'frecciato']);
     expect(texts(g, 'scemo')).toEqual(['oggi non vota', 'frecciato']);
     expect(texts(g, 'pettegola')).toEqual([`penitenza: ${g.morning!.penance!.what}`]);

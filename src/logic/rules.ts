@@ -56,6 +56,15 @@ export function playersWithRole(state: GameState, role: Role): Player[] {
   return state.players.filter((p) => p.role === role);
 }
 
+/** I fantasmi di adesso, in ordine di uscita. Nelle partite cominciate quando il fantasma era una carta, chi ha quella carta. */
+export function ghostsOf(state: GameState): Player[] {
+  return state.ghosts ? state.ghosts.map((id) => playerById(state, id)!) : playersWithRole(state, 'fantasma');
+}
+
+/** Chi apre gli occhi quando si chiama questo ruolo, anche se è fuori dal gioco. */
+export const calledPlayers = (state: GameState, role: Role): Player[] =>
+  role === 'fantasma' ? ghostsOf(state) : playersWithRole(state, role);
+
 export function roleAlive(state: GameState, role: Role): boolean {
   return state.players.some((p) => p.role === role && p.alive);
 }
@@ -221,7 +230,6 @@ export function gossipTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
-/** Un fantasma continua a spaventare anche da morto. */
 export function scareTargetError(state: GameState, id: string): string | null {
   const p = playerById(state, id);
   if (!p) return 'Giocatore sconosciuto.';
@@ -483,7 +491,8 @@ const STEP_ORDER: NightStep[] = [
 /**
  * Passi di questa notte. I sospetti solo se si gioca con le monete; i ruoli facoltativi solo se sono in partita; criceto mannaro, scemo e
  * indemoniato si svegliano solo nella prima notte a carte coperte, per farsi riconoscere; medium e
- * guaritrice non hanno niente da fare finché non c'è un morto, quindi cominciano dalla seconda.
+ * guaritrice non hanno niente da fare finché non c'è un morto, quindi cominciano dalla seconda;
+ * il fantasma si chiama solo quando qualcuno lo è diventato.
  */
 export function nightSteps(state: GameState): NightStep[] {
   return STEP_ORDER.filter((s) => {
@@ -496,11 +505,12 @@ export function nightSteps(state: GameState): NightStep[] {
       case 'gufo':
       case 'burattinaio':
       case 'pettegola':
-      case 'fantasma':
       case 'cupido':
       case 'truccavoti':
       case 'mitomane':
         return roleInGame(state, s);
+      case 'fantasma':
+        return ghostsOf(state).length > 0 || roleInGame(state, s);
       case 'criceto':
       case 'scemo':
       case 'indemoniato':
@@ -522,7 +532,10 @@ export function stepAfter(state: GameState, step: NightStep): NightStep {
 
 /** Quanti giocatori hanno questo ruolo, secondo la composizione della partita. */
 export function roleCount(state: GameState, role: Role): number {
-  return compositionFor(state.players.length, state.settings.wolves, gameExtras(state))[role];
+  const n = compositionFor(state.players.length, state.settings.wolves, gameExtras(state))[role];
+  // Nelle partite cominciate quando il fantasma era una carta, ognuno occupa ancora il posto di un cittadino.
+  const cards = state.ghosts ? 0 : (state.settings.extras ?? []).filter((r) => r === 'fantasma').length;
+  return role === 'fantasma' ? cards : role === 'cittadino' ? n - cards : n;
 }
 
 /** Il ruolo va ancora indicato (prima notte con le carte coperte)? */

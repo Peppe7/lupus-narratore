@@ -13,6 +13,7 @@ import {
   deadPlayers,
   falseTrailAvailability,
   falseTrailTargetError,
+  ghostsOf,
   gossipTargetError,
   identifyRole,
   identifyTargetError,
@@ -29,7 +30,6 @@ import {
   listNames,
   pairLeft,
   pairTargetError,
-  playersWithRole,
   protectTargetError,
   puppetTargetError,
   reminders,
@@ -943,12 +943,12 @@ function PickOne({
   );
 }
 
-/* ---------------- Fantasmi: agiscono anche da morti ---------------- */
+/* ---------------- Fantasmi: agiscono da fuori ---------------- */
 
 function Ghosts({ g, dispatch }: StepProps) {
   const [blocked, setBlocked] = useBlocked();
   const [target, setTarget] = useState<string | null>(null);
-  const ghosts = playersWithRole(g, 'fantasma');
+  const ghosts = ghostsOf(g);
   const many = ghosts.length > 1;
   return (
     <Stage
@@ -958,15 +958,15 @@ function Ghosts({ g, dispatch }: StepProps) {
       who={
         <>
           {wakeTitle('fantasma', many)}
-          <span className="who-names">{ghosts.map((p) => (p.alive ? p.name : `${p.name} (fuori dal gioco)`)).join(' · ')}</span>
+          <span className="who-names">{ghosts.map((p) => p.name).join(' · ')}</span>
         </>
       }
     >
       <Call g={g}>{wakeCall('fantasma', many)}</Call>
       <Todo>
         {many
-          ? 'I fantasmi, vivi o morti, si mettono d’accordo su una persona sola: tocca il nome e conferma.'
-          : 'Il fantasma indica chi spaventare, anche se è già fuori dal gioco: tocca il nome e conferma.'}{' '}
+          ? 'I fantasmi si mettono d’accordo su una persona sola: tocca il nome e conferma.'
+          : 'Il fantasma indica chi spaventare: tocca il nome e conferma.'}{' '}
         Salta il voto di eliminazione solo se all’alba restano almeno quattro vivi.
       </Todo>
       <PlayerGrid

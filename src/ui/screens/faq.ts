@@ -26,7 +26,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['cittadino', 'guaritrice', 'fantasma'],
     question: 'Chi è fuori può restare sveglio di notte o guardare le carte degli altri?',
-    answer: 'No. Dorme tutte le notti e scopre i ruoli solo a fine partita, al tavolo e online, anche se nessuno può più riportarlo in vita. Solo i fantasmi aprono gli occhi quando vengono chiamati. Online, in modalità Remoto o Automatico, i lupi morti continuano a vedere i nomi di tutto il branco, inclusi i nuovi lupi.',
+    answer: 'No. Dorme tutte le notti e scopre i ruoli solo a fine partita, al tavolo e online, anche se nessuno può più riportarlo in vita. Solo chi è diventato fantasma apre gli occhi quando viene chiamato. Online, in modalità Remoto o Automatico, i lupi morti continuano a vedere i nomi di tutto il branco, inclusi i nuovi lupi.',
   },
   {
     roles: ['tenente', 'lupetto', 'lupo'],
@@ -151,6 +151,21 @@ export const rulings: Ruling[] = [
   {
     roles: ['fantasma', 'guaritrice'],
     question: 'Tre fantasmi possono togliere tre voti?',
-    answer: 'No. Anche da morti scelgono insieme una sola persona. Se all’alba restano tre vivi o meno lo spavento si annulla per tutti.',
+    answer: 'No. Scelgono insieme una sola persona. Se all’alba restano tre vivi o meno lo spavento si annulla per tutti.',
+  },
+  {
+    roles: ['fantasma', 'guaritrice'],
+    question: 'Un fantasma torna in vita. Chi prende il suo posto?',
+    answer: 'La prossima persona che esce, anche se muore nella stessa notte della risurrezione. Chi era già fuori quando i posti erano pieni non subentra. Se la persona tornata in vita esce di nuovo, ridiventa fantasma solo se c’è un posto libero.',
+  },
+  {
+    roles: ['fantasma', 'lupo', 'scemo'],
+    question: 'Un lupo che diventa fantasma con chi vince?',
+    answer: 'Con i lupi. Chi diventa fantasma conserva carta e fazione: cambia solo che di notte può spaventare qualcuno. Vale per tutti i ruoli, anche per lo scemo del villaggio uscito al voto.',
+  },
+  {
+    roles: ['fantasma', 'cupido', 'lupo'],
+    question: 'Due persone escono insieme ma resta un solo posto da fantasma. A chi tocca?',
+    answer: 'Alla prima annunciata. Di notte l’app segue l’ordine del tavolo, così non si capisce chi è morto per mano dei lupi. Di giorno viene prima chi è uscito al voto.',
   },
 ];
