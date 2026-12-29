@@ -34,6 +34,7 @@ import type { NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { useWakeLock } from '../../ui/hooks';
+import { local, usePersistent, withDefaults } from '../../ui/safeStorage';
 import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
@@ -69,14 +70,7 @@ const KEY_AUDIO = guestKey('lupus.online.audio');
 // Le schede in più partono mute: suona e parla solo la prima.
 const AUDIO_ON: AudioPrefs = { music: !GUEST, musicVolume: MUSIC_VOLUME, sounds: !GUEST, voice: !GUEST, muted: false };
 function loadAudio(): AudioPrefs {
-  try {
-    return {
-      ...AUDIO_ON,
-      ...JSON.parse(localStorage.getItem(KEY_AUDIO) ?? '{}'),
-    };
-  } catch {
-    return AUDIO_ON;
-  }
+  return withDefaults(AUDIO_ON, local.json(KEY_AUDIO));
 }
 
 /* ====================== App ====================== */
@@ -91,7 +85,7 @@ export function OnlineApp() {
   const [name, setName] = useState(savedName);
   // Dopo un ricaricamento (es. aggiornamento del sito) si rientra da soli nella stessa stanza.
   const [audio, setAudio] = useState(loadAudio);
-  useEffect(() => localStorage.setItem(KEY_AUDIO, JSON.stringify(audio)), [audio]);
+  useEffect(() => void local.set(KEY_AUDIO, JSON.stringify(audio)), [audio]);
   const [entered, setEntered] = useState(() => !!code && lastRoom() === code);
 
   const enter = (c: string, n: string) => {
@@ -241,6 +235,7 @@ function Home({
           </>
         )}
         {err && <p className="blocked-inline">{err}</p>}
+        <NotSaved />
         <div className="home-links">
           <button className="btn ghost" onClick={() => setGuide(true)}>
             Ruoli e regole
@@ -404,6 +399,16 @@ function Room({
         </>
       )}
     </Shell>
+  );
+}
+
+/** Il telefono non salva niente: finché la pagina è aperta si gioca come sempre, ma chi la chiude deve farsi riconoscere. */
+function NotSaved() {
+  return usePersistent() ? null : (
+    <p className="hint" role="note">
+      Questo browser non salva i dati (navigazione privata, cookie bloccati o spazio finito). Puoi giocare, ma tieni aperta la pagina: se la
+      chiudi o la ricarichi, per riprendere il posto rientra con lo stesso nome e fatti confermare da chi gestisce la stanza.
+    </p>
   );
 }
 
@@ -732,6 +737,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           </button>
           {manualLink && <input aria-label="Link di invito da copiare" readOnly value={link} onFocus={e => e.currentTarget.select()} />}
         </section>
+        <NotSaved />
 
         <h2>Chi narra?</h2>
         <div className="seg wide-seg" role="group" aria-label="Narratore">

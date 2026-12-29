@@ -1,5 +1,6 @@
-import { renameRoles, upgradeGame, type ExtraRole, type GameHistory, type GameRecord, type GameState, type SetupPlayer, type UniverseId } from '../logic';
-import type { MusicTrack } from './sounds';
+import { isPlayable, normalizeExtras, renameRoles, ROLES, universeOf, upgradeGame, type ExtraRole, type GameHistory, type GameRecord, type GameState, type SetupPlayer, type UniverseId } from '../logic';
+import { isRecord, local, withDefaults } from './safeStorage';
+import { MUSIC_TRACKS, type MusicTrack } from './sounds';
 
 const KEY_GAME = 'lupus.partita.v1';
 const KEY_ROSTER = 'lupus.rubrica.v1';
@@ -54,24 +55,11 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 function readJSON<T>(key: string): T | null {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? renameRoles(JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
+  return renameRoles(local.json(key) as T | null);
 }
 
-/** Falso se il telefono non ha spazio (o non permette di salvare). */
-function writeJSON(key: string, value: unknown): boolean {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch {
-    return false;
-  }
-}
+/** Falso se il telefono non ha spazio (o non permette di salvare): il valore resta solo in questa pagina. */
+const writeJSON = (key: string, value: unknown): boolean => (value === null ? local.remove(key) : local.set(key, JSON.stringify(value)));
 
 /**
  * Un passo annullabile, come differenza da quello dopo: solo le voci cambiate. Il registro si allunga e basta,
@@ -112,6 +100,14 @@ export function loadGame(): GameHistory | null {
   for (let i = h.steps.length - 1; i >= 0; i--) past.push(fromStep(h.steps[i], past.at(-1) ?? h.present));
   return { past: past.reverse(), present: h.present };
 }
+/** La partita salvata, se è ancora intera: con un salvataggio rovinato l'app si apre comunque, senza partita. */
+export function loadPlayable(): GameHistory | null {
+  const h = loadGame();
+  if (!h || !isPlayable(h.present)) return null;
+  // Le mosse annullabili illeggibili si perdono, insieme a quelle di prima.
+  return { present: h.present, past: h.past.slice(h.past.findLastIndex((g) => !isPlayable(g)) + 1) };
+}
+
 /** Se lo spazio non basta rinuncia prima alle mosse annullabili: la partita in corso conta di più. */
 export function saveGame(h: GameHistory | null): boolean {
   if (!h) return writeJSON(KEY_GAME, null);
@@ -128,25 +124,37 @@ export interface VotesDraft {
   next: number;
 }
 export function loadVotes(key: string): VotesDraft | null {
-  const d = readJSON<VotesDraft>(KEY_VOTES);
-  return d?.key === key ? d : null;
+  const d = readJSON<unknown>(KEY_VOTES);
+  return isRecord(d) && d.key === key && isRecord(d.votes) && Number.isInteger(d.next) ? (d as unknown as VotesDraft) : null;
 }
 export const saveVotes = (d: VotesDraft | null) => writeJSON(KEY_VOTES, d);
 
 export function loadRoster(): string[] {
-  const r = readJSON<string[]>(KEY_ROSTER);
-  return Array.isArray(r) ? r.filter((x) => typeof x === 'string') : [];
+  const r = local.json(KEY_ROSTER);
+  return Array.isArray(r) ? r.filter((x): x is string => typeof x === 'string') : [];
 }
 export const saveRoster = (r: string[]) => writeJSON(KEY_ROSTER, r);
 
 export function loadSettings(): Settings {
-  return { ...DEFAULT_SETTINGS, ...(readJSON<Partial<Settings>>(KEY_SETTINGS) ?? {}) };
+  const saved = readJSON<Partial<Settings>>(KEY_SETTINGS);
+  const s = withDefaults(DEFAULT_SETTINGS, saved);
+  const wolves = saved?.wolves;
+  return {
+    ...s,
+    wolves: Number.isInteger(wolves) && wolves! > 0 ? wolves! : null,
+    extras: normalizeExtras(s.extras),
+    universe: universeOf(s.universe).id,
+    musicTrack: Object.hasOwn(MUSIC_TRACKS, s.musicTrack) ? s.musicTrack : DEFAULT_SETTINGS.musicTrack,
+    musicVolume: Math.min(1, Math.max(0, s.musicVolume)),
+    timerMinutes: Math.min(20, Math.max(1, s.timerMinutes)),
+  };
 }
 export const saveSettings = (s: Settings) => writeJSON(KEY_SETTINGS, s);
 
 export function loadSetup(): SetupPlayer[] {
-  const s = readJSON<SetupPlayer[]>(KEY_SETUP);
-  return Array.isArray(s) ? s : [];
+  const s = readJSON<unknown>(KEY_SETUP);
+  if (!Array.isArray(s)) return [];
+  return s.filter((p) => isRecord(p) && typeof p.name === 'string').map((p) => ({ name: p.name, role: Object.hasOwn(ROLES, p.role) ? p.role : null }));
 }
 export const saveSetup = (s: SetupPlayer[] | null) => writeJSON(KEY_SETUP, s);
 
@@ -190,7 +198,7 @@ export const putRecord = (r: GameRecord) => tx('readwrite', (s) => s.put(r));
 export const deleteRecord = (id: string) => tx('readwrite', (s) => s.delete(id));
 
 const archived = () => {
-  const ids = readJSON<string[]>(KEY_ARCHIVED);
+  const ids = local.json(KEY_ARCHIVED);
   return Array.isArray(ids) ? ids : [];
 };
 

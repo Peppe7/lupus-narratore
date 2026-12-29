@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { clockOffset } from './clock';
 import { checkMaintenance } from './maintenance';
 import type { UniverseId } from '../../logic';
+import { isRecord, local } from '../../ui/safeStorage';
 import { ownerKey } from './owner';
 import { ROOM_HOURS, type ClientMsg, type RoomView, type ServerMsg } from '../protocol';
 
@@ -28,32 +29,30 @@ export function openGuest(code: string, n: number) {
   window.open(`/?s=${code}&g=${n}-${crypto.randomUUID().slice(0, 8)}`, '_blank', 'noopener');
 }
 
-/** Codice segreto di questo telefono: serve per rientrare nella stanza dopo una disconnessione. */
+let token: string | null = null;
+/**
+ * Codice segreto di questo telefono: serve per rientrare nella stanza dopo una disconnessione. Finché la pagina è
+ * aperta non cambia, anche se il telefono non lo salva o ne svuota la memoria: con un altro si sarebbe un'altra persona.
+ */
 export function deviceToken(): string {
-  let t = localStorage.getItem(KEY_TOKEN);
-  if (!t) {
-    t = crypto.randomUUID();
-    localStorage.setItem(KEY_TOKEN, t);
-  }
-  return t;
+  token ??= local.get(KEY_TOKEN) || crypto.randomUUID();
+  if (local.get(KEY_TOKEN) !== token) local.set(KEY_TOKEN, token);
+  return token;
 }
 
-export const savedName = () => localStorage.getItem(KEY_NAME) ?? (GUEST ? `Giocatore ${GUEST.split('-')[0]}` : '');
-export const saveName = (n: string) => localStorage.setItem(KEY_NAME, n);
+export const savedName = () => local.get(KEY_NAME) ?? (GUEST ? `Giocatore ${GUEST.split('-')[0]}` : '');
+export const saveName = (n: string) => local.set(KEY_NAME, n);
 
 /* L'ultima stanza resta sul telefono: chiudendo l'app per sbaglio si torna in partita con un tocco. */
 const KEY_ROOM = guestKey('lupus.online.ultima');
 
 export function lastRoom(): string | null {
-  try {
-    const r = JSON.parse(localStorage.getItem(KEY_ROOM) ?? 'null') as { code: string; at: number } | null;
-    return r && Date.now() - r.at < ROOM_HOURS * 3600_000 ? r.code : null;
-  } catch {
-    return null;
-  }
+  const r = local.json(KEY_ROOM);
+  if (!isRecord(r) || typeof r.code !== 'string' || typeof r.at !== 'number') return null;
+  return Date.now() - r.at < ROOM_HOURS * 3600_000 ? r.code : null;
 }
-export const rememberRoom = (code: string) => localStorage.setItem(KEY_ROOM, JSON.stringify({ code, at: Date.now() }));
-export const forgetRoom = () => localStorage.removeItem(KEY_ROOM);
+export const rememberRoom = (code: string) => local.set(KEY_ROOM, JSON.stringify({ code, at: Date.now() }));
+export const forgetRoom = () => local.remove(KEY_ROOM);
 
 const joinMsg = (name: string, back: boolean): ClientMsg => ({
   t: 'join',

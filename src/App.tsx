@@ -16,11 +16,12 @@ import { gameMusic, lobbyMusic, enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic
 import { Game, sceneOf } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RulesScreen, SummaryScreen } from './ui/screens/Info';
+import { session } from './ui/safeStorage';
 import { SettingsScreen } from './ui/screens/Settings';
 import { Setup, type SetupStage } from './ui/screens/Setup';
 import { PrefsContext } from './ui/screens/shared';
 import {
-  loadGame,
+  loadPlayable,
   loadRoster,
   loadSettings,
   loadSetup,
@@ -47,13 +48,13 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [roster, setRoster] = useState<string[]>(loadRoster);
   const [setupDraft, setSetupDraft] = useState<SetupPlayer[]>(loadSetup);
-  const [history, setHistory] = useState<GameHistory | null>(loadGame);
+  const [history, setHistory] = useState<GameHistory | null>(loadPlayable);
   const [view, setView] = useState<View>('partita');
   // In sessionStorage: un ricaricamento (es. aggiornamento dell'app) resta nella partita,
   // un nuovo avvio mostra la home con «Riprendi partita».
-  const [inGame, setInGameState] = useState(() => sessionStorage.getItem('lupus.inGame') === '1');
+  const [inGame, setInGameState] = useState(() => session.get('lupus.inGame') === '1');
   const setInGame = (v: boolean) => {
-    sessionStorage.setItem('lupus.inGame', v ? '1' : '0');
+    session.set('lupus.inGame', v ? '1' : '0');
     setInGameState(v);
   };
   const [covered, setCovered] = useState(false);
@@ -314,7 +315,7 @@ export default function App() {
         <main className="main" aria-hidden={covered}>
           {!saved && active && (
             <p className="blocked-inline" role="alert">
-              Questo telefono non ha più spazio per salvare la partita: non chiudere l’app finché non finisce.
+              Il telefono non riesce a salvare la partita: lo spazio è finito o il browser non lo permette (navigazione privata, cookie bloccati). Non chiudere e non ricaricare l’app finché non finisce.
             </p>
           )}
           {/* La partita resta aperta anche dietro alle altre schede: voti e scelte a metà non si perdono. */}

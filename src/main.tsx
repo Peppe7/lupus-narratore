@@ -11,6 +11,7 @@ import './atmosphere.css';
 import App from './App';
 import { checkOwner } from './online/client/owner';
 import { registerServiceWorker } from './pwa';
+import { Crash } from './site/Crash';
 import { Gate } from './site/Maintenance';
 import { installViewportFix } from './ui/viewport';
 
@@ -19,9 +20,11 @@ installViewportFix();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Gate>
-      <App />
-    </Gate>
+    <Crash>
+      <Gate>
+        <App />
+      </Gate>
+    </Crash>
   </StrictMode>,
 );
 

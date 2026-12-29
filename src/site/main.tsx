@@ -13,6 +13,7 @@ import { checkOwner } from '../online/client/owner';
 import { registerServiceWorker } from '../pwa';
 import { unlockAudio } from '../ui/sounds';
 import { installViewportFix } from '../ui/viewport';
+import { Crash } from './Crash';
 import { Landing } from './Landing';
 import { Gate } from './Maintenance';
 
@@ -33,9 +34,11 @@ window.addEventListener('pointerup', () => unlockAudio(), { once: true, capture:
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Gate>
-      <Suspense fallback={null}>{page}</Suspense>
-    </Gate>
+    <Crash>
+      <Gate>
+        <Suspense fallback={null}>{page}</Suspense>
+      </Gate>
+    </Crash>
   </StrictMode>,
 );
 
