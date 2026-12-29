@@ -7,7 +7,7 @@ import { OfflineStatus } from './ui/OfflineStatus';
 import { Entry } from './ui/Entry';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
-import { coinsOn, createGame, historyReducer, initHistory, movesOf, normalizeExtras, universeOf } from './logic';
+import { coinsOn, createGame, historyReducer, initHistory, movesOf, normalizeExtras, universeOf, wolvesOf } from './logic';
 import { BookIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
@@ -162,12 +162,14 @@ export default function App() {
       : 'Ricominciare da capo con gli stessi giocatori e gli stessi ruoli? La partita in corso andrà persa.';
     if (!confirm(question)) return;
     onStart(
-      game.players.map((p) => ({ name: p.name, role: covered ? null : p.role })),
+      // Nelle partite più vecchie il fantasma era una carta: adesso è un cittadino, come chiunque altro.
+      game.players.map((p) => ({ name: p.name, role: covered ? null : p.role === 'fantasma' ? 'cittadino' : p.role })),
       covered,
-      game.settings.wolves,
+      wolvesOf(game),
       game.settings.extras ?? [],
       game.settings.universe ?? 'classico',
       coinsOn(game),
+      true,
     );
   };
 
@@ -189,6 +191,7 @@ export default function App() {
     extras: ExtraRole[] = [],
     universe: UniverseId = universeOf(settings.universe).id,
     coins = settings.coins,
+    again = false,
   ) => {
     const g = createGame({
       players,
@@ -197,6 +200,7 @@ export default function App() {
       extras,
       universe,
       coins,
+      again,
       seed: randomSeed(),
       id: newId(),
       now: new Date().toISOString(),

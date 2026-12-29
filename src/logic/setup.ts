@@ -63,15 +63,33 @@ function suggestedWolves(n: number): number {
 }
 
 /**
- * Lupi massimi: devono essere meno di tutti gli altri (o vincerebbero subito) anche dopo la prima notte,
- * in cui esce una persona (due, se le ha legate Cupido) oppure il lupetto passa con loro,
- * e può passarci anche il mitomane.
+ * Lupi massimi: devono essere meno di tutti gli altri (o vincerebbero subito) anche dopo la prima notte più
+ * sfortunata, che può avvicinare le due squadre così:
+ * - i lupi uccidono una persona (1), oppure mordono il lupetto, che passa con loro (2);
+ * - il veggente guarda il criceto mannaro, che muore (1);
+ * - chi era legato da Cupido a uno dei morti muore con lui (1);
+ * - il mitomane imita un lupo e passa con loro (2).
  * Uno è sempre ammesso: con pochissimi giocatori la partita può finire alla prima alba.
  */
 export function maxWolves(n: number, extras: readonly ExtraRole[] = []): number {
-  const swing = (extras.includes('lupetto') || extras.includes('cupido') ? 2 : 1) + (extras.includes('mitomane') ? 2 : 0);
-  return Math.max(1, Math.min(Math.floor((n - 1 - swing) / 2), n - FIXED_ROLES.length - extraCards(extras).length));
+  const has = (r: ExtraRole) => Number(extras.includes(r));
+  const killed = 1 + has('criceto') + has('cupido');
+  // Morso il lupetto, i lupi non uccidono nessuno: per un cuore spezzato serve la morte del criceto.
+  const bitten = has('lupetto') * (2 + has('criceto') + has('criceto') * has('cupido'));
+  return wolvesFor(n, extras, Math.max(killed, bitten) + 2 * has('mitomane'));
 }
+
+const wolvesFor = (n: number, extras: readonly ExtraRole[], swing: number): number =>
+  Math.max(1, Math.min(Math.floor((n - 1 - swing) / 2), n - FIXED_ROLES.length - extraCards(extras).length));
+
+/** Il massimo di prima, che non contava la morte del criceto: serve alle partite cominciate allora. */
+function oldMaxWolves(n: number, extras: readonly ExtraRole[]): number {
+  return wolvesFor(n, extras, (extras.includes('lupetto') || extras.includes('cupido') ? 2 : 1) + (extras.includes('mitomane') ? 2 : 0));
+}
+
+/** I lupi di una partita: le prime non ne salvavano il numero, se era quello suggerito. */
+export const wolvesOf = ({ settings, players }: Pick<GameState, 'settings' | 'players'>): number =>
+  settings.wolves ?? Math.min(suggestedWolves(players.length), oldMaxWolves(players.length, normalizeExtras(settings.extras)));
 
 /** Quanti ruoli facoltativi ci stanno: servono i lupi e i ruoli fissi, anche senza semplici cittadini. */
 export function maxExtras(n: number, wolves = 1): number {
@@ -104,7 +122,7 @@ export function countRoles(roles: (Role | null)[]): Composition {
 /** Restituisce l'elenco dei problemi; vuoto se la partita può iniziare. */
 export function validateSetup(
   players: SetupPlayer[],
-  opts: { rolesLater?: boolean; wolves?: number | null; extras?: readonly ExtraRole[]; universe?: UniverseId } = {},
+  opts: { rolesLater?: boolean; wolves?: number | null; extras?: readonly ExtraRole[]; universe?: UniverseId; again?: boolean } = {},
 ): string[] {
   const errors: string[] = [];
   const n = players.length;
@@ -121,7 +139,7 @@ export function validateSetup(
   const extras = normalizeExtras(opts.extras);
   const tooMany = extrasError(n, extras);
   if (tooMany) errors.push(tooMany);
-  const max = maxWolves(n, extras);
+  const max = opts.again ? Math.max(maxWolves(n, extras), oldMaxWolves(n, extras)) : maxWolves(n, extras);
   if (wolves !== null && n >= MIN_PLAYERS && (!Number.isInteger(wolves) || wolves < 1 || wolves > max))
     errors.push(`Con ${n} giocatori${extras.length ? ' e questi ruoli' : ''} i lupi possono essere da 1 a ${max}.`);
   if (opts.rolesLater) return errors;
@@ -201,12 +219,14 @@ export interface CreateGameOptions {
   universe?: UniverseId;
   /** Monete del villaggio, con i sospetti di ogni notte (predefinito: sì). */
   coins?: boolean;
+  /** Si rifà una partita già giocata: va bene il numero di lupi con cui era cominciata. */
+  again?: boolean;
 }
 
 export function createGame(opts: CreateGameOptions): GameState {
   const discover = !!opts.discover;
   const extras = normalizeExtras(opts.extras);
-  const errors = validateSetup(opts.players, { rolesLater: discover, wolves: opts.wolves, extras, universe: opts.universe });
+  const errors = validateSetup(opts.players, { rolesLater: discover, wolves: opts.wolves, extras, universe: opts.universe, again: opts.again });
   if (errors.length) throw new Error(errors.join(' '));
   const players: Player[] = opts.players.map((p, i) =>
     discover
@@ -221,7 +241,7 @@ export function createGame(opts: CreateGameOptions): GameState {
     startedAt: opts.now ?? new Date(0).toISOString(),
     endedAt: null,
     settings: {
-      ...(opts.wolves != null ? { wolves: opts.wolves } : {}),
+      wolves: opts.wolves ?? compositionFor(players.length, null, extras).lupo,
       ...(extras.length ? { extras } : {}),
       ...(opts.universe && opts.universe !== 'classico' ? { universe: universeOf(opts.universe).id } : {}),
       ...(opts.coins === false ? { coins: false as const } : {}),

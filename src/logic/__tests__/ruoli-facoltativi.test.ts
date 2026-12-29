@@ -62,7 +62,8 @@ describe('ruoli facoltativi: composizione', () => {
     expect(compositionFor(10, null, ['gufo']).cittadino).toBe(5);
     // Senza lupetto si perde al massimo una persona a notte: ci sta un lupo in più.
     expect(maxWolves(10, EXTRAS)).toBe(3);
-    expect(maxWolves(11, EXTRAS)).toBe(4);
+    // Fino alla correzione qui era 4, e i lupi potevano vincere alla prima alba: vedi prima-alba.test.ts.
+    expect(maxWolves(11, EXTRAS)).toBe(3);
     expect(maxWolves(10)).toBe(4);
     const players = ROSTER.map(([name, role]) => ({ name, role }));
     expect(validateSetup(players, { extras: EXTRAS })).toEqual([]);
