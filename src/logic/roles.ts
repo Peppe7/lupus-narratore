@@ -41,7 +41,6 @@ export const SUSPECT_ROLES: readonly Role[] = [
   'guaritrice',
   'burattinaio',
   'pettegola',
-  'fantasma',
   'cupido',
 ];
 
@@ -180,18 +179,19 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Fantasmi',
     team: 'villaggio',
     optional: true,
-    power: 'Anche da morto, sceglie ogni notte chi perde il voto di eliminazione. Con tre vivi o meno all’alba votano tutti.',
+    power: 'Nessuno lo è all’inizio: lo diventano i primi tre che escono dal gioco. Ogni notte scelgono insieme chi perde il voto di eliminazione.',
     limits: [
-      'I fantasmi in partita possono essere fino a 3: si svegliano insieme e spaventano una persona sola.',
-      'Non possono spaventare un fantasma.',
+      'I fantasmi sono al massimo 3. Se uno torna in vita il posto si libera: lo prende chi esce dopo, non chi era già fuori.',
+      'Agiscono dalla prima notte dopo la loro uscita. Si svegliano insieme e spaventano una persona sola.',
       'Lo spavento si annulla se la persona muore o se all’alba restano al massimo tre vivi, dopo le risurrezioni.',
     ],
     special: [
+      'Il fantasma conserva la sua carta e la sua fazione: vince o perde con quella. Non usa più gli altri suoi poteri.',
+      'Se due persone escono insieme e resta un posto solo, diventa fantasma la prima annunciata.',
       'Al mattino il narratore annuncia chi è spaventato. Salta entrambi i turni di eliminazione, ma può essere votato.',
       'Anche chi è spaventato vota sul potere delle monete e sul destinatario. Non può ricevere il doppio voto.',
       'Il voto che manca non si conta: la maggioranza si calcola su chi può votare.',
-      'Da morto agisce ancora di notte, ma non parla, non vota e non scopre i ruoli degli altri.',
-      'Finché è vivo, il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
+      'Agisce di notte, ma non parla, non vota e non scopre i ruoli degli altri.',
     ],
   },
   guaritrice: {
@@ -333,7 +333,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     power:
       'Ogni notte indica un sospettato. Se il più indicato è un lupo, il villaggio guadagna una moneta.',
     limits: [
-      'Contano solo i voti di cittadini, medium, gufo, guaritrice, burattinaio, pettegola, fantasma e Cupido vivi all’inizio della notte.',
+      'Contano solo i voti di cittadini, medium, gufo, guaritrice, burattinaio, pettegola e Cupido vivi all’inizio della notte.',
       'Le monete sono al massimo 2.',
     ],
     special: [

@@ -1,12 +1,13 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { createGame, EXTRA_ROLES, nightSteps, onStage, ROLE_ORDER, type GameState, type NightStep, type Role } from '../../logic';
+import { createGame, nightSteps, onStage, type GameState, type NightStep, type Role } from '../../logic';
+import { ALL_EXTRAS, DECK } from '../../logic/__tests__/helpers';
 import { Night } from '../screens/Night';
 import { PrefsContext } from '../screens/shared';
 
-const roles: Role[] = [...ROLE_ORDER.filter((r) => r !== 'cittadino'), 'lupo', 'lupo', 'cittadino', 'cittadino'];
-const start = createGame({ players: roles.map((role, i) => ({ name: `${role}-${i}`, role })), wolves: 3, extras: EXTRA_ROLES, seed: 4 });
+const roles: Role[] = [...DECK, 'lupo', 'lupo', 'cittadino'];
+const start = createGame({ players: roles.map((role, i) => ({ name: `${role}-${i}`, role })), wolves: 3, extras: ALL_EXTRAS, seed: 4 });
 
 /** I nomi sulla plancia di chi narra, e se in questo passo si tocca un nome per scegliere. */
 const board = (g: GameState) => {
@@ -22,8 +23,8 @@ const STEPS = [...new Set([...nightSteps(start), ...CHOOSE])];
 const SELF: NightStep[] = ['tenente', 'truccavoti'];
 
 describe('plancia di notte', () => {
-  // Un cittadino è già fuori, così anche la guaritrice ha qualcuno da scegliere.
-  const night = { ...start, players: start.players.map((p, i) => (i === roles.length - 1 ? { ...p, alive: false } : p)) };
+  // Un cittadino è già fuori ed è un fantasma, così anche lui e la guaritrice hanno qualcosa da fare.
+  const night = { ...start, ghosts: [start.players.at(-1)!.id], players: start.players.map((p, i) => (i === roles.length - 1 ? { ...p, alive: false } : p)) };
 
   it.each(STEPS)('%s: mentre si sceglie, chi è chiamato non compare se non può indicarsi', (nightStep) => {
     // Per i sospetti serve l'ordine di chiamata: si parte dal primo vivo.

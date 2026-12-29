@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAST,
-  EXTRA_ROLES,
   ROLE_ORDER,
   UNIVERSES,
   UNIVERSE_IDS,
@@ -38,6 +37,7 @@ import {
   type Team,
 } from '..';
 import { sayLines, tableLines } from '../../online/narration';
+import { ALL_EXTRAS, DECK } from './helpers';
 
 const NAMES = 'ABCDEFGHIJ'.split('');
 const game = (universe?: (typeof UNIVERSE_IDS)[number], id = 'x') =>
@@ -123,8 +123,8 @@ describe('universi', () => {
         const { name, plural, power, limits, special } = roleInfo(r, coins, universe);
         expect([name, plural, power, ...limits, ...special].join(' ')).not.toMatch(OLD);
       }
-    const extras = EXTRA_ROLES.slice();
-    const roles: Role[] = [...ROLE_ORDER, 'cittadino'];
+    const extras = ALL_EXTRAS;
+    const roles: Role[] = [...DECK, 'cittadino'];
     // Due giocatori si chiamano proprio come i ruoli.
     const players = roles.map((role, i) => ({ name: i === 3 ? 'Pettegola' : i === 4 ? 'Cittadino' : `G${i}`, role }));
     const only = (texts: string[]) => texts.map((t) => t.replace(/\b(Pettegola|Cittadino)\b/g, '')).join(' | ');

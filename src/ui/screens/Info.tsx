@@ -31,7 +31,8 @@ function Questions({ items, id }: { items: Ruling[]; id: UniverseId }) {
 function CardEntry({ role, id, coins, related }: { role: Role; id: UniverseId; coins: boolean; related: Ruling[] }) {
   const info = roleInfo(role, coins, id);
   const character = UNIVERSES[id].characters?.[role];
-  const team = info.team === 'lupi' ? 'Lupi' : info.team === 'villaggio' ? 'Villaggio' : 'Solitario';
+  // Chi diventa fantasma resta con la fazione della sua carta.
+  const team = role === 'fantasma' ? 'Non è una carta' : info.team === 'lupi' ? 'Lupi' : info.team === 'villaggio' ? 'Villaggio' : 'Solitario';
   return (
     <details className="entry">
       <summary>
@@ -106,7 +107,7 @@ export function RulesScreen({ coins: activeCoins, initialFaq = false }: { coins?
             </button>)}
             <button onClick={() => jump(cards.current)}><b>✦</b>Le carte dei ruoli</button>
           </div>
-          <a className="btn ghost wide" href={`${import.meta.env.BASE_URL}regole-lupus.pdf`} download>Scarica le 8 regole per il gruppo (PDF)</a>
+          <a className="btn ghost wide" href={`${import.meta.env.BASE_URL}regole-lupus.pdf`} download>Scarica le 9 regole per il gruppo (PDF)</a>
         </nav>}
         {sections.length > 0 && <div className="folio">
           {sections.map(c => <section key={c.number} className="chapter" id={prefix + c.number} tabIndex={-1}>

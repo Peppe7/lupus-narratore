@@ -23,12 +23,12 @@ import {
   suspectRolesText,
   testTable,
   toRecord,
+  toggleExtra,
   onCard,
   universeOf,
   roleCall,
   roleInfo,
   wakeTitle,
-  withExtra,
 } from '../../logic';
 import type { NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
@@ -38,7 +38,7 @@ import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, lobbyMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
-import { GameModePicker, EXTRA_TEXT, GhostCount } from '../../ui/screens/shared';
+import { GameModePicker, EXTRA_TEXT, GhostSwitch } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
@@ -851,7 +851,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
                   send({
                     t: 'config',
                     config: {
-                      extras: withExtra(config.extras, r, on ? 0 : 1),
+                      extras: toggleExtra(config.extras, r),
                     },
                   })
                 }
@@ -865,12 +865,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
             );
           })}
         </div>
-        <GhostCount
-          extras={config.extras}
-          room={maxExtras(MAX_PLAYERS) - config.extras.length}
-          disabled={!host}
-          onChange={(extras) => send({ t: 'config', config: { extras } })}
-        />
+        <GhostSwitch extras={config.extras} disabled={!host} onChange={(extras) => send({ t: 'config', config: { extras } })} />
 
         <div className="opt-row">
           <span>Minuti di discussione</span>
@@ -998,8 +993,8 @@ function GameScreen({
       <aside className="t-card">
         {ghost && (
           <p className="ghost-banner">
-            {me.role === 'fantasma'
-              ? 'Sei fuori, ma da fantasma continui a giocare: ogni notte puoi ancora spaventare qualcuno. Non parli e non voti, e i ruoli degli altri restano segreti.'
+            {me.ghost
+              ? 'Sei fuori, ma sei diventato un fantasma: ogni notte scegli chi spaventare. Non parli e non voti, e i ruoli degli altri restano segreti.'
               : me.wolf
                 ? 'Sei fuori. Puoi ancora vedere il branco sulla tua carta, ma non parli, non voti e non partecipi all’attacco.'
                 : 'Sei fuori dal gioco. Di notte dormi come tutti, di giorno non parli e non voti. Le carte degli altri si scoprono a fine partita.'}
@@ -1040,6 +1035,11 @@ const Struck = () => (
 function TableCard({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: () => void }) {
   return (
     <div className="screen table-card">
+      {view.me.ghost && view.game!.phase !== 'fine' && (
+        <p className="ghost-banner">
+          Sei fuori, ma sei diventato un fantasma: di notte apri gli occhi quando chi narra chiama i fantasmi, e indica chi spaventare. Non parli e non voti.
+        </p>
+      )}
       <MyCard view={view} />
       {view.game!.phase === 'fine' && (
         <>
@@ -1602,7 +1602,7 @@ function PickOne({
   );
 }
 
-/** Il fantasma, vivo o morto. Se sono di più, la scelta vale quando propongono tutti la stessa persona. */
+/** Chi è diventato fantasma. Se sono di più, la scelta vale quando propongono tutti la stessa persona. */
 function ScareTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'scare' }>; send: Send }) {
   const me = myPid(view)!;
   const many = task.ghosts.length > 1;
@@ -1873,6 +1873,7 @@ function Roster({ view }: { view: RoomView }) {
           <li key={p.id} className={p.alive ? '' : 'dead'}>
             <span className="ro-name">{p.name}</span>
             {p.id === myPid(view) && <span className="muted small">tu</span>}
+            {p.ghost && <span className="muted small">fantasma</span>}
             {!p.alive && <span aria-label="fuori dal gioco">†</span>}
           </li>
         ))}
@@ -1890,6 +1891,7 @@ function Fallen({ view }: { view: RoomView }) {
     <span key={p.id} className="chip-out">
       † {p.name}
       {p.id === myPid(view) && ' (tu)'}
+      {p.ghost && ' · fantasma'}
     </span>
   ));
   return (
@@ -1966,8 +1968,8 @@ function SeeAll({ view }: { view: RoomView }) {
   ].map((x) => ({ ...x, list: known.filter((p) => side(p) === x.k).sort((a, b) => +b.alive - +a.alive) }));
   const picked = known.find((p) => p.id === sel);
   const fate = (p: PlayerPublic) => {
-    // Il fantasma si sveglia anche da morto.
-    if (awake && (p.role === awake || (awake === 'lupo' && p.wolf)) && (p.alive || awake === 'fantasma')) return 'sveglia adesso';
+    const called = p.alive && (p.role === awake || (awake === 'lupo' && p.wolf));
+    if (called || (awake === 'fantasma' && p.ghost)) return 'sveglia adesso';
     if (p.alive) return 'in gioco';
     const d = deaths.get(p.id);
     return d ? `† ${d.phase === 'notte' ? 'notte' : 'giorno'} ${d.n}` : '† fuori';
@@ -2005,6 +2007,7 @@ function SeeAll({ view }: { view: RoomView }) {
                         <span className="who-role">
                           {onCard(view.config.universe, p.role!).name}
                           {p.became && ` → ${p.became}`}
+                          {p.ghost && ' · fantasma'}
                           {view.full?.lovers?.includes(p.id) && ' · frecciato'}
                           {(g.fool === p.id || hamsterWinner(g)?.id === p.id) && ' · ha vinto'}
                         </span>

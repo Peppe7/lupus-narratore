@@ -42,8 +42,13 @@ export function nextMove(g: GameState, rand: () => number): GameAction {
   return { type: 'DAY_VOTES', votes: Object.fromEntries(dayVoters(g).map((p) => [p.id, rand() < 0.2 ? null : randomVote(g, p.id, rand)])) };
 }
 
+/** Tutte le opzioni insieme: ogni carta facoltativa e i fantasmi. */
+export const ALL_EXTRAS: ExtraRole[] = [...EXTRA_ROLES, 'fantasma'];
+/** Una carta per tipo: il fantasma non si distribuisce. */
+export const DECK: Role[] = ROLE_ORDER.filter((r) => r !== 'fantasma');
+
 /** Nessun ruolo facoltativo in partita. */
-export const NONE = Object.fromEntries(EXTRA_ROLES.map((r) => [r, 0])) as Record<ExtraRole, number>;
+export const NONE = Object.fromEntries(ALL_EXTRAS.map((r) => [r, 0])) as Record<ExtraRole, number>;
 
 /** Applica un'azione e fallisce se non è valida. */
 export function act(state: GameState, action: GameAction): GameState {

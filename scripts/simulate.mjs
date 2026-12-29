@@ -9,16 +9,17 @@ if (!Number.isInteger(games) || games < 1 || games > 10000 ||
 
 const { module: { newRoom, handle, nextWake, tick } } = await runnerImport('./src/online/room.ts', { configFile: false });
 const { module: { EXTRA_ROLES } } = await runnerImport('./src/logic/setup.ts', { configFile: false });
+const ALL = [...EXTRA_ROLES, 'fantasma'];
 const scenarios = [
   [],
-  ...EXTRA_ROLES.map((r) => [r]),
-  ['fantasma', 'fantasma', 'fantasma'],
+  ...ALL.map((r) => [r]),
+  ['fantasma', 'guaritrice'],
   ['lupetto', 'medium', 'guaritrice', 'mitomane', 'indemoniato'],
   ['burattinaio', 'pettegola', 'fantasma', 'cupido', 'scemo', 'truccavoti'],
-  EXTRA_ROLES,
+  ALL,
 ].map((extras) => ({ extras, coins: true }));
 // Senza le monete del villaggio: né sospetti di notte né braccia incrociate.
-scenarios.push({ extras: [], coins: false }, { extras: EXTRA_ROLES, coins: false });
+scenarios.push({ extras: [], coins: false }, { extras: ALL, coins: false });
 
 function simulate({ extras, coins }, seed) {
   let s = seed;
@@ -44,7 +45,7 @@ function simulate({ extras, coins }, seed) {
   return room.game;
 }
 
-console.log(`10 bot, 16 con tutti i ruoli · ${games} partite per scenario · semi da ${firstSeed} a ${firstSeed + games - 1}`);
+console.log(`10 bot, 15 con tutti i ruoli · ${games} partite per scenario · semi da ${firstSeed} a ${firstSeed + games - 1}`);
 console.table(scenarios.map((scenario) => {
   const { extras, coins } = scenario;
   const wins = { lupi: 0, villaggio: 0 };
@@ -70,7 +71,7 @@ console.table(scenarios.map((scenario) => {
   const pct = (n) => done ? (100 * n / done).toFixed(1) + '%' : '—';
   if (stalls.length) console.warn('Stalli', extras, coins ? '' : 'senza monete', stalls);
   return {
-    extra: (extras === EXTRA_ROLES ? 'tutti' : extras.join(', ') || 'nessuno') + (coins ? '' : ' (senza monete)'),
+    extra: (extras === ALL ? 'tutti' : extras.join(', ') || 'nessuno') + (coins ? '' : ' (senza monete)'),
     lupi: pct(wins.lupi),
     villaggio: pct(wins.villaggio),
     'di cui col criceto': pct(hamster),

@@ -72,7 +72,7 @@ describe('voce del narratore', () => {
         let room = newRoom('VOCE');
         const send = (msg: Parameters<typeof handle>[2]) => (room = handle(room, room.hostId, msg, now, rand).room);
         send({ t: 'join', name: 'Anna', token: 'token-anna-xx' });
-        send({ t: 'config', config: { mode: 'auto', universe, extras: [...EXTRA_ROLES, ...(seed % 2 ? (['fantasma'] as const) : [])] } });
+        send({ t: 'config', config: { mode: 'auto', universe, extras: [...EXTRA_ROLES, 'fantasma'] } });
         send({ t: 'bots', fill: true });
         room.members[0].bot = true;
         send({ t: 'start' });
@@ -88,8 +88,8 @@ describe('voce del narratore', () => {
         }
         expect(room.game!.phase).toBe('fine');
       }
-    for (const t of ['stessa fazione.', 'fazioni diverse.', 'ha visto un fantasma: oggi non vota.', 'Il legame di Cupido si porta via anche…', 'Ha vinto anche lo scemo del villaggio.']) expect(heard).toContain(t);
-    // A caso lo scambio dei voti non capita quasi mai: qui succede tutto insieme.
+    for (const t of ['stessa fazione.', 'fazioni diverse.', 'ha visto un fantasma: oggi non vota.', 'Il legame di Cupido si porta via anche…']) expect(heard).toContain(t);
+    // A caso lo scambio dei voti e la vittoria dello scemo possono non capitare: qui succede tutto insieme.
     const game = {
       ...createGame({ players: (['lupo', 'veggente', 'tenente', 'cittadino'] as const).map((role, i) => ({ name: `Giocatore ${i + 1}`, role })), extras: [], wolves: 1, seed: 1 }),
       phase: 'giorno' as const,
@@ -97,7 +97,9 @@ describe('voce del narratore', () => {
     };
     const said = sayLines(game);
     expect(said).toHaveLength(3);
-    for (const l of said) expect(clipsFor(l, game.players.map((p) => p.name), (t) => t.startsWith('nome:') || known.has(t)), l).not.toBeNull();
+    const over = sayLines({ ...game, phase: 'fine', winner: 'villaggio', fool: 'p2' });
+    expect(over).toContain('Ha vinto anche lo scemo del villaggio.');
+    for (const l of [...said, ...over]) expect(clipsFor(l, game.players.map((p) => p.name), (t) => t.startsWith('nome:') || known.has(t)), l).not.toBeNull();
   }, 60_000);
 
   it.skipIf(!!process.env.VOCE)('il timer del server somma le durate registrate e le pause, esclusa la pausa finale', () => {

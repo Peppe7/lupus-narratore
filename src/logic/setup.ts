@@ -1,7 +1,7 @@
 import { inUniverse, universeOf, type UniverseId } from './universes';
 import { shuffle } from './rng';
 import { ROLE_ORDER } from './roles';
-import type { ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer } from './types';
+import type { ExtraCard, ExtraRole, GameState, NightDraft, Player, Role, SetupPlayer } from './types';
 
 /** Ruoli sempre in partita, uno ciascuno, oltre ai lupi. */
 const FIXED_ROLES: readonly Role[] = ['veggente', 'tenente'];
@@ -14,13 +14,13 @@ export const TEST_PLAYERS = 10;
 
 export type Composition = Record<Role, number>;
 
-export const EXTRA_ROLES: ExtraRole[] = [
+/** I ruoli facoltativi che si distribuiscono: ognuno è una carta del mazzo. */
+export const EXTRA_ROLES: ExtraCard[] = [
   'lupetto',
   'medium',
   'gufo',
   'burattinaio',
   'pettegola',
-  'fantasma',
   'guaritrice',
   'cupido',
   'criceto',
@@ -29,27 +29,25 @@ export const EXTRA_ROLES: ExtraRole[] = [
   'truccavoti',
   'mitomane',
 ];
-/** Il fantasma è l'unico ruolo facoltativo che può esserci più volte: nell'elenco compare una volta per ognuno. */
+/** Fantasmi insieme, al massimo: i primi che escono dal gioco. */
 export const MAX_GHOSTS = 3;
-const copies = (r: ExtraRole, extras?: readonly string[] | null) =>
-  Math.min(extras?.filter((x) => x === r).length ?? 0, r === 'fantasma' ? MAX_GHOSTS : 1);
 
-/** Ruoli facoltativi validi, nell'ordine standard e senza doppioni (tranne i fantasmi). */
+/** Opzioni facoltative valide, nell'ordine standard e senza doppioni. Il fantasma è una scelta come le altre, ma non una carta. */
 export function normalizeExtras(extras?: readonly string[] | null): ExtraRole[] {
-  return EXTRA_ROLES.flatMap((r) => Array<ExtraRole>(copies(r, extras)).fill(r));
+  return [...EXTRA_ROLES, 'fantasma' as const].filter((r) => extras?.includes(r));
 }
 
-/** Quanti fantasmi ci sono tra i ruoli scelti. */
-export const ghostCount = (extras?: readonly string[] | null) => copies('fantasma', extras);
+/** Le carte da mettere nel mazzo: fantasma non lo è nessuno all'inizio, lo diventa chi esce. */
+export const extraCards = (extras: readonly ExtraRole[]): ExtraCard[] => extras.filter((r) => r !== 'fantasma');
 
-/** Mette o toglie un ruolo facoltativo; per il fantasma si può dire quanti. */
-export function withExtra(extras: readonly ExtraRole[], role: ExtraRole, count: number): ExtraRole[] {
-  return normalizeExtras([...extras.filter((x) => x !== role), ...Array<ExtraRole>(Math.max(0, count)).fill(role)]);
+/** Mette o toglie un'opzione. */
+export function toggleExtra(extras: readonly ExtraRole[], role: ExtraRole): ExtraRole[] {
+  return normalizeExtras(extras.includes(role) ? extras.filter((x) => x !== role) : [...extras, role]);
 }
 
 /** Quanti posti servono, con un lupo solo, perché ci stiano tutti i ruoli scelti. */
 export function testTable(extras: readonly ExtraRole[]): number {
-  return Math.max(TEST_PLAYERS, 1 + FIXED_ROLES.length + extras.length);
+  return Math.max(TEST_PLAYERS, 1 + FIXED_ROLES.length + extraCards(extras).length);
 }
 /** Il tavolo di prova in cui ci sta un ruolo di ogni tipo. */
 export const FULL_TEST_PLAYERS = testTable(EXTRA_ROLES);
@@ -72,28 +70,29 @@ function suggestedWolves(n: number): number {
  */
 export function maxWolves(n: number, extras: readonly ExtraRole[] = []): number {
   const swing = (extras.includes('lupetto') || extras.includes('cupido') ? 2 : 1) + (extras.includes('mitomane') ? 2 : 0);
-  return Math.max(1, Math.min(Math.floor((n - 1 - swing) / 2), n - FIXED_ROLES.length - extras.length));
+  return Math.max(1, Math.min(Math.floor((n - 1 - swing) / 2), n - FIXED_ROLES.length - extraCards(extras).length));
 }
 
 /** Quanti ruoli facoltativi ci stanno: servono i lupi e i ruoli fissi, anche senza semplici cittadini. */
 export function maxExtras(n: number, wolves = 1): number {
-  return Math.max(0, Math.min(EXTRA_ROLES.length + MAX_GHOSTS - 1, n - wolves - FIXED_ROLES.length));
+  return Math.max(0, Math.min(EXTRA_ROLES.length, n - wolves - FIXED_ROLES.length));
 }
 
 export function extrasError(n: number, extras: readonly ExtraRole[]): string | null {
   const max = maxExtras(n);
-  return n >= MIN_PLAYERS && extras.length > max ? `Con ${n} giocatori i ruoli facoltativi possono essere al massimo ${max}.` : null;
+  return n >= MIN_PLAYERS && extraCards(extras).length > max ? `Con ${n} giocatori i ruoli facoltativi possono essere al massimo ${max}.` : null;
 }
 
 /**
  * Composizione della partita: i lupi li sceglie il narratore (predefinito: quelli suggeriti);
- * veggente e tenente sono sempre uno ciascuno; ogni ruolo facoltativo uno se scelto (i fantasmi
- * anche di più); finiti i ruoli, tutti gli altri sono cittadini.
+ * veggente e tenente sono sempre uno ciascuno; ogni ruolo facoltativo uno se scelto;
+ * finiti i ruoli, tutti gli altri sono cittadini.
  */
 export function compositionFor(n: number, wolves?: number | null, extras: readonly ExtraRole[] = []): Composition {
   const lupo = wolves ?? Math.min(suggestedWolves(n), maxWolves(n, extras));
-  const some = Object.fromEntries(EXTRA_ROLES.map((r) => [r, copies(r, extras)])) as Record<ExtraRole, number>;
-  return { lupo, veggente: 1, tenente: 1, ...some, cittadino: n - lupo - FIXED_ROLES.length - normalizeExtras(extras).length };
+  const cards = extraCards(normalizeExtras(extras));
+  const some = Object.fromEntries(EXTRA_ROLES.map((r) => [r, Number(cards.includes(r))])) as Record<ExtraCard, number>;
+  return { lupo, veggente: 1, tenente: 1, ...some, fantasma: 0, cittadino: n - lupo - FIXED_ROLES.length - cards.length };
 }
 
 export function countRoles(roles: (Role | null)[]): Composition {
@@ -196,7 +195,7 @@ export interface CreateGameOptions {
   discover?: boolean;
   /** Numero di lupi scelto (predefinito: quello suggerito). */
   wolves?: number | null;
-  /** Ruoli facoltativi in partita. */
+  /** Ruoli facoltativi in partita (e il fantasma, se chi esce può diventarlo). */
   extras?: readonly ExtraRole[];
   /** Universo: nomi, luoghi e frasi (predefinito: classico). */
   universe?: UniverseId;
@@ -228,6 +227,7 @@ export function createGame(opts: CreateGameOptions): GameState {
       ...(opts.coins === false ? { coins: false as const } : {}),
     },
     players,
+    ...(extras.includes('fantasma') ? { ghosts: [] } : {}),
     ...(discover ? { discovering: true } : {}),
     rngSeed: nextSeed,
     night: 1,

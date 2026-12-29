@@ -1,4 +1,4 @@
-import { CAST, EXTRA_ROLES, MAX_PLAYERS, MIN_PLAYERS, SUSPECT_ROLES, listNames, type Role } from '../../logic';
+import { CAST, EXTRA_ROLES, MAX_GHOSTS, MAX_PLAYERS, MIN_PLAYERS, SUSPECT_ROLES, listNames, type Role } from '../../logic';
 
 export interface Chapter {
   title: string;
@@ -14,7 +14,7 @@ export function matchGuide(coins: boolean): Chapter[] {
       steps: [
         ['Scegliete chi narra', `Giocate in ${MIN_PLAYERS}–${MAX_PLAYERS}, oltre a chi narra. Al tavolo, affidate il telefono a chi guida la partita. Online condividete il codice della stanza, scegliete un narratore o l’app e usate una chiamata per parlare.`],
         ['Componete il mazzo', 'Inserite un veggente, un tenente e almeno un lupo. L’app suggerisce un lupo fino a 7 giocatori, due da 8, tre da 14 e poi uno in più ogni sei, se c’è posto. Completate il mazzo con i cittadini.'],
-        ['Scegliete le varianti', `Ogni ruolo facoltativo sostituisce un cittadino. Per inserire tutti i ${EXTRA_ROLES.length} ruoli facoltativi con un solo lupo servono ${EXTRA_ROLES.length + 3} giocatori. Solo il fantasma può avere fino a tre copie.`],
+        ['Scegliete le varianti', `Ogni ruolo facoltativo sostituisce un cittadino. Per inserire tutti i ${EXTRA_ROLES.length} ruoli facoltativi con un solo lupo servono ${EXTRA_ROLES.length + 3} giocatori. I fantasmi non sono carte: se li attivate, lo diventano i primi ${MAX_GHOSTS} che escono dal gioco.`],
         ['Guardate la vostra carta', 'Tenetela segreta. Chi narra può segnare subito le assegnazioni oppure scoprire i ruoli alla prima chiamata notturna. Online ciascuno legge la propria carta sul telefono. In Remoto e Automatico i lupi vedono il branco aggiornato anche da morti.'],
       ],
       example: 'Giocano in sette. Marco è il lupo, Anna è il veggente e Sara è il tenente. Luca, Eva, Nico e Lia sono cittadini. Solo chi narra conosce tutte le carte.',
@@ -35,7 +35,7 @@ export function matchGuide(coins: boolean): Chapter[] {
       steps: [
         ['Prima di annunciare i nomi', 'L’app risolve attacco e protezioni, poi lo sguardo del veggente. Se muore una persona legata da Cupido, muore anche l’altra. Infine si applica l’eventuale risurrezione.'],
         ['«Buongiorno villaggio»', 'Chi narra annuncia i morti e chi torna in gioco, senza svelare ruoli o cause. Legge gli eventuali avvisi del gufo, della pettegola, del fantasma e del burattinaio.'],
-        ['Chi esce', 'Non parla, non vota e tiene la carta segreta. Di notte dorme come gli altri e scopre i ruoli solo a fine partita. Solo i fantasmi aprono ancora gli occhi, quando vengono chiamati. Controllate se qualcuno ha vinto. Se la partita continua, passate al giorno.'],
+        ['Chi esce', 'Non parla, non vota e tiene la carta segreta. Di notte dorme come gli altri e scopre i ruoli solo a fine partita. Se giocate con i fantasmi, i primi tre che escono lo diventano: dalla notte seguente aprono gli occhi quando vengono chiamati e scelgono insieme chi spaventare. Controllate se qualcuno ha vinto. Se la partita continua, passate al giorno.'],
       ],
       example: '«Stanotte non è morto nessuno». Il narratore non dice che Sara ha salvato Luca. Tutti e sette possono discutere e votare.',
     },
@@ -57,7 +57,7 @@ export function matchGuide(coins: boolean): Chapter[] {
       title: 'La notte successiva', role: 'medium',
       steps: [
         ['Il ciclo ricomincia', 'Se nessuno ha vinto, richiudete gli occhi. Ripetete la notte, il risveglio e il voto. Chi narra continua a chiamare anche i ruoli morti o con poteri già usati, lasciando qualche secondo di silenzio.'],
-        ['Dalla seconda notte', 'Il medium scopre se chi è uscito al voto era un lupo. La pettegola può confrontare due scelte consecutive. La guaritrice può riportare in vita una persona già morta prima di questa notte, al massimo due volte a partita. Chi risorge mantiene il ruolo che aveva alla morte, anche se era un lupetto o un mitomane trasformato. I poteri usati non si ricaricano.'],
+        ['Dalla seconda notte', 'Il medium scopre se chi è uscito al voto era un lupo. La pettegola può confrontare due scelte consecutive. La guaritrice può riportare in vita una persona già morta prima di questa notte, al massimo due volte a partita. Chi risorge mantiene il ruolo che aveva alla morte, anche se era un lupetto o un mitomane trasformato. I poteri usati non si ricaricano. Se era un fantasma smette di esserlo, e il suo posto va a chi esce dopo.'],
       ],
       example: 'Marco attacca Nico. Sara protegge Anna. Anna interroga Marco e riceve un sì. All’alba esce Nico. Restano cinque giocatori.',
     },

@@ -68,8 +68,7 @@ describe('composizione con i nuovi ruoli', () => {
     expect(maxExtras(10)).toBe(7);
     expect([10, 11, 12, 13].map((n) => maxExtras(n, 2))).toEqual([6, 7, 8, 9]);
     expect(maxExtras(15)).toBe(12);
-    // Tutti i ruoli, con tre fantasmi.
-    expect(maxExtras(30)).toBe(EXTRA_ROLES.length + 2);
+    expect(maxExtras(30)).toBe(EXTRA_ROLES.length);
     const six: ExtraRole[] = [...EXTRAS, 'gufo'];
     expect(maxWolves(15, six)).toBe(5);
     expect(maxWolves(10, EXTRA_ROLES)).toBe(1);

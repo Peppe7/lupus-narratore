@@ -1,6 +1,6 @@
 import type { UniverseId } from './universes';
 
-/** Ruoli facoltativi: il narratore sceglie se metterli in partita. */
+/** Ruoli facoltativi: il narratore sceglie se metterli in partita. Il fantasma è l'unico senza carta: lo diventa chi esce. */
 export type ExtraRole =
   | 'lupetto'
   | 'medium'
@@ -15,6 +15,8 @@ export type ExtraRole =
   | 'indemoniato'
   | 'truccavoti'
   | 'mitomane';
+/** Le opzioni che sono anche carte del mazzo. */
+export type ExtraCard = Exclude<ExtraRole, 'fantasma'>;
 export type Role = 'lupo' | 'veggente' | 'tenente' | 'cittadino' | ExtraRole;
 /** Criceto mannaro e scemo del villaggio stanno ognuno per conto suo, anche se il primo vince con i lupi e il secondo con il villaggio. */
 export type Team = 'lupi' | 'villaggio' | 'criceto' | 'scemo';
@@ -203,6 +205,11 @@ export interface GameState {
   /** wolves: numero di lupi scelto; se manca vale la composizione suggerita. coins: c'è solo se si gioca senza monete. */
   settings: { wolves?: number; extras?: ExtraRole[]; universe?: UniverseId; coins?: false };
   players: Player[];
+  /**
+   * Chi è fantasma adesso, in ordine di uscita: conserva il ruolo e la fazione della sua carta.
+   * Manca se si gioca senza, e nelle partite cominciate quando il fantasma era una carta.
+   */
+  ghosts?: string[];
   /** Prima notte con le carte coperte: i ruoli si scoprono man mano che si svegliano. */
   discovering?: boolean;
   rngSeed: number;

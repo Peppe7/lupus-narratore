@@ -74,6 +74,7 @@ const RULES: Rule[] = [
   [/^Cupido (lega .+|non scocca .+)\.$/, (m) => row('cupido', 'Cupido', m[1])],
   [/^Il truccavoti (.+)\.$/, (m) => row('truccavoti', 'Truccavoti', m[1])],
   [/^(.+) oggi deve (.+)\.$/, (m) => end('burattinaio', m[1], `oggi deve ${m[2]}`)],
+  [/^(.+) diventa un fantasma\.$/, (m) => end('fantasma', m[1], 'diventa un fantasma')],
   [/^(.+) ha visto un fantasma/, (m) => end('fantasma', m[1], 'ha visto un fantasma: oggi non vota')],
   [/^(.+) muore con (.+): Cupido li aveva legati\.$/, (m) => end('cupido', m[1], `muore con ${m[2]}: li aveva legati Cupido`, 'morte')],
   [/^Voti truccati: (.+)\.$/, (m) => end('truccavoti', 'Voti truccati', m[1], 'svolta')],

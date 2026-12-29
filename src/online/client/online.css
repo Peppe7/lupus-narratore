@@ -510,11 +510,23 @@
   }
 }
 
-/* Di giorno il testo è scuro: serve una base chiara sopra il paesaggio. */
-.theme-giorno .t-main {
-  background: rgba(255, 244, 222, 0.82);
+/* Di giorno il testo è scuro: serve una base chiara sopra il paesaggio, anche quando è molto disegnato. */
+.theme-giorno .t-main,
+.theme-giorno .main > .screen {
+  background: rgba(255, 244, 222, 0.94);
   border-radius: 20px;
   padding: 10px 12px 14px;
+}
+/* Una base sola: dentro la schermata il riquadro della partita non ne aggiunge un'altra. */
+.theme-giorno .main > .screen .t-main {
+  background: none;
+  padding: 0;
+}
+@media (min-width: 960px) {
+  /* Al computer la barra dei pulsanti sta in fondo alla stessa colonna. */
+  .theme-giorno .main > .narrator .t-main {
+    padding-bottom: 96px;
+  }
 }
 
 /* ---------------- Telefono e computer ---------------- */
@@ -583,10 +595,7 @@
      gli scarti negativi annullano il margine interno di .main, dove il contenuto si vedrebbe passare. */
   .online .actionbar {
     bottom: calc(-1 * var(--main-bottom));
-    background: var(--bar-solid);
     border-radius: 18px 18px 6px 6px;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
   .online .main > .screen > .actionbar:last-child {
     margin-bottom: calc(-1 * var(--main-bottom));
@@ -1429,9 +1438,11 @@ button.bcell {
 .bcell.out .bcell-name {
   text-decoration: line-through;
 }
-.bcell.off,
-div.bcell.out {
+.bcell.off {
   opacity: 0.55;
+}
+div.bcell.out {
+  opacity: 0.75;
 }
 .bcell.now {
   outline: 2px solid var(--primary);

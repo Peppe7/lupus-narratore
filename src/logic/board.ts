@@ -1,11 +1,12 @@
 /** La plancia di chi narra (Narratore al Tavolo): cosa pesa adesso su ogni giocatore e quali poteri restano. */
 import {
   awakeWolves,
+  calledPlayers,
   coinsOn,
   currentSuspectCaller,
+  ghostsOf,
   hamsterWinner,
   pairLeft,
-  playersWithRole,
   revivesLeft,
   roleAlive,
   roleInGame,
@@ -34,7 +35,7 @@ export function onStage(g: GameState): Player[] {
     case 'lupi':
       return awakeWolves(g);
     default:
-      return playersWithRole(g, g.nightStep);
+      return calledPlayers(g, g.nightStep);
   }
 }
 
@@ -75,6 +76,7 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
     add(g.shield, 'scudo per stanotte', 'bene');
   }
 
+  for (const p of ghostsOf(g)) if (!p.alive) add(p.id, 'fantasma');
   for (const id of g.lovers ?? []) add(id, 'frecciato');
   for (const id of g.rigged ?? []) add(id, 'voti da scambiare');
   add(g.fool, 'ha vinto', 'bene');

@@ -42,16 +42,23 @@ function table(mode: NarratorMode, extras: ExtraRole[], seed = 7) {
 const dead = (g: GameState, ids: string[]) => g.players.map((p) => (ids.includes(p.id) ? { ...p, alive: false } : p));
 
 describe('nuovi ruoli online', () => {
-  it('il fantasma morto sceglie ancora, senza vedere i ruoli degli altri', () => {
+  it('chi è diventato fantasma sceglie da fuori, senza vedere i ruoli degli altri', () => {
     const t = table('remoto', ['fantasma']);
-    const ghost = t.who('fantasma').id;
-    const other = t.who('cittadino').id;
-    t.set({ players: dead(t.g, [ghost, other]), nightStep: 'fantasma' });
+    const ghost = t.who('cittadino').id;
+    const other = t.who('cittadino', 1).id;
+    // All'inizio nessuno lo è: né la carta né il passo della notte.
+    expect(playersWithRole(t.g, 'fantasma')).toEqual([]);
+    expect(t.view(ghost).game!.steps).not.toContain('fantasma');
+    expect(t.view(ghost).me).toMatchObject({ role: 'cittadino', ghost: false });
+    t.set({ players: dead(t.g, [ghost, other]), ghosts: [ghost], nightStep: 'fantasma' });
     const v = t.view(ghost);
-    expect(v).toMatchObject({ task: { k: 'scare' }, full: null, log: [], me: { alive: false, seesAll: false } });
+    expect(v).toMatchObject({ task: { k: 'scare', ghosts: [{ id: ghost }] }, full: null, log: [], me: { alive: false, role: 'cittadino', ghost: true, seesAll: false } });
+    expect(v.game!.steps).toContain('fantasma');
     expect(v.game!.players.filter((p) => p.role).map((p) => p.id)).toEqual([ghost]);
+    // Chi è fantasma lo sanno tutti: tocca ai primi che escono.
+    expect(t.view(t.who('lupo').id).game!.players.filter((p) => p.ghost).map((p) => p.id)).toEqual([ghost]);
     // Un altro morto dorme: non vede e non sceglie.
-    expect(t.view(other)).toMatchObject({ task: null, full: null, log: [], game: { waiting: null }, me: { seesAll: false } });
+    expect(t.view(other)).toMatchObject({ task: null, full: null, log: [], game: { waiting: null }, me: { ghost: false, seesAll: false } });
     expect(t.as(other, { t: 'scare', target: t.who('lupo').id }).error).toBeTruthy();
     expect(t.as(ghost, { t: 'suspect', target: null }).error).toBeTruthy();
     expect(t.as(ghost, { t: 'scare', target: ghost }).error).toBeTruthy();
@@ -61,10 +68,11 @@ describe('nuovi ruoli online', () => {
   });
 
   it('più fantasmi devono essere d’accordo; allo scadere vale la proposta più votata', () => {
-    const t = table('auto', ['fantasma', 'fantasma', 'fantasma']);
-    const ghosts = playersWithRole(t.g, 'fantasma').map((p) => p.id);
+    const t = table('auto', ['fantasma']);
+    // Anche di fazioni diverse: un lupo uscito resta un lupo.
+    const ghosts = [t.who('lupo', 1).id, t.who('cittadino').id, t.who('cittadino', 1).id];
     const [a, b] = [t.who('lupo').id, t.who('veggente').id];
-    t.set({ nightStep: 'fantasma' });
+    t.set({ players: dead(t.g, ghosts), ghosts, nightStep: 'fantasma' });
     for (const [i, x] of [a, b, a].entries()) expect(t.as(ghosts[i], { t: 'scare', target: x }).error).toBeUndefined();
     expect(t.g.nightStep).toBe('fantasma');
     expect(t.view(ghosts[0]).task).toMatchObject({ k: 'scare', picks: { [ghosts[0]]: a, [ghosts[1]]: b, [ghosts[2]]: a } });
@@ -79,6 +87,21 @@ describe('nuovi ruoli online', () => {
     t.room = before;
     for (let i = 0; i < 5 && t.g.nightStep === 'fantasma'; i++) t.wait();
     expect(t.g.draft.scare).toBe(a);
+  });
+
+  it('una partita cominciata quando il fantasma era una carta va avanti, e la carta resta segreta', () => {
+    const t = table('remoto', ['gufo']);
+    const old = t.who('gufo').id;
+    t.set({
+      settings: { ...t.g.settings, extras: ['fantasma'] },
+      players: dead(t.g, [old]).map((p) => (p.id === old ? { ...p, role: 'fantasma' as const } : p)),
+      nightStep: 'fantasma',
+    });
+    expect(t.g.ghosts).toBeUndefined();
+    expect(t.view(t.who('lupo').id).game!.players.some((p) => p.ghost)).toBe(false);
+    expect(t.view(old)).toMatchObject({ task: { k: 'scare' }, me: { role: 'fantasma', ghost: true } });
+    expect(t.as(old, { t: 'scare', target: t.who('lupo').id }).error).toBeUndefined();
+    expect(t.g.draft.scare).toBe(t.who('lupo').id);
   });
 
   it('chi è spaventato non vota: gli altri non lo aspettano', () => {

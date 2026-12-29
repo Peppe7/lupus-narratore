@@ -15,6 +15,7 @@ import {
   dayOutcomeLines,
   dayVoters,
   describeEntry,
+  extraCards,
   isStruck,
   isWolf,
   maxExtras,
@@ -35,18 +36,18 @@ import {
   validateAction,
   victoryLines,
   votedOutFool,
-  withExtra,
+  toggleExtra,
   type ExtraRole,
   type GameAction,
   type GameState,
   type Pair,
   type Role,
 } from '..';
-import { act, killOff } from './helpers';
+import { ALL_EXTRAS, DECK, act, killOff } from './helpers';
 
 /** Un tavolo con i ruoli dati (più veggente, tenente, due lupi) e cittadini fino a 12. Gli id sono i nomi dei ruoli. */
 function table(extras: ExtraRole[], seed = 3) {
-  const base: Role[] = ['lupo', 'lupo', 'veggente', 'tenente', ...extras];
+  const base: Role[] = ['lupo', 'lupo', 'veggente', 'tenente', ...extraCards(extras)];
   const roles = [...base, ...Array.from({ length: Math.max(3, 12 - base.length) }, (): Role => 'cittadino')];
   const g = createGame({ players: roles.map((role, i) => ({ name: `G${i + 1}`, role })), extras, wolves: 2, seed });
   const id = (role: Role, n = 0) => g.players.filter((p) => p.role === role)[n].id;
@@ -109,11 +110,13 @@ const out = (s: GameState, target: string | null) => act(toVote(s), { type: 'DAY
 const alive = (s: GameState, id: string) => s.players.find((p) => p.id === id)!.alive;
 
 describe('ruoli facoltativi: quanti e dove', () => {
-  it('sono tredici, il fantasma fino a tre volte', () => {
-    expect(EXTRA_ROLES).toHaveLength(13);
-    expect(normalizeExtras(['truccavoti', 'fantasma', 'fantasma', 'fantasma', 'fantasma', 'cupido', 'cupido', 'altro'])).toEqual(['fantasma', 'fantasma', 'fantasma', 'cupido', 'truccavoti']);
-    expect(withExtra(['cupido'], 'fantasma', 2)).toEqual(['fantasma', 'fantasma', 'cupido']);
-    expect(withExtra(['fantasma', 'fantasma', 'cupido'], 'fantasma', 0)).toEqual(['cupido']);
+  it('sono dodici carte, più i fantasmi che una carta non ce l’hanno', () => {
+    expect(EXTRA_ROLES).toHaveLength(12);
+    // Le stanze e i telefoni di prima possono avere ancora due o tre fantasmi tra i ruoli scelti.
+    expect(normalizeExtras(['truccavoti', 'fantasma', 'fantasma', 'cupido', 'cupido', 'altro'])).toEqual(['cupido', 'truccavoti', 'fantasma']);
+    expect(toggleExtra(['cupido'], 'fantasma')).toEqual(['cupido', 'fantasma']);
+    expect(toggleExtra(['fantasma', 'fantasma', 'cupido'], 'fantasma')).toEqual(['cupido']);
+    expect(testTable(ALL_EXTRAS)).toBe(testTable(EXTRA_ROLES));
     expect(testTable([])).toBe(10);
     expect(testTable([...EXTRA_ROLES])).toBe(FULL_TEST_PLAYERS);
     expect(maxExtras(FULL_TEST_PLAYERS)).toBeGreaterThanOrEqual(EXTRA_ROLES.length);
@@ -121,7 +124,7 @@ describe('ruoli facoltativi: quanti e dove', () => {
 
   it('ognuno ha il suo passo; lo scemo solo per farsi riconoscere', () => {
     const { g } = table(['burattinaio', 'pettegola', 'fantasma', 'cupido', 'scemo', 'truccavoti']);
-    expect(nightSteps(g)).toEqual(['intro', 'sospetti', 'lupi', 'tenente', 'veggente', 'burattinaio', 'pettegola', 'fantasma', 'cupido', 'truccavoti', 'giro']);
+    expect(nightSteps(g)).toEqual(['intro', 'sospetti', 'lupi', 'tenente', 'veggente', 'burattinaio', 'pettegola', 'cupido', 'truccavoti', 'giro']);
     const covered = createGame({ players: g.players.map((p) => ({ name: p.name, role: null })), extras: ['scemo'], discover: true, seed: 4 });
     expect(nightSteps(covered)).toContain('scemo');
   });
@@ -207,9 +210,16 @@ describe('pettegola', () => {
   });
 });
 
-describe('fantasma', () => {
-  it('chi è spaventato non vota e non conta nella maggioranza, ma può essere votato', () => {
+describe('spavento', () => {
+  /** Dalla seconda notte, con un cittadino già fuori e diventato fantasma. */
+  const haunted = () => {
     const { g, id } = table(['fantasma']);
+    const gone = id('cittadino', 7);
+    return { id, g: { ...killOff(g, [gone]), night: 2, ghosts: [gone] } };
+  };
+
+  it('chi è spaventato non vota e non conta nella maggioranza, ma può essere votato', () => {
+    const { g, id } = haunted();
     const target = id('veggente');
     let s = night(g, { kill: id('cittadino'), scare: target });
     expect(morningLines(s).at(-1)).toBe(`${nameOf(s, target)} ha visto un fantasma: oggi non vota.`);
@@ -226,22 +236,8 @@ describe('fantasma', () => {
     expect(dayVoters(s).map((p) => p.id)).toContain(id('tenente'));
   });
 
-  it('continua anche da morto, e non può spaventare un altro fantasma', () => {
-    const { g, id } = table(['fantasma', 'fantasma']);
-    const [a, b] = [id('fantasma'), id('fantasma', 1)];
-    let s = out(night(g, { kill: a, protect: id('tenente') }), b);
-    expect([alive(s, a), alive(s, b)]).toEqual([false, false]);
-    s = act(s, { type: 'NEXT' });
-    s = act(s, { type: 'NEXT' });
-    while (s.nightStep !== 'fantasma') s = act(s, randomMove(s, () => 0.4) ?? { type: 'NEXT' });
-    expect(actorsNow(s).map((p) => p.id)).toEqual([a, b]);
-    expect(validateAction(s, { type: 'NEXT' })).toBeTruthy();
-    expect(validateAction(s, { type: 'SCARE', target: a })).toBeTruthy();
-    expect(validateAction(s, { type: 'SCARE', target: id('lupo') })).toBeNull();
-  });
-
   it('il doppio voto non va a chi è spaventato; se muore nella notte l’effetto si perde', () => {
-    const { g, id } = table(['fantasma']);
+    const { g, id } = haunted();
     const target = id('veggente');
     const s = night({ ...g, coins: 2 }, { kill: id('cittadino'), scare: target });
     expect(validateAction(s, { type: 'COINS', decision: { kind: 'doppioVoto', target } })).toBeTruthy();
@@ -315,7 +311,7 @@ describe('chi esce', () => {
   it('il narratore dice solo il nome, qualunque ruolo avesse', () => {
     const { g, id } = table([...EXTRA_ROLES]);
     const secret = new RegExp(ROLE_ORDER.filter((r) => r !== 'lupo').map((r) => ROLES[r].name).join('|') + '|\\blup[oi]\\b', 'i');
-    for (const role of ROLE_ORDER) {
+    for (const role of DECK) {
       const s = out(night(g, { kill: id('cittadino', role === 'cittadino' ? 1 : 0), protect: id('tenente') }), id(role));
       expect(s.day!.eliminated, role).toBe(id(role));
       expect(dayOutcomeLines(s, false), role).toEqual([`Il villaggio ha eliminato ${nameOf(s, id(role))}.`]);
@@ -528,12 +524,11 @@ describe('truccavoti', () => {
 describe('tutti i ruoli insieme', () => {
   it('fra i sospetti e l’assistente non resta niente a metà: ogni partita finisce, si racconta e si salva', () => {
     const seen = new Set<string>();
-    const FULL: ExtraRole[] = [...EXTRA_ROLES, 'fantasma', 'fantasma'];
     for (let seed = 1; seed <= 60; seed++) {
       let n = seed;
       const rand = () => (n = (n * 1664525 + 1013904223) >>> 0) / 2 ** 32;
-      const roles: Role[] = ['lupo', 'lupo', 'veggente', 'tenente', ...FULL, 'cittadino', 'cittadino', 'cittadino'];
-      let s = createGame({ players: roles.map((role, i) => ({ name: `G${i + 1}`, role })), extras: FULL, wolves: 2, seed });
+      const roles: Role[] = ['lupo', 'lupo', 'veggente', 'tenente', ...EXTRA_ROLES, 'cittadino', 'cittadino', 'cittadino'];
+      let s = createGame({ players: roles.map((role, i) => ({ name: `G${i + 1}`, role })), extras: ALL_EXTRAS, wolves: 2, seed });
       for (let i = 0; i < 1500 && s.phase !== 'fine'; i++) {
         const votes = () => Object.fromEntries(dayVoters(s).map((p) => [p.id, randomVote(s, p.id, rand)]));
         const a: GameAction = s.phase === 'giorno' && s.day!.step === 'voto' ? { type: 'DAY_VOTES', votes: votes() } : randomMove(s, rand) ?? { type: 'NEXT' };
@@ -558,8 +553,8 @@ describe('tutti i ruoli insieme', () => {
 describe('spavento e ballottaggio decisivo', () => {
   it('lo spavento dipende dai vivi dopo morti e risurrezioni', () => {
     const { g, id } = table(['fantasma', 'guaritrice']);
-    const keep = [id('lupo'), id('guaritrice'), id('fantasma'), id('cittadino')];
-    const start = killOff({ ...g, night: 2 }, g.players.filter((p) => !keep.includes(p.id)).map((p) => p.id));
+    const keep = [id('lupo'), id('guaritrice'), id('veggente'), id('cittadino')];
+    const start = killOff({ ...g, night: 2, ghosts: [id('tenente')] }, g.players.filter((p) => !keep.includes(p.id)).map((p) => p.id));
     const plan = { kill: id('cittadino'), scare: id('lupo') };
     const three = night(start, plan);
     expect(three.morning?.scared).toBeNull();

@@ -30,7 +30,7 @@ import {
   pairError,
   pairLeft,
   playerById,
-  playersWithRole,
+  ghostsOf,
   protectTargetError,
   puppetTargetError,
   ROLE_STEP,
@@ -55,8 +55,9 @@ import {
   votedOutFool,
 } from './rules';
 import { drawPenance, penanceLine } from './penances';
+import { morningDeaths } from './reminders';
 import { ROLES, SUSPECT_ROLES } from './roles';
-import { makeDraft } from './setup';
+import { MAX_GHOSTS, makeDraft } from './setup';
 import { capital, inUniverse, isFeminine, onCard } from './universes';
 import type {
   CoinOutcome,
@@ -464,7 +465,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const s = addLog(
         { ...state, draft: { ...state.draft, scare: action.target } },
         'notte',
-        playersWithRole(state, 'fantasma').length > 1 ? `I fantasmi spaventano ${who}.` : `Il fantasma spaventa ${who}.`,
+        ghostsOf(state).length > 1 ? `I fantasmi spaventano ${who}.` : `Il fantasma spaventa ${who}.`,
       );
       return setStep(s, stepAfter(s, 'fantasma'));
     }
@@ -660,7 +661,15 @@ function eliminate(state: GameState, id: string, tally: Record<string, number> |
   s = lover ? { ...chained, day: { ...chained.day!, heartbroken: lover } } : chained;
   const winner = checkWinner(s);
   if (winner) return endGame(s, winner);
-  return s;
+  return raiseGhosts(s, 'giorno', lover ? [id, lover] : [id]);
+}
+
+/** Chi esce diventa fantasma, finché c'è posto. Chi torna in vita lascia il suo a chi esce dopo, non a chi era già fuori. */
+function raiseGhosts(state: GameState, phase: 'notte' | 'giorno', fallen: string[]): GameState {
+  if (!state.ghosts) return state;
+  const left = state.ghosts.filter((id) => !playerById(state, id)!.alive);
+  const added = fallen.slice(0, MAX_GHOSTS - left.length);
+  return added.reduce<GameState>((s, id) => addLog(s, phase, `${nameOf(s, id)} diventa un fantasma.`), { ...state, ghosts: [...left, ...added] });
 }
 
 /** Se è morto uno dei due legati da Cupido muore anche l'altro; con loro finisce il legame. */
@@ -942,5 +951,6 @@ export function resolveNight(state: GameState): GameState {
   s = { ...s, phase: 'mattina', morning, owlToday: owlAlive, quietNights };
   const winner = checkWinner(s);
   if (winner) return endGame(s, winner);
-  return s;
+  // Nell'ordine in cui si annunciano: quello delle cause direbbe chi è morto per mano dei lupi.
+  return raiseGhosts(s, 'notte', morningDeaths(s));
 }

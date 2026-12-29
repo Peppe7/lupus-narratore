@@ -16,10 +16,12 @@ in segreto e nell’app si annota chi ha quale ruolo.
   ruoli prima di cominciare.
 - **Composizione a scelta**: da 3 a 30 giocatori, narratore escluso; numero di lupi deciso dal narratore; veggente e tenente
   sempre uno; ruoli facoltativi **lupetto**, **medium**, **gufo**, **burattinaio** (una penitenza al giorno), **pettegola**
-  (confronta le fazioni di due persone), **fantasma** (da uno a tre, giocano anche da morti), **guaritrice** (riporta in vita,
+  (confronta le fazioni di due persone), **guaritrice** (riporta in vita,
   2 volte a partita; chi torna conserva il ruolo che aveva alla morte), **Cupido** (lega due destini), **scemo del villaggio** (se esce al voto, vince con il villaggio), **criceto mannaro**
   (se è vivo, vince con i lupi),
   **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
+- **Fantasmi** a scelta, senza carta: nessuno lo è all’inizio, lo diventano i primi tre che escono e ogni notte tolgono il voto a
+  una persona. Conservano ruolo e fazione; se uno torna in vita, il suo posto va a chi esce dopo.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
 - Di chi esce si annuncia solo il nome: il ruolo resta segreto fino a fine partita, qualunque sia.
@@ -193,8 +195,8 @@ quello che quella persona può sapere.
   - *Narratore Automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti;
   - *Narratore al Tavolo*: siete insieme, senza carte vere. Vedi [sotto](#narratore-al-tavolo).
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
-- Chi è fuori dal gioco dorme tutte le notti e non vede le carte degli altri, anche se non può più tornare in vita. Il fantasma
-  continua a giocare. In Remoto e Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
+- Chi è fuori dal gioco dorme tutte le notti e non vede le carte degli altri, anche se non può più tornare in vita. Chi diventa
+  fantasma sceglie ancora ogni notte, senza vedere i ruoli. In Remoto e Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
 - Chi è stato colpito dalle frecce di Cupido lo legge sul proprio telefono, senza sapere con chi è legato.
 - La falsa traccia sul veggente o sul mitomane già veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
   Una traccia riesce se altera almeno una visione. Altrimenti conta come sprecata.
@@ -232,7 +234,7 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
 
 ### Regole per le partite complete
 
-[Scarica il promemoria delle otto regole (PDF)](public/regole-lupus.pdf). Si rigenera con
+[Scarica il promemoria delle nove regole (PDF)](public/regole-lupus.pdf). Si rigenera con
 `python3 scripts/generate-regole.py` (reportlab e i font DejaVu).
 
 - Il lupetto e il mitomane conservano il ruolo che avevano alla morte. Il mitomane non imita di nuovo.
@@ -276,7 +278,7 @@ rete resta all’ultimo stato conosciuto. La pagina è in `src/site/Maintenance.
 
 ### Simulazioni locali
 
-Con `npm run simulate -- 125 1` si simulano 2.500 partite in venti configurazioni da dieci bot (sedici con tutti i ruoli), due senza monete.
+Con `npm run simulate -- 125 1` si simulano 2.500 partite in venti configurazioni da dieci bot (quindici con tutti i ruoli), due senza monete.
 Il primo numero indica le partite per scenario, il secondo è il seme iniziale. Il comando usa
 il motore delle stanze, anticipando l’orologio alla prossima azione. Non contatta il sito.
 Vittorie, notti medie e trasformazioni si riferiscono alle sole partite concluse. Una partita senza

@@ -21,6 +21,10 @@ RULES = [
      'Chi risorge riprende il ruolo della sua carta. Fanno eccezione il Lupetto e il Mitomane, che tornano con il ruolo '
      'che avevano alla morte. Chi era Lupo resta Lupo. Il Mitomane conserva la prima scelta, anche se è diventato '
      'Veggente o è rimasto senza poteri.'),
+    ('Chi diventa Fantasma',
+     'Nessuno è Fantasma all’inizio. Lo diventano i primi tre che escono dal gioco, di notte o al voto, e agiscono dalla '
+     'notte dopo. Conservano carta e fazione. Se un Fantasma torna in vita, il suo posto va a chi esce dopo, non a chi '
+     'era già fuori.'),
     ('Fantasma e voto finale',
      'Se all’alba restano tre giocatori o meno, lo spavento è sospeso. Tutti i vivi possono votare, anche al ballottaggio.'),
     ('Lupi morti online',
@@ -53,7 +57,7 @@ height = HEADER + 22 + sum(45 + 19 * len(lines) for _, lines in blocks)
 
 # invariant: stesso testo, stesso file.
 c = Canvas(str(OUT), pagesize=(W, height), invariant=True, lang='it')
-c.setTitle('Lupus | Le 8 regole concordate')
+c.setTitle(f'Lupus | Le {len(RULES)} regole concordate')
 
 
 def write(x, y, text, font, size, color):
@@ -65,7 +69,7 @@ def write(x, y, text, font, size, color):
 c.setFillColor(NIGHT)
 c.rect(0, height - HEADER, W, HEADER, stroke=0, fill=1)
 write(23, height - 27, 'L U P U S    /    T U T T I   I   R U O L I', 'DejaVuSans-Bold', 11, MOON)
-write(22, height - 61, 'Le 8 regole concordate', 'DejaVuSerif-Bold', 25, white)
+write(22, height - 61, f'Le {len(RULES)} regole concordate', 'DejaVuSerif-Bold', 25, white)
 write(23, height - 85, 'Promemoria per il gruppo e per chi narra', 'DejaVuSans', 14, white)
 for x, y, color in ((464, 50, MOON), (474, 43, NIGHT)):
     c.setFillColor(color)
