@@ -231,14 +231,16 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
 
 ### Regole per le partite complete
 
-[Scarica il promemoria delle otto regole (PDF)](public/regole-lupus.pdf)
+[Scarica il promemoria delle otto regole (PDF)](public/regole-lupus.pdf). Si rigenera con
+`python3 scripts/generate-regole.py` (reportlab e i font DejaVu).
 
 - Il lupetto e il mitomane conservano il ruolo che avevano alla morte. Il mitomane non imita di nuovo.
 - Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato salta i due voti di eliminazione ma vota sulle monete.
 - Il gufo può imporre il ballottaggio anche contro chi ha la maggioranza. Il truccavoti scambia i totali pesati solo se entrambi i prescelti sono finalisti.
 - Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
-- Al terzo giorno consecutivo senza morti, risurrezioni o cambi di ruolo il primo turno resta a maggioranza assoluta.
-  Se tutti si astengono passano tutti i vivi, oppure il solo indicato del gufo. Al ballottaggio decisivo si registrano
+- Al terzo giorno consecutivo senza morti né risurrezioni il primo turno resta a maggioranza assoluta. Le trasformazioni
+  non interrompono il conto, altrimenti si scoprirebbero. Se nessuno o una sola persona riceve voti passano tutti i vivi;
+  l’indicato del gufo, se è l’unico nome, passa da solo ed esce. Al ballottaggio decisivo si registrano
   i singoli voti. Dopo eventuali scambi esce il più votato, con sorteggio tra i primi in parità, anche a zero voti.
   La regola vale in tutte le modalità e non riguarda le monete.
 

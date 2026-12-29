@@ -450,6 +450,7 @@ describe('chi risorge conserva il ruolo alla morte', () => {
     expect(s.draft.falseTrail).toBeNull();
     expect(s.used.falsaTraccia).toBe(true);
     expect(s.powers.tracceSprecate).toBe(1);
+    expect(describeEntry(s.log.at(-1)!)?.text).toMatch(/sul mitomane già veggente \(/);
   });
 
   it('i poteri già usati non si ricaricano', () => {
@@ -603,6 +604,16 @@ describe('spavento e ballottaggio decisivo', () => {
     expect(final.day?.drawn).toBeFalsy();
   });
 
+  it('un voto isolato non basta a eliminare: al ballottaggio vanno tutti', () => {
+    const { s, id } = thirdDay();
+    const a = id('cittadino');
+    expect(cast(s, { [id('lupo')]: a }).day?.candidates).toHaveLength(s.players.length);
+    // Il nome del gufo, anche se è l'unico votato, va da solo.
+    expect(cast({ ...s, owlToday: a }, { [id('lupo')]: a }).day?.candidates).toEqual([a]);
+    // Nei giorni normali resta il ballottaggio di conferma.
+    expect(cast({ ...s, day: { ...s.day!, decisive: false } }, { [id('lupo')]: a }).day?.candidates).toEqual([a]);
+  });
+
   it('sorteggia solo tra i primi e rispetta il gufo anche in caso di astensione', () => {
     const { s, id } = thirdDay();
     const a = id('cittadino'), b = id('cittadino', 1);
@@ -615,11 +626,17 @@ describe('spavento e ballottaggio decisivo', () => {
     expect(cast(single, {}).day?.eliminated).toBe(a);
   });
 
-  it('una morte, un ritorno o una trasformazione interrompe lo stallo', () => {
+  it('una morte o un ritorno interrompe lo stallo, una trasformazione segreta no', () => {
     const { g, id } = table(['lupetto', 'guaritrice', 'criceto']);
     const start = { ...g, quietNights: 2, night: 3 };
     expect(night(start, { kill: id('cittadino') }).quietNights).toBe(0);
-    expect(night(start, { kill: id('lupetto') }).quietNights).toBe(0);
+    const turned = night(start, { kill: id('lupetto') });
+    expect(turned.morning?.victim?.fate).toBe('trasformato');
+    expect(turned.quietNights).toBe(3);
+    // Per il villaggio è una notte come un'altra: il giorno decisivo arriva lo stesso.
+    expect(toVote(turned).day?.decisive).toBe(true);
+    const { g: m, id: mid } = table(['mitomane', 'criceto']);
+    expect(night(m, { copy: mid('lupo'), kill: mid('criceto') })).toMatchObject({ mythoman: 'lupo', quietNights: 1 });
     const dead = id('cittadino');
     expect(night(killOff(start, [dead]), { kill: id('criceto'), revive: dead }).quietNights).toBe(0);
   });

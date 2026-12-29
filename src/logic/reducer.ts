@@ -574,10 +574,11 @@ function finishVote(state: GameState, tally: Record<string, number> | null, conf
 /** La scelta viene accettata anche sul veggente per non tradirne l'identità. */
 function wasteTrailOnSeer(s: GameState, target: string): GameState {
   const spent = countTrail(s, false);
+  const seer = playerById(s, target)?.role === 'mitomane' ? 'mitomane già veggente' : 'veggente';
   return addLog(
     { ...spent, draft: { ...spent.draft, falseTrail: null } },
     'notte',
-    `Falsa traccia sul veggente (${nameOf(s, target)}): sprecata.`,
+    `Falsa traccia sul ${seer} (${nameOf(s, target)}): sprecata.`,
     { k: 'traccia', who: nameOf(s, target), wasted: true },
   );
 }
@@ -936,8 +937,8 @@ export function resolveNight(state: GameState): GameState {
     capped,
     coinDecision: null,
   };
-  const changed = dead || seerDead || lover || back || victim?.fate === 'trasformato' || d.copy?.becomes;
-  const quietNights = changed ? 0 : (state.quietNights ?? 0) + 1;
+  // Solo ciò che si annuncia: se una trasformazione azzerasse il conto, il giorno decisivo mancato la rivelerebbe.
+  const quietNights = dead || seerDead || lover || back ? 0 : (state.quietNights ?? 0) + 1;
   s = { ...s, phase: 'mattina', morning, owlToday: owlAlive, quietNights };
   const winner = checkWinner(s);
   if (winner) return endGame(s, winner);

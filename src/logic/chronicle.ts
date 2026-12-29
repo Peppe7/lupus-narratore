@@ -58,7 +58,7 @@ const RULES: Rule[] = [
   [/^I lupi scelgono (.+)\.$/, (m) => row('lupo', 'Lupi', `attaccano ${m[1]}`)],
   [/^I lupi zittiscono (.+)\.$/, (m) => row('lupo', 'Lupi', `zittiscono ${m[1]}`)],
   [/^Falsa traccia su (.+)\.$/, (m) => row('lupo', 'Lupi', `lasciano una falsa traccia su ${m[1]}`)],
-  [/^Falsa traccia sul veggente \((.+)\)/, (m) => row('lupo', 'Lupi', `sprecano la falsa traccia sul veggente (${m[1]})`)],
+  [/^Falsa traccia sul (veggente|mitomane già veggente) \((.+)\)/, (m) => row('lupo', 'Lupi', `sprecano la falsa traccia sul ${m[1]} (${m[2]})`)],
   [/^La falsa traccia era sul veggente/, () => row('lupo', 'Lupi', 'falsa traccia sul veggente: non vale, resta disponibile')],
   [/^Il tenente protegge (.+)\.$/, (m) => row('tenente', 'Tenente', `protegge ${m[1]}`)],
   [

@@ -122,7 +122,7 @@ export interface MorningState {
 }
 
 export interface DayState {
-  /** Al terzo giorno senza cambiamenti il ballottaggio deve eliminare qualcuno. */
+  /** Al terzo giorno senza morti né risurrezioni il ballottaggio deve eliminare qualcuno. */
   decisive?: boolean;
   drawn?: boolean;
   step: 'discussione' | 'voto' | 'esito';
@@ -220,7 +220,7 @@ export interface GameState {
   revives?: number;
   /** Cosa è diventato il mitomane, dalla mattina dopo la scelta. */
   mythoman?: MythoRole | null;
-  /** Notti consecutive senza cambiamenti, azzerate anche dalle eliminazioni diurne. */
+  /** Notti consecutive senza morti né risurrezioni, azzerate anche dalle eliminazioni diurne. */
   quietNights?: number;
   /** Chi è stato eliminato al voto il giorno prima: lo chiede il medium. */
   lastVoted?: string | null;

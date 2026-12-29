@@ -419,7 +419,8 @@ export function dayVoteResult(state: GameState, tally: Record<string, number> | 
     // Anche se tutti si astengono, si vota per confermare o salvare l'indicato.
     return { winner: null, tie, runoff: [...top, owl], swapped };
   }
-  if (state.day?.decisive && !winner && !runoff.length)
+  // Nel giorno decisivo chi va da solo al ballottaggio esce di sicuro: può succedere all'indicato del gufo, non per un voto isolato.
+  if (state.day?.decisive && !winner && (!runoff.length || (runoff.length === 1 && runoff[0] !== owl)))
     return { winner: null, tie, runoff: dayCandidates(state).map((p) => p.id), swapped };
   return { winner, tie, runoff, swapped };
 }

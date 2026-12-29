@@ -32,7 +32,7 @@ export function TimeSettings({ view, send }: Props) {
       </label>
       <p className="muted small">
         Dopo due cicli senza eliminazioni, se nessuno muore di notte si vota entro un minuto anche con il Narratore Remoto.
-        Il ballottaggio decisivo dopo tre cicli senza cambiamenti vale anche con questa opzione disattivata.
+        Il ballottaggio decisivo al terzo giorno senza morti né risurrezioni vale anche con questa opzione disattivata.
       </p>
     </details>
   );

@@ -1725,7 +1725,7 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
   return (
     <>
       <SayBox key={step} lines={g.say} step={step} />
-      {day?.decisive && day.step !== 'esito' && <p className="callout">Terzo giorno senza cambiamenti. Al ballottaggio esce il più votato, con sorteggio in caso di parità.</p>}
+      {day?.decisive && day.step !== 'esito' && <p className="callout">Terzo giorno senza morti né risurrezioni. Al ballottaggio esce il più votato, con sorteggio in caso di parità.</p>}
       {day?.drawn && <p className="callout">Parità risolta con un sorteggio tra i primi.</p>}
       {g.phase === 'mattina' && g.scared && task && (task.k === 'coinPower' || task.k === 'coinTarget') && <p className="hint">Sulle monete vota anche chi è spaventato.</p>}
       {talking && view.task && <Hush />}
@@ -1803,7 +1803,9 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
         {view.game?.day?.decisive
           ? task.round === 1
             ? `Servono ${task.needed} voti. Se manca la maggioranza si va al ballottaggio anche con zero voti.`
-            : 'Conta il totale dopo gli eventuali scambi. Anche con zero voti si sorteggia tra i candidati alla pari.'
+            : task.choices.length === 1
+              ? 'È l’unico nome, indicato dal gufo: esce anche se vi astenete tutti.'
+              : 'Conta il totale dopo gli eventuali scambi. Anche con zero voti si sorteggia tra i candidati alla pari.'
           : <>Maggioranza assoluta · {task.needed} voti. {task.round === 1
           ? 'Se nessuno la raggiunge si va al ballottaggio, salvo astensione totale senza Gufo.'
           : task.choices.length === 1

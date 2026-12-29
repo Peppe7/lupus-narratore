@@ -229,7 +229,7 @@ export function reminders(state: GameState): string[] {
     if (state.owlToday && state.day?.round === 1 && state.players.find((p) => p.id === state.owlToday)?.alive)
       push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}. Va al ballottaggio se non riceve la maggioranza assoluta, anche se tutti si astengono.`);
     if (state.day?.decisive)
-      push('Terzo giorno senza cambiamenti. Al ballottaggio esce il più votato. In parità si sorteggia tra i primi, anche con zero voti.');
+      push('Terzo giorno senza morti né risurrezioni. Al ballottaggio esce il più votato. In parità si sorteggia tra i primi, anche con zero voti.');
     else if (state.day?.round === 2 && state.day.candidates)
       push(`Ballottaggio per ${state.day.candidates.map((id) => nameOf(state, id)).join(', ')}. Senza maggioranza assoluta non esce nessuno.`);
     else push('Per eliminare serve la maggioranza assoluta. Altrimenti si rivota tra i primi due, inclusi i pari merito.');

@@ -403,7 +403,9 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
         say={
           day.round === 2
             ? cands.length === 1
-              ? `Chi vuole eliminare ${cands[0].name}? Gli altri si astengono.`
+              ? decisive
+                ? `Al ballottaggio decisivo c’è solo ${cands[0].name}. Votate.`
+                : `Chi vuole eliminare ${cands[0].name}? Gli altri si astengono.`
               : `Si rivota solo tra ${listNames(cands.map((c) => c.name))}.`
             : owl
               ? `Il gufo ha indicato ${nameOf(g, owl)}. Se non riceve la maggioranza assoluta, va al ballottaggio. Ora votate.`
@@ -411,7 +413,9 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
         }
       />
       {decisive
-        ? <p className="hint">Esce il più votato dopo gli eventuali scambi. In parità l’app sorteggia tra i primi, anche a zero voti.</p>
+        ? <p className="hint">{cands.length === 1
+            ? 'È l’unico nome, indicato dal gufo: esce anche se si astengono tutti.'
+            : 'Esce il più votato dopo gli eventuali scambi. In parità l’app sorteggia tra i primi, anche a zero voti.'}</p>
         : <p className="hint">Maggioranza assoluta · almeno <strong>{needed} voti</strong>. Le astensioni non abbassano la soglia.</p>}
       {!decisive && <div className="seg wide-seg" role="tablist">
         <button className={`seg-btn${mode === 'voti' ? ' sel' : ''}`} onClick={() => setMode('voti')}>
