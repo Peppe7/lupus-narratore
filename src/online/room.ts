@@ -69,6 +69,7 @@ import {
   wakeTitle,
   withLupetto,
 } from '../logic';
+import { tableNotes } from './choices';
 import { calledRole, sayLines } from './narration';
 import { clipId, speechPlan } from './voice-text';
 import DURATIONS from './durations.json';
@@ -87,6 +88,7 @@ import type {
   TimerState,
   WolfDraft,
   Note,
+  TableNote,
   WolfMsg,
   WolfPick,
 } from './protocol';
@@ -164,6 +166,8 @@ export interface Room {
   soundtrack?: { key: string; since: number };
   /** Promemoria privati per giocatore. */
   notes: Record<string, Note[]>;
+  /** Le scelte del tavolo, uguali negli appunti di tutti. Mancano nelle partite cominciate prima che ci fossero. */
+  choices?: TableNote[];
   timer: TimerState | null;
   /** Prossimo passo automatico (narratore automatico). */
   scheduled: { at: number; key: string } | null;
@@ -174,7 +178,7 @@ export interface Room {
   /** La partita in corso è cominciata interrompendone un'altra. */
   restarted?: boolean;
   /** Narratore al Tavolo: com'era la partita prima di ogni mossa, per annullarla. */
-  past?: { game: GameState; notes: Room['notes'] }[];
+  past?: { game: GameState; notes: Room['notes']; choices?: Room['choices'] }[];
   /** Narratore al Tavolo: mosse registrate finora, annullamenti compresi. Non riparte mai da zero. */
   seq?: number;
 }
@@ -490,6 +494,7 @@ function backToLobby(room: Room) {
   room.game = null;
   room.seat = {};
   room.notes = {};
+  delete room.choices;
   room.timer = null;
   room.scheduled = null;
   room.botMove = null;
@@ -654,6 +659,7 @@ function start(room: Room, now: number, rand: Rand): Outcome {
   room.game = game;
   room.seat = Object.fromEntries(seated.map((m, i) => [m.id, game.players[i].id]));
   room.notes = {};
+  delete room.choices;
   room.timer = null;
   room.scheduled = null;
   room.pending = emptyPending('');
@@ -672,6 +678,9 @@ function apply(room: Room, action: GameAction): string | null {
   if (!next) return 'Mossa sconosciuta.';
   room.game = next;
   noteMove(room, g, action);
+  // Al tavolo si vota indicandosi davanti a tutti; altrove chi ha votato chi si scopre a fine partita.
+  const news = tableNotes(g, next, atTable(room));
+  if (news.length) room.choices = [...(room.choices ?? []), ...news];
   if (g.phase === 'notte' && next.phase !== 'notte') noteRebirth(room, next);
   if (next.night !== g.night) {
     room.quietCycles = g.day?.eliminated || g.morning?.dead || g.morning?.seerDead ? 0 : (room.quietCycles ?? 0) + 1;
@@ -803,7 +812,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       if (!before) return fail('Non c’è niente da annullare.');
       Object.assign(room, before);
     } else {
-      const before = { game: g, notes: { ...room.notes } };
+      const before = { game: g, notes: { ...room.notes }, choices: room.choices };
       const err = apply(room, msg.action);
       if (err) return fail(err);
       if (msg.action.type === 'NEXT') noteAnswer(room, g);
@@ -1698,6 +1707,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       canNext: narrator && !nextErr,
       nextBlock: narrator ? nextErr : null,
       waiting: waitingText(room, g, seesAll),
+      choices: room.choices ?? [],
     };
   }
 

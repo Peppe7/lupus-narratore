@@ -83,6 +83,22 @@ export function setSoundScene(start?: () => () => void) {
 }
 const playing = new Set<AudioBufferSourceNode>();
 
+/** Volume scelto per versi, campana e scene della notte: passano tutti da qui, e cambia anche quello che già suona. */
+let soundsLevel = 1;
+let soundsBus: GainNode | null = null;
+export function soundsOut(a: AudioContext): AudioNode {
+  if (soundsBus?.context !== a) {
+    soundsBus = a.createGain();
+    soundsBus.gain.value = soundsLevel;
+    soundsBus.connect(a.destination);
+  }
+  return soundsBus;
+}
+export function setSoundsVolume(volume: number) {
+  soundsLevel = volume;
+  if (soundsBus && soundsBus.context === ctx) soundsBus.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
+}
+
 /** Versi e campana: spegnendoli tace subito anche quello che sta già suonando. */
 export function enableSounds(on: boolean) {
   soundsOn = on;
@@ -260,7 +276,7 @@ export async function playSound(name: SoundName, volume = 1, preview = false) {
     const g = a.createGain();
     g.gain.value = volume;
     src.buffer = buf;
-    src.connect(g).connect(a.destination);
+    src.connect(g).connect(soundsOut(a));
     playing.add(src);
     src.onended = () => playing.delete(src);
     src.start();

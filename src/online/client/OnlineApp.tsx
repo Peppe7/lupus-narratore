@@ -38,7 +38,7 @@ import { local, usePersistent, withDefaults } from '../../ui/safeStorage';
 import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
-import { gameMusic, lobbyMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
+import { gameMusic, lobbyMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, setSoundsVolume, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { GameModePicker, EXTRA_TEXT, GhostSwitch } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
 import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
@@ -52,7 +52,7 @@ import { Guide } from '../../ui/Guide';
 import { saveFinished } from '../../ui/storage';
 import { isLastHere, RoomControls, SessionActions, TimeSettings } from './RoomControls';
 import { calledRole } from '../narration';
-import { lineStarts, MUSIC_VOLUME, speak, stopVoice } from './voice';
+import { lineStarts, MUSIC_VOLUME, setVoiceVolume, speak, stopVoice } from './voice';
 import { activateOwner, looksLikeOwnerKey } from './owner';
 import { Sheet } from './Sheet';
 import { Shell, type SkyMode } from './Shell';
@@ -69,9 +69,15 @@ setAudioSession('ambient');
 // Passando a Discord il narratore continua, dove il telefono lo permette.
 keepInBackground();
 const KEY_AUDIO = guestKey('lupus.online.audio');
+/** Al tavolo i telefoni di chi gioca partono muti, o suonerebbero tutti insieme: chi vuole accende il suo, e la scelta si ricorda a parte. */
+interface PhoneAudio extends AudioPrefs {
+  cardMuted: boolean;
+}
 // Le schede in più partono mute: suona e parla solo la prima.
-const AUDIO_ON: AudioPrefs = { music: !GUEST, musicVolume: MUSIC_VOLUME, sounds: !GUEST, voice: !GUEST, muted: false };
-function loadAudio(): AudioPrefs {
+const AUDIO_ON: PhoneAudio = {
+  music: !GUEST, musicVolume: MUSIC_VOLUME, sounds: !GUEST, soundsVolume: 1, voice: !GUEST, voiceVolume: 1, muted: false, cardMuted: true,
+};
+function loadAudio(): PhoneAudio {
   return withDefaults(AUDIO_ON, local.json(KEY_AUDIO));
 }
 
@@ -152,7 +158,7 @@ function Home({
 }: {
   code: string | null;
   name: string;
-  audio: AudioPrefs;
+  audio: PhoneAudio;
   onEnter: (code: string, name: string) => void;
 }) {
   useGameAudio(null, audio, 0);
@@ -262,8 +268,8 @@ function Room({
 }: {
   code: string;
   name: string;
-  audio: AudioPrefs;
-  setAudio: (a: AudioPrefs) => void;
+  audio: PhoneAudio;
+  setAudio: (a: PhoneAudio) => void;
   onLeave: (keep?: boolean) => void;
 }) {
   const conn = useRoom(code, name);
@@ -273,8 +279,8 @@ function Room({
     if (view && !out) rememberRoom(code);
   }, [code, view, out]);
   const talking = useGameAudio(out ? null : view, audio, conn.offset);
-  // Con lo schermo spento il telefono si scollega e il turno scade. Al tavolo chi gioca lo usa solo come carta.
-  useWakeLock(!out && !!view?.game && view.game.phase !== 'fine' && !isCard(view));
+  // Con lo schermo spento il telefono si scollega e il turno scade. Al tavolo chi gioca lo usa solo come carta, se non ha acceso l'audio.
+  useWakeLock(!out && !!view?.game && view.game.phase !== 'fine' && (!isCard(view) || !audio.cardMuted));
 
   // Uscita l'ultima persona la stanza non c'è più: inutile proporre di tornarci.
   const last = useRef(false);
@@ -481,13 +487,22 @@ function Notice({ view }: { view: RoomView }) {
   ) : null;
 }
 
-function OnlineAudio({ audio, setAudio, voice }: { audio: AudioPrefs; setAudio: (a: AudioPrefs) => void; voice?: boolean }) {
-  const change = (patch: Partial<AudioPrefs>) => {
+/** `card`: il telefono di chi gioca con un Narratore al Tavolo, che si accende e si spegne per conto suo. */
+function OnlineAudio({ audio, setAudio, voice, card = false }: { audio: PhoneAudio; setAudio: (a: PhoneAudio) => void; voice?: boolean; card?: boolean }) {
+  const change = ({ muted, ...patch }: Partial<AudioPrefs>) => {
     // Sblocca l'audio solo quando si accende qualcosa.
-    if (patch.muted === false || patch.music || patch.sounds || patch.voice) unlockAudio();
-    setAudio({ ...audio, ...patch });
+    if (muted === false || patch.music || patch.sounds || patch.voice) unlockAudio();
+    setAudio({ ...audio, ...patch, ...(muted !== undefined && { [card ? 'cardMuted' : 'muted']: muted }) });
   };
-  return <AudioMenu prefs={audio} onChange={change} voice={voice} note="Su iPhone conta anche l’interruttore laterale del silenzioso." />;
+  const silent = 'Su iPhone conta anche l’interruttore laterale del silenzioso.';
+  return (
+    <AudioMenu
+      prefs={card ? { ...audio, muted: audio.cardMuted } : audio}
+      onChange={change}
+      voice={voice}
+      note={card ? `Vale solo per questo telefono: quello di chi narra suona per conto suo. ${silent}` : silent}
+    />
+  );
 }
 
 /** Solo per chi ha creato l'app: ferma la partita o ricomincia. */
@@ -582,8 +597,8 @@ function RoomBar({
   send: Send;
   status: string;
   latency: number | null;
-  audio: AudioPrefs;
-  setAudio: (a: AudioPrefs) => void;
+  audio: PhoneAudio;
+  setAudio: (a: PhoneAudio) => void;
 }) {
   const g = view.game;
   const [guide, setGuide] = useState(false);
@@ -608,7 +623,7 @@ function RoomBar({
         ?
       </button>
       {view.me.canRestart && <RestartButton send={send} />}
-      {!isCard(view) && <OnlineAudio audio={audio} setAudio={setAudio} voice={view.config.mode === 'tavolo' ? false : undefined} />}
+      <OnlineAudio audio={audio} setAudio={setAudio} voice={view.config.mode === 'tavolo' ? false : undefined} card={isCard(view)} />
       {guide && createPortal(<Guide coins={withCoins(view)} onClose={() => setGuide(false)} />, document.querySelector('.app')!)}
     </header>
   );
@@ -620,9 +635,10 @@ const withCoins = (view: RoomView) => view.config.coins !== false;
 /** Narratore al Tavolo, visto da chi gioca: il telefono fa solo da carta. */
 const isCard = (view: RoomView) => view.config.mode === 'tavolo' && !view.me.narrator;
 
-/** Musica, versi e voce, uguali su tutti i telefoni. Al tavolo suona solo quello di chi narra. */
-function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number): boolean {
-  const audio = prefs.muted || (view && isCard(view)) ? { music: false, sounds: false, voice: false } : prefs;
+/** Musica, versi e voce, uguali su tutti i telefoni. Al tavolo chi gioca li sente solo se accende i suoi. */
+function useGameAudio(view: RoomView | null, prefs: PhoneAudio, offset: number): boolean {
+  const muted = view && isCard(view) ? prefs.cardMuted : prefs.muted;
+  const audio = muted ? { music: false, sounds: false, voice: false } : prefs;
   const g = view?.game;
   const phase = g?.phase;
   const step = g?.nightStep;
@@ -653,6 +669,8 @@ function useGameAudio(view: RoomView | null, prefs: AudioPrefs, offset: number):
   }, [phase, audio.music, track, volume, g?.musicSince, offset, back]);
 
   useEffect(() => enableSounds(audio.sounds), [audio.sounds]);
+  useEffect(() => setSoundsVolume(prefs.soundsVolume ?? 1), [prefs.soundsVolume]);
+  useEffect(() => setVoiceVolume(prefs.voiceVolume ?? 1), [prefs.voiceVolume]);
 
   useEffect(() => {
     if (!g || !audio.sounds) return;
@@ -708,7 +726,7 @@ const MODES: { mode: NarratorMode; label: string; text: string }[] = [
   {
     mode: 'tavolo',
     label: 'Narratore al Tavolo',
-    text: 'Siete insieme, senza carte vere: una persona chiama i ruoli a voce e registra tutto dal suo telefono. Sugli altri ci sono solo la propria carta e gli appunti. Indica dall’elenco chi narra.',
+    text: 'Siete insieme, senza carte vere: una persona chiama i ruoli a voce e registra tutto dal suo telefono. Sugli altri ci sono solo la propria carta e gli appunti, e ognuno può accendere musica ed effetti dall’altoparlante in alto. Indica dall’elenco chi narra.',
   },
 ];
 
@@ -1123,6 +1141,7 @@ function MyCard({ view }: { view: RoomView }) {
   }, []);
   const open = tab === 'carta';
   const { notes } = view.me;
+  const { choices = [] } = view.game!;
   const role = view.me.role;
   if (!role) return null;
   const became = view.me.became;
@@ -1143,7 +1162,9 @@ function MyCard({ view }: { view: RoomView }) {
       </button>}
       {tab === 'appunti' && (
         <div className="mycard-notes">
-          {notes.length > 0 ? <Notes notes={notes} isOut={isOut(view)} /> : <p className="muted small">Ancora niente: qui trovi le tue mosse, notte per notte.</p>}
+          {notes.length + choices.length > 0
+            ? <Notes notes={notes} choices={choices} isOut={isOut(view)} />
+            : <p className="muted small">Ancora niente: qui trovi le tue mosse di ogni notte e, dal mattino, le scelte del tavolo.</p>}
         </div>
       )}
       {open && (
@@ -1458,13 +1479,14 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
 
 const isOut = (view: RoomView) => (id: string) => !view.game!.players.find((p) => p.id === id)?.alive;
 
-/** Cosa ho fatto finora, di notte e di giorno: sotto i nomi da scegliere, che con il tempo che corre vengono prima. */
+/** Cosa ho fatto finora e cosa ha deciso il tavolo: sotto i nomi da scegliere, che con il tempo che corre vengono prima. */
 function PastChoices({ view }: { view: RoomView }) {
-  if (!view.me.notes.length) return null;
+  const { choices = [] } = view.game!;
+  if (!view.me.notes.length && !choices.length) return null;
   return (
     <details className="past">
-      <summary>Le tue mosse finora</summary>
-      <Notes notes={view.me.notes} isOut={isOut(view)} compact />
+      <summary>I tuoi appunti finora</summary>
+      <Notes notes={view.me.notes} choices={choices} isOut={isOut(view)} compact />
     </details>
   );
 }

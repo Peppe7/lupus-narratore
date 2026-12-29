@@ -1,4 +1,4 @@
-import { audioContext, loadAudio, duckMusic, setSoundScene } from '../../ui/sounds';
+import { audioContext, loadAudio, duckMusic, setSoundScene, soundsOut } from '../../ui/sounds';
 import { clipId, DOOR_REPLY, speechPlan } from '../voice-text';
 import DURATIONS from '../durations.json';
 import { startScene, type Scene } from './sceneAudio';
@@ -26,9 +26,17 @@ const MUSIC_UNDER_VOICE = 0.28;
 
 interface Bus {
   input: GainNode;
+  level: GainNode;
   a: AudioContext;
 }
 let bus: Bus | null = null;
+
+/** Volume scelto per la voce, registrata o del telefono: vale anche per la frase in corso. */
+let voiceLevel = 1;
+export function setVoiceVolume(volume: number) {
+  voiceLevel = volume;
+  if (bus && bus.a.state !== 'closed') bus.level.gain.setTargetAtTime(volume, bus.a.currentTime, 0.05);
+}
 
 /** Voce asciutta più una coda di riverbero scuro, come in una sala di pietra. */
 function voiceBus(a: AudioContext): Bus {
@@ -59,8 +67,11 @@ function voiceBus(a: AudioContext): Bus {
   limit.ratio.value = 6;
   input.connect(out);
   input.connect(delay).connect(room).connect(wet).connect(out);
-  out.connect(limit).connect(a.destination);
-  bus = { input, a };
+  // Dopo il limitatore: a volume basso la voce resta la stessa, solo più piano.
+  const level = a.createGain();
+  level.gain.value = voiceLevel;
+  out.connect(limit).connect(level).connect(a.destination);
+  bus = { input, level, a };
   return bus;
 }
 
@@ -118,6 +129,7 @@ function speakWithPhone(text: string): Promise<boolean> {
     u.lang = 'it-IT';
     const voice = phoneVoice();
     if (voice) u.voice = voice;
+    u.volume = voiceLevel;
     u.rate = 0.96;
     u.pitch = 0.8;
     let started = false;
@@ -171,7 +183,7 @@ export async function speak(lines: string[], names: string[], { scene, voice = t
       if (clip.text === DOOR_REPLY) doorAt = total - 2;
       total += (buffers[i]?.duration ?? duration(clip.text)) + clip.gap;
     }
-    setSoundScene(() => startScene(a, a.destination, { ...scene, doorAt }, at, total));
+    setSoundScene(() => startScene(a, soundsOut(a), { ...scene, doorAt }, at, total));
   }
   if (!voice) return;
 

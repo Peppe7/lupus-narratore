@@ -19,6 +19,25 @@ function Mark({ mark }: { mark: ChronicleMark }) {
 /** Titoli, non persone: vogliono i due punti. */
 const LABELS = new Set(['Sospetti', 'Votazione', 'Ballottaggio', 'Al ballottaggio', 'Parità', 'Voti truccati', 'Esito', 'Monete', 'Fine']);
 
+/** Chi ha votato o indicato chi. `count`: quante persone per nome, da togliere dove i voti sono già contati (con il doppio voto non è lo stesso numero). */
+export function VoteList({ votes, count = true }: { votes: NonNullable<LogEntry['votes']>; count?: boolean }) {
+  return (
+    <ul className="cr-votes">
+      {votes.map((v) => (
+        <li key={v.target ?? ''}>
+          {v.target ? (
+            <>
+              <strong>{v.target}</strong>{count && ` (${v.by.length})`}: {v.by.join(', ')}
+            </>
+          ) : (
+            <span className="muted">Nessun nome: {v.by.join(', ')}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Row({ r }: { r: ChronicleRow }) {
   return (
     <li className={`cr-row${r.tone ? ` cr-${r.tone}` : ''}`}>
@@ -33,21 +52,7 @@ function Row({ r }: { r: ChronicleRow }) {
           </strong>{' '}
           {r.votes ? <span className="muted small">{r.mark === 'voto' ? 'nome votato: da chi' : 'nome indicato: da chi'}</span> : r.text}
         </p>
-        {r.votes && (
-          <ul className="cr-votes">
-            {r.votes.map((v) => (
-              <li key={v.target ?? ''}>
-                {v.target ? (
-                  <>
-                    <strong>{v.target}</strong> ({v.by.length}): {v.by.join(', ')}
-                  </>
-                ) : (
-                  <span className="muted">Nessun nome: {v.by.join(', ')}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        {r.votes && <VoteList votes={r.votes} />}
       </div>
     </li>
   );

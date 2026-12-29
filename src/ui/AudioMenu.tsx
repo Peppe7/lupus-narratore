@@ -5,7 +5,9 @@ export interface AudioPrefs {
   music: boolean;
   musicVolume?: number;
   sounds: boolean;
+  soundsVolume?: number;
   voice: boolean;
+  voiceVolume?: number;
   /** Tutto spento con un tocco, senza perdere le scelte qui sopra. */
   muted: boolean;
 }
@@ -23,11 +25,23 @@ export function AudioMenu({
   note?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const check = (k: 'music' | 'sounds' | 'voice', label: string) => (
-    <label>
-      <input type="checkbox" checked={prefs[k]} onChange={() => onChange({ [k]: !prefs[k] })} /> {label}
-    </label>
-  );
+  const check = (k: 'music' | 'sounds' | 'voice', label: string, volumeLabel: string) => {
+    const volume = prefs[`${k}Volume`];
+    return (
+      <>
+        <label>
+          <input type="checkbox" checked={prefs[k]} onChange={() => onChange({ [k]: !prefs[k] })} /> {label}
+        </label>
+        {prefs[k] && volume != null && (
+          <label>
+            {volumeLabel}
+            <input type="range" min="0" max="1" step="0.05" value={volume}
+              onChange={(e) => onChange({ [`${k}Volume`]: Number(e.target.value) })} />
+          </label>
+        )}
+      </>
+    );
+  };
   return (
     <>
       <button
@@ -43,16 +57,9 @@ export function AudioMenu({
       </button>
       {open && (
         <div className="audio-menu card-panel">
-          {check('music', 'Musica di sottofondo')}
-          {prefs.music && prefs.musicVolume != null && (
-            <label>
-              Volume musica
-              <input type="range" min="0" max="1" step="0.05" value={prefs.musicVolume}
-                onChange={(e) => onChange({ musicVolume: Number(e.target.value) })} />
-            </label>
-          )}
-          {check('sounds', 'Effetti sonori')}
-          {voice && check('voice', 'Voce del narratore')}
+          {check('music', 'Musica di sottofondo', 'Volume musica')}
+          {check('sounds', 'Effetti sonori', 'Volume effetti')}
+          {voice && check('voice', 'Voce del narratore', 'Volume voce')}
           {prefs.muted && <p className="muted small">Ora è tutto silenziato: tocca l’altoparlante per riattivare.</p>}
           {note && <p className="muted small">{note}</p>}
         </div>

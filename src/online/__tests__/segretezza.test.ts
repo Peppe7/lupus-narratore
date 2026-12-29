@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXTRA_ROLES, isWolf, type ExtraRole, type GameState, type Pair } from '../../logic';
+import { tableNotes } from '../choices';
 import type { ClientMsg, NarratorMode } from '../protocol';
 import { handle, isNarrator, newRoom, nextWake, tick, viewFor, type Room } from '../room';
 
@@ -135,5 +136,24 @@ describe('la vista di ognuno non dipende da ciò che non deve sapere', () => {
     expect(checked).toBeGreaterThan(500);
     expect(phases).toContain('lupi');
     expect(phases).toContain('giorno');
+  }, 30_000);
+
+  it.each(TABLES)('le scelte del tavolo negli appunti dicono solo ciò che hanno sentito tutti: %s', (_, mode, extras, coins) => {
+    const labels = new Set<string>();
+    for (const seed of [3, 8, 12]) {
+      const rand = lcg(seed + 200);
+      let last: Room | null = null;
+      for (const [room] of rooms(mode, extras, seed, coins)) {
+        if (last?.game?.id === room.game!.id && last.game !== room.game) {
+          const notes = tableNotes(last.game, room.game!, false);
+          for (const x of notes) labels.add(x.label);
+          // Con altre carte, altre mosse notturne e un'altra vittima dei lupi gli appunti restano questi.
+          expect(tableNotes(otherSecrets(last, undefined, rand).game!, otherSecrets(room, undefined, rand).game!, false)).toEqual(notes);
+        }
+        last = room;
+      }
+    }
+    expect([...labels]).toEqual(expect.arrayContaining(['Fuori nella notte', 'Votazione', 'Fuori al voto', ...(coins ? ['Monete'] : [])]));
+    if (extras.length) expect([...labels]).toEqual(expect.arrayContaining(['Gufo', 'Pettegola', 'Fantasma', 'Burattinaio']));
   }, 30_000);
 });

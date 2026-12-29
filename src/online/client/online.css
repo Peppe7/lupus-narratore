@@ -64,11 +64,17 @@
   gap: 10px;
   padding: 14px;
   min-width: 240px;
+  max-width: min(340px, calc(100vw - 20px));
 }
 .audio-menu label {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+.audio-menu input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
 }
 
 .center {

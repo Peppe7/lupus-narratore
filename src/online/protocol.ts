@@ -250,6 +250,8 @@ export interface PublicGame {
   nextBlock: string | null;
   /** Pronti al voto: quanti lo hanno chiesto. */
   waiting: string | null;
+  /** Le scelte del tavolo finora, per gli appunti: le stesse per tutti. Mancano se il server è di una versione precedente. */
+  choices?: TableNote[];
 }
 
 /** Una mossa o una cosa scoperta da un giocatore, per i suoi appunti. */
@@ -262,6 +264,18 @@ export interface Note {
   text: string;
   /** La persona scelta, per segnare se è fuori. */
   target?: string | null;
+}
+
+/** Una scelta del tavolo o una notizia data a tutti: uguale negli appunti di ognuno, dal mattino in poi. */
+export interface TableNote {
+  /** Giorno. */
+  n: number;
+  /** Icona. */
+  mark: Role | 'voto' | 'monete' | 'alba' | 'esce';
+  label: string;
+  text: string;
+  /** Narratore al Tavolo: chi ha votato chi. */
+  votes?: LogEntry['votes'];
 }
 
 export interface Me {

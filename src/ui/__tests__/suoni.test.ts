@@ -12,7 +12,10 @@ let contexts: FakeContext[];
 /** Risposta per ogni file: `null` manca, `'rotto'` non si decodifica, una promessa arriva quando si vuole. */
 let files: Record<string, null | 'rotto' | Promise<unknown>>;
 
-const param = () => ({ value: 1, setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined, setTargetAtTime: () => undefined });
+const param = () => {
+  const p = { value: 1, setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined, setTargetAtTime: (v: number) => void (p.value = v) };
+  return p;
+};
 class FakeContext {
   state = 'running';
   currentTime = 0;
@@ -30,7 +33,10 @@ class FakeContext {
   suspend = () => Promise.resolve();
   close = () => Promise.resolve();
   createBuffer = () => ({});
-  createGain = () => ({ gain: param(), connect: <T,>(x: T) => x, disconnect: () => undefined });
+  createGain = () => {
+    const node = { context: this, gain: param(), to: null as unknown, connect: <T,>(x: T) => (node.to = x), disconnect: () => undefined };
+    return node;
+  };
   createBufferSource() {
     const s: Source & Record<string, unknown> = { file: '', started: null, stopped: null };
     return Object.assign(s, {
@@ -165,5 +171,19 @@ describe('musica e grilli', () => {
     expect(heard()).toEqual(['gallo.m4a']);
     sounds.enableSounds(false);
     expect(heard(0)).toEqual([]);
+  });
+
+  it('versi, campana e scene passano dal volume scelto, anche mentre suonano', () => {
+    sounds.setSoundsVolume(0.4);
+    const a = sounds.audioContext()!;
+    const out = sounds.soundsOut(a) as unknown as { gain: { value: number }; to: unknown };
+    expect(out.gain.value).toBe(0.4);
+    expect(out.to).toBe(a.destination);
+    sounds.setSoundsVolume(0.1);
+    expect(out.gain.value).toBe(0.1);
+    // Una sola uscita per tutti, rifatta solo se il telefono ha richiesto un audio nuovo.
+    expect(sounds.soundsOut(a)).toBe(out);
+    const other = new FakeContext();
+    expect((sounds.soundsOut(other as unknown as AudioContext) as unknown as typeof out).gain.value).toBe(0.1);
   });
 });

@@ -210,7 +210,7 @@ quello che quella persona può sapere.
 
 L’app distribuisce le carte sui telefoni e chi narra conduce a voce, con le stesse schermate dell’assistente
 (`Game` in `src/ui/screens/Game.tsx`, usata da `src/online/client/TableNarrator.tsx`). Chi gioca vede solo la propria
-carta, da scoprire e coprire, e i propri appunti, anche quando è fuori dal gioco e a partita finita.
+carta, da scoprire e coprire, e i propri [appunti](#gli-appunti), anche quando è fuori dal gioco e a partita finita.
 
 - Chi narra lavora sulla **plancia** (`Board` in `src/ui/components.tsx`): tutti i giocatori, sempre nello stesso ordine, con ruolo,
   vivo o fuori ed effetti in corso (vittima, protetto, risposta del veggente, frecciato, ballottaggio, voti…), più monete e poteri
@@ -221,12 +221,25 @@ carta, da scoprire e coprire, e i propri appunti, anche quando è fuori dal gioc
 - Ogni mossa parte dal telefono di chi narra come messaggio `table`: il server la applica con le regole dell’assistente
   e la scrive negli appunti di chi l’ha fatta. Le mosse che arrivano dagli altri telefoni sono rifiutate.
 - **Annulla ultima azione** riporta indietro partita e appunti, fino a 60 mosse. Con il voto rapido, contato per alzata
-  di mano, i singoli voti non finiscono negli appunti.
-- Musica e versi escono solo dal telefono di chi narra. Non ci sono voce registrata, tempi, pause né subentri:
-  se chi narra si scollega o esce, la partita aspetta il suo rientro.
+  di mano, negli appunti resta solo chi esce, senza i singoli voti.
+- Musica e versi escono dal telefono di chi narra. Quelli di chi gioca partono muti, così non suonano tutti insieme: ognuno può
+  accendere il suo dall’altoparlante in alto e regolarne i volumi con ♪, e la scelta resta su quel telefono.
+  Con l’audio acceso lo schermo non si spegne.
+- Non ci sono voce registrata, tempi, pause né subentri: se chi narra si scollega o esce, la partita aspetta il suo rientro.
 - Per provarla da un telefono solo si aggiungono i giocatori di prova dalla sala, come nelle altre modalità. Qui le mosse sono
   tutte di chi narra: al turno di un bot (sospetti, notte, monete, voto) compare un pulsante che fa scegliere a caso l’app
   (`src/logic/bots.ts`). Le persone vere si registrano come sempre, e le prove con i bot non finiscono nello storico.
+
+### Gli appunti
+
+In tutte le modalità «I tuoi appunti» mette insieme, notte per notte e giorno per giorno, le proprie mosse e le **scelte del tavolo**:
+chi è uscito nella notte o è tornato in gioco, gli annunci del mattino, le monete, i voti contati, chi va al ballottaggio e chi esce.
+
+- Le scelte del tavolo sono le stesse per tutti e dicono solo ciò che è già stato annunciato: mai un ruolo, una mossa della notte o
+  la causa di una morte. Le prepara il server (`src/online/choices.ts`) quando la partita va avanti, e un annullamento le riporta indietro.
+- Con il Narratore al Tavolo, dove ci si indica davanti a tutti, resta scritto anche chi ha votato chi. In Remoto e Automatico ci sono
+  i voti contati e il proprio: chi ha votato chi si scopre a fine partita, nella cronaca.
+- Una partita cominciata prima di questa versione li segna da quel momento in poi.
 
 ### Come si vota
 

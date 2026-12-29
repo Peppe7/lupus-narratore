@@ -1,17 +1,33 @@
-import type { Note } from '../online/protocol';
-import { MoonIcon, RoleIcon, SunIcon, ThumbIcon } from './art/icons';
+import type { Note, TableNote } from '../online/protocol';
+import { CoinIcon, MoonIcon, RoleIcon, SkullIcon, SunIcon, ThumbIcon } from './art/icons';
+import { VoteList } from './Chronicle';
+import { noteSections, type NoteRow } from './noteSections';
 
-/** Appunti di un giocatore, a schede come la cronaca segreta: una per ogni notte e ogni giorno. */
-export function Notes({ notes, isOut, compact = false }: { notes: readonly Note[]; isOut: (id: string) => boolean; compact?: boolean }) {
-  const sections: { k: Note['k']; n: number; rows: Note[] }[] = [];
-  for (const x of notes) {
-    const last = sections.find((s) => s.k === x.k && s.n === x.n);
-    if (last) last.rows.push(x);
-    else sections.push({ k: x.k, n: x.n, rows: [x] });
+function Mark({ mark }: Pick<NoteRow, 'mark'>) {
+  switch (mark) {
+    case 'voto':
+      return <ThumbIcon down size={20} />;
+    case 'monete':
+      return <CoinIcon size={20} />;
+    case 'alba':
+      return <SunIcon size={20} />;
+    case 'esce':
+      return <SkullIcon size={20} />;
+    default:
+      return <RoleIcon role={mark} size={20} />;
   }
+}
+
+/** Appunti di un giocatore, a schede come la cronaca segreta: le sue mosse e le scelte del tavolo, per ogni notte e ogni giorno. */
+export function Notes({ notes, choices, isOut, compact = false }: {
+  notes: readonly Note[];
+  choices: readonly TableNote[];
+  isOut: (id: string) => boolean;
+  compact?: boolean;
+}) {
   return (
     <div className={`chronicle my-notes${compact ? ' compact' : ''}`}>
-      {sections.map((s) => (
+      {noteSections(notes, choices).map((s) => (
         <section key={`${s.k}${s.n}`} className={`cr-card cr-${s.k}`}>
           <h4>
             {s.k === 'notte' ? <MoonIcon size={18} /> : <SunIcon size={18} />}
@@ -21,12 +37,15 @@ export function Notes({ notes, isOut, compact = false }: { notes: readonly Note[
             {s.rows.map((r, i) => (
               <li key={i} className="cr-row">
                 <span className="cr-mark" aria-hidden="true">
-                  {r.mark === 'voto' ? <ThumbIcon down size={20} /> : <RoleIcon role={r.mark} size={20} />}
+                  <Mark mark={r.mark} />
                 </span>
-                <p>
-                  {r.label}: <strong>{r.text}</strong>
-                  {r.target && isOut(r.target) && <span className="muted small"> · fuori</span>}
-                </p>
+                <div>
+                  <p>
+                    {r.label}: <strong>{r.text}</strong>
+                    {r.target && isOut(r.target) && <span className="muted small"> · fuori</span>}
+                  </p>
+                  {r.votes && <VoteList votes={r.votes} count={false} />}
+                </div>
               </li>
             ))}
           </ul>

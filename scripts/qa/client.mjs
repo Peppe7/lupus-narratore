@@ -31,7 +31,7 @@ export async function createRoom(base) {
 }
 
 /** Prima della fine chi gioca vede solo la propria carta e, se è un lupo, il branco. */
-export function leaksIn({ me, game, task, full, log, reminders, table, claims }) {
+export function leaksIn({ me, game, task, full, log, reminders, table, claims, config }) {
   if (!game || me.narrator || (game.phase === 'fine' && !table)) return [];
   const out = [];
   if (me.seesAll || full || log.length || reminders.length) out.push('vista di chi narra');
@@ -41,6 +41,8 @@ export function leaksIn({ me, game, task, full, log, reminders, table, claims })
     if (p.id === me.pid || p.role === undefined) continue;
     if (!me.wolf || !p.wolf) out.push(`ruolo di un altro (${p.role}) a ${me.role}`);
   }
+  if (config.mode !== 'tavolo' && game.choices?.some((c) => c.votes)) out.push('chi ha votato chi');
+  if (game.phase === 'notte' && game.choices?.some((c) => c.n >= game.night)) out.push('appunti di una notte in corso');
   if (!me.pid && task) out.push('compito a chi non gioca');
   const owner = { protect: 'tenente', lupetto: 'lupetto', medium: 'medium', revive: 'guaritrice', copy: 'mitomane', owl: 'gufo', puppet: 'burattinaio', gossip: 'pettegola' };
   if (task && ((owner[task.k] && owner[task.k] !== me.role) || (task.role && task.role !== me.role) || (task.k === 'wolves' && !me.wolf) || (task.k === 'scare' && !me.ghost))) out.push(`compito ${task.k} a ${me.role}`);

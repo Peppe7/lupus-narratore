@@ -121,12 +121,12 @@ const note = (what, where) => {
   const key = what.replace(/\d+[–>×]\d+$/, '');
   problems.set(key, [...(problems.get(key) ?? []), where]);
 };
-async function look(page, where, sizes = SIZES) {
+async function look(page, where, sizes = SIZES, ignore = /^$/) {
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     looks++;
-    for (const what of [...(await inspect(page)), ...(w === 390 ? await contrast(page) : [])]) note(what, `${where} ${w}×${h}`);
+    for (const what of [...(await inspect(page)), ...(w === 390 ? await contrast(page) : [])]) if (!ignore.test(what)) note(what, `${where} ${w}×${h}`);
     if (o.foto) await page.screenshot({ path: `${o.foto}/${where.replaceAll('/', '-')}-${w}x${h}.png` });
   }
 }
@@ -182,10 +182,11 @@ const universes = o.universo ? [o.universo] : logic.UNIVERSE_IDS;
 let total = 0;
 for (const u of universes) {
   // Si preparano prima di aprire le pagine: questo processo fa anche da server, e il calcolo lo tiene occupato.
-  let remote;
+  let remote, table;
   for (const mode of o.modo ? [o.modo] : ['remoto', 'auto', 'tavolo']) {
     const found = moments(u, mode);
     if (mode === 'remoto') remote = found;
+    if (mode === 'tavolo') table = found;
     for (const [key, view] of found) {
       if (o.solo && !key.includes(o.solo)) continue;
       total++;
@@ -203,6 +204,53 @@ for (const u of universes) {
         if (await page.evaluate(() => [...document.querySelectorAll('.main details:not([open])')].filter((d) => d.checkVisibility()).map((d) => (d.open = true)).length)) await look(page, `${where}+aperti`, SIZES.slice(0, 2));
       }]);
     }
+  }
+  // Al Tavolo il telefono di chi gioca parte muto, ma si accende e si regola come gli altri, e se lo ricorda.
+  if (table && (!o.solo || o.solo === 'audio')) {
+    const [key, view] = [...table].find(([k]) => k.includes('/carta-') && !k.endsWith('-fine'));
+    jobs.push([u, async (page) => {
+      const where = `${u}/${key}+audio`;
+      const music = () => page.evaluate(() => window.loops.size);
+      const speaker = page.locator('.topbar .mute');
+      const wrong = (what) => note(`audio al Tavolo: ${what}`, where);
+      // Ogni pagina si apre con l'audio spento (vedi open): qui valgono le scelte tenute da parte.
+      const keep = (prefs) => page.evaluate((x) => sessionStorage.setItem('audio', x ?? localStorage.getItem('lupus.online.audio')), prefs && JSON.stringify(prefs));
+      await page.addInitScript(() => {
+        localStorage.setItem('lupus.online.audio', sessionStorage.getItem('audio') ?? localStorage.getItem('lupus.online.audio'));
+        window.loops = new Set();
+        const { start, stop } = AudioBufferSourceNode.prototype;
+        AudioBufferSourceNode.prototype.start = function (...a) {
+          if (this.loop) window.loops.add(this);
+          return start.apply(this, a);
+        };
+        AudioBufferSourceNode.prototype.stop = function (...a) {
+          window.loops.delete(this);
+          return stop.apply(this, a);
+        };
+      });
+      await keep({ music: true, sounds: true, voice: true, muted: false });
+      const reply = { t: 'view', rev: 1, view };
+      await page.show(reply, where);
+      if ((await speaker.getAttribute('aria-pressed')) !== 'true' || (await music())) wrong('suona senza che nessuno l’abbia acceso');
+      await speaker.click();
+      await page.waitForFunction(() => window.loops.size > 0).catch(() => wrong('acceso ma non suona'));
+      await page.getByRole('button', { name: 'Scegli i suoni' }).click();
+      for (const label of ['Volume musica', 'Volume effetti']) {
+        const slider = page.getByLabel(label);
+        await slider.fill('0.25');
+        if ((await slider.inputValue()) !== '0.25') wrong(`${label} non si regola`);
+      }
+      if (await page.getByLabel('Volume voce').count()) wrong('propone una voce che al Tavolo non c’è');
+      // Il riquadro sta sopra la pagina, come una tendina.
+      await look(page, where, SIZES, /^coperto/);
+      await keep();
+      await page.show(reply, where);
+      const now = await page.evaluate(() => JSON.parse(localStorage.getItem('lupus.online.audio')));
+      if ((await speaker.getAttribute('aria-pressed')) !== 'false' || now.musicVolume !== 0.25 || now.soundsVolume !== 0.25 || now.muted) wrong(`la scelta non resta: ${JSON.stringify(now)}`);
+      await speaker.click();
+      if (await music()) wrong('spento ma suona');
+      await keep({ music: false, sounds: false, voice: false, muted: true });
+    }]);
   }
   if (o.solo ? o.solo !== 'ingresso' : !remote) continue;
   const sheets = remote ?? moments(u, 'remoto');

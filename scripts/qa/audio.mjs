@@ -271,6 +271,44 @@ const tests = [
     check('dopo una sospensione basta un tocco', r.running === 'running' && r.back === 1 && r.loud > 0.001, JSON.stringify(r));
     check('spegnendo i suoni tace la scena ma non la voce, poi il silenzio è completo', r.withScene > r.onlyVoice && r.onlyVoice > 0 && !r.end && r.rms < 1e-3);
   },
+  async function volumi() {
+    // Registrazioni tutte uguali: quello che cambia è solo il volume scelto.
+    const page = await lab(async (p) => {
+      await p.addInitScript(() => {
+        const real = AudioContext.prototype.decodeAudioData;
+        AudioContext.prototype.decodeAudioData = async function (data) {
+          const b = await real.call(this, data);
+          for (let c = 0; c < b.numberOfChannels; c++) b.getChannelData(c).forEach((_, i, d) => (d[i] = 0.1 * Math.sin(i / 20)));
+          return b;
+        };
+      });
+    });
+    const r = await page.evaluate(async (tale) => {
+      const out = {};
+      for (const [name, set, play] of [
+        ['effetti', window.setSoundsVolume, () => void window.playSound('campana')],
+        ['voce', window.setVoiceVolume, () => void window.speak(tale.slice(0, 1), [])],
+      ]) {
+        set(1);
+        play();
+        await window.wait(900);
+        const full = await window.loud(300);
+        set(0.25);
+        await window.wait(400);
+        const low = await window.loud(300);
+        set(0);
+        await window.wait(500);
+        out[name] = { low: low / full, off: await window.loud(200), full };
+        window.stopVoice();
+        window.enableSounds(false);
+        window.enableSounds(true);
+        await window.wait(300);
+      }
+      return out;
+    }, TALE);
+    for (const [name, x] of Object.entries(r))
+      check(`il volume di ${name} si regola anche mentre suonano, fino a zero`, x.full > 0.01 && Math.abs(x.low - 0.25) < 0.05 && x.off < 1e-3, `${x.full.toFixed(3)}: ${x.low.toFixed(2)}, ${x.off.toFixed(4)}`);
+  },
 ];
 const only = process.argv[2];
 await Promise.all(tests.filter((t) => !only || t.name === only).map((t) => t().catch((e) => check(t.name, false, e.message.split('\n')[0]))));
