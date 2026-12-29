@@ -3,6 +3,8 @@ import {
   EXTRA_ROLES,
   FULL_TEST_PLAYERS,
   PENANCES,
+  ROLES,
+  ROLE_ORDER,
   actorsNow,
   alivePlayers,
   awakeWolves,
@@ -25,6 +27,7 @@ import {
   parseBackup,
   randomMove,
   randomVote,
+  reminders,
   reviveStillPossible,
   seerAnswer,
   storyText,
@@ -304,6 +307,20 @@ describe('Cupido', () => {
     const { g, id } = setup();
     const s = night(killOff(g, [id('lupo', 1)]), { kill: id('veggente'), protect: id('tenente'), cupid: [id('veggente'), id('lupo')] });
     expect(s).toMatchObject({ phase: 'fine', winner: 'villaggio' });
+  });
+});
+
+describe('chi esce', () => {
+  it('il narratore dice solo il nome, qualunque ruolo avesse', () => {
+    const { g, id } = table([...EXTRA_ROLES]);
+    const secret = new RegExp(ROLE_ORDER.filter((r) => r !== 'lupo').map((r) => ROLES[r].name).join('|') + '|\\blup[oi]\\b', 'i');
+    for (const role of ROLE_ORDER) {
+      const s = out(night(g, { kill: id('cittadino', role === 'cittadino' ? 1 : 0), protect: id('tenente') }), id(role));
+      expect(s.day!.eliminated, role).toBe(id(role));
+      expect(dayOutcomeLines(s, false), role).toEqual([`Il villaggio ha eliminato ${nameOf(s, id(role))}.`]);
+      expect(dayOutcomeLines(s, true).join(' '), role).not.toMatch(secret);
+      expect(reminders(s), role).toContain('Chi esce tiene la carta segreta: non annunciare il suo ruolo, qualunque sia.');
+    }
   });
 });
 

@@ -213,9 +213,11 @@ export function reminders(state: GameState): string[] {
     }
   } else if (state.phase === 'mattina') {
     push('Non rivelare mai il motivo per cui qualcuno si è salvato.');
+    if (morningDeaths(state).length || state.morning?.revived) push('Di chi esce o torna in vita annuncia solo il nome, mai il ruolo.');
     if (state.coins >= 2 && !state.morning?.coinDecision)
       push('Potere e destinatario richiedono la maggioranza assoluta dei vivi. Se manca anche al ballottaggio, si rimanda.');
   } else if (state.phase === 'giorno') {
+    if (state.day?.step === 'esito' && state.day.eliminated) push('Chi esce tiene la carta segreta: non annunciare il suo ruolo, qualunque sia.');
     const penance = state.morning?.penance;
     if (penance && state.players.find((p) => p.id === penance.id)?.alive) push(penanceLine(nameOf(state, penance.id), penance.what));
     const scared = scaredToday(state);

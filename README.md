@@ -22,6 +22,7 @@ in segreto e nell’app si annota chi ha quale ruolo.
   **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
+- Di chi esce si annuncia solo il nome: il ruolo resta segreto fino a fine partita, qualunque sia.
 - **Classica** senza monete oppure **Party** con sospetti notturni, monete, doppio voto, scudo e braccia incrociate.
   Scegliete prima della distribuzione delle carte, al tavolo o nella stanza online. Tutti i ruoli restano disponibili.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.

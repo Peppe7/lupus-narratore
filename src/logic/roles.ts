@@ -265,9 +265,9 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Di notte non ha poteri e i lupi possono sbranarlo.',
     ],
     special: [
-      'Quando esce la partita continua come sempre, e il suo ruolo resta segreto.',
+      'Quando esce la partita continua come sempre. Il narratore non annuncia il suo ruolo, come per chiunque altro.',
       'Vale anche se esce per lo scambio del truccavoti.',
-      'Se la guaritrice lo riporta in vita, deve farsi eliminare di nuovo.',
+      'Se la guaritrice lo riporta in vita, deve farsi eliminare di nuovo al voto, altrimenti perde.',
       'Per veggente e medium non è un lupo, e nel conto dei vivi vale come un non lupo.',
       'Con le carte coperte apre gli occhi solo nella prima notte, per farsi riconoscere.',
       'Il suo voto nei sospetti non conta per le monete.',

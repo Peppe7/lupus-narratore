@@ -9,6 +9,11 @@ export interface Ruling {
 
 export const rulings: Ruling[] = [
   {
+    roles: ['cittadino', 'lupo', 'scemo'],
+    question: 'Quando qualcuno esce si dice che ruolo aveva?',
+    answer: 'No, mai: né al voto né di notte, qualunque sia il ruolo. Il narratore annuncia solo il nome e chi esce tiene la carta segreta. I ruoli si scoprono a fine partita. Solo il medium viene a sapere, in segreto, se chi è uscito al voto era un lupo.',
+  },
+  {
     roles: ['tenente', 'lupetto', 'lupo'],
     question: 'Il lupetto protetto si trasforma se viene morso?',
     answer: 'No. Il tenente blocca il morso. Il lupetto sopravvive e resta con il villaggio.',
@@ -96,7 +101,12 @@ export const rulings: Ruling[] = [
   {
     roles: ['scemo', 'guaritrice', 'lupo'],
     question: 'Lo scemo del villaggio esce al voto. La partita finisce subito?',
-    answer: 'No, continua come dopo ogni voto e il suo ruolo resta segreto. Se alla fine vince il villaggio e lui è ancora fuori, vince anche lui. Se vincono i lupi perde. Se la guaritrice lo riporta in vita, deve farsi eliminare di nuovo.',
+    answer: 'No, continua come dopo ogni voto e il narratore non dice che era lo scemo. Se alla fine vince il villaggio e lui è ancora fuori, vince anche lui. Se vincono i lupi, perde.',
+  },
+  {
+    roles: ['guaritrice', 'scemo'],
+    question: 'Lo scemo del villaggio uscito al voto torna in vita. Vince lo stesso?',
+    answer: 'Solo se si fa eliminare di nuovo. Se resta vivo fino alla fine, o se poi muore di notte, perde anche se vince il villaggio.',
   },
   {
     roles: ['guaritrice', 'criceto', 'veggente'],

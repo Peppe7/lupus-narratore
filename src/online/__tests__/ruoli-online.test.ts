@@ -151,6 +151,23 @@ describe('nuovi ruoli online', () => {
   });
 });
 
+describe('chi esce al voto', () => {
+  it.each(['remoto', 'auto'] as const)('nessun giocatore vivo vede che ruolo aveva (narratore %s)', (mode) => {
+    for (const role of ['scemo', 'criceto', 'veggente', 'cittadino'] as const) {
+      const t = table(mode, ['scemo', 'criceto']);
+      const x = t.who(role).id;
+      const day = { step: 'esito' as const, round: 1 as const, candidates: null, lastTally: null, eliminated: x, finalTie: false };
+      t.set({ phase: 'giorno', day, lastVoted: x, players: t.g.players.map((p) => (p.id === x ? { ...p, alive: false, death: { phase: 'giorno' as const, n: 1, vote: true } } : p)) });
+      for (const p of alivePlayers(t.g)) {
+        const v = t.view(p.id);
+        expect(v.game!.players.find((q) => q.id === x)!.role, `${role} visto da ${p.role}`).toBeUndefined();
+        expect(v.game!.say.join(' ')).not.toMatch(/scemo|criceto|veggente|cittadin/i);
+        expect([v.full, v.log, v.game!.fool]).toEqual([null, [], null]);
+      }
+    }
+  });
+});
+
 describe('chi torna in vita', () => {
   it('il mitomane lo legge sul telefono e la notte dopo sceglie di nuovo', () => {
     const t = table('remoto', ['mitomane', 'guaritrice']);

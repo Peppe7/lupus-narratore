@@ -48,7 +48,7 @@ export function matchGuide(coins: boolean): Chapter[] {
         ['Votate', 'Scegliete un’altra persona viva oppure astenetevi. Chi è spaventato può essere votato ma non vota e non conta per la soglia. Per eliminare qualcuno serve più della metà dei voti disponibili. Astenersi non abbassa la soglia.'],
         ['Se manca la maggioranza', 'Si rivota una volta tra i due più votati e gli eventuali pari merito. Con un solo nome votate per confermarlo. Senza voti non esce nessuno, salvo l’intervento del gufo.'],
         ['Se interviene il gufo', 'Se il suo indicato è vivo e non è in testa, sfida chi è in testa anche se ha già la maggioranza. Se tutti si astengono, si vota solo sull’indicato.'],
-        ['Chi esce?', 'Al ballottaggio applicate lo scambio del truccavoti prima di decidere chi esce. Senza maggioranza nessuno è eliminato. Dopo il voto controllate di nuovo la vittoria.'],
+        ['Chi esce?', 'Al ballottaggio applicate lo scambio del truccavoti prima di decidere chi esce. Senza maggioranza nessuno è eliminato. Chi narra annuncia solo il nome: il ruolo di chi esce resta segreto fino alla fine, qualunque sia. Dopo il voto controllate di nuovo la vittoria.'],
       ],
       example: 'Con sette voti ne servono quattro. Luca ne riceve tre, Marco due, Eva uno e Lia uno. Al ballottaggio Luca riceve quattro voti e Marco tre. Esce Luca. Il lupo è ancora vivo e restano sei persone.',
     },
@@ -65,7 +65,7 @@ export function matchGuide(coins: boolean): Chapter[] {
       steps: [
         ['Le due fazioni', 'Il villaggio vince quando non restano lupi vivi. I lupi vincono quando sono almeno tanti quanti tutti gli altri vivi. Indemoniato e truccavoti vincono col branco ma nel conteggio sono non lupi. Se nessuna condizione è soddisfatta, continuate a giocare.'],
         ['Il criceto mannaro', 'Se vincono i lupi e il criceto è ancora vivo, vince insieme a loro. Se vince il villaggio perde, anche da vivo.'],
-        ['Lo scemo del villaggio', 'Se vince il villaggio e lo scemo è fuori perché eliminato al voto, anche per uno scambio, vince insieme al villaggio. Se è vivo, è morto in un altro modo o vincono i lupi, perde.'],
+        ['Lo scemo del villaggio', 'Se vince il villaggio e lo scemo è fuori perché eliminato al voto, anche per uno scambio, vince insieme al villaggio. Se torna in vita deve farsi eliminare di nuovo. Se è vivo, è morto in un altro modo o vincono i lupi, perde.'],
         ['Per la prossima partita', 'Dopo almeno dieci partite, se i lupi vincono più del 70% delle volte provate a toglierne uno. Se domina il villaggio, provate ad aggiungerne uno.'],
       ],
       example: 'Anna accusa Marco. Su cinque voti, tre bastano per eliminarlo. Era l’unico lupo. Vince il villaggio, compresi Luca e Nico.',
