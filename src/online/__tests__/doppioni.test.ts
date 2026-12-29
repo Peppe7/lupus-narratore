@@ -251,6 +251,19 @@ describe('avanzamenti doppi del narratore', () => {
     expect(t.g.day!.step).toBe('voto');
   });
 
+  it('le app di prima, senza il nome del momento, vanno avanti come sempre; il doppione nel primo secondo si riconosce', () => {
+    const { t, narrator } = table('remoto');
+    t.now += 5000;
+    day(t);
+    t.now += 5000;
+    expect(isOldDuplicate(t.room, { t: 'next' }, t.now)).toBe(false);
+    expect(t.send(narrator, { t: 'next' }).ignored).toBe(false);
+    expect(t.g.day!.step).toBe('discussione');
+    expect(isOldDuplicate(t.room, { t: 'next' }, t.now + 300)).toBe(true);
+    expect(isOldDuplicate(t.room, t.now_({ t: 'next' }), t.now + 300)).toBe(false);
+    expect(isOldDuplicate(t.room, { t: 'next' }, t.now + 1000)).toBe(false);
+  });
+
   it('due schede, una ricarica o un messaggio in ritardo non mandano avanti due volte', () => {
     const { t, narrator } = table('remoto');
     day(t);

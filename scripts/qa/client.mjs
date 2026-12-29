@@ -139,7 +139,8 @@ export class Player {
   until(pred, ms = 30_000, what = 'condizione') {
     return new Promise((resolve, reject) => {
       const check = () => {
-        if (!pred(this.view, this)) return;
+        // Mentre ci si ricollega non c'è ancora una vista.
+        if (!this.view || !pred(this.view, this)) return;
         clearTimeout(timer);
         this.listeners.delete(check);
         resolve(this.view);

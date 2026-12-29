@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { Player, createRoom, localBase, momentOf, sleep } from './client.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
-const { values: o } = parseArgs({ options: { base: { type: 'string', default: 'http://127.0.0.1:8787' }, cartella: { type: 'string', default: 'schermate' }, foto: { type: 'string', default: '' } } });
+const { values: o } = parseArgs({ options: { base: { type: 'string', default: 'http://127.0.0.1:8787' }, cartella: { type: 'string', default: 'schermate' }, foto: { type: 'string', default: '' }, scala: { type: 'string', default: '1' } } });
 const base = localBase(o.base);
 mkdirSync(o.cartella, { recursive: true });
 /** Prende l'immagine di queste misure soltanto. */
@@ -28,7 +28,7 @@ const note = (what, size, ok, detail) => {
 };
 
 const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block', deviceScaleFactor: Number(o.scala) });
 const errors = [];
 const page = await context.newPage();
 page.setDefaultTimeout(8000);

@@ -22,7 +22,7 @@ narrator.send({ t: 'narrator', id: narrator.view.me.id });
 await narrator.until((v) => v.members.some((m) => m.narrator), 5000, 'narratore');
 narrator.send({ t: 'start' });
 await narrator.until((v) => v.game, 5000, 'inizio');
-narrator.send({ t: 'next' });
+narrator.send({ t: 'next', turn: narrator.view.game.turn });
 await narrator.until((v) => v.game.nightStep === 'lupi', 20_000, 'lupi');
 const isWolf = (p) => p.view.task?.k === 'wolves';
 for (let i = 0; i < 100 && people.filter(isWolf).length < 2; i++) await sleep(200);

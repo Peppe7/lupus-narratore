@@ -244,11 +244,11 @@ export function turnOf(room: Room): string {
 }
 
 /**
- * Voto di un'app di prima, che non dice a quale scrutinio appartiene. Nel primo secondo di un ballottaggio nessuno ha
- * avuto il tempo di leggere i nomi: è il doppione di quello che ha appena chiuso la votazione.
+ * Voto o «avanti» di un'app di prima, che non dice a quale momento appartiene. Nel primo secondo di un ballottaggio, o
+ * di un passo nuovo, nessuno ha avuto il tempo di leggere: è il doppione del tocco che ha appena chiuso quello di prima.
  */
 export const isOldDuplicate = (room: Room, msg: ClientMsg, now: number): boolean =>
-  msg.t === 'vote' && msg.turn === undefined && room.game?.day?.round === 2 && now < (room.pending.since ?? 0) + 1000;
+  (msg.t === 'next' || (msg.t === 'vote' && room.game?.day?.round === 2)) && msg.turn === undefined && now < (room.pending.since ?? 0) + 1000;
 
 /** La stessa scelta arrivata di nuovo nello stesso turno (doppio tocco, messaggio rimandato): è già stata presa, non è un errore. */
 function alreadyTaken(g: GameState, pend: Pending, memberId: string, msg: ClientMsg): boolean {

@@ -33,7 +33,7 @@ const browser = await chromium.launch();
 let failed = 0;
 const rows = await Promise.all(Object.entries(CASES).map(async ([name, setup]) => {
   const out = [];
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', deviceScaleFactor: 2 });
   if (setup) await context.addInitScript(setup);
   for (const path of ['/', '/narratore', '/online', '/online?s=ABCDE']) {
     const page = await context.newPage();

@@ -257,7 +257,7 @@ const SCENARIOS = {
     return t;
   },
   async 'interrotta a maggioranza, in sala e di nuovo carte: tre partite nella stessa stanza'() {
-    const t = await table(8, { extras: ['lupetto', 'fantasma', 'cupido'] });
+    const t = await table(12, { extras: ['lupetto', 'fantasma', 'cupido'] });
     const ids = new Set();
     const roles = new Set();
     for (let i = 0; i < 3; i++) {
@@ -268,7 +268,14 @@ const SCENARIOS = {
       const clean = t.all.every((p) => !p.view.me.notes.length && p.view.game.night === 1 && p.view.game.nightStep === 'intro' && !p.view.game.day && !p.view.game.winner && !p.view.game.timer && !p.view.game.endPoll && !p.view.game.paused && !p.view.game.coins && p.view.game.players.every((x) => x.alive && !x.ghost)) && !t.host.view.full.log.some((e) => e.n > 1) && !t.host.view.full.lovers && !t.host.view.full.ghosts?.length;
       t.check(`partita ${i + 1}: niente della precedente`, clean);
       if (i < 2) {
-        await t.play((x) => voting(x) && x.night > i);
+        // Le carte le dà il server a caso: se due lupi innamorati escono subito la partita finisce prima, e se ne fa un'altra.
+        await t.play((x) => over(x) || (voting(x) && x.night > i));
+        if (over(t.host.view.game)) {
+          t.host.send({ t: 'lobby' });
+          await Promise.all(t.all.map((p) => p.until((v) => v.stage === 'lobby' && !v.game, 10000, 'sala')));
+          i--;
+          continue;
+        }
         t.host.send({ t: 'endPoll' });
         await t.players[0].until((v) => !!v.game?.endPoll, 5000, 'votazione per finire');
         for (const p of t.players) p.send({ t: 'endVote', yes: true });
@@ -282,7 +289,7 @@ const SCENARIOS = {
         await Promise.all(t.all.map((p) => p.until((v) => v.stage === 'lobby' && !v.game, 10000, 'sala')));
       }
     }
-    t.check(this.name, ids.size === 3 && roles.size > 1, `${ids.size} ${roles.size}`);
+    t.check(this.name, ids.size >= 3 && roles.size > 1, `${ids.size} ${roles.size}`);
     return t;
   },
   async 'collegarsi e scollegarsi in continuazione non ferma e non cambia la partita'() {
@@ -291,7 +298,8 @@ const SCENARIOS = {
     let on = true;
     let times = 0;
     const flicker = (async () => {
-      for (let i = 0; on; i++) {
+      // Le carte sono a caso: se la partita finisce presto si continua a rientrare anche dopo.
+      for (let i = 0; on || times <= 20; i++) {
         const p = t.players[i % t.players.length];
         p.close();
         await sleep(i % 3 ? 5 : 80);
@@ -308,7 +316,7 @@ const SCENARIOS = {
       await flicker;
     }
     await sleep(500);
-    t.check(`${this.name} (${times} rientri)`, times > 20 && t.same());
+    t.check(`${this.name} (${times} rientri)`, t.same());
     return t;
   },
   async 'la chat del branco arriva a tutti i lupi, in ordine, e a nessun altro'() {
