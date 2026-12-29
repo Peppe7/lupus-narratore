@@ -56,7 +56,6 @@ const MORNING_DEATH = [
   'Buongiorno villaggio… o quasi. Stanotte ci ha lasciato {x}. Un attimo di silenzio.',
   'Stamattina il posto di {x} a colazione resta vuoto: stanotte ci ha lasciato.',
   'C’è una porta socchiusa e un silenzio che non promette niente di buono. Stanotte ci ha lasciato {x}.',
-  'I lupi hanno cenato, e il conto lo paghiamo noi. Stanotte ci ha lasciato {x}.',
   'Vorrei dirvi che è stata una bella notte. Non lo è stata. Ci ha lasciato {x}.',
 ];
 
@@ -122,6 +121,9 @@ const WIN_VILLAGE = [
   'Festa in piazza! I lupi sono solo un brutto ricordo.',
   'Contro ogni previsione, avete avuto ragione voi. Il villaggio è salvo.',
 ];
+
+/** Se nell'ultima notte sono morti tutti, lupi compresi. Con i vivi a zero nessuna festa. */
+export const WIN_EMPTY = 'Non è rimasto nessuno, nemmeno i lupi. Vince il villaggio.';
 
 /** Frasi dell'universo classico. */
 export const CLASSIC: UniverseLines = {
@@ -199,6 +201,7 @@ export function victoryLines(state: GameState, on: boolean): string[] {
 export function victoryLine(state: GameState, on: boolean): string {
   const l = linesOf(state);
   if (state.winner === 'scemo') return 'Vince lo scemo del villaggio.';
+  if (state.winner === 'villaggio' && !state.players.some((p) => p.alive)) return WIN_EMPTY;
   const list = state.winner === 'lupi' ? l.winWolves : state.winner === 'criceto' ? l.winSolo : l.winVillage;
   return choose(state, 'vittoria', list, on);
 }

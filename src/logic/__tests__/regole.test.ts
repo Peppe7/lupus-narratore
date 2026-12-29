@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameReducer, validateAction } from '../reducer';
 import { lupettoSignal, seerAnswer } from '../rules';
-import { historyReducer, initHistory } from '../history';
+import { HISTORY_LIMIT, historyReducer, initHistory, movesOf, type GameHistory } from '../history';
 import { morningLines, reminders } from '../reminders';
 import type { GameState } from '../types';
 import { act, citizensAccuse, killOff, newGame, playNight, playUntilTenente, skipDay } from './helpers';
@@ -338,6 +338,16 @@ describe('ruoli morti e annulla', () => {
     const before = h;
     h = historyReducer(h, { type: 'PROTECT', target: 'p1' });
     expect(h).toBe(before);
+  });
+
+  it('il numero della mossa cresce anche quando la cronologia è piena', () => {
+    let h = { past: Array.from({ length: HISTORY_LIMIT }, newGame), present: newGame() } as GameHistory;
+    expect(movesOf(h)).toBe(HISTORY_LIMIT);
+    h = historyReducer(h, { type: 'NEXT' });
+    expect(h.past).toHaveLength(HISTORY_LIMIT);
+    expect(movesOf(h)).toBe(HISTORY_LIMIT + 1);
+    h = historyReducer(h, { type: 'UNDO' });
+    expect(movesOf(h)).toBe(HISTORY_LIMIT);
   });
 
   it('non si può indicare se stessi né i morti nei sospetti', () => {

@@ -887,8 +887,7 @@ h3 {
   line-height: 1;
   margin: 6px 0;
 }
-.signal .big,
-.dead-role .big {
+.signal .big {
   font-family: var(--font-title);
   font-size: 1.8rem;
   margin: 0.2em 0;
@@ -908,10 +907,6 @@ h3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
-}
-.dead-role {
-  text-align: center;
-  border-style: dashed;
 }
 
 /* ---------------- Monete ---------------- */
@@ -2806,15 +2801,15 @@ h3 {
   box-shadow: 0 6px 12px #0003;
 }
 .uni-classico { --cover: url('./assets/bosco.webp'); background-position: 80% center; }
-.uni-harrypotter { --cover: url('./online/client/sfondi/hp_sfondo_notte.jpeg'); }
-.uni-pirati { --cover: url('./online/client/sfondi/op_sfondo_giorno.jpeg'); }
+.uni-harrypotter { --cover: url('./online/client/sfondi/hp_sfondo_notte.webp'); }
+.uni-pirati { --cover: url('./online/client/sfondi/op_sfondo_giorno.webp'); }
 .uni-card.on { border-color: #ffda87; box-shadow: 0 0 0 2px #c28a36, 0 5px 16px #0005; }
 .uni-card.on::before {
   content: '✓'; position: absolute; top: 5px; right: 5px; border-radius: 50%;
   font: bold 13px/20px var(--font-text); width: 20px; color: #221000; background: #ffe4a3; text-shadow: none;
 }
 .uni-card:disabled:not(.on) { opacity: .6; }
-.uni-card span { font: 600 clamp(8px,2.2vw,10px) var(--font-text); text-transform: uppercase; letter-spacing: .06em; }
+.uni-card span { font: 600 clamp(10px,2.6vw,11px) var(--font-text); text-transform: uppercase; letter-spacing: .06em; }
 .uni-card strong { font: 700 clamp(11px,3vw,17px) var(--font-title); margin-top: 3px; }
 .fallen-line {
   margin: 0 0 12px;

@@ -7,7 +7,7 @@ import { OfflineStatus } from './ui/OfflineStatus';
 import { Entry } from './ui/Entry';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
-import { coinsOn, createGame, historyReducer, initHistory, normalizeExtras, universeOf } from './logic';
+import { coinsOn, createGame, historyReducer, initHistory, movesOf, normalizeExtras, universeOf } from './logic';
 import { BookIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
@@ -330,6 +330,7 @@ export default function App() {
                 hidden={view !== 'partita'}
                 g={history.present}
                 moves={history.past.length}
+                turn={movesOf(history)}
                 dispatch={dispatch}
                 sounds={settings.sounds && !settings.muted}
                 onHome={() => setInGame(false)}

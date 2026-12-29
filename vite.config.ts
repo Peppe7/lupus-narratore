@@ -20,6 +20,7 @@ export default defineConfig(() => ({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
+      includeManifestIcons: false,
       includeAssets: ['icons/cronache-favicon.png', 'icons/cronache-apple.png'],
       manifest: {
         id: base,
@@ -43,7 +44,7 @@ export default defineConfig(() => ({
       },
       workbox: {
         // Tutto il necessario (codice, stili, font, icone) è precaricato: l'app funziona offline.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a,webp,jpeg,pdf}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest,m4a,webp,pdf}'],
         ...voiceCache,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: `${base}index.html`,

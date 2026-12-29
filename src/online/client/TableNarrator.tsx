@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { coinsOn, universeOf } from '../../logic';
 import { BookIcon, MoonIcon, ScrollIcon } from '../../ui/art/icons';
 import { Cover, TopBar } from '../../ui/components';
-import { useArchive, useWakeLock } from '../../ui/hooks';
+import { useArchive } from '../../ui/hooks';
 import { Game, sceneOf } from '../../ui/screens/Game';
 import { RulesScreen, SummaryScreen } from '../../ui/screens/Info';
 import { PrefsContext, type Dispatch, type Prefs } from '../../ui/screens/shared';
@@ -48,7 +48,6 @@ export function TableNarrator({
   const [covered, setCovered] = useState(false);
   const [timerMinutes, setTimerMinutes] = useState(view.config.minutes);
   const over = g.phase === 'fine';
-  useWakeLock(!over);
   // I giocatori hanno lo stesso nome dei membri della stanza.
   const fake = view.members.filter((m) => m.bot).map((m) => m.name).join('|');
   const bots = useMemo(() => new Set(g.players.filter((p) => fake.split('|').includes(p.name)).map((p) => p.id)), [g.players, fake]);

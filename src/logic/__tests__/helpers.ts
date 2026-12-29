@@ -1,6 +1,8 @@
-import { EXTRA_ROLES, createGame, makeDraft } from '../setup';
+import { randomMove, randomVote } from '../bots';
+import { ROLE_ORDER } from '../roles';
+import { EXTRA_ROLES, compositionFor, createGame, makeDraft } from '../setup';
 import { gameReducer, validateAction } from '../reducer';
-import { currentSuspectCaller, roleAlive } from '../rules';
+import { currentSuspectCaller, dayVoters, roleAlive } from '../rules';
 import type { ExtraRole, GameAction, GameState, Role, WolfChoice } from '../types';
 
 /**
@@ -23,6 +25,21 @@ export const ROSTER: [string, Role][] = [
 
 export function newGame(): GameState {
   return createGame({ players: ROSTER.map(([name, role]) => ({ name, role })), extras: ['lupetto'], seed: 42 });
+}
+
+/** Un tavolo grande con i lupi suggeriti: i ruoli seguono l'ordine della notte. */
+export function bigGame(players: number, extras: readonly ExtraRole[], seed = 3): GameState {
+  const comp = compositionFor(players, null, [...extras]);
+  const roles = ROLE_ORDER.flatMap((r) => Array<Role>(comp[r]).fill(r));
+  return createGame({ players: roles.map((role, i) => ({ name: `Nome lungo ${i + 1}`, role })), extras: [...extras], seed });
+}
+
+/** La prossima mossa, a caso: al voto un quinto si astiene. */
+export function nextMove(g: GameState, rand: () => number): GameAction {
+  const move = randomMove(g, rand);
+  if (move) return move;
+  if (g.phase !== 'giorno' || g.day?.step !== 'voto') return { type: 'NEXT' };
+  return { type: 'DAY_VOTES', votes: Object.fromEntries(dayVoters(g).map((p) => [p.id, rand() < 0.2 ? null : randomVote(g, p.id, rand)])) };
 }
 
 /** Nessun ruolo facoltativo in partita. */

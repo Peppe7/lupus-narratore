@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { clockOffset } from './clock';
 import { checkMaintenance } from './maintenance';
 import type { UniverseId } from '../../logic';
 import { ownerKey } from './owner';
@@ -93,6 +94,7 @@ export function useRoom(code: string, name: string): RoomConn {
   /** Dopo aver detto «sono io» la richiesta si ripete a ogni riconnessione. */
   const claiming = useRef(false);
   const [offset, setOffset] = useState(0);
+  const clock = useRef<number[]>([]);
   const [latency, setLatency] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const hide = useRef<number | undefined>(undefined);
@@ -153,12 +155,12 @@ export function useRoom(code: string, name: string): RoomConn {
           setStatus('online');
           if (msg.view.error) notify(null);
           else if (msg.received && ['vote', 'coinPower', 'coinTarget', 'endVote'].includes(msg.received)) notify('Voto ricevuto');
-          else if (msg.received && ['suspect', 'wolfPick', 'wolfReady', 'wolfTrail', 'protect', 'see', 'revive', 'owl', 'copy', 'readyToVote'].includes(msg.received)) notify('Scelta ricevuta');
+          else if (msg.received && ['suspect', 'wolfPick', 'wolfReady', 'wolfTrail', 'protect', 'see', 'revive', 'owl', 'copy', 'puppet', 'gossip', 'scare', 'pair', 'readyToVote'].includes(msg.received)) notify('Scelta ricevuta');
           setJoinError(null);
           setCanReturn(false);
           setWaiting(false);
           claiming.current = false;
-          setOffset(msg.view.serverNow - Date.now());
+          setOffset(clockOffset(clock.current, msg.view.serverNow, Date.now()));
           setView(msg.view);
         } else if (msg.t === 'error') {
           setJoinError(msg.message);

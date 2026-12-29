@@ -373,7 +373,3 @@ function rulesOf(role: Role, coins: boolean): RoleInfo {
   const adapt = (lines: string[]) => lines.map((l) => WITHOUT_COINS[l] ?? l).filter((l) => !/monet/.test(l));
   return { ...info, power: WITHOUT_COINS[info.power] ?? info.power, limits: adapt(info.limits), special: adapt(info.special) };
 }
-
-export function roleName(role: Role): string {
-  return ROLES[role].name;
-}

@@ -1,4 +1,4 @@
-import { hashString } from '../logic';
+import { hashString, WIN_EMPTY } from '../logic';
 
 /**
  * Voce del narratore: le frasi sono registrate a pezzi (online/voce/*.m4a, generati da
@@ -81,6 +81,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const UNRECORDED: readonly string[] = [
   'Vince lo scemo del villaggio.',
   'Ha vinto anche il criceto mannaro.',
+  WIN_EMPTY,
 ];
 
 /** I pezzi per dire una frase, o null se manca una registrazione. */

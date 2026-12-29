@@ -33,6 +33,7 @@ import {
 import type { NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
+import { useWakeLock } from '../../ui/hooks';
 import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
@@ -275,6 +276,8 @@ function Room({
     if (view && !out) rememberRoom(code);
   }, [code, view, out]);
   const talking = useGameAudio(out ? null : view, audio, conn.offset);
+  // Con lo schermo spento il telefono si scollega e il turno scade. Al tavolo chi gioca lo usa solo come carta.
+  useWakeLock(!out && !!view?.game && view.game.phase !== 'fine' && !isCard(view));
 
   if (out) {
     return (
@@ -1400,11 +1403,11 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
 
 const isOut = (view: RoomView) => (id: string) => !view.game!.players.find((p) => p.id === id)?.alive;
 
-/** Cosa ho fatto finora, di notte e di giorno: serve proprio mentre si sceglie. */
+/** Cosa ho fatto finora, di notte e di giorno: sotto i nomi da scegliere, che con il tempo che corre vengono prima. */
 function PastChoices({ view }: { view: RoomView }) {
   if (!view.me.notes.length) return null;
   return (
-    <details className="past" open>
+    <details className="past">
       <summary>Le tue mosse finora</summary>
       <Notes notes={view.me.notes} isOut={isOut(view)} compact />
     </details>
@@ -1418,11 +1421,11 @@ function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task,
       <p className="muted small">
         Lo fanno tutti, ma per le monete contano solo {suspectRolesText((r) => view.config.extras.filter((x) => x === r).length, view.config.universe)}. Nessuno vede chi hai indicato.
       </p>
-      <PastChoices view={view} />
       <Grid view={view} choices={task.choices} selected={[]} onPick={(id) => send({ t: 'suspect', target: id })} />
       <button className="btn ghost wide" onClick={() => send({ t: 'suspect', target: null })}>
         Nessuno
       </button>
+      <PastChoices view={view} />
     </Wake>
   );
 }
@@ -1812,15 +1815,14 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
             ? 'Per salvare il candidato, astieniti.'
             : 'Senza maggioranza non esce nessuno.'}</>}
       </p>
-      <PastChoices view={view} />
       <Grid view={view} choices={task.choices} selected={[task.mine]} onPick={(id) => send({ t: 'vote', target: id })} />
       <button className={`btn ghost wide${task.mine === null ? ' sel' : ''}`} onClick={() => send({ t: 'vote', target: null })}>
         Mi astengo
       </button>
       <p className="muted small">
-        {task.mine === undefined ? 'Non hai ancora votato.' : 'Puoi cambiare idea finché non votano tutti.'} Hanno votato {task.votes} di{' '}
-        {task.voters}.
+        {task.mine === undefined ? 'Non hai ancora votato.' : 'Puoi cambiare idea finché non votano tutti.'}
       </p>
+      <PastChoices view={view} />
     </section>
   );
 }
@@ -1882,18 +1884,27 @@ function Fallen({ view }: { view: RoomView }) {
   const { players } = view.game!;
   const out = players.filter((p) => !p.alive);
   const alive = players.filter((p) => p.alive);
+  const names = out.map((p) => (
+    <span key={p.id} className="chip-out">
+      † {p.name}
+      {p.id === myPid(view) && ' (tu)'}
+    </span>
+  ));
   return (
     <section className="fallen card-panel" aria-label="Chi è fuori dal gioco">
-      <p className="fallen-row">
-        <strong>Eliminati ({out.length})</strong>
-        {out.length === 0 && <span className="muted">ancora nessuno</span>}
-        {out.map((p) => (
-          <span key={p.id} className="chip-out">
-            † {p.name}
-            {p.id === myPid(view) && ' (tu)'}
-          </span>
-        ))}
-      </p>
+      {/* Quando sono tanti l'elenco si chiude: spingerebbe i nomi da scegliere fuori dallo schermo. */}
+      {out.length > 6 ? (
+        <details>
+          <summary>Eliminati ({out.length})</summary>
+          <p className="fallen-row">{names}</p>
+        </details>
+      ) : (
+        <p className="fallen-row">
+          <strong>Eliminati ({out.length})</strong>
+          {out.length === 0 && <span className="muted">ancora nessuno</span>}
+          {names}
+        </p>
+      )}
       <details>
         <summary>In gioco ({alive.length})</summary>
         <p className="small">{alive.map((p) => p.name).join(', ')}</p>

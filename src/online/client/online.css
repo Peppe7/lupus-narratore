@@ -1133,6 +1133,10 @@
 .pack-picks li.ready {
   border-color: #7fd99a;
 }
+.pack-picks li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .pack-picks li > :last-child {
   margin-left: auto;
 }
@@ -1477,12 +1481,12 @@ div.bcell.out {
 
 /* Le espansioni usano gli stessi originali in orizzontale e in verticale. */
 [data-universe="harrypotter"] {
-  --night-art: url('./sfondi/hp_sfondo_notte.jpeg');
-  --day-art: url('./sfondi/hp_sfondo_giorno.jpeg');
+  --night-art: url('./sfondi/hp_sfondo_notte.webp');
+  --day-art: url('./sfondi/hp_sfondo_giorno.webp');
 }
 [data-universe="pirati"] {
-  --night-art: url('./sfondi/op_sfondo_notte.jpeg');
-  --day-art: url('./sfondi/op_sfondo_giorno.jpeg');
+  --night-art: url('./sfondi/op_sfondo_notte.webp');
+  --day-art: url('./sfondi/op_sfondo_giorno.webp');
 }
 .app:is([data-universe="harrypotter"], [data-universe="pirati"]) .bd {
   background-image: var(--night-art);
