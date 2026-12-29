@@ -65,9 +65,10 @@ export function HistoryScreen({
       if (Array.isArray(json.roster)) onRoster(json.roster.map(cleanName).filter(Boolean));
       await putRecords(parsed);
       await reload();
-      setMsg(`Importate ${parsed.length} partite (quelle già presenti vengono aggiornate).`);
+      setMsg(`${parsed.length === 1 ? 'Importata 1 partita' : `Importate ${parsed.length} partite`} (quelle già presenti vengono aggiornate).`);
     } catch (e) {
-      setMsg(`Import non riuscito: ${(e as Error).message}`);
+      // L'errore di lettura del browser è tecnico e in inglese.
+      setMsg(`Import non riuscito: ${e instanceof SyntaxError ? 'il file non è un backup di LUPUS!' : (e as Error).message}`);
     }
   };
 
@@ -105,7 +106,7 @@ export function HistoryScreen({
           <span style={{ width: `${stats.hamsterPct}%`, background: 'var(--ok)' }} />
         </div>
         <p className="muted">
-          {stats.games === 1 ? '1 partita' : `${stats.games} partite`} · durata media {stats.avgNights} notti
+          {stats.games === 1 ? '1 partita' : `${stats.games} partite`} · durata media {stats.avgNights.toLocaleString('it-IT')} {stats.avgNights === 1 ? 'notte' : 'notti'}
           {stats.foolWins > 0 && ` · lo scemo del villaggio ha vinto ${stats.foolWins === 1 ? '1 volta' : `${stats.foolWins} volte`}`}
           {stats.hamsterShared > 0 && ` · il criceto mannaro ha vinto con i lupi ${stats.hamsterShared === 1 ? '1 volta' : `${stats.hamsterShared} volte`}`}
         </p>
@@ -165,7 +166,7 @@ export function HistoryScreen({
                 <span>{POWER_LABELS[k]}</span>
                 <span className="bar" style={{ width: `${stats.powers[k].pct}%` }} />
                 <span className="muted">
-                  {stats.powers[k].pct}% delle partite · {stats.powers[k].total} volte
+                  {stats.powers[k].pct.toLocaleString('it-IT')}% delle partite · {stats.powers[k].total} {stats.powers[k].total === 1 ? 'volta' : 'volte'}
                 </span>
               </li>
             ))}
@@ -209,13 +210,13 @@ export function HistoryScreen({
               </strong>
               <span>{formatDate(r.endedAt || r.date)}</span>
               <span className="muted">
-                {r.players.length} giocatori · {r.nights} notti
+                {r.players.length} giocatori · {r.nights} {r.nights === 1 ? 'notte' : 'notti'}
               </span>
             </button>
             {open === r.id && (
               <div className="game-detail">
                 <p>
-                  {r.players.map((p) => `${p.name} (${CAST[p.role] ? onCard(r.universe, p.role).name : p.role}${p.alive ? '' : ', †'})`).join(', ')}
+                  {r.players.map((p) => `${p.name} (${Object.hasOwn(CAST, p.role) ? onCard(r.universe, p.role).name : p.role}${p.alive ? '' : ', †'})`).join(', ')}
                 </p>
                 <NightRecap record={r} />
                 <details>

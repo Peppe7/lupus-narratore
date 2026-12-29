@@ -200,7 +200,7 @@ export function Setup({
             <div className="wolf-pick-text">
               <strong>Quanti lupi?</strong>
               <span className="muted small">
-                Da 1 a {maxW} con {n} giocatori · suggeriti {suggested}
+                {maxW > 1 ? `Da 1 a ${maxW} con ${n} giocatori · suggeriti ${suggested}` : `Con ${n} giocatori e questi ruoli solo 1`}
               </span>
             </div>
             <div className="stepper" role="group" aria-label="Numero di lupi">
@@ -416,7 +416,7 @@ function AssignRoles({
         </p>
       )}
 
-      <div className="assign-progress" aria-label={`${assigned} giocatori su ${n} con un ruolo`}>
+      <div className="assign-progress" aria-label={`Ruoli assegnati: ${assigned} su ${n}`}>
         <span style={{ width: `${(assigned / n) * 100}%` }} />
       </div>
 

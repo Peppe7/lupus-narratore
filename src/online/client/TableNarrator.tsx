@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { coinsOn, universeOf } from '../../logic';
 import { BookIcon, MoonIcon, ScrollIcon } from '../../ui/art/icons';
 import { Cover, TopBar } from '../../ui/components';
@@ -6,6 +6,7 @@ import { useArchive } from '../../ui/hooks';
 import { Game, sceneOf } from '../../ui/screens/Game';
 import { RulesScreen, SummaryScreen } from '../../ui/screens/Info';
 import { PrefsContext, type Dispatch, type Prefs } from '../../ui/screens/shared';
+import { pauseTimer } from '../../ui/timer';
 import type { ClientMsg, RoomView } from '../protocol';
 import { GUEST } from './connection';
 import { RoomControls } from './RoomControls';
@@ -33,7 +34,7 @@ export function TableNarrator({
   onLeave,
 }: {
   view: RoomView;
-  send: (msg: ClientMsg) => void;
+  send: (msg: ClientMsg) => boolean;
   offset: number;
   sky: SkyMode;
   /** Pulsanti della barra in alto. */
@@ -54,6 +55,9 @@ export function TableNarrator({
   // Una prova con giocatori finti non va nello storico.
   useArchive(g, !GUEST && !fake);
 
+  // Lasciata la stanza, o con carte nuove, la campana non suona più; rientrando in questa partita il timer è in pausa.
+  useEffect(() => pauseTimer, []);
+
   const dispatch: Dispatch = useCallback((action) => send({ t: 'table', action, seq }), [send, seq]);
   // Le frasi le dice chi narra: qui la voce registrata non parla.
   const prefs = useMemo<Prefs>(
@@ -67,7 +71,6 @@ export function TableNarrator({
       className="assistant at-table"
       universe={universeOf(view.config.universe).id}
       scene={`${tab}|${sceneOf(g)}`}
-      covered={covered}
       top={
         <TopBar game={g} onCover={() => setCovered(true)}>
           {tools}

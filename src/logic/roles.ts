@@ -90,8 +90,8 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Finché non è trasformato non conta come lupo, né per la vittoria né per le monete.',
     ],
     special: [
-      'Ogni notte il narratore lo chiama e gli fa SÌ (trasformato o già lupo) o NO.',
-      'Dalla notte dopo la trasformazione si sveglia con i lupi; il suo passo diventa solo di copertura.',
+      'Finché non è un lupo, ogni notte il narratore lo chiama e gli fa SÌ se si trasforma, altrimenti NO.',
+      'Dalla notte seguente alla trasformazione agisce con il branco, senza più segnali: la sua chiamata serve soltanto da copertura.',
       'Nella notte in cui si trasforma conta ancora come innocente (veggente e monete).',
       'Se torna in vita conserva il ruolo che aveva alla morte. Se era diventato lupo, resta lupo.',
     ],

@@ -32,6 +32,7 @@ import { CoinIcon, ScrollIcon, UndoIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
 import { HowlingWolf, Village } from '../art/Scene';
 import { Blocked, Board, Phrase, PlayerGrid, Remind, useBlocked } from '../components';
+import { NameList, namesOrCount } from '../NameList';
 import { playSound } from '../sounds';
 import { loadVotes, saveVotes } from '../storage';
 import { pauseTimer, stopBell } from '../timer';
@@ -424,12 +425,13 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
               ? decisive
                 ? `Al ballottaggio decisivo c’è solo ${cands[0].name}. Votate.`
                 : `Chi vuole eliminare ${cands[0].name}? Gli altri si astengono.`
-              : `Si rivota solo tra ${listNames(cands.map((c) => c.name))}.`
+              : `Si rivota solo tra ${namesOrCount(cands.map((c) => c.name), listNames)}.`
             : owl
               ? `Il gufo ha indicato ${nameOf(g, owl)}. Se non riceve la maggioranza assoluta, va al ballottaggio. Ora votate.`
               : 'È il momento di votare. Ognuno indichi chi eliminare.'
         }
       />
+      {day.round === 2 && <NameList names={cands.map((c) => c.name)} label="Leggi i nomi" />}
       {decisive
         ? <p className="hint">{cands.length === 1
             ? 'È l’unico nome, indicato dal gufo: esce anche se si astengono tutti.'
@@ -450,10 +452,10 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
             <TallyView g={g} tally={tally} />
             <p className="progress">
               {swapped && `I voti di ${listNames(swapped.map((id) => nameOf(g, id)))} si scambiano. `}
-              {draw ? `Alla conferma si sorteggia tra ${listNames(draw.map((id) => nameOf(g, id)))}.` : winner
+              {draw ? `Alla conferma si sorteggia tra ${namesOrCount(draw.map((id) => nameOf(g, id)), listNames)}.` : winner
                 ? `Esce ${nameOf(g, winner)}.`
                 : runoff.length
-                  ? `Al ballottaggio: ${runoff.map((id) => nameOf(g, id)).join(', ')}.`
+                  ? `Al ballottaggio: ${namesOrCount(runoff.map((id) => nameOf(g, id)), listNames)}.`
                   : 'Nessuna maggioranza assoluta. Non esce nessuno.'}
             </p>
             <Board g={g} note={votesOf} />

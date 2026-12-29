@@ -202,7 +202,7 @@ export interface GameState {
   id: string;
   startedAt: string;
   endedAt: string | null;
-  /** wolves: numero di lupi scelto; se manca vale la composizione suggerita. coins: c'è solo se si gioca senza monete. */
+  /** wolves: numero di lupi (manca nelle partite più vecchie, se era quello suggerito). coins: c’è solo se si gioca senza monete. */
   settings: { wolves?: number; extras?: ExtraRole[]; universe?: UniverseId; coins?: false };
   players: Player[];
   /**

@@ -6,7 +6,7 @@ import './room-controls.css';
 /** Tutti gli altri sono usciti: se esce anche questa persona la stanza si cancella. */
 export const isLastHere = (view: RoomView) => !view.members.some((m) => !m.bot && !m.left && m.id !== view.me.id);
 
-type Props = { view: RoomView; send: (msg: ClientMsg) => void };
+type Props = { view: RoomView; send: (msg: ClientMsg) => boolean };
 
 export function TimeSettings({ view, send }: Props) {
   const { config, me } = view;

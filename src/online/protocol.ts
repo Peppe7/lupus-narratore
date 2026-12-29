@@ -1,3 +1,4 @@
+import type { Patch } from './patch';
 import type { ExtraRole, GameAction, GameState, LogEntry, MythoRole, NightStep, Pair, PairRole, Penance, Role, UniverseId, Winner } from '../logic';
 
 /**
@@ -33,6 +34,8 @@ export type WolfPick = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
 
 /** Messaggio fra lupi: esiste solo durante il loro turno, poi sparisce. */
 export interface WolfMsg {
+  /** Numero progressivo nel turno: ne restano solo gli ultimi, quindi il posto nell'elenco non basta a riconoscerlo. Manca nei turni già iniziati prima. */
+  n?: number;
   from: string;
   name: string;
   text: string;
@@ -44,10 +47,17 @@ export interface WolfDraft {
   trail: string | null;
 }
 
-/** Messaggi dal telefono al server. */
-export type ClientMsg =
-  /** `back`: «sono io», per riprendersi il posto da un altro dispositivo. */
-  | { t: 'join'; name: string; token: string; back?: boolean; key?: string }
+/**
+ * Messaggi dal telefono al server.
+ * `turn`: il momento della partita che si aveva davanti toccando (vedi PublicGame.turn). Se intanto è passato, per un
+ * doppio tocco o una rete lenta, la scelta non vale per quello dopo. Le app di prima non lo mandano.
+ */
+export type ClientMsg = { turn?: string } & (
+  /**
+   * `back`: «sono io», per riprendersi il posto da un altro dispositivo. `patch`: sa ricevere le sole differenze.
+   * `page`: la pagina aperta; quando si ricollega, la sua connessione di prima non conta più.
+   */
+  | { t: 'join'; name: string; token: string; back?: boolean; key?: string; patch?: boolean; page?: string }
   | { t: 'config'; config: Partial<RoomConfig> }
   | { t: 'narrator'; id: string | null }
   | { t: 'kick'; id: string }
@@ -81,7 +91,8 @@ export type ClientMsg =
   | { t: 'coinPower'; power: CoinPower }
   | { t: 'coinTarget'; target: string }
   | { t: 'vote'; target: string | null }
-  | { t: 'readyToVote' }
+  /** Senza `ready` (app di prima) si passa da sì a no e viceversa. */
+  | { t: 'readyToVote'; ready?: boolean }
   | { t: 'next' }
   | { t: 'timer'; action: 'start' | 'pause' | 'reset' | 'add' }
   /** Narratore al Tavolo: la mossa che chi narra registra. `seq` è quello della vista: un doppio tocco non vale due volte. */
@@ -93,7 +104,10 @@ export type ClientMsg =
   | { t: 'lobby' }
   /** Ferma una partita in corso: si ricomincia subito con nuove carte, o si torna in sala d'attesa. Per chi ha creato l'app; in sala può riportare tutti anche chi narra. */
   | { t: 'restart'; to: 'carte' | 'sala' }
-  | { t: 'ping' };
+  /** Manca un pezzo della vista: la si rimanda intera. */
+  | { t: 'sync' }
+  | { t: 'ping' }
+);
 
 /** Per quante ore si può tornare in una stanza dove non è più collegato nessuno: poi si cancella. */
 export const ROOM_HOURS = 12;
@@ -201,6 +215,8 @@ export interface PublicGame {
   endPoll: { expires: number; yes: number; required: number; mine?: boolean } | null;
   /** Cambia a ogni distribuzione delle carte. */
   id: string;
+  /** Momento preciso della partita: cambia a ogni passo e a ogni scrutinio, ballottaggi compresi. Va rimandato con le scelte. */
+  turn: string;
   /** Le carte sono state ridistribuite interrompendo la partita di prima. */
   restarted: boolean;
   night: number;
@@ -300,7 +316,9 @@ export interface RoomView {
 }
 
 export type ServerMsg =
-  | { t: 'view'; view: RoomView; received?: ClientMsg['t'] }
+  | { t: 'view'; view: RoomView; rev?: number; received?: ClientMsg['t'] }
+  /** Cosa è cambiato rispetto alla vista numero `base`. */
+  | { t: 'patch'; base: number; rev: number; patch?: Patch; received?: ClientMsg['t'] }
   /** `waiting`: la richiesta di rientro aspetta una conferma. */
   | { t: 'error'; message: string; back?: boolean; waiting?: boolean }
   /** Non si è più in questa stanza: la connessione si chiude qui. */

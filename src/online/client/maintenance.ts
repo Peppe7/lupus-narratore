@@ -1,4 +1,5 @@
 import { IN_SITE, SITE_URL } from '../../links';
+import { local } from '../../ui/safeStorage';
 import { signal } from '../../ui/signal';
 import { ownerKey } from './owner';
 
@@ -9,14 +10,14 @@ import { ownerKey } from './owner';
 const KEY = 'lupus.manutenzione';
 const API = `${IN_SITE ? '/' : SITE_URL}api/stato`;
 
-const closed = signal(localStorage.getItem(KEY) === '1');
+const closed = signal(local.get(KEY) === '1');
 export const useMaintenance = closed.use;
 /** Quante volte l'ha cambiata questo dispositivo: una risposta partita prima non conta più. */
 let changes = 0;
 
 function update(on: boolean) {
-  if (on) localStorage.setItem(KEY, '1');
-  else localStorage.removeItem(KEY);
+  if (on) local.set(KEY, '1');
+  else local.remove(KEY);
   if (on !== closed.get()) closed.set(on);
 }
 

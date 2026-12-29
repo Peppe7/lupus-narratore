@@ -1,20 +1,29 @@
-import { useEffect, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useModal } from '../../ui/hooks';
 
-/** Finestra con una domanda, sopra tutto il resto. */
+/**
+ * Finestra con una domanda. Se non ci sta tutta (tanti nomi, telefono piccolo, testo ingrandito) scorre intera,
+ * pulsanti compresi.
+ */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const dialog = useModal();
   return createPortal(
-    <div className="restart-back" onClick={onClose}>
-      <section className="card-panel restart-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+    <dialog
+      ref={dialog}
+      className="restart-back"
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <section className="card-panel restart-sheet">
         <h2>{title}</h2>
         {children}
       </section>
-    </div>,
+    </dialog>,
     document.querySelector('.app')!,
   );
 }

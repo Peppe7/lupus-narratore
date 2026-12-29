@@ -131,12 +131,17 @@ I font Cinzel e Inter sono inclusi nel progetto (pacchetti `@fontsource`, licenz
 | `public/sounds/notte-inquietante.m4a` | «Creepy Ambient Loop» | epb9000 | opengameart.org/content/creepy-ambient-loop |
 | `public/sounds/notte-orrore.m4a` | «Ambient Horror Track 01» | Cleyton Kauffman | opengameart.org/content/ambient-horror-track-01 |
 | `public/sounds/notte-insistente.m4a` | «Insistent: background loop» | yd | opengameart.org/content/insistent-background-loop |
+| `public/sounds/giorno.m4a` | «Medieval: Exploration», «Harvest Season» | RandomMind | opengameart.org |
+| `public/sounds/attesa.m4a` | «Medieval: The Old Tower Inn», «The Bard’s Tale» | RandomMind | opengameart.org |
 | `public/sounds/campana.m4a` | «Church Bell» (rintocco del timer) | Ulrich Metzner (tagliato da qubodup) | opengameart.org/content/church-bell |
 
-Tutti i file sono CC0 (dominio pubblico) tranne `campana.m4a`, distribuito con licenza
+I file della tabella sono CC0 (dominio pubblico) tranne `campana.m4a`, distribuito con licenza
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (© 2008-2010 Ulrich Metzner).
+**Non sono liberi** i brani `harrypotter-*` e `onepiece-*`: secondo i loro metadati `harrypotter-giorno.m4a` e
+`harrypotter-notte.m4a` vengono dalla colonna sonora del film (John Williams, ℗ 2001 Warner Records); degli altri non è
+annotata la provenienza. Prima di una diffusione pubblica serve una licenza, o vanno sostituiti.
 I versi provengono dalla raccolta CC0 del pacchetto [AntumMT/mod-sounds](https://github.com/AntumMT/mod-sounds).
-Tutti i file sono stati normalizzati e convertiti in AAC per la compatibilità con iPhone.
+I file della tabella sono stati normalizzati e convertiti in AAC per la compatibilità con iPhone.
 
 ## Universi
 
@@ -243,7 +248,8 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
 - Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
 - Al terzo giorno consecutivo senza morti né risurrezioni il primo turno resta a maggioranza assoluta. Le trasformazioni
   non interrompono il conto, altrimenti si scoprirebbero. Se nessuno o una sola persona riceve voti passano tutti i vivi;
-  l’indicato del gufo, se è l’unico nome, passa da solo ed esce. Al ballottaggio decisivo si registrano
+  se però il gufo ha indicato una persona viva, contro l’unica persona votata si sfidano solo in due, e se l’indicato è
+  l’unico nome passa da solo ed esce. Al ballottaggio decisivo si registrano
   i singoli voti. Dopo eventuali scambi esce il più votato, con sorteggio tra i primi in parità, anche a zero voti.
   La regola vale in tutte le modalità e non riguarda le monete.
 
@@ -284,6 +290,25 @@ il motore delle stanze, anticipando l’orologio alla prossima azione. Non conta
 Vittorie, notti medie e trasformazioni si riferiscono alle sole partite concluse. Una partita senza
 altre azioni programmate o ancora aperta oltre 60 notti o 3.000 passi conta come stallo.
 I bot non simulano strategie sociali, quindi i risultati vanno confrontati con lo storico reale.
+
+### Controlli prima di pubblicare
+
+`npm test` copre logica, stanza, contenuti e salvataggi. Gli script in `scripts/qa/` provano l’app vera e finiscono con un errore se
+qualcosa non torna. Quelli con le pagine usano Chromium tramite [Playwright](https://playwright.dev), che non è una dipendenza del
+progetto: va installato a parte (se non si trova da solo, il suo percorso va in `PLAYWRIGHT`). Quelli con `--base` parlano con
+`npx wrangler dev` e rifiutano gli indirizzi che non sono del computer in uso, così il sito pubblico non riceve carichi.
+
+| Script | Cosa prova |
+| --- | --- |
+| `motore.mjs` | migliaia di partite a caso, con le regole ricontrollate a ogni mossa |
+| `rete.mjs`, `tavoli.mjs` | partite fino a 30 persone con WebSocket veri; doppioni, cadute, rientri, pause, sostituti |
+| `automatica.mjs` | una partita con i tempi veri del Narratore Automatico; `--riavvii 60` spegne e riaccende il server mentre si gioca |
+| `interfaccia.mjs`, `interfaccia-online.mjs` | ogni schermata nei tre universi: sbordi, pulsanti coperti, contrasto, finestre da tastiera |
+| `schermate.mjs`, `uscita.mjs`, `chat.mjs`, `assistente.mjs` | nomi lunghi, uscita senza rete, chat dei lupi, doppi tocchi e timer |
+| `archivio.mjs`, `ripresa.mjs` | telefono che non salva o con dati rovinati, ripresa, uso senza rete, aggiornamento, backup |
+| `audio.mjs`, `risorse.mjs` | l’audio misurato mentre suona; ogni file si apre, nessuno manca o avanza |
+
+In testa a ogni script ci sono comando e opzioni.
 
 ### Attivarlo (una volta sola, da telefono)
 

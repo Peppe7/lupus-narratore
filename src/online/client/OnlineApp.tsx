@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CAST,
@@ -33,7 +33,8 @@ import {
 import type { NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
-import { useWakeLock } from '../../ui/hooks';
+import { useSettled, useWakeLock } from '../../ui/hooks';
+import { local, usePersistent, withDefaults } from '../../ui/safeStorage';
 import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
@@ -42,6 +43,7 @@ import { GameModePicker, EXTRA_TEXT, GhostSwitch } from '../../ui/screens/shared
 import { StorySheet } from '../../ui/screens/Story';
 import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
+import { NameList, namesOrCount } from '../../ui/NameList';
 import { Notes } from '../../ui/Notes';
 import { Chronicle } from '../../ui/Chronicle';
 import { NightRecap } from '../../ui/NightRecap';
@@ -57,7 +59,8 @@ import { Shell, type SkyMode } from './Shell';
 import { TableNarrator } from './TableNarrator';
 import { createRoomCode, forgetRoom, GUEST, guestKey, lastRoom, openGuest, rememberRoom, pageUrl, saveName, savedName, useRoom } from './connection';
 
-type Send = (msg: ClientMsg) => void;
+/** Falso se il messaggio non è partito. */
+type Send = (msg: ClientMsg) => boolean;
 
 /* ====================== Preferenze audio del telefono ====================== */
 
@@ -69,14 +72,7 @@ const KEY_AUDIO = guestKey('lupus.online.audio');
 // Le schede in più partono mute: suona e parla solo la prima.
 const AUDIO_ON: AudioPrefs = { music: !GUEST, musicVolume: MUSIC_VOLUME, sounds: !GUEST, voice: !GUEST, muted: false };
 function loadAudio(): AudioPrefs {
-  try {
-    return {
-      ...AUDIO_ON,
-      ...JSON.parse(localStorage.getItem(KEY_AUDIO) ?? '{}'),
-    };
-  } catch {
-    return AUDIO_ON;
-  }
+  return withDefaults(AUDIO_ON, local.json(KEY_AUDIO));
 }
 
 /* ====================== App ====================== */
@@ -91,7 +87,7 @@ export function OnlineApp() {
   const [name, setName] = useState(savedName);
   // Dopo un ricaricamento (es. aggiornamento del sito) si rientra da soli nella stessa stanza.
   const [audio, setAudio] = useState(loadAudio);
-  useEffect(() => localStorage.setItem(KEY_AUDIO, JSON.stringify(audio)), [audio]);
+  useEffect(() => void local.set(KEY_AUDIO, JSON.stringify(audio)), [audio]);
   const [entered, setEntered] = useState(() => !!code && lastRoom() === code);
 
   const enter = (c: string, n: string) => {
@@ -241,6 +237,7 @@ function Home({
           </>
         )}
         {err && <p className="blocked-inline">{err}</p>}
+        <NotSaved />
         <div className="home-links">
           <button className="btn ghost" onClick={() => setGuide(true)}>
             Ruoli e regole
@@ -279,6 +276,41 @@ function Room({
   // Con lo schermo spento il telefono si scollega e il turno scade. Al tavolo chi gioca lo usa solo come carta.
   useWakeLock(!out && !!view?.game && view.game.phase !== 'fine' && !isCard(view));
 
+  // Uscita l'ultima persona la stanza non c'è più: inutile proporre di tornarci.
+  const last = useRef(false);
+  const leave = () => {
+    last.current = !!view && isLastHere(view);
+    conn.leave();
+  };
+  /** Uscire libera il posto (o lo passa a un bot), e gli altri non restano ad aspettare: si va via quando il server conferma. */
+  const gone = !!out && !!conn.leaving;
+  useEffect(() => {
+    if (gone) onLeave(!last.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
+  if (gone) return null;
+  if (conn.leaving === 'senza-risposta') {
+    return (
+      <Shell sky="notte" scene="uscita">
+        <div className="screen">
+          <h1 className="title">Uscita non confermata</h1>
+          <p role="alert">
+            {status === 'online' ? 'Il server non ha ancora risposto.' : 'Manca la connessione.'} Per gli altri potresti risultare ancora al tavolo. Appena la
+            connessione torna si esce da soli.
+          </p>
+          <button className="btn primary wide" onClick={conn.leave}>
+            Riprova adesso
+          </button>
+          <button className="btn wide" onClick={conn.stay}>
+            Resta nella stanza
+          </button>
+          <button className="btn ghost wide" onClick={() => onLeave(!last.current)}>
+            Chiudi senza aspettare
+          </button>
+        </div>
+      </Shell>
+    );
+  }
   if (out) {
     return (
       <Shell sky="notte" scene="fuori">
@@ -345,18 +377,14 @@ function Room({
         : g.phase === 'fine' && g.winner === 'lupi' && !(table && !view.me.narrator)
           ? 'sangue'
           : 'giorno';
-  /** Uscire libera il posto (o lo passa a un bot): gli altri non restano ad aspettare. */
-  const leave = () => {
-    send({ t: 'leave' });
-    // Uscita l'ultima persona la stanza non c'è più: inutile proporre di tornarci.
-    onLeave(!isLastHere(view));
-  };
   const scene = !g ? view.stage : table ? g.id : `${g.id}|${g.night}|${g.phase}|${g.day?.step}|${g.day?.round}|${g.nightStep}`;
 
   const banners = (
     <>
       {status !== 'online' ? (
         <p className="notice toast" role="status">Riconnessione in corso. Attendi prima di scegliere.</p>
+      ) : conn.leaving ? (
+        <p className="notice toast" role="status">Esco dalla stanza…</p>
       ) : conn.feedback && <div className="receipt" role="status">{conn.feedback}</div>}
       {view.error && <p className="blocked-inline toast">{view.error}</p>}
       <SessionActions key={g?.id} view={view} send={send} />
@@ -404,6 +432,16 @@ function Room({
         </>
       )}
     </Shell>
+  );
+}
+
+/** Il telefono non salva niente: finché la pagina è aperta si gioca come sempre, ma chi la chiude deve farsi riconoscere. */
+function NotSaved() {
+  return usePersistent() ? null : (
+    <p className="hint" role="note">
+      Questo browser non salva i dati (navigazione privata, cookie bloccati o spazio finito). Puoi giocare, ma tieni aperta la pagina: se la
+      chiudi o la ricarichi, per riprendere il posto rientra con lo stesso nome e fatti confermare da chi gestisce la stanza.
+    </p>
   );
 }
 
@@ -491,6 +529,7 @@ function RestartSheet({ send, onClose }: { send: Send; onClose: () => void }) {
 function AwaySheet({ view, send, onClose }: { view: RoomView; send: Send; onClose: () => void }) {
   const away = view.members.filter((m) => !m.online && !m.bot);
   const many = away.length > 1;
+  const names = away.map((m) => m.name);
   const go = (what: 'togli' | 'tieni') => {
     send({ t: 'start', away: what });
     onClose();
@@ -502,8 +541,9 @@ function AwaySheet({ view, send, onClose }: { view: RoomView; send: Send; onClos
   return (
     <Sheet title={many ? 'Mancano alcune persone' : 'Manca una persona'} onClose={onClose}>
       <p>
-        <strong>{listNames(away.map((m) => m.name))}</strong> {many ? 'non risultano in linea' : 'non risulta in linea'}. Forse {many ? 'hanno' : 'ha'} solo lo schermo spento.
+        <strong>{namesOrCount(names, listNames)}</strong> {many ? 'non risultano in linea' : 'non risulta in linea'}. Forse {many ? 'hanno' : 'ha'} solo lo schermo spento.
       </p>
+      <NameList names={names} label="Chi manca" />
       <button className="btn primary wide" autoFocus onClick={onClose}>
         Aspetta ancora
       </button>
@@ -732,6 +772,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           </button>
           {manualLink && <input aria-label="Link di invito da copiare" readOnly value={link} onFocus={e => e.currentTarget.select()} />}
         </section>
+        <NotSaved />
 
         <h2>Chi narra?</h2>
         <div className="seg wide-seg" role="group" aria-label="Narratore">
@@ -783,7 +824,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
           <section className="bots card-panel">
             <p>
               {bots > 0
-                ? `Partita di prova: ${bots} giocatori finti scelgono a caso${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende il posto di uno di loro.`
+                ? `Partita di prova: ${bots === 1 ? '1 giocatore finto sceglie' : `${bots} giocatori finti scelgono`} a caso${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende ${bots === 1 ? 'il suo posto' : 'il posto di uno di loro'}.`
                 : config.mode === 'tavolo'
                   ? 'Vuoi provare senza altri telefoni? I posti liberi li occupano giocatori finti: nel loro turno chi narra tocca un pulsante e scelgono a caso.'
                   : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
@@ -959,6 +1000,17 @@ const Hush = () => (
   </div>
 );
 
+/**
+ * Manda le mosse insieme al momento della partita che si ha davanti: se intanto è passato, il server non le usa per quello
+ * dopo. Quelle di un doppio tocco, finite su una schermata appena arrivata, non partono nemmeno.
+ */
+function usePlay(view: RoomView, send: Send): Send {
+  const { turn } = view.game!;
+  const { task } = view;
+  const settled = useSettled([turn, task?.k, !!task && 'result' in task && !!task.result].join('|'));
+  return (msg) => (msg.t === 'wolfChat' || settled()) && send({ ...msg, turn });
+}
+
 function GameScreen({
   view,
   send,
@@ -974,6 +1026,7 @@ function GameScreen({
 }) {
   const g = view.game!;
   const { me, task } = view;
+  const play = usePlay(view, send);
   const narrator = me.narrator;
   const ghost = !narrator && me.alive === false && g.phase !== 'fine';
 
@@ -985,7 +1038,7 @@ function GameScreen({
 
   if (isCard(view)) return <TableCard view={view} send={send} onLeave={onLeave} />;
   if (g.phase === 'fine') return <Victory view={view} send={send} onLeave={onLeave} />;
-  if (narrator) return <NarratorPanel view={view} send={send} offset={offset} />;
+  if (narrator) return <NarratorPanel view={view} send={play} offset={offset} />;
 
   return (
     <div className={`screen play table phase-${g.phase}`}>
@@ -1008,12 +1061,12 @@ function GameScreen({
           talking ? (
             <Telling view={view} />
           ) : task ? (
-            <TaskPanel view={view} task={task} send={send} />
+            <TaskPanel view={view} task={task} send={play} />
           ) : (
             <Sleeping view={view} />
           )
         ) : (
-          <DayArea view={view} send={send} offset={offset} talking={talking} />
+          <DayArea view={view} send={play} offset={offset} talking={talking} />
         )}
       </div>
       <aside className="t-players"><Roster view={view} /></aside>
@@ -1528,17 +1581,31 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
 function WolfChat({ task, me, send }: { task: Extract<Task, { k: 'wolves' }>; me: string; send: Send }) {
   const [text, setText] = useState('');
   const list = useRef<HTMLUListElement>(null);
-  const n = task.chat.length;
-  useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [n]);
+  /** Il primo messaggio in vista e la sua altezza, se si stanno rileggendo quelli di prima. */
+  const reading = useRef<{ li: Element; top: number } | null>(null);
+  const top = (el: Element) => el.getBoundingClientRect().top;
+  const last = task.chat.at(-1);
+  const newest = last && `${last.n ?? task.chat.length}`;
+  // Il server tiene solo gli ultimi messaggi: conta quale è l'ultimo, non quanti sono.
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const held = last?.from === me ? null : reading.current;
+    if (!held) box.scrollTop = box.scrollHeight;
+    else if (held.li.isConnected) box.scrollTop += top(held.li) - top(box) - held.top;
+  }, [newest]);
+  const onScroll = () => {
+    const box = list.current!;
+    const li = box.scrollHeight - box.scrollTop - box.clientHeight > 40 && [...box.children].find((x) => x.getBoundingClientRect().bottom > top(box));
+    reading.current = li ? { li, top: top(li) - top(box) } : null;
+  };
   return (
     <section className="wolf-chat" aria-label="Chat del branco">
       <p className="muted small">Chat del branco: la leggete solo voi, e si cancella appena finisce il vostro turno.</p>
-      {n > 0 && (
-        <ul ref={list} aria-live="polite">
+      {last && (
+        <ul ref={list} aria-live="polite" onScroll={onScroll}>
           {task.chat.map((m, i) => (
-            <li key={i} className={m.from === me ? 'mine' : ''}>
+            <li key={m.n ?? i} className={m.from === me ? 'mine' : ''}>
               {m.from !== me && <strong>{m.name}</strong>}
               <span>{m.text}</span>
             </li>
@@ -1554,7 +1621,8 @@ function WolfChat({ task, me, send }: { task: Extract<Task, { k: 'wolves' }>; me
         }}
       >
         <input value={text} maxLength={200} onChange={(e) => setText(e.target.value)} placeholder="Scrivi al branco" aria-label="Scrivi al branco" autoComplete="off" enterKeyHint="send" />
-        <button className="btn" disabled={!text.trim()}>
+        {/* Il campo tiene il fuoco: perdendolo, la barra in basso tornerebbe al suo posto sotto il dito e il tocco andrebbe perso. */}
+        <button className="btn" disabled={!text.trim()} onMouseDown={(e) => e.preventDefault()}>
           Invia
         </button>
       </form>
@@ -1749,7 +1817,7 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
       )}
       {day?.step === 'discussione' && g.timer && <TimerView timer={g.timer} offset={offset} />}
       {task?.k === 'discuss' && (
-        <button className={`btn wide ${task.ready ? 'sel' : ''}`} onClick={() => send({ t: 'readyToVote' })}>
+        <button className={`btn wide ${task.ready ? 'sel' : ''}`} onClick={() => send({ t: 'readyToVote', ready: !task.ready })}>
           {task.ready ? 'Sei pronto a votare ✓' : 'Sono pronto a votare'}
         </button>
       )}
@@ -1801,7 +1869,7 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
           ? 'Chi vuoi eliminare?'
           : task.choices.length === 1
             ? `Vuoi eliminare ${nameIn(view, task.choices[0].id)}?`
-            : 'Ballottaggio: chi esce?'}
+            : `Ballottaggio${task.choices.length > 2 ? ` tra ${task.choices.length} persone` : ''}: chi esce?`}
         {task.double && <span className="badge">doppio voto</span>}
       </h3>
       <p className="hint">
@@ -2039,6 +2107,8 @@ function SeeAll({ view }: { view: RoomView }) {
 function NarratorPanel({ view, send, offset }: { view: RoomView; send: Send; offset: number }) {
   const g = view.game!;
   const day = g.day;
+  /** Vista da cui è partito l'avanzamento: finché il server non risponde il pulsante resta spento. */
+  const [asked, setAsked] = useState<RoomView | null>(null);
   const step =
     g.phase === 'notte'
       ? `Notte ${g.night} · ${g.awake}`
@@ -2098,7 +2168,7 @@ function NarratorPanel({ view, send, offset }: { view: RoomView; send: Send; off
         <SeeAll view={view} />
       </aside>
       <div className="actionbar">
-        <button className="btn primary wide" disabled={!g.canNext} onClick={() => send({ t: 'next' })}>
+        <button className="btn primary wide" disabled={!g.canNext || asked === view} onClick={() => send({ t: 'next' }) && setAsked(view)}>
           {g.canNext ? nextLabel(view) : 'Aspetta i giocatori…'}
         </button>
       </div>

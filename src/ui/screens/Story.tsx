@@ -1,19 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameRecord } from '../../logic';
 import { buildStory, storyText } from '../../logic';
 import { ScrollIcon } from '../art/icons';
+import { useModal } from '../hooks';
 
 /** Racconto della partita su una pergamena, con condivisione. */
 export function StorySheet({ record, onClose }: { record: GameRecord; onClose: () => void }) {
   const story = useMemo(() => buildStory(record), [record]);
+  const dialog = useModal();
   const [note, setNote] = useState<string | null>(null);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const share = async () => {
     const text = storyText(story);
@@ -33,8 +29,17 @@ export function StorySheet({ record, onClose }: { record: GameRecord; onClose: (
   const next = () => ({ animationDelay: `${(delay += 70)}ms` });
 
   const sheet = (
-    <div className="story-backdrop" role="dialog" aria-modal="true" aria-label={story.title} onClick={onClose}>
-      <article className="story" onClick={(e) => e.stopPropagation()}>
+    <dialog
+      ref={dialog}
+      className="story-backdrop"
+      aria-label={story.title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <article className="story">
         <header className="story-head">
           <ScrollIcon size={30} />
           <h2>{story.title}</h2>
@@ -74,7 +79,7 @@ export function StorySheet({ record, onClose }: { record: GameRecord; onClose: (
           </button>
         </footer>
       </article>
-    </div>
+    </dialog>
   );
   const host = document.querySelector('.app') ?? document.body;
   return createPortal(sheet, host);

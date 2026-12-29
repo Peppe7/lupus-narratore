@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameState, Player } from '../logic';
 import { aliveCounts, becameOf, boardFacts, boardTags, CAST, coinsOn, isWolf, onCard, onStage } from '../logic';
+import { useModal } from './hooks';
 import { usePrefs } from './screens/shared';
 import {
   BracciaIcon,
@@ -83,7 +84,7 @@ export function TopBar({ game, onCover, children }: { game: GameState | null; on
         {label}
       </span>
       {coins && <Coins count={game.coins} vanish={vanish} />}
-      <span className="alive-count" aria-label={`Vivi: ${wolves} lupi, ${village} villaggio`}>
+      <span className="alive-count" aria-label={`Vivi: ${wolves === 1 ? '1 lupo' : `${wolves} lupi`}, ${village} villaggio`}>
         <span className="ac-wolf">
           <WolfIcon size={16} />
           {wolves}
@@ -271,13 +272,15 @@ export function Board({ g, players = [], selected = [], onPick, reason, onBlocke
 /* ---------- Schermo coperto ---------- */
 
 export function Cover({ onUncover }: { onUncover: () => void }) {
+  const dialog = useModal();
   return (
-    <div className="cover" role="dialog" aria-label="Schermo coperto">
+    // Si scopre solo con il pulsante: Esc, premuto per caso, non deve mostrare i segreti.
+    <dialog ref={dialog} className="cover" aria-label="Schermo coperto" onCancel={(e) => e.preventDefault()} onClose={(e) => !e.currentTarget.open && e.currentTarget.isConnected && e.currentTarget.showModal()}>
       <MoonIcon size={72} />
       <p>Schermo coperto</p>
       <button className="btn ghost" onClick={onUncover}>
         Torna all’app
       </button>
-    </div>
+    </dialog>
   );
 }

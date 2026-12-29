@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { isRecord, session } from './safeStorage';
 import { playSound } from './sounds';
 
 /**
@@ -29,22 +30,16 @@ let timeouts: number[] = [];
 let strokes: number[] = [];
 
 function read(): TimerState | null {
-  try {
-    const raw = sessionStorage.getItem(STORAGE);
-    return raw ? (JSON.parse(raw) as TimerState) : null;
-  } catch {
-    return null;
-  }
+  const t = session.json(STORAGE);
+  if (!isRecord(t) || typeof t.key !== 'string') return null;
+  const time = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+  return time(t.totalMs) && time(t.remainingMs) && (t.endAt === null || time(t.endAt)) ? (t as unknown as TimerState) : null;
 }
 
 function set(next: TimerState | null) {
   state = next;
-  try {
-    if (next) sessionStorage.setItem(STORAGE, JSON.stringify(next));
-    else sessionStorage.removeItem(STORAGE);
-  } catch {
-    /* non salvabile: resta in memoria */
-  }
+  if (next) session.set(STORAGE, JSON.stringify(next));
+  else session.remove(STORAGE);
   schedule();
   listeners.forEach((l) => l());
 }

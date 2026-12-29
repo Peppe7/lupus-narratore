@@ -3,6 +3,7 @@ import type { ExtraCard, ExtraRole, GameAction, GameState } from '../../logic';
 import { MAX_GHOSTS, toggleExtra, validateAction } from '../../logic';
 import { RoleScene } from '../art/RoleCard';
 import { CoinIcon, MoonIcon } from '../art/icons';
+import { useSettled } from '../hooks';
 
 export type Dispatch = (a: GameAction | { type: 'UNDO' }) => void;
 
@@ -12,8 +13,9 @@ export function ActionBar({ children }: { children: ReactNode }) {
 
 export function NextButton({ g, dispatch, label }: { g: GameState; dispatch: Dispatch; label: string }) {
   const err = validateAction(g, { type: 'NEXT' });
+  const settled = useSettled([g.id, g.night, g.phase, g.nightStep, g.day?.step, g.day?.round].join('|'));
   return (
-    <button className="btn primary" disabled={!!err} title={err ?? undefined} onClick={() => dispatch({ type: 'NEXT' })}>
+    <button className="btn primary" disabled={!!err} title={err ?? undefined} onClick={() => settled() && dispatch({ type: 'NEXT' })}>
       {label}
     </button>
   );

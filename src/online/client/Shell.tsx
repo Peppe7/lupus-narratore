@@ -14,7 +14,6 @@ export function Shell({
   universe = 'classico',
   scene = '',
   className = '',
-  covered = false,
   after,
   children,
 }: {
@@ -24,8 +23,6 @@ export function Shell({
   /** Quando cambia, la pagina torna in cima. */
   scene?: string;
   className?: string;
-  /** Lo schermo è coperto: il contenuto non va letto. */
-  covered?: boolean;
   /** Sotto il contenuto, fuori dallo scorrimento. */
   after?: ReactNode;
   children: ReactNode;
@@ -42,7 +39,7 @@ export function Shell({
             </span>
           </header>
         )}
-        <main className="main" aria-hidden={covered || undefined}>
+        <main className="main">
           {children}
         </main>
         {after}

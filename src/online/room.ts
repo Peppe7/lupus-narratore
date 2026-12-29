@@ -112,6 +112,8 @@ const POWERS: CoinPower[] = ['doppioVoto', 'scudo', 'rimanda'];
 export interface Pending {
   deadline?: { at: number; kind: string };
   key: string;
+  /** Quando è cominciato questo momento. */
+  since?: number;
   suspects: Record<string, string | null>;
   /** Quando il narratore automatico ha finito di parlare. */
   openAt?: number;
@@ -232,6 +234,29 @@ function emptyPending(key: string): Pending {
 /** Identifica il momento della partita: quando cambia, le scelte raccolte si azzerano. */
 export function stepKey(g: GameState): string {
   return [g.night, g.phase, g.nightStep, g.day?.step ?? '', g.day?.round ?? '', g.morning?.coinDecision ? 1 : 0].join('|');
+}
+
+/** Il momento preciso a cui si riferisce una scelta: partita, notte o giorno, passo e scrutinio. Contiene solo cose che sanno tutti. */
+export function turnOf(room: Room): string {
+  const g = room.game!;
+  const p = room.pending.key === stepKey(g) ? room.pending : null;
+  return [g.id, stepKey(g), p?.coinPowerRunoff ? 2 : 1, p?.coinWinner ?? '', p?.coinTargetRunoff ? 2 : 1].join('|');
+}
+
+/**
+ * Voto o «avanti» di un'app di prima, che non dice a quale momento appartiene. Nel primo secondo di un ballottaggio, o
+ * di un passo nuovo, nessuno ha avuto il tempo di leggere: è il doppione del tocco che ha appena chiuso quello di prima.
+ */
+export const isOldDuplicate = (room: Room, msg: ClientMsg, now: number): boolean =>
+  (msg.t === 'next' || (msg.t === 'vote' && room.game?.day?.round === 2)) && msg.turn === undefined && now < (room.pending.since ?? 0) + 1000;
+
+/** La stessa scelta arrivata di nuovo nello stesso turno (doppio tocco, messaggio rimandato): è già stata presa, non è un errore. */
+function alreadyTaken(g: GameState, pend: Pending, memberId: string, msg: ClientMsg): boolean {
+  const content = (m: ClientMsg) => JSON.stringify({ ...m, turn: undefined });
+  if (pend.held) return content(pend.held.msg) === content(msg) && (pend.held.memberId === memberId || msg.t === 'scare');
+  if (msg.t === 'copy') return g.draft.copy?.target === msg.target;
+  const seen = seerOfStep(g) === 'mitomane' ? g.draft.mythoSeer : g.draft.seer;
+  return msg.t === 'see' && !!seen && content({ t: 'see', targets: seen.targets }) === content({ t: 'see', targets: msg.targets });
 }
 
 /* ---------------- Chi è chi ---------------- */
@@ -366,6 +391,8 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       else room.members = room.members.filter((m) => !m.bot);
       return { room };
     case 'start': {
+      // Un secondo tocco: le carte sono già state date.
+      if (host && room.stage === 'gioco') return { room: room0 };
       if (!host || room.stage !== 'lobby') return fail('Solo chi gestisce la stanza può iniziare.');
       // Le carte non vanno a chi non c'è, se non lo decide chi gestisce la stanza.
       const away = room.members.filter((m) => !m.bot && !m.online);
@@ -762,6 +789,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   const fail = (error: string): Outcome => ({ room: room0, error });
   const g = room.game;
   if (room.stage !== 'gioco' || !g) return fail('La partita non è cominciata.');
+  // La scelta era per un altro momento: un doppio tocco o un messaggio in ritardo. Chi l'ha mandata riceve quello di adesso.
+  if (msg.turn !== undefined && msg.turn !== turnOf(room)) return { room: room0 };
   const narrator = isNarrator(room, memberId);
 
   if (atTable(room) || msg.t === 'table') {
@@ -805,6 +834,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   const pend = room.pending;
   const step = g.phase === 'notte' ? g.nightStep : null;
 
+  if (alreadyTaken(g, pend, memberId, msg)) return { room: room0 };
+
   // Chi sceglie in un attimo rivelerebbe che il suo ruolo è vivo: la scelta si controlla subito e vale poco dopo.
   if (autoNarrating(room) && HELD.includes(msg.t) && now < floorAt(pend) && (msg.t !== 'scare' || scareAgreed(pend, g, p.id, msg.target))) {
     if (pend.held) return fail('Hai già scelto.');
@@ -837,7 +868,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       if (step !== 'lupi' || !isWolf(g, p)) return fail('Non è il turno dei lupi.');
       const text = String(msg.text).trim().slice(0, 200);
       if (!text) return { room: room0 };
-      pend.wolfChat = [...(pend.wolfChat ?? []), { from: p.id, name: p.name, text }].slice(-60);
+      const chat = pend.wolfChat ?? [];
+      pend.wolfChat = [...chat, { n: (chat.at(-1)?.n ?? chat.length) + 1, from: p.id, name: p.name, text }].slice(-60);
       return { room };
     }
     case 'wolfTrail': {
@@ -956,7 +988,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     }
     case 'readyToVote': {
       if (g.phase !== 'giorno' || g.day?.step !== 'discussione') return fail('Non è il momento.');
-      pend.readyToVote[p.id] = !pend.readyToVote[p.id];
+      pend.readyToVote[p.id] = msg.ready === undefined ? !pend.readyToVote[p.id] : msg.ready === true;
       break;
     }
     default:
@@ -1013,7 +1045,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     if (atTable(room)) return room;
     const key = stepKey(g);
     if (room.pending.key !== key) {
-      room.pending = emptyPending(key);
+      room.pending = { ...emptyPending(key), since: now };
       if (autoNarrating(room)) {
         room.pending.openAt = now + speechMs(sayLines(g), g.players.map((p) => p.name));
         room.pending.floor = between(rand, 10000, 14000);
@@ -1287,7 +1319,7 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
     case 'discuss':
       // Pronti solo quando lo sono tutte le persone vere ancora vive.
       return autoNarrating(room) && !task.ready && humans(alivePlayers(g)).every((x) => pend.readyToVote[x.id])
-        ? { t: 'readyToVote' }
+        ? { t: 'readyToVote', ready: true }
         : null;
   }
 }
@@ -1638,6 +1670,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       shortDiscussion: shortDiscussion(room),
       deadline: task || narrator || g.phase !== 'notte' ? room.pending.deadline?.at ?? null : null,
       id: g.id,
+      turn: turnOf(room),
       restarted: !!room.restarted,
       night: g.night,
       phase: g.phase,

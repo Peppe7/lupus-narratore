@@ -16,7 +16,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['lupo', 'cittadino'],
     question: 'Quando scatta il ballottaggio decisivo?',
-    answer: 'Al terzo giorno consecutivo senza morti né risurrezioni. Le trasformazioni non interrompono il conto, altrimenti si scoprirebbero. Il primo turno resta a maggioranza assoluta. Se nessuno o una sola persona riceve voti, vanno al ballottaggio tutti i vivi. L’indicato del gufo, se è l’unico nome, ci va da solo ed esce. Al ballottaggio esce il più votato dopo gli eventuali scambi. In parità si sorteggia tra i primi, anche se tutti hanno zero voti.',
+    answer: 'Al terzo giorno consecutivo senza morti né risurrezioni. Le trasformazioni non interrompono il conto, altrimenti si scoprirebbero. Il primo turno resta a maggioranza assoluta. Se nessuno o una sola persona riceve voti, vanno al ballottaggio tutti i vivi. Con il gufo no: se i voti sono andati tutti a un’altra persona, si sfidano solo lei e l’indicato; se l’indicato è l’unico nome, ci va da solo ed esce. Al ballottaggio esce il più votato dopo gli eventuali scambi. In parità si sorteggia tra i primi, anche se tutti hanno zero voti.',
   },
   {
     roles: ['cittadino', 'lupo', 'scemo'],

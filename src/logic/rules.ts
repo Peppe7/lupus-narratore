@@ -1,5 +1,5 @@
 import { SUSPECT_ROLES } from './roles';
-import { compositionFor, normalizeExtras } from './setup';
+import { compositionFor, normalizeExtras, wolvesOf } from './setup';
 import type { ExtraRole, GameState, MythoRole, NightStep, Pair, Player, Role, SpecialRole, Team, Winner } from './types';
 import { capital, onCard } from './universes';
 
@@ -396,7 +396,7 @@ export function manualMajorityError(state: GameState, target: string): string | 
   const others = dayVoters(state).filter((p) => p.id !== target);
   const max = others.length + Number(others.some((p) => p.id === state.doubleVote));
   const needed = dayMajority(state);
-  return max < needed ? `Può ricevere al massimo ${max} voti. Per la maggioranza ne servono ${needed}.` : null;
+  return max < needed ? `Può ricevere al massimo ${max === 1 ? '1 voto' : `${max} voti`}. Per la maggioranza ne servono ${needed}.` : null;
 }
 
 /**
@@ -532,7 +532,7 @@ export function stepAfter(state: GameState, step: NightStep): NightStep {
 
 /** Quanti giocatori hanno questo ruolo, secondo la composizione della partita. */
 export function roleCount(state: GameState, role: Role): number {
-  const n = compositionFor(state.players.length, state.settings.wolves, gameExtras(state))[role];
+  const n = compositionFor(state.players.length, wolvesOf(state), gameExtras(state))[role];
   // Nelle partite cominciate quando il fantasma era una carta, ognuno occupa ancora il posto di un cittadino.
   const cards = state.ghosts ? 0 : (state.settings.extras ?? []).filter((r) => r === 'fantasma').length;
   return role === 'fantasma' ? cards : role === 'cittadino' ? n - cards : n;

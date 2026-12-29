@@ -7,7 +7,7 @@ import { OfflineStatus } from './ui/OfflineStatus';
 import { Entry } from './ui/Entry';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
-import { coinsOn, createGame, historyReducer, initHistory, movesOf, normalizeExtras, universeOf } from './logic';
+import { coinsOn, createGame, historyReducer, initHistory, movesOf, normalizeExtras, universeOf, wolvesOf } from './logic';
 import { BookIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
@@ -16,11 +16,14 @@ import { gameMusic, lobbyMusic, enableSounds, DAY_LEVEL, LOBBY_LEVEL, startMusic
 import { Game, sceneOf } from './ui/screens/Game';
 import { HistoryScreen } from './ui/screens/History';
 import { RulesScreen, SummaryScreen } from './ui/screens/Info';
+import { session } from './ui/safeStorage';
 import { SettingsScreen } from './ui/screens/Settings';
 import { Setup, type SetupStage } from './ui/screens/Setup';
+import { resetTimer } from './ui/timer';
 import { PrefsContext } from './ui/screens/shared';
 import {
-  loadGame,
+  gameChangedElsewhere,
+  loadPlayable,
   loadRoster,
   loadSettings,
   loadSetup,
@@ -47,13 +50,13 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [roster, setRoster] = useState<string[]>(loadRoster);
   const [setupDraft, setSetupDraft] = useState<SetupPlayer[]>(loadSetup);
-  const [history, setHistory] = useState<GameHistory | null>(loadGame);
+  const [history, setHistory] = useState<GameHistory | null>(loadPlayable);
   const [view, setView] = useState<View>('partita');
   // In sessionStorage: un ricaricamento (es. aggiornamento dell'app) resta nella partita,
   // un nuovo avvio mostra la home con «Riprendi partita».
-  const [inGame, setInGameState] = useState(() => sessionStorage.getItem('lupus.inGame') === '1');
+  const [inGame, setInGameState] = useState(() => session.get('lupus.inGame') === '1');
   const setInGame = (v: boolean) => {
-    sessionStorage.setItem('lupus.inGame', v ? '1' : '0');
+    session.set('lupus.inGame', v ? '1' : '0');
     setInGameState(v);
   };
   const [covered, setCovered] = useState(false);
@@ -64,7 +67,27 @@ export default function App() {
   useEffect(() => void saveSettings(settings), [settings]);
   useEffect(() => void saveRoster(roster), [roster]);
   useEffect(() => void saveSetup(setupDraft), [setupDraft]);
-  useEffect(() => setSaved(saveGame(history)), [history]);
+  /** La partita letta da un'altra scheda: è già salvata, riscriverla la rimanderebbe indietro. */
+  const elsewhere = useRef<GameHistory | null>(null);
+  useEffect(() => {
+    if (!history || history !== elsewhere.current) setSaved(saveGame(history));
+  }, [history]);
+  // Con l'app aperta in due schede si va avanti da una sola: l'altra la segue, invece di riscrivere la partita com'era.
+  useEffect(() => {
+    const follow = () => {
+      if (!gameChangedElsewhere()) return;
+      const h = loadPlayable();
+      elsewhere.current = h;
+      if (h?.present.day?.step !== 'discussione') resetTimer();
+      setHistory(h);
+    };
+    window.addEventListener('storage', follow);
+    document.addEventListener('visibilitychange', follow);
+    return () => {
+      window.removeEventListener('storage', follow);
+      document.removeEventListener('visibilitychange', follow);
+    };
+  }, []);
 
   // iOS sblocca l'audio solo dentro un gesto: lo facciamo al primo tocco.
   useEffect(() => {
@@ -160,12 +183,14 @@ export default function App() {
       : 'Ricominciare da capo con gli stessi giocatori e gli stessi ruoli? La partita in corso andrà persa.';
     if (!confirm(question)) return;
     onStart(
-      game.players.map((p) => ({ name: p.name, role: covered ? null : p.role })),
+      // Nelle partite più vecchie il fantasma era una carta: adesso è un cittadino, come chiunque altro.
+      game.players.map((p) => ({ name: p.name, role: covered ? null : p.role === 'fantasma' ? 'cittadino' : p.role })),
       covered,
-      game.settings.wolves,
+      wolvesOf(game),
       game.settings.extras ?? [],
       game.settings.universe ?? 'classico',
       coinsOn(game),
+      true,
     );
   };
 
@@ -173,6 +198,7 @@ export default function App() {
   const abandon = () => {
     if (!game) return;
     if (!confirm('Abbandonare la partita in corso e prepararne una nuova?')) return;
+    resetTimer();
     setHistory(null);
     setInGame(false);
     setSetupDraft(game.players.map((p) => ({ name: p.name, role: null })));
@@ -186,6 +212,7 @@ export default function App() {
     extras: ExtraRole[] = [],
     universe: UniverseId = universeOf(settings.universe).id,
     coins = settings.coins,
+    again = false,
   ) => {
     const g = createGame({
       players,
@@ -194,10 +221,13 @@ export default function App() {
       extras,
       universe,
       coins,
+      again,
       seed: randomSeed(),
       id: newId(),
       now: new Date().toISOString(),
     });
+    // Il timer della partita di prima non deve suonare in questa.
+    resetTimer();
     setHistory(initHistory(g));
     setInGame(true);
     setStage(null);
@@ -311,10 +341,10 @@ export default function App() {
             }}
           />
         </TopBar>
-        <main className="main" aria-hidden={covered}>
+        <main className="main">
           {!saved && active && (
             <p className="blocked-inline" role="alert">
-              Questo telefono non ha più spazio per salvare la partita: non chiudere l’app finché non finisce.
+              Il telefono non riesce a salvare la partita: lo spazio è finito o il browser non lo permette (navigazione privata, cookie bloccati). Non chiudere e non ricaricare l’app finché non finisce.
             </p>
           )}
           {/* La partita resta aperta anche dietro alle altre schede: voti e scelte a metà non si perdono. */}

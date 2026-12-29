@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { clockOffset } from './clock';
 import { checkMaintenance } from './maintenance';
 import type { UniverseId } from '../../logic';
+import { isRecord, local } from '../../ui/safeStorage';
 import { ownerKey } from './owner';
+import { applyPatch } from '../patch';
 import { ROOM_HOURS, type ClientMsg, type RoomView, type ServerMsg } from '../protocol';
 
 /**
@@ -28,32 +30,35 @@ export function openGuest(code: string, n: number) {
   window.open(`/?s=${code}&g=${n}-${crypto.randomUUID().slice(0, 8)}`, '_blank', 'noopener');
 }
 
-/** Codice segreto di questo telefono: serve per rientrare nella stanza dopo una disconnessione. */
+let token: string | null = null;
+/**
+ * Codice segreto di questo telefono: serve per rientrare nella stanza dopo una disconnessione. Finché la pagina è
+ * aperta non cambia, anche se il telefono non lo salva o ne svuota la memoria: con un altro si sarebbe un'altra persona.
+ */
 export function deviceToken(): string {
-  let t = localStorage.getItem(KEY_TOKEN);
-  if (!t) {
-    t = crypto.randomUUID();
-    localStorage.setItem(KEY_TOKEN, t);
-  }
-  return t;
+  token ??= local.get(KEY_TOKEN) || crypto.randomUUID();
+  if (local.get(KEY_TOKEN) !== token) local.set(KEY_TOKEN, token);
+  return token;
 }
 
-export const savedName = () => localStorage.getItem(KEY_NAME) ?? (GUEST ? `Giocatore ${GUEST.split('-')[0]}` : '');
-export const saveName = (n: string) => localStorage.setItem(KEY_NAME, n);
+export const savedName = () => local.get(KEY_NAME) ?? (GUEST ? `Giocatore ${GUEST.split('-')[0]}` : '');
+export const saveName = (n: string) => local.set(KEY_NAME, n);
 
 /* L'ultima stanza resta sul telefono: chiudendo l'app per sbaglio si torna in partita con un tocco. */
 const KEY_ROOM = guestKey('lupus.online.ultima');
 
 export function lastRoom(): string | null {
-  try {
-    const r = JSON.parse(localStorage.getItem(KEY_ROOM) ?? 'null') as { code: string; at: number } | null;
-    return r && Date.now() - r.at < ROOM_HOURS * 3600_000 ? r.code : null;
-  } catch {
-    return null;
-  }
+  const r = local.json(KEY_ROOM);
+  if (!isRecord(r) || typeof r.code !== 'string' || typeof r.at !== 'number') return null;
+  return Date.now() - r.at < ROOM_HOURS * 3600_000 ? r.code : null;
 }
-export const rememberRoom = (code: string) => localStorage.setItem(KEY_ROOM, JSON.stringify({ code, at: Date.now() }));
-export const forgetRoom = () => localStorage.removeItem(KEY_ROOM);
+export const rememberRoom = (code: string) => local.set(KEY_ROOM, JSON.stringify({ code, at: Date.now() }));
+export const forgetRoom = () => local.remove(KEY_ROOM);
+
+/** Questa pagina, finché resta aperta: il server riconosce che si è ricollegata. */
+const PAGE = crypto.randomUUID();
+/** Quanto si aspetta la conferma di un'uscita prima di dire che non è arrivata. */
+const LEAVE_MS = 6000;
 
 const joinMsg = (name: string, back: boolean): ClientMsg => ({
   t: 'join',
@@ -61,6 +66,8 @@ const joinMsg = (name: string, back: boolean): ClientMsg => ({
   token: deviceToken(),
   back: back || undefined,
   key: ownerKey() ?? undefined,
+  patch: true,
+  page: PAGE,
 });
 
 export type Status = 'connessione' | 'online' | 'offline';
@@ -81,7 +88,14 @@ export interface RoomConn {
   out: string | null;
   /** Differenza fra l'orologio del server e il nostro. */
   offset: number;
-  send: (msg: ClientMsg) => void;
+  /** Falso se non è partito: manca la connessione. */
+  send: (msg: ClientMsg) => boolean;
+  /** Uscita chiesta: si aspetta che il server la confermi, o la conferma non è arrivata. */
+  leaving: 'attesa' | 'senza-risposta' | null;
+  /** Lascia la stanza. Quando il server conferma, `out` non è più vuoto. */
+  leave: () => void;
+  /** Ci ripensa: un'uscita non ancora partita non parte più. */
+  stay: () => void;
 }
 
 export function useRoom(code: string, name: string): RoomConn {
@@ -104,6 +118,11 @@ export function useRoom(code: string, name: string): RoomConn {
     if (message) hide.current = window.setTimeout(() => setFeedback(null), 1900);
   }, []);
   const wsRef = useRef<WebSocket | null>(null);
+  const [leaving, setLeaving] = useState<RoomConn['leaving']>(null);
+  /** Uscita chiesta: se la connessione cade prima della conferma, si richiede appena torna. */
+  const quitting = useRef(false);
+  const patience = useRef<number | undefined>(undefined);
+  const reconnect = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     let closed = false;
@@ -112,6 +131,8 @@ export function useRoom(code: string, name: string): RoomConn {
     let timer: number | undefined;
     let proof: number | undefined;
     let hiddenAt = 0;
+    /** Ultima vista ricevuta su questa connessione, con il suo numero. */
+    let last: { rev: number; view: RoomView } | null = null;
 
     let sentAt: number | null = null;
     const measure = (ws: WebSocket) => {
@@ -134,6 +155,7 @@ export function useRoom(code: string, name: string): RoomConn {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const ws = new WebSocket(`${proto}://${location.host}/api/stanza/${code}`);
       wsRef.current = ws;
+      last = null;
       setStatus('connessione');
       proof = window.setTimeout(connect, 12_000);
       ws.onopen = () => {
@@ -151,17 +173,28 @@ export function useRoom(code: string, name: string): RoomConn {
           window.clearTimeout(proof);
           setLatency(Math.round(performance.now() - sentAt));
           sentAt = null;
-        } else if (msg.t === 'view') {
+        } else if (msg.t === 'view' || msg.t === 'patch') {
+          // Se manca un pezzo si chiede la vista intera, che arriva subito dopo.
+          if (msg.t === 'patch' && msg.base !== last?.rev) return ws.send(JSON.stringify({ t: 'sync' } satisfies ClientMsg));
+          // Ogni risposta è una vista nuova, anche quando non è cambiato niente: chi aspettava sa che è arrivata.
+          const next = msg.t === 'view' ? msg.view : { ...applyPatch(last!.view, msg.patch) };
+          const entered = !last;
+          last = { rev: msg.rev ?? 0, view: next };
+          if (entered && quitting.current) ws.send(JSON.stringify({ t: 'leave' } satisfies ClientMsg));
           setStatus('online');
-          if (msg.view.error) notify(null);
+          if (next.error) notify(null);
           else if (msg.received && ['vote', 'coinPower', 'coinTarget', 'endVote'].includes(msg.received)) notify('Voto ricevuto');
           else if (msg.received && ['suspect', 'wolfPick', 'wolfReady', 'wolfTrail', 'protect', 'see', 'revive', 'owl', 'copy', 'puppet', 'gossip', 'scare', 'pair', 'readyToVote'].includes(msg.received)) notify('Scelta ricevuta');
           setJoinError(null);
           setCanReturn(false);
           setWaiting(false);
           claiming.current = false;
-          setOffset(clockOffset(clock.current, msg.view.serverNow, Date.now()));
-          setView(msg.view);
+          setOffset(clockOffset(clock.current, next.serverNow, Date.now()));
+          setView(next);
+        } else if (msg.t === 'error' && quitting.current) {
+          // Al rientro la stanza non c'è più, o il posto non è più suo: è già fuori.
+          closed = true;
+          setOut(msg.message);
         } else if (msg.t === 'error') {
           setJoinError(msg.message);
           setCanReturn(!!msg.back);
@@ -172,7 +205,7 @@ export function useRoom(code: string, name: string): RoomConn {
           closed = true;
           window.clearInterval(ping);
           window.clearTimeout(proof);
-          forgetRoom();
+          if (!quitting.current) forgetRoom();
           setOut(msg.message);
         } else if (msg.t === 'maintenance') void checkMaintenance();
         else if (msg.t === 'check') ws.send(JSON.stringify({ t: 'ping' }));
@@ -187,6 +220,7 @@ export function useRoom(code: string, name: string): RoomConn {
       };
     };
     connect();
+    reconnect.current = connect;
     // Tornando sull'app: il telefono può aver chiuso la connessione senza dirlo, anche se sembra ancora aperta.
     const back = () => {
       if (closed || document.visibilityState !== 'visible') return;
@@ -212,6 +246,8 @@ export function useRoom(code: string, name: string): RoomConn {
     window.addEventListener('online', back);
     return () => {
       closed = true;
+      reconnect.current = () => undefined;
+      window.clearTimeout(patience.current);
       window.clearTimeout(hide.current);
       window.removeEventListener('offline', offline);
       window.clearTimeout(timer);
@@ -227,8 +263,12 @@ export function useRoom(code: string, name: string): RoomConn {
 
   const send = useCallback((msg: ClientMsg) => {
     const ws = wsRef.current;
-    if (ws?.readyState === 1) ws.send(JSON.stringify(msg));
-    else notify('Connessione assente. Riprova tra poco.');
+    if (ws?.readyState === 1) {
+      ws.send(JSON.stringify(msg));
+      return true;
+    }
+    notify('Connessione assente. Riprova tra poco.');
+    return false;
   }, [notify]);
 
   const takeSeat = useCallback(() => {
@@ -237,7 +277,23 @@ export function useRoom(code: string, name: string): RoomConn {
     send(joinMsg(name, true));
   }, [send, name]);
 
-  return { view, status, latency, feedback, joinError, canReturn, takeSeat, waiting, out, offset, send };
+  const leave = useCallback(() => {
+    quitting.current = true;
+    window.clearTimeout(patience.current);
+    const ws = wsRef.current;
+    const sent = ws?.readyState === 1;
+    if (sent) ws.send(JSON.stringify({ t: 'leave' } satisfies ClientMsg));
+    else reconnect.current();
+    setLeaving(sent ? 'attesa' : 'senza-risposta');
+    patience.current = window.setTimeout(() => setLeaving('senza-risposta'), LEAVE_MS);
+  }, []);
+  const stay = useCallback(() => {
+    quitting.current = false;
+    window.clearTimeout(patience.current);
+    setLeaving(null);
+  }, []);
+
+  return { view, status, latency, feedback, joinError, canReturn, takeSeat, waiting, out, offset, send, leaving, leave, stay };
 }
 
 export async function createRoomCode(universe: UniverseId = 'classico'): Promise<string> {
