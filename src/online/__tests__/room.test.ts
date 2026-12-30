@@ -307,7 +307,7 @@ describe('stanza online', () => {
     expect(t.g.nightStep).toBe('tenente');
     expect(t.g.draft.wolves).toEqual({ kind: 'uccidi', target: v2 });
     expect(JSON.stringify(t.room)).not.toContain('meglio lui');
-    expect(viewFor(t.room, b, t.now).me.notes.map((n) => n.label)).toEqual(['Sospetto', 'Vittima']);
+    expect(viewFor(t.room, b, t.now).me.notes.map((n) => n.label)).toEqual(['Hai indicato come sospetto', 'Hai scelto come vittima']);
     // Un cittadino non può fare la mossa dei lupi.
     expect(t.send(t.member(v1), { t: 'wolfReady', ready: true })).toMatch(/turno dei lupi/);
   });
@@ -382,7 +382,7 @@ describe('appunti e riavvio', () => {
     for (const id of order) t.ok(t.member(id), { t: 'suspect', target: target(id) });
     for (const p of t.g.players) {
       const notes = viewFor(t.room, t.member(p.id), t.now).me.notes;
-      expect(notes, p.role).toMatchObject([{ k: 'notte', n: 1, label: 'Sospetto', text: p.id === wolf.id ? 'nessuno' : wolf.name }]);
+      expect(notes, p.role).toMatchObject([{ k: 'notte', n: 1, label: 'Hai indicato come sospetto', text: p.id === wolf.id ? 'nessuno' : wolf.name }]);
     }
   });
 
@@ -418,8 +418,8 @@ describe('appunti e riavvio', () => {
     for (const p of t.g.players.filter((x) => x.alive)) if (t.g.day?.step === 'discussione') t.ok(t.member(p.id), { t: 'readyToVote' });
     for (const p of t.g.players.filter((x) => x.alive)) t.ok(t.member(p.id), { t: 'vote', target: p.id === wolf.id ? null : wolf.id });
     const past = (role: string) => viewFor(t.room, t.member(t.withRole(role).at(-1)!.id), t.now).me.notes.map((n) => `${n.k} ${n.n} ${n.label}: ${n.text}`);
-    expect(past('cittadino')).toEqual(['notte 1 Sospetto: nessuno', `giorno 1 Voto: ${wolf.name}`]);
-    expect(past('lupo')).toContain(`notte 1 Vittima: ${victim.name}`);
+    expect(past('cittadino')).toEqual(['notte 1 Hai indicato come sospetto: nessuno', `giorno 1 Voto: ${wolf.name}`]);
+    expect(past('lupo')).toContain(`notte 1 Hai scelto come vittima: ${victim.name}`);
     expect(past('tenente')[1]).toMatch(/Hai protetto/);
     const day = chronicle(t.g.log).find((s) => s.kind === 'giorno')!;
     expect(day.rows[0].votes![0]).toMatchObject({ target: wolf.name });

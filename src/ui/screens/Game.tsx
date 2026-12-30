@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CoinDecision, GameState, Role, Player } from '../../logic';
 import {
   CAST,
-  WIN,
   actorsNow,
   alivePlayers,
   coinDeferral,
@@ -20,7 +19,6 @@ import {
   expelTargetError,
   lastOutcomeLines,
   morningLinesFlavored,
-  toRecord,
   victoryLines,
   nameOf,
   onCard,
@@ -30,9 +28,7 @@ import {
   reminders,
   tallyDayVotes,
 } from '../../logic';
-import { CoinIcon, ScrollIcon, UndoIcon } from '../art/icons';
-import { RoleScene } from '../art/RoleCard';
-import { HowlingWolf, Village } from '../art/Scene';
+import { CoinIcon, UndoIcon } from '../art/icons';
 import { Blocked, Board, Phrase, PlayerGrid, Remind, useBlocked } from '../components';
 import { NameList, namesOrCount } from '../NameList';
 import { useSettled } from '../hooks';
@@ -42,8 +38,7 @@ import { pauseTimer, stopBell } from '../timer';
 import { Night } from './Night';
 import { Sheet } from '../Sheet';
 import { ActionBar, NextButton, Option, usePrefs, type Dispatch } from './shared';
-import { StorySheet } from './Story';
-import { NightRecap } from '../NightRecap';
+import { Recap, Winners } from '../Finale';
 import { DiscussionTimer, timerKeyOf } from './Timer';
 
 
@@ -646,39 +641,14 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
 /* ====================== VITTORIA ====================== */
 
 function Victory({ g, onHome, onNewGame }: { g: GameState; onHome?: () => void; onNewGame: () => void }) {
-  const wolves = g.winner === 'lupi';
-  const solo = g.winner === 'criceto' || g.winner === 'scemo';
   const { flavor, bots } = usePrefs();
-  const outcome = lastOutcomeLines(g, flavor);
-  const [story, setStory] = useState(false);
-  const record = useMemo(() => toRecord(g, g.endedAt ?? new Date().toISOString()), [g]);
   return (
     <>
-      {outcome.length > 0 && <Phrase step="Leggi ad alta voce" say={<MultiLine lines={outcome} />} />}
-      <section className={`victory ${wolves ? 'v-wolves' : solo ? 'v-hamster' : 'v-village'}`}>
-        {wolves ? (
-          <HowlingWolf className="v-art" />
-        ) : solo ? (
-          <div className="v-art v-art-role">
-            <RoleScene role={g.winner === 'scemo' ? 'scemo' : 'criceto'} width={150} />
-          </div>
-        ) : (
-          <Village className="v-art" />
-        )}
-        <h1>{WIN[g.winner!]}</h1>
-        {victoryLines(g, flavor).map((l) => (
-          <p key={l}>{l}</p>
-        ))}
-        <p className="muted">
-          Notti giocate: {g.night}. {bots?.size ? 'È una partita di prova: non va nello storico.' : 'La partita è stata salvata nello storico.'}
-        </p>
-        <button className="btn wide story-btn" onClick={() => setStory(true)}>
-          <ScrollIcon size={22} /> Racconto della partita
-        </button>
-      </section>
-      {story && <StorySheet record={record} onClose={() => setStory(false)} />}
-      <NightRecap record={record} />
-      <RoleList g={g} />
+      <Winners winner={g.winner!} lines={[...lastOutcomeLines(g, flavor), ...victoryLines(g, flavor)]} aloud />
+      <Recap g={g} />
+      <p className="muted small">
+        Notti giocate: {g.night}. {bots?.size ? 'È una partita di prova: non va nello storico.' : 'La partita è stata salvata nello storico.'}
+      </p>
       <ActionBar>
         {onHome && (
           <button className="btn ghost" onClick={onHome}>

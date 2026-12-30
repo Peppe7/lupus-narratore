@@ -1,0 +1,167 @@
+/* Chi ha vinto: una fascia sola, così il resoconto si vede subito. */
+.victory.slim {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 12px;
+  padding: 12px 14px 12px 10px;
+  border-radius: 18px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.victory.slim h1 {
+  margin: 0 0 4px;
+  font-size: clamp(1.35rem, 6vw, 2rem);
+  line-height: 1.1;
+}
+.victory.slim p {
+  margin: 4px 0 0;
+  font-size: .92rem;
+  line-height: 1.35;
+}
+.victory.slim .say-tag { margin: 2px 0; background: none; color: inherit; opacity: .85; }
+.v-pic {
+  display: grid;
+  place-items: center;
+  color: #6b3a22;
+}
+.v-pic > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.v-wolves .v-pic { color: #120103; }
+.v-village .v-pic { --window: #fff3c4; }
+.victory.slim.v-wolves {
+  background: radial-gradient(circle at 60px 46%, #ff5a3c 0 34px, #8a1a14 35px, transparent 36px), radial-gradient(100% 120% at 20% 40%, #4a0b0e, #1a0204);
+}
+.victory.slim.v-village {
+  background: radial-gradient(circle at 56px 60%, #fff2c2 0 26px, transparent 84px), linear-gradient(180deg, #ffd99a, #f2a66a);
+}
+
+.recap {
+  overflow-wrap: anywhere;
+}
+.recap .seg-btn {
+  padding: 4px 6px;
+  font-size: .92rem;
+  line-height: 1.15;
+}
+
+/* Le carte di tutti */
+.side-lupi { --side: #e2553f; }
+.side-villaggio { --side: #5f8fe0; }
+.side-solo { --side: #cf9a2e; }
+.cast-sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 2px 8px;
+  font-size: .88rem;
+}
+.cast-sides span::before {
+  content: '';
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: var(--side);
+}
+.cast {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cast li { display: grid; }
+.cast-card {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  min-width: 0;
+  padding: 4px 4px 6px;
+  border: 2px solid var(--side);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--side) 12%, var(--bar-solid));
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.cast-card.mine { box-shadow: 0 0 0 2px var(--primary); }
+.cast-art {
+  display: grid;
+  margin-bottom: 3px;
+  line-height: 0;
+}
+.cast-art > * {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.cast-unknown {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 3;
+  background: var(--panel-2);
+  font: 700 2rem var(--font-title);
+}
+.cast-card.out .cast-art { filter: grayscale(1) brightness(.62); }
+.cast-card.out strong { text-decoration: line-through; }
+.cast-card strong { font-size: .84rem; line-height: 1.15; }
+.cast-role { font-size: .78rem; font-weight: 600; line-height: 1.2; }
+.cast-fate { font-size: .75rem; line-height: 1.2; }
+.cast-open {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.cast-open p { margin: 10px 0 0; }
+.cast-open + .btn { margin-top: 14px; }
+@media (min-width: 700px) {
+  .cast { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+}
+
+/* Una notte o un giorno alla volta */
+.moments { scroll-margin-top: 70px; }
+.moment-row {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.moment-row::-webkit-scrollbar { display: none; }
+.moment {
+  display: inline-flex;
+  flex: 1 0 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  max-width: 84px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bar-solid);
+  color: var(--text);
+  font: 700 1rem var(--font-title);
+  cursor: pointer;
+}
+.moment.on {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-text);
+}
+.moments .cr-card { background-color: var(--panel); }
+.moment-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+}

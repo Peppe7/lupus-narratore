@@ -107,7 +107,7 @@ describe('Narratore al Tavolo', () => {
     }
   }, 60_000);
 
-  it('chi gioca riceve solo la propria carta e i propri appunti, anche da fuori e a partita finita', () => {
+  it('chi gioca riceve solo la propria carta e i propri appunti, anche da fuori, finché la partita non finisce', () => {
     const t = table(18, FULL);
     const check = () => {
       for (const p of t.g.players) {
@@ -120,11 +120,25 @@ describe('Narratore al Tavolo', () => {
       }
     };
     check();
-    while (t.g.phase !== 'fine') {
+    for (;;) {
       t.move(anyMove(t.g, t.rand));
+      if (t.g.phase === 'fine') break;
       check();
     }
     expect(t.g.players.some((p) => !p.alive)).toBe(true);
+    // Finita la partita il resoconto è di tutti: carte, registro e vincitore, ma i comandi restano a chi narra.
+    for (const p of t.g.players) {
+      const v = t.view(t.member(p.id));
+      expect(v).toMatchObject({ task: null, table: null, me: { seesAll: true, narrator: false } });
+      expect(v.full).toEqual(t.g);
+      expect(v.log).toEqual(t.g.log);
+      expect(v.game!.winner).toBe(t.g.winner);
+      expect(v.game!.players.map((x) => x.role)).toEqual(t.g.players.map((x) => x.role));
+    }
+    // Se chi narra annulla l'ultima mossa si torna a giocare, e ognuno rivede solo la propria carta.
+    t.move({ type: 'UNDO' });
+    expect(t.g.phase).not.toBe('fine');
+    check();
   }, 60_000);
 
   it('dai telefoni di chi gioca non parte nessuna mossa', () => {
@@ -200,14 +214,14 @@ describe('Narratore al Tavolo', () => {
     t.move({ type: 'PROTECT', target: wolf.id });
     t.move({ type: 'NEXT' }); // lupetto
     t.move({ type: 'SEE', targets: [wolf.id] });
-    expect(notes('lupo')).toEqual(['Sospetto: nessuno', `Vittima: ${victim.name}`]);
-    expect(notes('tenente')).toEqual(['Sospetto: nessuno', `Hai protetto: ${wolf.name}`]);
-    expect(notes('lupetto')).toEqual(['Sospetto: nessuno', 'Risposta: NO, resti con il villaggio']);
-    expect(notes('veggente')).toEqual(['Sospetto: nessuno', `Hai guardato: ${wolf.name} → SÌ, è un lupo`]);
+    expect(notes('lupo')).toEqual(['Hai indicato come sospetto: nessuno', `Hai scelto come vittima: ${victim.name}`]);
+    expect(notes('tenente')).toEqual(['Hai indicato come sospetto: nessuno', `Hai protetto: ${wolf.name}`]);
+    expect(notes('lupetto')).toEqual(['Hai indicato come sospetto: nessuno', 'Risposta: NO, resti con il villaggio']);
+    expect(notes('veggente')).toEqual(['Hai indicato come sospetto: nessuno', `Hai guardato: ${wolf.name} → SÌ, è un lupo`]);
     t.move({ type: 'UNDO' });
-    expect(notes('veggente')).toEqual(['Sospetto: nessuno']);
+    expect(notes('veggente')).toEqual(['Hai indicato come sospetto: nessuno']);
     t.move({ type: 'UNDO' });
-    expect(notes('lupetto')).toEqual(['Sospetto: nessuno']);
+    expect(notes('lupetto')).toEqual(['Hai indicato come sospetto: nessuno']);
     expect(notes('tenente')).toHaveLength(2);
     expect(t.g.nightStep).toBe('lupetto');
   });

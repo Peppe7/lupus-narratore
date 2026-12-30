@@ -162,10 +162,10 @@ describe('le scelte del tavolo negli appunti', () => {
 
 describe('come si leggono gli appunti', () => {
   const notes: Note[] = [
-    { k: 'notte', n: 1, mark: 'cittadino', label: 'Sospetto', text: 'Anna', target: 'p1' },
+    { k: 'notte', n: 1, mark: 'cittadino', label: 'Hai indicato come sospetto', text: 'Anna', target: 'p1' },
     { k: 'giorno', n: 1, mark: 'voto', label: 'Voto', text: 'Bea', target: 'p2' },
     { k: 'giorno', n: 1, mark: 'voto', label: 'Ballottaggio', text: 'Anna', target: 'p1' },
-    { k: 'notte', n: 2, mark: 'cittadino', label: 'Sospetto', text: 'nessuno' },
+    { k: 'notte', n: 2, mark: 'cittadino', label: 'Hai indicato come sospetto', text: 'nessuno' },
   ];
   const choices: TableNote[] = [
     { n: 1, mark: 'alba', label: 'Fuori nella notte', text: 'nessuno' },
@@ -177,13 +177,13 @@ describe('come si leggono gli appunti', () => {
 
   it('una scheda per ogni notte e ogni giorno, con il proprio voto sotto quello del tavolo', () => {
     expect(noteSections(notes, choices).map((s) => [`${s.k} ${s.n}`, ...s.rows.map((r) => r.label)])).toEqual([
-      ['notte 1', 'Sospetto'],
-      ['giorno 1', 'Fuori nella notte', 'Votazione', 'Il tuo voto', 'Ballottaggio', 'Il tuo voto al ballottaggio', 'Fuori al voto'],
-      ['notte 2', 'Sospetto'],
+      ['notte 1', 'Hai indicato come sospetto'],
+      ['giorno 1', 'Fuori nella notte', 'Votazione', 'Hai votato', 'Ballottaggio', 'Al ballottaggio hai votato', 'Fuori al voto'],
+      ['notte 2', 'Hai indicato come sospetto'],
       ['giorno 2', 'Fuori nella notte'],
     ]);
     // Senza le scelte del tavolo (server o partita di prima) restano le proprie mosse.
-    expect(noteSections(notes, []).map((s) => s.rows.map((r) => r.label))).toEqual([['Sospetto'], ['Il tuo voto', 'Il tuo voto al ballottaggio'], ['Sospetto']]);
+    expect(noteSections(notes, []).map((s) => s.rows.map((r) => r.label))).toEqual([['Hai indicato come sospetto'], ['Hai votato', 'Al ballottaggio hai votato'], ['Hai indicato come sospetto']]);
   });
 
   it('si vede chi ha votato chi, con il doppio voto', () => {

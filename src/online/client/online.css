@@ -523,9 +523,6 @@
   background: color-mix(in srgb, #c8d2ff 12%, var(--panel));
   border: 1px dashed rgba(200, 210, 255, 0.4);
 }
-.seeall {
-  margin-top: 16px;
-}
 .fallen {
   padding: 10px 12px 0;
   margin: 0 0 12px;
@@ -680,8 +677,9 @@
 }
 /* Il dorso della carta: sul telefono solo al tavolo, dove non c'è altro da vedere. */
 .mycard-back {
+  --ratio: 120 / 190;
   width: 100%;
-  aspect-ratio: 120 / 190;
+  aspect-ratio: var(--ratio);
   margin: 6px 0;
   cursor: pointer;
   border-radius: 14px;
@@ -706,10 +704,24 @@
   left: 50%;
   translate: -50% -50%;
 }
+/* Gli altri universi hanno il loro dorso, con cornice e titolo già disegnati. */
+.app:is([data-universe='harrypotter'], [data-universe='pirati']) .mycard-back {
+  outline: 0;
+  background: var(--back) center / cover;
+}
+.app:is([data-universe='harrypotter'], [data-universe='pirati']) .mycard-back span { display: none; }
+.app[data-universe='harrypotter'] .mycard-back {
+  --ratio: 784 / 1076;
+  --back: url('../../assets/dorsi/harrypotter.webp');
+}
+.app[data-universe='pirati'] .mycard-back {
+  --ratio: 796 / 1212;
+  --back: url('../../assets/dorsi/pirati.webp');
+}
 /* Con il telefono in orizzontale la carta sta tutta nello schermo. */
 @media (max-height: 500px) {
   .table-card .mycard-back {
-    width: calc((100dvh - 120px) * 120 / 190);
+    width: calc((100dvh - 120px) * var(--ratio));
   }
 }
 .mycard-back:hover {
@@ -1166,104 +1178,6 @@
   margin-top: 10px;
 }
 
-/* Chi è chi, a carte scoperte */
-.who {
-  --side: #8fb6ff;
-  margin-top: 14px;
-}
-.who-lupi {
-  --side: #ff7d6b;
-}
-.who-solo {
-  --side: #e8c36a;
-}
-.who h4 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 10px;
-  margin: 0 0 8px;
-  padding-bottom: 6px;
-  border-bottom: 2px solid var(--side);
-  font-size: 1rem;
-}
-.who h4 span {
-  font-size: 0.8rem;
-  font-weight: 500;
-  opacity: 0.8;
-}
-.who ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
-  gap: 10px;
-}
-.who li {
-  display: grid;
-}
-.who-card {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 1px;
-  padding: 8px 4px;
-  border-radius: 14px;
-  border: 1.5px solid color-mix(in srgb, var(--side) 55%, transparent);
-  background: color-mix(in srgb, var(--side) 12%, transparent);
-  color: inherit;
-  font: inherit;
-  text-align: center;
-  cursor: pointer;
-}
-.who-card strong {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  line-height: 1.2;
-}
-.who-art {
-  display: block;
-  max-width: 100%;
-  margin-bottom: 5px;
-  line-height: 0;
-}
-.who-art > * {
-  max-width: 100%;
-  border-radius: 10px;
-}
-.who-role {
-  font-size: 0.82rem;
-}
-.who-fate {
-  margin-top: 3px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  opacity: 0.85;
-}
-.who-card.out {
-  border-style: dashed;
-  background: none;
-}
-.who-card.out .who-art {
-  filter: grayscale(1) brightness(0.6);
-}
-.who-card.out strong {
-  text-decoration: line-through;
-}
-.who-card.sel {
-  border-color: var(--side);
-  box-shadow: 0 0 0 2px var(--side);
-}
-.who-power {
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border-left: 3px solid var(--side);
-  border-radius: 0 10px 10px 0;
-  background: color-mix(in srgb, var(--side) 10%, transparent);
-  font-size: 0.92rem;
-}
 .my-notes.compact {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px;

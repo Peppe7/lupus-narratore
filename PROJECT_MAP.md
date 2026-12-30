@@ -7,7 +7,8 @@
 | Navigazione narratore locale | src/App.tsx |
 | Preparazione, notte, partita locale | src/ui/screens/Setup.tsx · src/ui/screens/Night.tsx · src/ui/screens/Game.tsx |
 | Stile comune, atmosfera | src/styles.css · src/atmosphere.css |
-| Riepilogo notte | src/ui/NightRecap.tsx · src/ui/night-recap.css |
+| Fine partita, chi era chi, notti e giorni | src/ui/Finale.tsx · src/ui/finale.css |
+| Riepilogo notte (storico) | src/ui/NightRecap.tsx · src/ui/night-recap.css |
 | Salvataggi, storico | src/ui/storage.ts · src/ui/screens/History.tsx |
 | Ruoli, regole, azioni | src/logic/roles.ts · src/logic/rules.ts · src/logic/reducer.ts |
 | Preparazione e universi | src/logic/setup.ts · src/logic/universes.ts |

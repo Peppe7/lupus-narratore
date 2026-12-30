@@ -214,7 +214,9 @@ quello che quella persona può sapere.
 
 L’app distribuisce le carte sui telefoni e chi narra conduce a voce, con le stesse schermate dell’assistente
 (`Game` in `src/ui/screens/Game.tsx`, usata da `src/online/client/TableNarrator.tsx`). Chi gioca vede solo la propria
-carta, da scoprire e coprire, e i propri [appunti](#gli-appunti), anche quando è fuori dal gioco e a partita finita.
+carta, da scoprire e coprire, e i propri [appunti](#gli-appunti), anche quando è fuori dal gioco. A partita finita vedono tutti
+chi ha vinto e il resoconto (`src/ui/Finale.tsx`, lo stesso dell’assistente e del Narratore Automatico): «Chi era chi», con le carte
+scoperte, e «Notti e giorni», che si sfoglia una notte o un giorno alla volta. Se chi narra annulla l’ultima mossa, si richiude.
 
 - Chi narra lavora sulla **plancia** (`Board` in `src/ui/components.tsx`): tutti i giocatori, sempre nello stesso ordine, con ruolo,
   vivo o fuori ed effetti in corso (vittima, protetto, risposta del veggente, frecciato, ballottaggio, voti…), più monete e poteri
@@ -238,7 +240,7 @@ carta, da scoprire e coprire, e i propri [appunti](#gli-appunti), anche quando �
 
 ### Gli appunti
 
-In tutte le modalità «I tuoi appunti» mette insieme, notte per notte e giorno per giorno, le proprie mosse e le **scelte del tavolo**:
+In tutte le modalità «I tuoi appunti» mette insieme, notte per notte e giorno per giorno, le proprie mosse («Hai protetto…») e le **scelte del tavolo**:
 chi è uscito nella notte o è tornato in gioco, gli annunci del mattino, le monete, i voti contati, chi va al ballottaggio e chi esce.
 
 - Le scelte del tavolo sono le stesse per tutti e dicono solo ciò che è già stato annunciato: mai un ruolo, una mossa della notte o
@@ -257,9 +259,6 @@ nessuno esce oppure si conservano le monete. Con il Gufo si applica la regola sp
 Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a voce.
 
 ### Regole per le partite complete
-
-[Scarica il promemoria delle nove regole (PDF)](public/regole-lupus.pdf). Si rigenera con
-`python3 scripts/generate-regole.py` (reportlab e i font DejaVu).
 
 - Il lupetto e il mitomane conservano il ruolo che avevano alla morte. Il mitomane non imita di nuovo.
 - Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato salta i due voti di eliminazione ma vota sulle monete.
@@ -311,6 +310,7 @@ coperte si può fare dalla prima alba. In sala basta la ✕ accanto al nome. Fin
 Il pannello è su **`/superadmin`** e non compare in nessun menu. Elenca tutte le stanze (in attesa, in gioco, finite, chiuse) e tutte
 le partite, comprese quelle in pausa, ferme o interrotte, e le elimina per sempre, una alla volta o tutte quelle elencate. Chi è
 collegato a una stanza eliminata esce subito; eliminando una partita aperta si torna in sala. L’elenco non contiene ruoli né scelte.
+Quando chi la gestisce chiude una stanza, spariscono da sole anche le sue righe: fra le «chiuse» restano solo quelle scadute.
 
 Nome utente e password sono segreti del Worker: non stanno nel codice, nel repository o nelle pagine. Si impostano una volta sola e
 le pubblicazioni successive non li toccano:
