@@ -189,13 +189,6 @@ export function dayOutcomeLines(state: GameState, on: boolean): string[] {
   ];
 }
 
-/** A partita finita, cosa si annuncia prima di chi ha vinto: l'ultima uscita, o l'espulsione che ha chiuso la partita. */
-export function lastOutcomeLines(state: GameState, on: boolean): string[] {
-  const before = state.log.at(-2)?.ev;
-  if (before?.k === 'espulso') return [`${before.who} lascia la partita.`];
-  return state.day?.eliminated ? dayOutcomeLines(state, on) : state.morning ? morningLinesFlavored(state, on) : [];
-}
-
 /** Con chi ha vinto insieme agli altri: il criceto con i lupi, lo scemo con il villaggio. */
 export function victoryLines(state: GameState, on: boolean): string[] {
   return [

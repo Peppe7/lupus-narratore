@@ -297,6 +297,8 @@ export interface Me {
   role?: Role;
   wolf?: boolean;
   alive?: boolean;
+  /** Quando si è usciti dal gioco. Manca a chi è in gioco e se il server è di una versione precedente. */
+  out?: { phase: 'notte' | 'giorno'; n: number; vote?: boolean };
   /** Lupetto o mitomane: cosa è diventato. */
   became?: MythoRole | null;
   /** È uscito ed è diventato un fantasma. */

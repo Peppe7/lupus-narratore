@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { alivePlayers, dayVoters, type GameAction } from '../../logic';
+import { alivePlayers, awakeWolves, dayVoters, isWolf, type ExtraRole, type GameAction } from '../../logic';
+import { nextMove } from '../../logic/__tests__/helpers';
 import { noteSections } from '../../ui/noteSections';
 import { Notes } from '../../ui/Notes';
 import type { ClientMsg, NarratorMode, Note, TableNote } from '../protocol';
@@ -13,7 +14,7 @@ const seeded = (seed: number) => {
 };
 
 /** Una stanza in cui narra il primo entrato, tranne che con il narratore automatico. */
-function open(mode: NarratorMode, players = 8, seed = 4) {
+function open(mode: NarratorMode, players = 8, seed = 4, extras: ExtraRole[] = []) {
   const rand = seeded(seed);
   const t = {
     room: newRoom('APPUNT') as Room,
@@ -42,7 +43,7 @@ function open(mode: NarratorMode, players = 8, seed = 4) {
     },
   };
   for (let i = 0; i < players + Number(mode !== 'auto'); i++) t.ids.push(t.send(null, { t: 'join', name: `Nome ${i}`, token: `appunti-${i}-xxxx` }));
-  t.send(t.ids[0], { t: 'config', config: { mode, extras: [], wolves: 2 } });
+  t.send(t.ids[0], { t: 'config', config: { mode, extras, wolves: 2 } });
   if (mode !== 'auto') t.send(t.ids[0], { t: 'narrator', id: t.ids[0] });
   t.send(t.ids[0], { t: 'start' });
   return t;
@@ -160,6 +161,77 @@ describe('le scelte del tavolo negli appunti', () => {
   });
 });
 
+describe('nessuna notte si perde', () => {
+  /** Automatico, tutti da soli tranne `role`, che non tocca mai «Ho capito». */
+  function silent(role: 'lupetto' | 'medium', seed: number) {
+    const t = open('auto', 10, seed, ['lupetto', 'medium']);
+    const me = t.g.players.find((p) => p.role === role)!;
+    for (const m of t.room.members) if (t.room.seat[m.id] !== me.id) m.bot = true;
+    return { t, me: me.id, notes: () => t.view(t.member(me.id)).me.notes };
+  }
+
+  it('il lupetto trasformato lo ritrova negli appunti anche se non tocca «Ho capito»', () => {
+    const { t, me, notes } = silent('lupetto', 4);
+    while (t.g.nightStep !== 'lupi') t.step();
+    for (const w of awakeWolves(t.g)) t.send(t.member(w.id), { t: 'wolfPick', pick: { kind: 'uccidi', target: me } });
+    for (const w of awakeWolves(t.g)) t.send(t.member(w.id), { t: 'wolfReady', ready: true });
+    while (t.g.nightStep === 'lupi' || t.g.nightStep === 'tenente') t.step();
+    if (t.g.draft.protect === me) throw new Error('Scegli un altro seme: il tenente lo protegge.');
+    expect(t.view(t.member(me)).task).toMatchObject({ k: 'lupetto', signal: 'si', acked: false });
+    while (t.g.nightStep === 'lupetto') t.step();
+    expect(notes().filter((n) => n.mark === 'lupetto')).toEqual([{ k: 'notte', n: 1, mark: 'lupetto', label: 'Risposta', text: 'SÌ, ora sei un lupo', target: undefined }]);
+  });
+
+  it('chi conferma non lo trova scritto due volte', () => {
+    const { t, me, notes } = silent('lupetto', 4);
+    while (t.g.nightStep !== 'lupetto') t.step();
+    t.send(t.member(me), { t: 'ack' });
+    t.send(t.member(me), { t: 'ack' });
+    while (t.g.nightStep === 'lupetto') t.step();
+    expect(notes().filter((n) => n.mark === 'lupetto')).toHaveLength(1);
+  });
+
+  it.each(['auto', 'tavolo'] as const)('%s: ogni turno di lupetto e medium lascia una riga, e fino all’uscita ogni notte ha la sua scheda', (mode) => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const t = open(mode, 10, seed, ['lupetto', 'medium', 'guaritrice', 'cupido']);
+      if (mode === 'auto') for (const m of t.room.members) m.bot = true;
+      const rand = seeded(seed + 50);
+      const due: string[] = [];
+      while (t.g.phase !== 'fine') {
+        const g = t.g;
+        const p = alivePlayers(g).find((x) => g.phase === 'notte' && x.role === g.nightStep && (x.role === 'medium' || (x.role === 'lupetto' && !isWolf(g, x))));
+        if (p && !due.includes(`${p.id} ${g.night}`)) due.push(`${p.id} ${g.night}`);
+        if (mode === 'auto') t.step();
+        else t.move(nextMove(g, rand));
+      }
+      expect(due.length).toBeGreaterThan(0);
+      for (const key of due) {
+        const [id, n] = key.split(' ');
+        expect(t.room.notes[id].filter((x) => x.n === +n && x.k === 'notte' && (x.mark === 'lupetto' || x.mark === 'medium')), key).toHaveLength(1);
+      }
+      for (const p of t.g.players) {
+        const { me, game } = t.view(t.member(p.id));
+        const nights = noteSections(me.notes, game!.choices!, me.out).filter((s) => s.k === 'notte').map((s) => s.n);
+        const until = p.death?.n ?? t.g.night;
+        expect(nights.slice(0, until), p.role).toEqual(Array.from({ length: until }, (_, i) => i + 1));
+      }
+    }
+  });
+
+  it('chi è uscito sa quando, e non come se è successo di notte', () => {
+    const t = open('tavolo');
+    const wolf = t.g.players.find((p) => p.role === 'lupo')!;
+    const victim = t.g.players.find((p) => p.role === 'cittadino')!;
+    expect(t.view(t.member(victim.id)).me.out).toBeUndefined();
+    night(t, victim.id, wolf.id);
+    t.move({ type: 'NEXT' });
+    t.move({ type: 'NEXT' });
+    t.move({ type: 'DAY_ELIMINATE', target: wolf.id });
+    expect(t.view(t.member(victim.id)).me.out).toEqual({ phase: 'notte', n: 1 });
+    expect(t.view(t.member(wolf.id)).me.out).toEqual({ phase: 'giorno', n: 1, vote: true });
+  });
+});
+
 describe('come si leggono gli appunti', () => {
   const notes: Note[] = [
     { k: 'notte', n: 1, mark: 'cittadino', label: 'Hai indicato come sospetto', text: 'Anna', target: 'p1' },
@@ -175,15 +247,24 @@ describe('come si leggono gli appunti', () => {
     { n: 2, mark: 'esce', label: 'Fuori nella notte', text: 'Bea' },
   ];
 
-  it('una scheda per ogni notte e ogni giorno, con il proprio voto sotto quello del tavolo', () => {
+  it('una scheda per ogni notte e ogni giorno, con il proprio voto e senza quelli contati', () => {
     expect(noteSections(notes, choices).map((s) => [`${s.k} ${s.n}`, ...s.rows.map((r) => r.label)])).toEqual([
       ['notte 1', 'Hai indicato come sospetto'],
-      ['giorno 1', 'Fuori nella notte', 'Votazione', 'Hai votato', 'Ballottaggio', 'Al ballottaggio hai votato', 'Fuori al voto'],
+      // «Votazione» resta perché dice chi ha votato chi; dell'altro scrutinio ci sono solo i conti.
+      ['giorno 1', 'Fuori nella notte', 'Votazione', 'Hai votato', 'Al ballottaggio hai votato', 'Fuori al voto'],
       ['notte 2', 'Hai indicato come sospetto'],
       ['giorno 2', 'Fuori nella notte'],
     ]);
     // Senza le scelte del tavolo (server o partita di prima) restano le proprie mosse.
     expect(noteSections(notes, []).map((s) => s.rows.map((r) => r.label))).toEqual([['Hai indicato come sospetto'], ['Hai votato', 'Al ballottaggio hai votato'], ['Hai indicato come sospetto']]);
+  });
+
+  it('una notte senza mosse ha comunque la sua scheda, finché si è in gioco', () => {
+    const days: TableNote[] = [1, 2, 3].map((n) => ({ n, mark: 'alba', label: 'Fuori nella notte', text: 'nessuno' }));
+    const shown = (out?: { phase: 'notte' | 'giorno'; n: number }) => noteSections([], days, out).map((s) => `${s.k} ${s.n}`);
+    expect(shown()).toEqual(['notte 1', 'giorno 1', 'notte 2', 'giorno 2', 'notte 3', 'giorno 3']);
+    expect(shown({ phase: 'giorno', n: 1 })).toEqual(['notte 1', 'giorno 1', 'giorno 2', 'giorno 3']);
+    expect(noteSections([], days)[0].rows).toEqual([{ mark: 'riposo', label: 'Le tue mosse', text: 'nessuna' }]);
   });
 
   it('si vede chi ha votato chi, con il doppio voto', () => {

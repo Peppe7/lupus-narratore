@@ -195,39 +195,6 @@ dialog.guide:not([open]) { display: none; }
 .lobby .actionbar .btn:disabled { opacity: 1; color: var(--muted); box-shadow: none; background: transparent; border-color: var(--border); }
 .lobby .members li { flex-wrap: wrap; }
 .members .m-name { min-width: 4em; overflow-wrap: anywhere; }
-.night-dial {
-  position: relative;
-  margin: 18px auto 28px;
-  width: clamp(88px, 16svh, 150px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  color: #ffdd97;
-  background: radial-gradient(ellipse at 50% 30%, #25566b, #041119 75%);
-  border: 1px solid #eac280;
-  border-radius: 50%;
-  box-shadow: 0 0 60px #7cbdf140, inset 0 0 25px #0005;
-  animation: dawn .6s backwards;
-}
-.night-dial .rolescene { width: 100%; height: 100%; border-radius: 50%; }
-.orbit {
-  position: absolute;
-  inset: -10px;
-  border-radius: 50%;
-  background: repeating-conic-gradient(#f6cc92aa 0 1deg, transparent 1deg 6deg);
-  mask-image: radial-gradient(circle closest-side,transparent 93%,#000 94%);
-  animation: ring 68s linear infinite;
-}
-.night-dial::after {
-  content: '';
-  position: absolute;
-  inset: -18px;
-  border: 1px solid #f6cc9255;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 1.7%, #ffcf89 3px, transparent 4px),
-    radial-gradient(circle at 50% 98.3%, #ffcf89 3px, transparent 4px);
-  animation: ring 25s linear infinite reverse;
-}
 .telling p { font-family: var(--font-title); color: var(--text); text-shadow: 0 2px 6px #01070c; }
 .telling .hush { color: var(--muted); }
 .t-main .phrase, .victory h1 { animation: dawn .55s backwards; }

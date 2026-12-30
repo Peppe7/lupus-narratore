@@ -48,7 +48,7 @@ describe('Recupero della partita', () => {
     expect(t.room.game?.id).toBe(gameId);
     expect(t.room.members[0].offlineSince).toBe(t.now);
     expect(t.room.pending.suspects[t.room.seat[ids[1]]]).toBe(vote);
-    expect(nextWake(t.room)).toBe(t.now + 30_000);
+    expect(nextWake(t.room)).toBe(t.now + 20_000);
     advance();
     expect(t.room.game?.nightStep).toBe('lupi');
   });
@@ -57,14 +57,14 @@ describe('Recupero della partita', () => {
     const { t, ids, ok, advance, disconnect, view } = table();
     advance();
     const due = t.room.pending.deadline!.at;
-    expect(due).toBe(t.room.pending.openAt! + 30_000);
+    expect(due).toBe(t.room.pending.openAt! + 20_000);
     disconnect(ids[0]);
     for (const id of ids.slice(1)) ok(id, { t: 'suspect', target: null });
     expect(nextWake(t.room)).toBe(due);
     advance();
     expect(t.room.game!.nightStep).toBe('lupi');
     const wolves = ids.filter((id) => view(id).task?.k === 'wolves');
-    expect(view(wolves[0]).game?.deadline).toBe(t.room.pending.openAt! + 90_000);
+    expect(view(wolves[0]).game?.deadline).toBe(t.room.pending.openAt! + 60_000);
     expect(view(ids.find((id) => !wolves.includes(id))!).game?.deadline).toBeNull();
     const task = view(wolves[0]).task!;
     if (task.k !== 'wolves') throw new Error();
@@ -80,7 +80,7 @@ describe('Recupero della partita', () => {
   it('pausa e tempo doppio, anche quando si scollega chi ha creato la stanza', () => {
     const { t, host, ids, ok, advance, send, view, disconnect, enter } = table(true);
     advance();
-    const due = t.room.pending.openAt! + 60_000;
+    const due = t.room.pending.openAt! + 40_000;
     expect(nextWake(t.room)).toBe(due);
     expect(send(ids[1], { t: 'pause', paused: true }).error).toBeTruthy();
     ok(host, { t: 'pause', paused: true });
@@ -172,17 +172,20 @@ describe('Recupero della partita', () => {
     t.now = t.room.pending.deadline!.at;
     expect(send(alive.at(-1)!, { t: 'coinPower', power: 'scudo' }).error).toMatch(/scaduto/);
     expect(t.room.pending.coinPowerRunoff).toContain('scudo');
-    expect(nextWake(t.room)).toBe(t.now + 45_000);
+    expect(nextWake(t.room)).toBe(t.now + 30_000);
     for (let i = 0; i <= votes; i++) ok(alive[i], { t: 'coinPower', power: 'scudo' });
     advance();
     expect(t.room.pending.coinWinner).toBe('scudo');
-    expect(nextWake(t.room)).toBe(t.now + 45_000);
+    expect(nextWake(t.room)).toBe(t.now + 30_000);
     ok(alive[0], { t: 'coinTarget', target: t.room.seat[alive[0]] });
     ok(alive[1], { t: 'coinTarget', target: t.room.seat[alive[1]] });
     advance();
     expect(t.room.pending.coinTargetRunoff).toHaveLength(2);
-    expect(nextWake(t.room)).toBe(t.now + 45_000);
+    expect(nextWake(t.room)).toBe(t.now + 30_000);
     advance();
     expect(t.room.game?.morning?.coinDecision).toMatchObject({ kind: 'rimanda', reason: 'destinatario' });
+    // Le frasi del mattino sono già state dette: si aspetta solo il tempo di leggere cosa si è deciso.
+    expect(t.room.pending.openAt).toBe(t.now);
+    expect(nextWake(t.room)).toBeLessThan(t.now + 10_000);
   });
 });

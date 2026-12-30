@@ -13,6 +13,8 @@
 | Ruoli, regole, azioni | src/logic/roles.ts · src/logic/rules.ts · src/logic/reducer.ts |
 | Preparazione e universi | src/logic/setup.ts · src/logic/universes.ts |
 | Lobby, partita online, carta personale | src/online/client/OnlineApp.tsx (Lobby, GameScreen, MyCard) |
+| Carta chiamata di notte, addio a chi esce | src/online/client/Cards.tsx · src/online/client/Farewell.tsx · src/online/client/cards.css |
+| Appunti dei giocatori | src/ui/Notes.tsx · src/ui/noteSections.ts · src/online/choices.ts |
 | Comandi stanza e stile | src/online/client/RoomControls.tsx · src/online/client/room-controls.css |
 | Messaggi e stato stanza | src/online/protocol.ts · src/online/room.ts |
 | Voce online | src/online/client/voice.ts · src/online/voice-text.ts |
