@@ -215,7 +215,14 @@ export async function speak(lines: string[], names: string[], { scene, voice = t
       }
       const source = a.createBufferSource();
       source.buffer = buffer;
-      source.connect(clip.text === DOOR_REPLY ? behindDoor(a, gain) : gain);
+      let into = clip.text === DOOR_REPLY ? behindDoor(a, gain) : gain;
+      if (clip.level) {
+        const softer = a.createGain();
+        softer.gain.value = clip.level;
+        softer.connect(into);
+        into = softer;
+      }
+      source.connect(into);
       source.start(at);
       sources.push(source);
       at += buffer.duration + clip.gap;

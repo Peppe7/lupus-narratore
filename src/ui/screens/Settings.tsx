@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AUDIO_CREDITS, MUSIC_TRACKS, isMusicPlaying, unlockAudio, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
+import { AUDIO_CREDITS, MUSIC_TRACKS, VOICE_TITLE, isMusicPlaying, unlockAudio, playSound, startMusic, stopMusic, type MusicTrack } from '../sounds';
 import type { Settings } from '../storage';
 import { cleanName } from '../../logic';
 import { LA_PORTA } from '../../online/narration';
@@ -85,7 +85,7 @@ export function SettingsScreen({
         </label>
         <label className="switch">
           <input type="checkbox" checked={settings.voice} onChange={(e) => onChange({ ...settings, voice: e.target.checked })} />
-          <span>Voce del narratore</span>
+          <span>{VOICE_TITLE}</span>
         </label>
         {!gameInProgress && !settings.muted && (
           <>

@@ -39,7 +39,9 @@ SAMPLE_LIMIT = 150
 # Volume delle registrazioni di prima, su cui è tarata la musica, e picchi che non distorcono nemmeno insieme (scripts/qa/mix.mjs).
 LOUDNESS, CEILING = -19.5, 0.63
 # Da aumentare se cambia `master`: gli M4A si rifanno dalle registrazioni già pagate.
-TREATMENT = f'1 {LOUDNESS} {CEILING}'
+TREATMENT = f'2 {LOUDNESS} {CEILING}'
+# Con il piano gratuito ElevenLabs va citato nel titolo: sta in ogni file, come nel menu audio (VOICE_TITLE in sounds.ts).
+TITLE = 'Voce del narratore · elevenlabs.io'
 NUMBERS = 'zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici'.split()
 # Quattro frasi e cinque nomi; la frase con «bugia» anche con v4. L'equipaggio e Nicole si ascoltano montati, come in partita.
 SAMPLE = ['Ripensate all’ultima bugia che avete sentito oggi.',
@@ -47,7 +49,8 @@ SAMPLE = ['Ripensate all’ultima bugia che avete sentito oggi.',
           'Buonanotte Cupido.', 'L’equipaggio ha eliminato…',
           'nome:nicole', 'nome:aicha', 'nome:jacopo', 'nome:hassan', 'nome:jasmine']
 COMPARED = SAMPLE[:1]
-MOUNTED = ('L’equipaggio ha eliminato…', 'nome:nicole', .06)
+# Come JOIN e JOINED_LEVEL in src/online/voice-text.ts.
+MOUNTED = ('L’equipaggio ha eliminato…', 'nome:nicole', .03, .56)
 
 
 class Stop(Exception):
@@ -503,7 +506,7 @@ def encode(tool, x, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.stem + '.tmp.m4a')
     subprocess.run([tool, '-v', 'error', '-y', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-map_metadata', '-1',
-                    '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', str(temp)], input=x.tobytes(), check=True)
+                    '-metadata', f'title={TITLE}', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', str(temp)], input=x.tobytes(), check=True)
     os.replace(temp, path)
 
 
@@ -803,9 +806,13 @@ def listen(project, ledger, groups, name):
             star = ' *' if any(re.search(rf'(?<!\w){re.escape(w)}(?!\w)', key, re.I) for w in hard) else ''
             rows.append(f'<p><b>{html.escape(key.removeprefix("nome:"))}</b>{star} <small>{code} {html.escape("; ".join(notes))}</small><br>'
                         f'nuova <audio controls preload="none" src="{model}-{code}.m4a"></audio> attuale {before}</p>')
-        start, end, gap = MOUNTED
+        start, end, overlap, level = MOUNTED
         if name == 'prova' and start in sounds and end in sounds:
-            encode(tool, np.r_[sounds[start], np.zeros(int(gap * RATE), '<f4'), sounds[end]].astype('<f4'), folder / f'{model}-montata.m4a')
+            at = len(sounds[start]) - int(overlap * RATE)
+            joined = np.zeros(at + len(sounds[end]), '<f4')
+            joined[:len(sounds[start])] = sounds[start]
+            joined[at:] += sounds[end] * level
+            encode(tool, joined, folder / f'{model}-montata.m4a')
             rows.append(f'<p><b>Frase e nome montati, come in partita</b><br><audio controls src="{model}-montata.m4a"></audio></p>')
     write_text(folder / 'ascolto.html', '<!doctype html><html lang="it"><meta charset="utf-8"><title>Voce del narratore</title>'
                '<style>body{font:16px system-ui;max-width:60rem;margin:2rem auto;padding:0 1rem}audio{vertical-align:middle;height:2rem}</style>'

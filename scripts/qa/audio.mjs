@@ -309,6 +309,37 @@ const tests = [
     for (const [name, x] of Object.entries(r))
       check(`il volume di ${name} si regola anche mentre suonano, fino a zero`, x.full > 0.01 && Math.abs(x.low - 0.25) < 0.05 && x.off < 1e-3, `${x.full.toFixed(3)}: ${x.low.toFixed(2)}, ${x.off.toFixed(4)}`);
   },
+  async function nomi() {
+    const page = await lab();
+    const LINES = ['Il gufo ha indicato Ada.', 'Ballottaggio tra Marco e Giulia.', 'Ada, è stato un piacere. Il villaggio ti ha eliminato.'];
+    const NAMES = ['Ada', 'Marco', 'Giulia'];
+    const r = await page.evaluate(async ([lines, names]) => {
+      const { speechMs } = await import('/src/online/room.ts');
+      const { speechPlan } = await import('/src/online/voice-text.ts');
+      const plan = speechPlan(lines, names, (t) => !names.some((n) => t.includes(n)));
+      await window.speak(lines, names); // Riempie la cache: la seconda volta si misurano i tempi, non la rete.
+      const starts = [];
+      const connect = AudioNode.prototype.connect;
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioNode.prototype.connect = function (to, ...x) { this.next = to; return connect.call(this, to, ...x); };
+      AudioBufferSourceNode.prototype.start = function (at, ...x) {
+        starts.push({ at, for: this.buffer.duration, level: this.next.gain.value });
+        return start.call(this, at, ...x);
+      };
+      let talk = 0;
+      await window.speak(lines, names, { onTalk: (on) => (talk = on ? performance.now() : performance.now() - talk) });
+      Object.assign(AudioNode.prototype, { connect });
+      Object.assign(AudioBufferSourceNode.prototype, { start });
+      const first = plan.map((c, i) => (c.line !== plan[i - 1]?.line ? starts[i].at - starts[0].at : null)).filter((t) => t != null);
+      return { plan, starts, talk, server: speechMs(lines, names) - 600, subtitles: window.lineStarts(lines, names), first };
+    }, [LINES, NAMES]);
+    const joined = r.plan.flatMap((c, i) => (c.level ? [i] : []));
+    const gap = (i) => r.starts[i].at - r.starts[i - 1].at - r.starts[i - 1].for;
+    check('il nome segue la frase senza fermarsi', joined.length === 3 && joined.every((i) => Math.abs(gap(i) + 0.03) < 0.002), joined.map((i) => `${Math.round(gap(i) * 1000)} ms`).join(', '));
+    check('il nome dentro la frase è più basso, quello che la apre no', r.starts.every((s, i) => Math.abs(s.level - (r.plan[i].level ?? 1)) < 0.01), r.starts.map((s) => s.level.toFixed(2)).join(' '));
+    check('il telefono finisce di parlare quando lo prevede il server', Math.abs(r.talk - 100 - r.server) < 250, `${Math.round(r.talk - 100)} ms contro ${r.server}`);
+    check('i sottotitoli cambiano con la voce anche dopo i nomi', r.first.every((t, i) => Math.abs(t - r.subtitles[i]) < 0.1), r.first.map((t, i) => `${t.toFixed(2)}/${r.subtitles[i].toFixed(2)}`).join(' '));
+  },
 ];
 const only = process.argv[2];
 await Promise.all(tests.filter((t) => !only || t.name === only).map((t) => t().catch((e) => check(t.name, false, e.message.split('\n')[0]))));

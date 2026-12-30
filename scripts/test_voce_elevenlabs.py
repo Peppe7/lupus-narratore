@@ -298,6 +298,7 @@ class Prova(unittest.TestCase):
         code = voce.clip_id('Qualcuno.')
         real = voce.decode(voce.ffmpeg(), self.p.voices / f'{code}.m4a')
         self.assertAlmostEqual(len(real) / voce.RATE * 1000, durations[code], delta=60)
+        self.assertIn(voce.TITLE.encode(), (self.p.voices / f'{code}.m4a').read_bytes())
         # Senza cambiamenti la versione resta quella; tornando indietro va avanti lo stesso.
         self.assertIn('8 → 8', self.run_it('pubblica', '--nomi-mancanti', 'precedenti'))
         first = sorted((self.p.state / 'backup').glob('voce-7-*.zip'))[0]

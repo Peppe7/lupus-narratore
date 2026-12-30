@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { VOICE_TITLE } from './sounds';
 
 /** Cosa si sente: le stesse scelte nel gioco online e nell'assistente. */
 export interface AudioPrefs {
@@ -59,7 +60,7 @@ export function AudioMenu({
         <div className="audio-menu card-panel">
           {check('music', 'Musica di sottofondo', 'Volume musica')}
           {check('sounds', 'Effetti sonori', 'Volume effetti')}
-          {voice && check('voice', 'Voce del narratore', 'Volume voce')}
+          {voice && check('voice', VOICE_TITLE, 'Volume voce')}
           {prefs.muted && <p className="muted small">Ora è tutto silenziato: tocca l’altoparlante per riattivare.</p>}
           {note && <p className="muted small">{note}</p>}
         </div>

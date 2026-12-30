@@ -39,6 +39,9 @@ const trackFile = (t: Ambience) => (!(t in MUSIC_TRACKS) ? `${t}.m4a` : MUSIC_TR
 export const DAY_LEVEL = 0.4;
 export const LOBBY_LEVEL = 0.55;
 
+/** Titolo della voce ovunque si scelga, anche nelle stanze: il piano gratuito di ElevenLabs chiede di citarlo lì. */
+export const VOICE_TITLE = 'Voce del narratore · elevenlabs.io';
+
 export const AUDIO_CREDITS: { what: string; author: string; source: string }[] = [
   { what: 'Voce del narratore, generata con l’IA', author: 'ElevenLabs', source: 'elevenlabs.io' },
   { what: 'Ululato del lupo', author: 'killyourpepe', source: 'freesound.org/s/395192 (CC0)' },

@@ -115,8 +115,8 @@ describe('voce del narratore', () => {
     expect(speechMs(intro)).toBe(600 + intro.reduce((t, line) => t + ms(line), 0) + 2 * 600 + 2350);
     const prefix = 'Il gufo ha indicato…';
     const name = 'Zzqtlyx';
-    expect(speechMs(['Il gufo ha indicato Ada.'], ['Ada'])).toBe(600 + ms(prefix) + 60 + ms('nome:ada'));
-    expect(speechMs([`Il gufo ha indicato ${name}.`], [name])).toBeGreaterThanOrEqual(600 + ms(prefix) + 60 + 1500 + ms(SOMEONE));
+    expect(speechMs(['Il gufo ha indicato Ada.'], ['Ada'])).toBe(600 + ms(prefix) - 30 + ms('nome:ada'));
+    expect(speechMs([`Il gufo ha indicato ${name}.`], [name])).toBeGreaterThanOrEqual(600 + ms(prefix) - 30 + 1500 + ms(SOMEONE));
     expect(Number.isFinite(speechMs(['Frase senza registrazione.']))).toBe(true);
   });
 
@@ -140,8 +140,17 @@ describe('voce del narratore', () => {
   it('la pausa segue la punteggiatura, anche attorno ai nomi e tra due battute', () => {
     const gaps = (lines: string[]) => speechPlan(lines, ['Ada', 'Ugo'], (t) => !/Ada|Ugo/.test(t))!.map((c) => c.gap);
     expect(gaps(['Ada, è stato un piacere. Il villaggio ti ha eliminato.'])).toEqual([0.32, 0]);
-    expect(gaps(['Il villaggio ha deciso: fuori Ada. Che sia la scelta giusta?', 'Le monete sono sparite.'])).toEqual([0.06, 0.6, 0.7, 0]);
-    expect(gaps(['Ballottaggio tra Ada e Ugo.'])).toEqual([0.06, 0.12, 0.06, 0]);
+    expect(gaps(['Il villaggio ha deciso: fuori Ada. Che sia la scelta giusta?', 'Le monete sono sparite.'])).toEqual([-0.03, 0.6, 0.7, 0]);
+    expect(gaps(['Ballottaggio tra Ada e Ugo.'])).toEqual([-0.03, 0.12, -0.03, 0]);
+    expect(gaps(['Un miracolo: Ada è di nuovo tra noi.'])).toEqual([0.06, 0.12, 0]);
+  });
+
+  it('un nome dentro la frase è più basso di uno che la apre', () => {
+    const levels = (line: string) => clipsFor(line, ['Ada', 'Ugo', 'Maria Rossi'], (t) => !/Ada|Ugo|Maria/.test(t) && t !== 'nome:maria rossi')!.map((c) => c.level ?? 1);
+    expect(levels('Ada, è stato un piacere. Il villaggio ti ha eliminato.')).toEqual([1, 1]);
+    expect(levels('Un miracolo: Ada è di nuovo tra noi.')).toEqual([1, 1, 1]);
+    expect(levels('Ballottaggio tra Ada e Ugo.')).toEqual([1, 0.56, 1, 0.56]);
+    expect(levels('Il villaggio ha eliminato Maria Rossi.')).toEqual([1, 0.56, 0.56]);
   });
 
   it('i nomi registrati si compongono, gli altri si leggono come sono scritti', () => {

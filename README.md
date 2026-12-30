@@ -202,7 +202,8 @@ Remove-Item Env:ELEVENLABS_API_KEY
 - `pubblica --conferma` salva la voce in uso e la sostituisce, con durate e versione della cache; `ripristina --conferma` torna indietro.
 
 Le registrazioni attuali sono state fatte con il piano gratuito di ElevenLabs: solo uso non commerciale, citando ElevenLabs
-(nell’app è in **Impostazioni → Crediti audio**).
+(nell’app è in **Impostazioni → Crediti audio**). Il titolo «Voce del narratore · elevenlabs.io» sta nel menu dei suoni, anche
+nelle stanze (`VOICE_TITLE`, `src/ui/sounds.ts`), e in ogni file audio (`TITLE` nello script).
 
 Lo script si prova senza spendere con `python -m unittest scripts/test_voce_elevenlabs.py`, la voce senza rete con
 `node scripts/qa/offline.mjs` dopo le due build.
@@ -215,8 +216,8 @@ Le registrazioni di prima (voce M5 di [Supertonic 3](https://huggingface.co/Supe
 la leggono il lettore, il service worker e lo scaricamento.
 
 In entrambi i casi il test `voce` controlla la copertura, e si pubblicano insieme gli audio in `online/voce`, il catalogo
-`src/online/client/voce.json`, i tempi `src/online/durations.json` e la versione. Le pause fra le battute sono in `PAUSES`
-(`src/online/voice-text.ts`).
+`src/online/client/voce.json`, i tempi `src/online/durations.json` e la versione. Le pause fra le battute sono in `PAUSES`,
+l’attacco e il volume dei nomi dentro una frase in `JOIN` e `JOINED_LEVEL` (`src/online/voice-text.ts`).
 
 ## Gioco online (con gli amici su Discord)
 

@@ -6,13 +6,15 @@ import { hashString, WIN_EMPTY } from '../logic';
  */
 
 /**
- * Un pezzo da pronunciare: `text` è la chiave della registrazione, `gap` la pausa che segue (secondi).
+ * Un pezzo da pronunciare: `text` è la chiave della registrazione, `gap` la pausa che segue (secondi; negativa se il
+ * pezzo dopo comincia un attimo prima della fine). `level` abbassa il volume di un nome che continua la frase.
  * Con `say` è un nome non registrato, scritto da chi gioca: lo legge la voce del telefono.
  */
 export interface Clip {
   text: string;
   say?: string;
   gap: number;
+  level?: number;
 }
 
 export const DOOR_REPLY = 'Sono io. Apri.';
@@ -22,10 +24,17 @@ const SLOT = '{x}';
 const PAUSES: Record<string, number> = { ',': 0.32, ';': 0.45, ':': 0.45, '.': 0.6, '!': 0.6, '?': 0.7, '…': 0.75 };
 /** Senza punteggiatura il nome resta legato al resto della frase. */
 const AFTER_NAME = 0.12;
+/**
+ * Un nome che continua la frase ci sta attaccato e un po' più basso: registrato da solo è forte come un inizio, mentre
+ * in fondo a una frase vera la voce cala di circa 10 dB. Dopo un segno, invece, il nome apre una frase nuova.
+ */
+const JOIN = -0.03;
+const JOINED_LEVEL = 0.56;
 
 /** Un nome da inserire, con la pausa del segno che lo segue. */
 export interface Slot {
   slot: true;
+  level?: number;
   gap: number;
 }
 
@@ -70,8 +79,9 @@ export function split(template: string): (Clip | Slot)[] {
     const before = i < parts.length - 1;
     const text = clean(part);
     // Una «e» da sola non si riesce a dire bene.
-    if (/\p{L}/u.test(text)) out.push(before ? { text: `${text === 'e' ? 'e poi' : text}…`, gap: 0.06 } : { text, gap: 0 });
-    if (before) out.push({ slot: true, gap: PAUSES[parts[i + 1].trimStart()[0]] ?? AFTER_NAME });
+    const joined = before && /\p{L}$/u.test(text);
+    if (/\p{L}/u.test(text)) out.push(before ? { text: `${text === 'e' ? 'e poi' : text}…`, gap: joined ? JOIN : 0.06 } : { text, gap: 0 });
+    if (before) out.push({ slot: true, gap: PAUSES[parts[i + 1].trimStart()[0]] ?? AFTER_NAME, ...(joined && { level: JOINED_LEVEL }) });
   });
   return out;
 }
@@ -106,7 +116,8 @@ export function clipsFor(line: string, names: string[], has: (text: string) => b
       out.push(c);
       continue;
     }
-    out.push(...nameClips(found.shift() ?? '', has, c.gap));
+    const { gap, level } = c;
+    out.push(...nameClips(found.shift() ?? '', has, gap).map((clip) => (level ? { ...clip, level } : clip)));
   }
   return out;
 }
