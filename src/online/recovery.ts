@@ -108,7 +108,7 @@ export function scheduleDeadline(room: Room, now: number) {
   const kind = p.coinTargetRunoff ? 'ballottaggio-destinatario' : p.coinWinner ? 'destinatario'
     : p.coinPowerRunoff ? 'ballottaggio-potere' : 'scelta';
   if (p.deadline?.kind === kind) return;
-  const seconds = g.phase === 'notte' ? (g.nightStep === 'lupi' ? 90 : 30) : 45;
+  const seconds = g.phase === 'notte' ? (g.nightStep === 'lupi' ? 60 : 20) : 30;
   p.deadline = { kind, at: Math.max(now, p.openAt ?? 0) + seconds * (room.config.relaxed ? 2000 : 1000) };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  awakeWolves, boardFacts, buildStory, chronicle, createGame, falseTrailAvailability, gameReducer, historyReducer, initHistory, lastOutcomeLines, nightSteps, playerById, reminders,
+  awakeWolves, boardFacts, buildStory, chronicle, createGame, falseTrailAvailability, gameReducer, historyReducer, initHistory, nightSteps, playerById, reminders,
   reviveTargetError, roleInfo, ROLE_ORDER, storyText, toRecord, trailOn, validateAction, type ExtraRole, type GameAction, type GameState, type Role,
 } from '..';
 import { playChecked, randomTable, replayProblem } from './invarianti';
@@ -58,7 +58,6 @@ describe('chi narra toglie una persona dalla partita', () => {
     const start = table(['lupo', 'veggente', 'tenente', 'cittadino', 'cittadino']);
     const won = play(start, out('p1'));
     expect(won).toMatchObject({ phase: 'fine', winner: 'villaggio' });
-    expect(lastOutcomeLines(won, true)).toEqual(['Nome 1 lascia la partita.']);
     const lost = play(start, out('p2'), out('p3'), out('p4'));
     expect(lost).toMatchObject({ phase: 'fine', winner: 'lupi' });
     expect(validateAction(lost, out('p5'))).toBe('La partita è finita.');

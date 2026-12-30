@@ -515,14 +515,6 @@
   color: #8fd3ff;
 }
 
-.ghost-banner {
-  padding: 10px 12px;
-  border-radius: 12px;
-  margin: 0 0 12px;
-  font-size: 0.9rem;
-  background: color-mix(in srgb, #c8d2ff 12%, var(--panel));
-  border: 1px dashed rgba(200, 210, 255, 0.4);
-}
 .fallen {
   padding: 10px 12px 0;
   margin: 0 0 12px;
@@ -675,53 +667,23 @@
 .only-desktop {
   display: none;
 }
-/* Il dorso della carta: sul telefono solo al tavolo, dove non c'è altro da vedere. */
+/* La propria carta coperta (il disegno è in cards.css): sul telefono solo al tavolo, dove non c'è altro da vedere. */
 .mycard-back {
-  --ratio: 120 / 190;
   width: 100%;
-  aspect-ratio: var(--ratio);
   margin: 6px 0;
   cursor: pointer;
-  border-radius: 14px;
-  border: 2px solid #120c07;
-  outline: 1px solid rgba(227, 196, 129, 0.7);
-  outline-offset: -9px;
-  background:
-    linear-gradient(#01121e22 35%,#01121ee6 80%), url('../../assets/bosco.webp') 80% 50% / cover;
-  color: #ffe4ab;
-  position: relative;
-  font: 700 1.65rem var(--font-title);
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  text-shadow: 0 2px 6px #000;
   animation: reveal .5s ease-out backwards;
   transition: filter .3s;
 }
-/* Il titolo sta nello stesso punto della carta, quanto è grande. */
-.mycard-back span {
-  position: absolute;
-  top: 77%;
-  left: 50%;
-  translate: -50% -50%;
-}
-/* Gli altri universi hanno il loro dorso, con cornice e titolo già disegnati. */
-.app:is([data-universe='harrypotter'], [data-universe='pirati']) .mycard-back {
-  outline: 0;
-  background: var(--back) center / cover;
-}
-.app:is([data-universe='harrypotter'], [data-universe='pirati']) .mycard-back span { display: none; }
-.app[data-universe='harrypotter'] .mycard-back {
-  --ratio: 784 / 1076;
-  --back: url('../../assets/dorsi/harrypotter.webp');
-}
-.app[data-universe='pirati'] .mycard-back {
-  --ratio: 796 / 1212;
-  --back: url('../../assets/dorsi/pirati.webp');
+.mycard-back:not(.card-back) {
+  padding: 20px 16px 14px;
+  border: 0;
+  background: none;
 }
 /* Con il telefono in orizzontale la carta sta tutta nello schermo. */
 @media (max-height: 500px) {
   .table-card .mycard-back {
-    width: calc((100dvh - 120px) * var(--ratio));
+    width: calc((100dvh - 120px) * var(--back-ratio));
   }
 }
 .mycard-back:hover {
@@ -1178,6 +1140,32 @@
   margin-top: 10px;
 }
 
+/* Il blu della notte e l'oro del giorno, riconoscibili a colpo d'occhio e uguali a qualunque ora si aprano gli appunti. */
+.my-notes .cr-card {
+  border-color: #ffffff2e;
+}
+.my-notes .cr-notte {
+  --muted: #c3cbf2;
+  --icon-cut: #26327c;
+  background: linear-gradient(160deg, #3545a0, #1d2664);
+  color: #f1f3ff;
+}
+.my-notes .cr-giorno {
+  --muted: #f0d3a0;
+  --icon-cut: #6b4714;
+  background: linear-gradient(160deg, #8a5d1c, #573a10);
+  color: #fff4df;
+}
+.theme-giorno .my-notes .cr-giorno {
+  --muted: #6b4a1c;
+  --icon-cut: #fbd98f;
+  border-color: #b9822f73;
+  background: linear-gradient(160deg, #ffe7ae, #f8cd7c);
+  color: #38230a;
+}
+.my-notes h4 {
+  color: inherit;
+}
 .my-notes.compact {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px;

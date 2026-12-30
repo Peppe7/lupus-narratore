@@ -4,7 +4,6 @@ import {
   ghostsOf,
   listNames,
   rotatingLine,
-  lastOutcomeLines,
   morningLinesFlavored,
   nightIntroLine,
   nightSteps,
@@ -161,6 +160,9 @@ export function nightMood(g: GameState, flavor: boolean): string | null {
   return flavor && lines ? rotatingLine(g, `umore-${g.nightStep}`, lines, true) : null;
 }
 
+/** Con il narratore automatico l'atmosfera si sente solo qui: a ogni chiamata la notte diventava troppo lunga. */
+const AUTO_MOOD: readonly NightStep[] = ['lupi', 'giro'];
+
 /** Buonanotte a chi ha appena finito, un po' d'atmosfera, poi buongiorno al ruolo seguente, con i nomi dell'universo. */
 function nightCall(g: GameState, flavor: boolean): string[] {
   const steps = nightSteps(g);
@@ -176,15 +178,15 @@ function nightCall(g: GameState, flavor: boolean): string[] {
 }
 
 export function sayLines(g: GameState, flavor = true): string[] {
-  // L'ultima uscita si annuncia prima di chi ha vinto: dalla schermata finale non si torna indietro a leggerla.
-  if (g.phase === 'fine')
-    return [...lastOutcomeLines(g, flavor), ...victoryLines(g, flavor)];
+  // Solo chi ha vinto: chi è uscito per ultimo, e come, si legge nel resoconto.
+  if (g.phase === 'fine') return victoryLines(g, flavor);
   if (g.phase === 'notte') {
     if (g.nightStep === 'intro' && flavor && g.night === 1 && (g.settings.universe ?? 'classico') === 'classico')
       return [...LA_PORTA];
     if (g.nightStep === 'intro') return [nightIntroLine(g, flavor)];
-    if (g.nightStep === 'sospetti') return [...nightCall(g, flavor), SUSPECTS];
-    return [...(g.nightStep === 'lupi' && coinsOn(g) ? [SUSPECTS_END] : []), ...nightCall(g, flavor)];
+    const call = nightCall(g, flavor && AUTO_MOOD.includes(g.nightStep));
+    if (g.nightStep === 'sospetti') return [...call, SUSPECTS];
+    return [...(g.nightStep === 'lupi' && coinsOn(g) ? [SUSPECTS_END] : []), ...call];
   }
   if (g.phase === 'mattina') return morningLinesFlavored(g, flavor);
   const day = g.day!;

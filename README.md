@@ -203,6 +203,9 @@ quello che quella persona può sapere.
   - *Narratore Automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti, ognuno dal proprio telefono;
   - *Narratore al Tavolo*: siete insieme, senza carte vere. Vedi [sotto](#narratore-al-tavolo).
 - In tutte le modalità, assistente compreso, toccare un nome lo seleziona soltanto: la mossa parte con il pulsante di conferma.
+- Con il Narratore Automatico, di notte tutti vedono girarsi la carta del ruolo chiamato (`NightCard` in `src/online/client/Cards.tsx`).
+- Chi esce vede una volta l’addio a schermo intero, poi una riga con quando è successo (`src/online/client/Farewell.tsx`). La sua carta
+  resta coperta e la causa di una morte notturna non si dice.
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
 - Chi è fuori dal gioco dorme tutte le notti e non vede le carte degli altri, anche se non può più tornare in vita. Chi diventa
   fantasma sceglie ancora ogni notte, senza vedere i ruoli. Con il Narratore Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
@@ -241,12 +244,13 @@ scoperte, e «Notti e giorni», che si sfoglia una notte o un giorno alla volta.
 ### Gli appunti
 
 In tutte le modalità «I tuoi appunti» mette insieme, notte per notte e giorno per giorno, le proprie mosse («Hai protetto…») e le **scelte del tavolo**:
-chi è uscito nella notte o è tornato in gioco, gli annunci del mattino, le monete, i voti contati, chi va al ballottaggio e chi esce.
+chi è uscito nella notte o è tornato in gioco, gli annunci del mattino, le monete, il proprio voto e chi esce. Finché si è in gioco
+ogni notte ha la sua scheda, anche se non si è fatto niente. Le risposte a lupetto e medium si segnano a fine turno, che le abbiano confermate o no.
 
 - Le scelte del tavolo sono le stesse per tutti e dicono solo ciò che è già stato annunciato: mai un ruolo, una mossa della notte o
   la causa di una morte. Le prepara il server (`src/online/choices.ts`) quando la partita va avanti, e un annullamento le riporta indietro.
-- Con il Narratore al Tavolo, dove ci si indica davanti a tutti, resta scritto anche chi ha votato chi. Con l’Automatico ci sono
-  i voti contati e il proprio: chi ha votato chi si scopre a fine partita, nella cronaca.
+- Con il Narratore al Tavolo, dove ci si indica davanti a tutti, resta scritto anche chi ha votato chi. Con l’Automatico c’è solo
+  il proprio voto (`src/ui/noteSections.ts`): chi ha votato chi si scopre a fine partita, nella cronaca.
 - Una partita cominciata prima di questa versione li segna da quel momento in poi.
 
 ### Come si vota
@@ -278,8 +282,12 @@ server le rilegge (`upgradeRoom` in `src/online/room.ts`): le partite in corso v
 
 Valgono per il Narratore Automatico.
 
-I sospetti e le azioni notturne durano al massimo 30 secondi, il turno del branco 90 e ciascuno
-scrutinio 45. La sala consente di raddoppiare questi tempi. Chi non risponde si astiene.
+Il turno di un ruolo dura almeno da 5 a 8 secondi dopo la chiamata, a caso, anche se è fuori: così non si capisce chi è vivo.
+Le frasi d’atmosfera si sentono solo ai lupi e all’alba. Di giorno si vota anche mentre il narratore parla. Le attese fisse sono
+costanti in `src/online/room.ts` (da `TURN_MS`), le scadenze in `src/online/recovery.ts`.
+
+I sospetti e le azioni notturne durano al massimo 20 secondi, il turno del branco 60 e ciascuno
+scrutinio 30. La sala consente di raddoppiare questi tempi. Chi non risponde si astiene.
 Per le azioni obbligatorie il server sorteggia un bersaglio valido senza spendere poteri facoltativi.
 Per il branco sceglie tra le vittime proposte, oppure fra tutti i bersagli validi se mancano proposte.
 Con l’opzione antistallo, dopo due cicli senza eliminazioni e un’altra notte senza vittime, si vota entro

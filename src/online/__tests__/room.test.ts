@@ -331,7 +331,8 @@ describe('stanza online', () => {
     for (const w of awakeWolves(t.g)) t.ok(t.member(w.id), { t: 'wolfReady', ready: true });
     const ten = t.member(t.withRole('tenente')[0].id);
     const { openAt, floor } = t.room.pending;
-    expect(floor).toBeGreaterThanOrEqual(10000);
+    expect(floor).toBeGreaterThanOrEqual(5000);
+    expect(floor).toBeLessThanOrEqual(8000);
     t.ok(ten, { t: 'protect', target: t.withRole('veggente')[0].id });
     // Ha già scelto: niente più da fare, ma si passa oltre solo a turno finito.
     expect(viewFor(t.room, ten, t.now).task).toBeNull();

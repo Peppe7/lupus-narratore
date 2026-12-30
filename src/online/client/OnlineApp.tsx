@@ -53,7 +53,8 @@ import { Entry } from '../../ui/Entry';
 import { Guide } from '../../ui/Guide';
 import { saveFinished } from '../../ui/storage';
 import { RoomControls, SessionActions, TimeSettings } from './RoomControls';
-import { calledRole } from '../narration';
+import { NightCard, TornCard } from './Cards';
+import { Farewell, OutPlaque } from './Farewell';
 import { lineStarts, MUSIC_VOLUME, setVoiceVolume, speak, stopVoice } from './voice';
 import { Shell, type SkyMode } from './Shell';
 import { TableNarrator } from './TableNarrator';
@@ -1054,24 +1055,13 @@ function LobbySummary({ view, minutes }: { view: RoomView; minutes: boolean }) {
 
 /* ====================== Partita ====================== */
 
-/** L'immagine segue la chiamata pubblica, indipendentemente da chi è vivo. */
-function NightDial({ step }: { step: NightStep }) {
-  const role = calledRole(step);
-  return (
-    <div key={step} className="night-dial" aria-hidden="true">
-      <div className="orbit" />
-      {role ? <RoleScene role={role} width={110} /> : <MoonIcon size={64} />}
-    </div>
-  );
-}
-
 /** Mentre il narratore parla: le sue parole, riga dopo riga, uguali per tutti. */
 function Telling({ view }: { view: RoomView }) {
   const g = view.game!;
   const starts = lineStarts(g.say, g.players.map((p) => p.name));
   return (
     <section className="telling" aria-live="polite" key={g.say.join(' ')}>
-      <NightDial step={g.nightStep} />
+      <NightCard step={g.nightStep} turning />
       {g.say.map((l, i) => (
         <p key={i} style={{ animationDelay: `${starts[i]}s` }}>
           {l}
@@ -1109,7 +1099,7 @@ function GameScreen({
   view,
   send,
   offset,
-  talking,
+  talking: speaking,
 }: {
   view: RoomView;
   send: Send;
@@ -1119,7 +1109,8 @@ function GameScreen({
   const g = view.game!;
   const { me, task } = view;
   const play = usePlay(view, send);
-  const ghost = me.alive === false && g.phase !== 'fine';
+  // Di giorno si discute e si vota anche mentre il narratore parla: la domanda è già sullo schermo.
+  const talking = speaking && g.phase !== 'giorno';
 
   // Vibra quando tocca a te.
   const taskKey = task && !talking ? `${task.k}|${g.night}|${g.phase}|${g.nightStep}|${g.day?.round}` : '';
@@ -1132,17 +1123,10 @@ function GameScreen({
 
   return (
     <div className={`screen play table phase-${g.phase}`}>
+      <Farewell view={view} />
       <Fallen view={view} />
       <aside className="t-card">
-        {ghost && (
-          <p className="ghost-banner">
-            {me.ghost
-              ? 'Sei fuori, ma sei diventato un fantasma: ogni notte scegli chi spaventare. Non parli e non voti, e i ruoli degli altri restano segreti.'
-              : me.wolf
-                ? 'Sei fuori. Puoi ancora vedere il branco sulla tua carta, ma non parli, non voti e non partecipi all’attacco.'
-                : 'Sei fuori dal gioco. Di notte dormi come tutti, di giorno non parli e non voti. Le carte degli altri si scoprono a fine partita.'}
-          </p>
-        )}
+        {me.alive === false && <OutPlaque view={view} table={false} />}
         {me.struck && <Struck />}
         <MyCard view={view} />
       </aside>
@@ -1180,11 +1164,8 @@ function TableCard({ view, offset }: { view: RoomView; offset: number }) {
   return (
     <div className="screen table-card">
       {timer && <TableTimer timer={timer} offset={offset} />}
-      {view.me.ghost && (
-        <p className="ghost-banner">
-          Sei fuori, ma sei diventato un fantasma: di notte apri gli occhi quando chi narra chiama i fantasmi, e indica chi spaventare. Non parli e non voti.
-        </p>
-      )}
+      <Farewell view={view} />
+      {view.me.alive === false && <OutPlaque view={view} table />}
       <MyCard view={view} />
     </div>
   );
@@ -1216,13 +1197,15 @@ function MyCard({ view }: { view: RoomView }) {
           {tab === 'appunti' ? 'Chiudi gli appunti' : 'I tuoi appunti'}
         </button>
       </div>
-      {tab === null && <button className="mycard-back" aria-label="Scopri la tua carta" onClick={() => setTab('carta')}>
-        <span>LUPUS!</span>
-      </button>}
+      {tab === null && (
+        <button className={`mycard-back${view.me.alive === false ? '' : ' card-back'}`} aria-label="Scopri la tua carta" onClick={() => setTab('carta')}>
+          {view.me.alive === false ? <TornCard /> : <span>LUPUS!</span>}
+        </button>
+      )}
       {tab === 'appunti' && (
         <div className="mycard-notes">
           {notes.length + choices.length > 0
-            ? <Notes notes={notes} choices={choices} isOut={isOut(view)} />
+            ? <Notes notes={notes} choices={choices} out={view.me.out} isOut={isOut(view)} />
             : <p className="muted small">Ancora niente: qui trovi le tue mosse di ogni notte e, dal mattino, le scelte del tavolo.</p>}
         </div>
       )}
@@ -1303,7 +1286,7 @@ function Sleeping({ view }: { view: RoomView }) {
   const g = view.game!;
   return (
     <section className="sleep">
-      <NightDial step={g.nightStep} />
+      <NightCard step={g.nightStep} />
       <p className="sleep-title">Chiudi gli occhi e dormi</p>
       <p className="muted">{g.awake}</p>
       {g.waiting && <p className="muted small">{g.waiting}</p>}
@@ -1560,7 +1543,7 @@ function PastChoices({ view }: { view: RoomView }) {
   return (
     <details className="past">
       <summary>I tuoi appunti finora</summary>
-      <Notes notes={view.me.notes} choices={choices} isOut={isOut(view)} compact />
+      <Notes notes={view.me.notes} choices={choices} out={view.me.out} isOut={isOut(view)} compact />
     </details>
   );
 }
@@ -2198,7 +2181,7 @@ function Victory({ view, send }: { view: RoomView; send: Send }) {
         <Recap
           g={full}
           me={me.pid}
-          notes={isCard(view) && me.notes.length + choices.length > 0 && <Notes notes={me.notes} choices={choices} isOut={isOut(view)} />}
+          notes={isCard(view) && me.notes.length + choices.length > 0 && <Notes notes={me.notes} choices={choices} out={me.out} isOut={isOut(view)} />}
         />
       )}
       {me.manages ? (

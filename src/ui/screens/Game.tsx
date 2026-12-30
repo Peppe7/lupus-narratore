@@ -17,7 +17,6 @@ import {
   majorityNeeded,
   manualMajorityError,
   expelTargetError,
-  lastOutcomeLines,
   morningLinesFlavored,
   victoryLines,
   nameOf,
@@ -644,7 +643,7 @@ function Victory({ g, onHome, onNewGame }: { g: GameState; onHome?: () => void; 
   const { flavor, bots } = usePrefs();
   return (
     <>
-      <Winners winner={g.winner!} lines={[...lastOutcomeLines(g, flavor), ...victoryLines(g, flavor)]} aloud />
+      <Winners winner={g.winner!} lines={victoryLines(g, flavor)} aloud />
       <Recap g={g} />
       <p className="muted small">
         Notti giocate: {g.night}. {bots?.size ? 'È una partita di prova: non va nello storico.' : 'La partita è stata salvata nello storico.'}

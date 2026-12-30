@@ -153,7 +153,7 @@ describe('partite in corso con il Narratore Remoto', () => {
     // Da qui parla l'app, con i suoi tempi.
     expect(t.g.nightStep).toBe('tenente');
     expect(t.room.pending.openAt).toBeGreaterThan(t.now);
-    expect(t.room.pending.floor).toBeGreaterThanOrEqual(10_000);
+    expect(t.room.pending.floor).toBeGreaterThanOrEqual(5000);
   });
 
   it('chi narrava resta a guardare: non vede le carte, non sceglie e non conduce più', () => {

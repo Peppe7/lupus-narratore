@@ -697,6 +697,8 @@ function note(room: Room, pid: string, k: Note['k'], n: number, mark: Note['mark
 
 /** Negli appunti di chi l'ha fatta va ogni mossa, che arrivi dal suo telefono o la registri chi narra. `g`: la partita prima della mossa. */
 function noteMove(room: Room, g: GameState, action: GameAction) {
+  // Lupetto e medium non fanno mosse: quello che hanno saputo si scrive quando il loro turno finisce.
+  if (action.type === 'NEXT') return noteAnswer(room, g);
   const name = (id: string | null) => (id ? nameOf(g, id) : 'nessuno');
   const night = (role: Role, mark: Note['mark'], label: string, text: string, target?: string | null) => {
     const p = g.players.find((x) => x.role === role);
@@ -760,7 +762,7 @@ function noteRebirth(room: Room, g: GameState) {
   note(room, p.id, 'notte', g.night, p.role, 'Di nuovo in vita', `resti ${role}`);
 }
 
-/** La risposta che lupetto e medium ricevono senza scegliere: va negli appunti quando l'hanno vista. */
+/** La risposta che lupetto e medium ricevono senza scegliere: va negli appunti anche se non toccano «Ho capito» in tempo. */
 function noteAnswer(room: Room, g: GameState) {
   const p = g.phase === 'notte' && alivePlayers(g).find((x) => x.role === g.nightStep);
   if (!p) return;
@@ -769,7 +771,7 @@ function noteAnswer(room: Room, g: GameState) {
     if (sig === 'si' || sig === 'no') note(room, p.id, 'notte', g.night, 'lupetto', 'Risposta', sig === 'si' ? 'SÌ, ora sei un lupo' : 'NO, resti con il villaggio');
   } else if (p.role === 'medium') {
     const m = mediumAnswer(g);
-    if (m) note(room, p.id, 'notte', g.night, 'medium', 'Gli spiriti', `${nameOf(g, m.id)} → ${m.wolf ? 'SÌ, era un lupo' : 'NO, non era un lupo'}`);
+    note(room, p.id, 'notte', g.night, 'medium', 'Gli spiriti', m ? `${nameOf(g, m.id)} → ${m.wolf ? 'SÌ, era un lupo' : 'NO, non era un lupo'}` : 'tacciono, ieri non è uscito nessuno al voto');
   }
 }
 
@@ -819,7 +821,6 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       const before = { game: g, notes: { ...room.notes }, choices: room.choices };
       const err = apply(room, msg.action);
       if (err) return fail(err);
-      if (msg.action.type === 'NEXT') noteAnswer(room, g);
       room.past = [...past, before].slice(-TABLE_UNDO);
     }
     room.seq = (room.seq ?? 0) + 1;
@@ -957,9 +958,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       if (step === 'lupetto' && p.role === 'lupetto') {
         const sig = lupettoSignal(g);
         if (sig !== 'si' && sig !== 'no') return fail('Non c’è niente da confermare.');
-        if (!pend.acks[p.id]) noteAnswer(room, g);
       } else if (step === 'medium' && p.role === 'medium') {
-        if (!pend.acks[p.id]) noteAnswer(room, g);
+        // Ha letto cosa dicono gli spiriti.
       } else if (step === 'mitomane' && p.role === 'mitomane' && g.draft.copy) {
         // Ha visto cosa è diventato.
       } else if (seerOfStep(g) && p.role === seerOfStep(g)) {
@@ -1059,8 +1059,10 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     if (atTable(room)) return room;
     const key = stepKey(g);
     if (room.pending.key !== key) {
-      const openAt = now + speechMs(sayLines(g), g.players.map((p) => p.name));
-      room.pending = { ...emptyPending(key), since: now, openAt, floor: between(rand, 10000, 14000) };
+      // Decise le monete il mattino resta lo stesso: le sue frasi sono già state dette.
+      const told = g.phase === 'mattina' && !!g.morning?.coinDecision;
+      const openAt = now + (told ? 0 : speechMs(sayLines(g), g.players.map((p) => p.name)));
+      room.pending = { ...emptyPending(key), since: now, openAt, floor: between(rand, ...TURN_MS) };
       // Il tempo della discussione comincia quando il narratore ha finito di parlare.
       room.timer = g.phase === 'giorno' && g.day?.step === 'discussione' ? startTimer(shortDiscussion(room) ? 1 : room.config.minutes, openAt) : null;
     }
@@ -1160,6 +1162,17 @@ export function speechMs(lines: string[], names: string[] = []): number {
 
 const between = (rand: Rand, a: number, b: number) => Math.round(a + rand() * (b - a));
 
+/**
+ * Tempi del narratore automatico, in millisecondi, da quando la voce tace. TURN_MS è la durata minima del turno di un
+ * ruolo: a caso fra i due valori, uguale che sia vivo o fuori. Più è corta, più chi ci pensa a lungo si fa notare.
+ */
+const TURN_MS = [5000, 8000] as const;
+const BREATH_MS = 700;
+const READ_MS = 12_000;
+const MORNING_MS = 4000;
+const OUTCOME_MS = 4500;
+const BOT_MS = [1500, 3000] as const;
+
 /** Quanto aspettare, da quando il narratore tace, prima di andare avanti da soli (null = si aspetta qualcuno). */
 function autoDelay(room: Room, g: GameState): { ms: number; variant: string; floor?: boolean } | null {
   const pend = room.pending;
@@ -1168,12 +1181,12 @@ function autoDelay(room: Room, g: GameState): { ms: number; variant: string; flo
   /** C'è una risposta da leggere: si va avanti quando l'ha vista. */
   const reading = (role: Role) => {
     const who = g.players.find((p) => p.role === role)!;
-    return pend.acks[who.id] ? { ms: 1500, floor: true, variant: 'ok' } : { ms: 20000, variant: 'attesa' };
+    return pend.acks[who.id] ? { ms: BREATH_MS, floor: true, variant: 'ok' } : { ms: READ_MS, variant: 'attesa' };
   };
   if (g.phase === 'notte') {
     switch (g.nightStep) {
       case 'intro':
-        return { ms: 1500, variant: '' };
+        return { ms: BREATH_MS, variant: '' };
       case 'tenente':
         return roleAlive(g, 'tenente') ? null : cover();
       case 'lupetto': {
@@ -1206,20 +1219,19 @@ function autoDelay(room: Room, g: GameState): { ms: number; variant: string; flo
       case 'criceto':
       case 'scemo':
       case 'indemoniato':
-        return { ms: 1500, variant: '' };
       case 'giro':
-        return { ms: 1500, variant: '' };
+        return { ms: BREATH_MS, variant: '' };
       default:
         return null;
     }
   }
-  if (g.phase === 'mattina') return needsCoinDecision(g) ? null : { ms: 8000, variant: g.morning?.coinDecision ? 'monete' : '' };
+  if (g.phase === 'mattina') return needsCoinDecision(g) ? null : { ms: MORNING_MS, variant: g.morning?.coinDecision ? 'monete' : '' };
   if (g.phase === 'giorno') {
     if (g.day?.step === 'discussione') {
       const t = room.timer;
       return t && { ms: Math.max(0, t.endsAt - Date.now()), variant: `t${t.endsAt}` };
     }
-    if (g.day?.step === 'esito') return { ms: 7000, variant: '' };
+    if (g.day?.step === 'esito') return { ms: OUTCOME_MS, variant: '' };
   }
   return null;
 }
@@ -1330,7 +1342,7 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
 function scheduleBots(room: Room, g: GameState, now: number, rand: Rand) {
   const key = stepKey(g);
   if (!room.members.some((m) => (m.bot || m.substitute) && botMsg(room, m.id, () => 0))) room.botMove = null;
-  else if (room.botMove?.key !== key) room.botMove = { at: Math.max(now, room.pending.openAt ?? 0) + between(rand, 2500, 5000), key };
+  else if (room.botMove?.key !== key) room.botMove = { at: Math.max(now, room.pending.openAt ?? 0) + between(rand, ...BOT_MS), key };
 }
 
 function moveBots(room0: Room, now: number, rand: Rand): Room {
@@ -1689,6 +1701,8 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       wolf: meWolf,
       became: g && p ? becameOf(g, p) : null,
       alive: p?.alive,
+      // Quando si è usciti lo sanno tutti; come, solo se è stato il voto.
+      out: p && !p.alive && p.death ? { phase: p.death.phase, n: p.death.n, ...(p.death.vote && { vote: true }) } : undefined,
       ghost: !!g && !!p && !p.alive && ghostsOf(g).includes(p),
       struck: !!g && !!p && isStruck(g, p.id),
       seesAll,
