@@ -76,6 +76,7 @@ import type {
   Choice,
   ClientMsg,
   CoinPower,
+  LobbyPage,
   MemberView,
   PlayerPublic,
   PublicGame,
@@ -89,7 +90,7 @@ import type {
   WolfMsg,
   WolfPick,
 } from './protocol';
-import { narratorMode, ROOM_HOURS } from './protocol';
+import { LOBBY_PAGES, narratorMode, ROOM_HOURS } from './protocol';
 
 export interface Member {
   id: string;
@@ -165,6 +166,8 @@ export interface Room {
   /** Le scelte del tavolo, uguali negli appunti di tutti. Mancano nelle partite cominciate prima che ci fossero. */
   choices?: TableNote[];
   timer: TimerState | null;
+  /** In sala: la schermata di chi gestisce, che gli altri seguono. */
+  lobbyPage?: LobbyPage;
   /** Prossimo passo automatico. */
   scheduled: { at: number; key: string } | null;
   /** Prossima mossa dei giocatori di prova. */
@@ -410,6 +413,14 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       balanceBots(room);
       return { room };
     }
+    case 'lobbyPage':
+      if (!host || room.stage !== 'lobby') return fail('Solo chi gestisce la stanza può farlo.');
+      if (!LOBBY_PAGES.includes(msg.page)) return fail('Schermata sconosciuta.');
+      if (msg.page === (room.lobbyPage ?? LOBBY_PAGES[0])) return { room: room0 };
+      room.lobbyPage = msg.page;
+      return { room };
+    case 'tableTimer':
+      return tableTimer(room, room0, memberId, msg.timer, now);
     case 'bots':
       if (!host || room.stage !== 'lobby') return fail('Solo chi gestisce la stanza può farlo.');
       if (msg.fill) fillBots(room);
@@ -495,6 +506,8 @@ function backToLobby(room: Room) {
   delete room.quietCycles;
   for (const m of room.members) delete m.substitute;
   room.stage = 'lobby';
+  // Le impostazioni restano: si riparte dal riepilogo, pronti per un'altra partita.
+  room.lobbyPage = 'avvio';
   room.game = null;
   room.seat = {};
   room.notes = {};
@@ -993,6 +1006,28 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
 
 const startTimer = (minutes: number, now: number): TimerState => ({ endsAt: now + minutes * 60_000, total: minutes * 60_000 });
 
+const discussing = (g: GameState | null): boolean => g?.phase === 'giorno' && g.day?.step === 'discussione';
+
+/** Oltre non serve a nessuno: i valori arrivano da un telefono. */
+const MAX_TIMER = 3 * 3_600_000;
+
+/** Al tavolo il timer lo tiene chi narra: la stanza lo ripete sui telefoni degli altri, che vedono quando sta per scadere. */
+function tableTimer(room: Room, room0: Room, memberId: string, timer: Extract<ClientMsg, { t: 'tableTimer' }>['timer'], now: number): Outcome {
+  if (!isRunning(room) || !isNarrator(room, memberId)) return { room: room0, error: 'Il timer lo tiene chi narra.' };
+  // Partito prima di vedere che la discussione è finita: non serve più.
+  if (!discussing(room.game)) return { room: room0 };
+  if (!timer) {
+    if (!room.timer) return { room: room0 };
+    room.timer = null;
+    return { room };
+  }
+  const { left, total, running } = timer;
+  if (!Number.isFinite(left) || !Number.isFinite(total) || total <= 0 || total > MAX_TIMER) return { room: room0, error: 'Durata non valida.' };
+  const rest = Math.min(total, Math.max(0, left));
+  room.timer = { endsAt: now + rest, total, ...(running !== true && { left: rest }) };
+  return { room };
+}
+
 /* ---------------- Avanzamento automatico ---------------- */
 
 function coinBallot<T extends string>(votes: (T | null)[]) {
@@ -1008,6 +1043,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
   for (const m of room.members) if (!m.online) m.offlineSince ??= now;
   for (let guard = 0; guard < 60; guard++) {
     const g = room.game;
+    if (atTable(room) && !discussing(g)) room.timer = null;
     if (!g || g.phase === 'fine') {
       delete room.claims;
       delete room.endPoll;
@@ -1660,6 +1696,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       notes: p ? (room.notes[p.id] ?? []).filter((n) => typeof n === 'object') : [],
     },
     stage: room.stage,
+    lobbyPage: room.lobbyPage ?? LOBBY_PAGES[0],
     startBlock: room.stage === 'lobby' ? startBlock(room) : null,
     game,
     task,

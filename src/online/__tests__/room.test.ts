@@ -112,6 +112,26 @@ describe('stanza online', () => {
     expect(t.room.members).toHaveLength(1);
   });
 
+  it('sala d’attesa: tutti seguono la schermata di chi gestisce, che è il solo a cambiarla', () => {
+    const t = new Table();
+    for (const n of NAMES.slice(0, 4)) t.ok(null, { t: 'join', name: n, token: `token-${n}-xxxx` });
+    const pages = () => [...new Set(t.ids.map((id) => viewFor(t.room, id, t.now).lobbyPage))];
+    expect(pages()).toEqual(['gruppo']);
+    t.ok(t.ids[0], { t: 'lobbyPage', page: 'ruoli' });
+    expect(pages()).toEqual(['ruoli']);
+    expect(t.send(t.ids[1], { t: 'lobbyPage', page: 'gioco' })).toMatch(/chi gestisce/);
+    expect(t.send(t.ids[0], { t: 'lobbyPage', page: 'altro' } as unknown as ClientMsg)).toBe('Schermata sconosciuta.');
+    expect(pages()).toEqual(['ruoli']);
+    // Chi arriva dopo si trova dove sono gli altri.
+    t.ok(null, { t: 'join', name: 'Elsa', token: 'token-Elsa-xxxx' });
+    expect(pages()).toEqual(['ruoli']);
+    t.ok(t.ids[0], { t: 'start' });
+    expect(t.send(t.ids[0], { t: 'lobbyPage', page: 'gioco' })).toBeTruthy();
+    // Dopo una partita si è già pronti per ricominciare.
+    t.ok(t.ids[0], { t: 'restart', to: 'sala' });
+    expect(pages()).toEqual(['avvio']);
+  });
+
   it('ognuno vede solo il proprio ruolo; i lupi vedono il branco; al tavolo chi narra vede tutto', () => {
     const t = setup('auto');
     expect(t.g.players).toHaveLength(10);

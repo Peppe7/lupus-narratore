@@ -11,6 +11,10 @@ export type NarratorMode = 'auto' | 'tavolo';
 export const narratorMode = (mode: unknown): NarratorMode => (mode === 'tavolo' ? mode : 'auto');
 export type CoinPower = 'doppioVoto' | 'scudo' | 'rimanda';
 
+/** Le schermate della sala d'attesa, nell'ordine in cui le attraversa chi prepara la partita. */
+export const LOBBY_PAGES = ['gruppo', 'narratore', 'gioco', 'ruoli', 'avvio'] as const;
+export type LobbyPage = (typeof LOBBY_PAGES)[number];
+
 export interface RoomConfig {
   mode: NarratorMode;
   /** null = lupi suggeriti per il numero di giocatori. */
@@ -59,6 +63,8 @@ export type ClientMsg = { turn?: string } & (
   | { t: 'join'; name: string; token: string; back?: boolean; patch?: boolean; page?: string }
   | { t: 'config'; config: Partial<RoomConfig> }
   | { t: 'narrator'; id: string | null }
+  /** La schermata della sala che chi gestisce ha davanti: gli altri la seguono. */
+  | { t: 'lobbyPage'; page: LobbyPage }
   /** In sala libera il posto. In partita: con il Narratore Automatico passa a un bot, al tavolo la persona lascia la partita. */
   | { t: 'kick'; id: string }
   /** `away`: che fare di chi non è collegato. Senza, se manca qualcuno la partita non comincia. */
@@ -98,6 +104,8 @@ export type ClientMsg = { turn?: string } & (
   | { t: 'timer'; action: 'add' }
   /** Narratore al Tavolo: la mossa che chi narra registra. `seq` è quello della vista: un doppio tocco non vale due volte. */
   | { t: 'table'; action: GameAction | { type: 'UNDO' }; seq: number }
+  /** Narratore al Tavolo: il timer della discussione com'è sul telefono di chi narra, da mostrare agli altri. null = azzerato. */
+  | { t: 'tableTimer'; timer: { left: number; total: number; running: boolean } | null }
   | { t: 'pause'; paused: boolean }
   | { t: 'substitute'; id: string }
   | { t: 'endPoll' }
@@ -203,6 +211,8 @@ export interface TimerState {
   /** Fine del conto alla rovescia (ms, orologio del server). */
   endsAt: number;
   total: number;
+  /** Narratore al Tavolo: tempo rimasto (ms) quando il conto è fermo. Assente mentre scorre. */
+  left?: number;
 }
 
 export interface PublicGame {
@@ -306,6 +316,8 @@ export interface RoomView {
   members: MemberView[];
   me: Me;
   stage: 'lobby' | 'gioco';
+  /** In sala: la schermata di chi gestisce. Manca se il server è di una versione precedente. */
+  lobbyPage?: LobbyPage;
   /** Problemi che impediscono l'inizio (in sala d'attesa). */
   startBlock: string | null;
   game: PublicGame | null;

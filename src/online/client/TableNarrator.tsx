@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { coinsOn, trailOn, universeOf } from '../../logic';
 import { BookIcon, MoonIcon, ScrollIcon } from '../../ui/art/icons';
 import { Cover, TopBar } from '../../ui/components';
@@ -6,7 +6,8 @@ import { useArchive } from '../../ui/hooks';
 import { Game, sceneOf } from '../../ui/screens/Game';
 import { RulesScreen, SummaryScreen } from '../../ui/screens/Info';
 import { PrefsContext, type Dispatch, type Prefs } from '../../ui/screens/shared';
-import { pauseTimer } from '../../ui/timer';
+import { timerKeyOf } from '../../ui/screens/Timer';
+import { adoptTimer, pauseTimer, remainingOf, useTimerState } from '../../ui/timer';
 import type { ClientMsg, RoomView } from '../protocol';
 import { GUEST } from './connection';
 import { RoomControls } from './RoomControls';
@@ -28,6 +29,7 @@ export function TableNarrator({
   view,
   send,
   offset,
+  online,
   sky,
   tools,
   banners,
@@ -35,6 +37,8 @@ export function TableNarrator({
   view: RoomView;
   send: (msg: ClientMsg) => boolean;
   offset: number;
+  /** Il telefono è collegato alla stanza. */
+  online: boolean;
   sky: SkyMode;
   /** Pulsanti della barra in alto. */
   tools: ReactNode;
@@ -55,6 +59,7 @@ export function TableNarrator({
 
   // Lasciata la stanza, o con carte nuove, la campana non suona più; rientrando in questa partita il timer è in pausa.
   useEffect(() => pauseTimer, []);
+  useSharedTimer(view, send, offset, online);
 
   const dispatch: Dispatch = useCallback((action) => send({ t: 'table', action, seq }), [send, seq]);
   // Le frasi le dice chi narra: qui la voce registrata non parla.
@@ -105,4 +110,25 @@ export function TableNarrator({
       {tab === 'regole' && <RulesScreen coins={coinsOn(g)} trail={trailOn(g)} />}
     </Shell>
   );
+}
+
+/** Il timer lo tiene questo telefono: a ogni comando, e quando ci si ricollega, la stanza lo ripete sui telefoni di chi gioca. */
+function useSharedTimer(view: RoomView, send: (msg: ClientMsg) => boolean, offset: number, online: boolean) {
+  const g = view.full!;
+  const talking = g.phase === 'giorno' && g.day?.step === 'discussione';
+  const key = timerKeyOf(g);
+  const timer = useTimerState(key);
+  /** L'ultima volta che si è parlato alla stanza c'era un timer. */
+  const told = useRef(false);
+  const { endAt, remainingMs, totalMs } = timer ?? {};
+  useEffect(() => {
+    if (!online || !talking) return;
+    const room = view.game?.timer;
+    if (timer) told.current = send({ t: 'tableTimer', timer: { left: remainingOf(timer), total: timer.totalMs, running: timer.endAt !== null } });
+    else if (told.current) told.current = !send({ t: 'tableTimer', timer: null });
+    // Pagina riaperta da capo: il timer c'è ancora sui telefoni degli altri, e si riprende da lì.
+    else if (room) adoptTimer(key, room.total, room.left ?? Math.max(0, room.endsAt - Date.now() - offset), room.left === undefined);
+    // Solo quando cambia qualcosa su questo telefono, non a ogni risposta della stanza.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [send, online, talking, key, endAt, remainingMs, totalMs]);
 }

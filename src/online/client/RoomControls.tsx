@@ -18,7 +18,7 @@ export function TimeSettings({ view, send }: Props) {
       </label>
       <p className="muted small">
         {30 * factor} s per le scelte notturne, {90 * factor} s per il branco, {45 * factor} s per ciascun voto.
-        Alla scadenza chi tace si astiene. Per le mosse obbligatorie il gioco sorteggia un bersaglio valido.
+        Alla scadenza chi non ha confermato una scelta si astiene. Per le mosse obbligatorie il gioco sorteggia un bersaglio valido.
         Se i lupi non confermano sceglie fra le vittime proposte, o fra quelle possibili se non ci sono proposte.
         I poteri facoltativi restano disponibili.
       </p>

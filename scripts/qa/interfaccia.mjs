@@ -113,7 +113,15 @@ async function universe(u) {
   const tables = o.parte === 'preparazione' ? [...found].slice(-1) : [...found];
   for (const [key, g] of tables) {
     await put(g);
-    if (o.parte !== 'preparazione') await look(page, key, u);
+    if (o.parte === 'preparazione') continue;
+    await look(page, key, u);
+    // La conferma ripete il nome scelto: si prova con il più lungo e con un altro.
+    const names = page.locator('.main .screen:visible .grid .pbtn:enabled:not([aria-disabled=true])');
+    if (!/^(notte|giorno-voto|mattina-monete)/.test(key) || !(await names.count())) continue;
+    await names.filter({ hasText: 'WWWW' }).or(names).first().click();
+    await look(page, `${key}-scelta`, u, { sizes: SOME });
+    await names.last().click();
+    await look(page, `${key}-scelta2`, u, { sizes: SOME });
   }
   const tabs = await page.locator('.bottomnav button').allInnerTexts();
   for (const tab of tabs) {

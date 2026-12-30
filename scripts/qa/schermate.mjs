@@ -73,12 +73,19 @@ const overflow = () => page.evaluate(() => {
 });
 
 const press = (label) => page.evaluate((l) => [...document.querySelectorAll('.seg-btn')].find((b) => b.textContent.includes(l)).click(), label);
+/** Un'altra schermata della sala: appena aperta ignora i tocchi per un attimo. */
+const step = async (name) => {
+  await page.locator('.lobby-steps button', { hasText: name }).click();
+  await sleep(500);
+};
 const host = others[0];
 const ready = () => page.waitForFunction(() => { const b = document.querySelector('.actionbar .btn.primary'); return b && !b.disabled; });
 
 // 1. Finestra di chi manca: 28 persone scollegate con il nome più largo possibile.
+await step('Narra');
 await press('Automatico');
 await host.until((v) => v.config.mode === 'auto');
+await step('Avvio');
 await ready();
 for (const p of others.slice(1)) p.close();
 await page.waitForFunction(() => document.querySelectorAll('.members li.away').length === 28);
@@ -101,7 +108,9 @@ await Promise.all(others.slice(1).map((p) => p.connect()));
 
 // 2. Ballottaggio fra tutti: ognuno vota la persona accanto e si finisce tutti alla pari.
 await page.setViewportSize({ width: 390, height: 844 });
+await step('Gioco');
 await press('Classica');
+await step('Avvio');
 host.send({ t: 'config', config: { minutes: 20, relaxed: true } });
 await host.until((v) => v.config.coins === false);
 // La stessa persona della pagina, da una seconda scheda: fa le mosse al suo posto.
