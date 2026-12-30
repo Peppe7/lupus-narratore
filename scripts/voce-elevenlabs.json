@@ -1,0 +1,9 @@
+{
+  "voice_id": "Ebw1gcHw9jtdz3jYjzMZ",
+  "nome": "Lupus - Basso profondo",
+  "model_id": "eleven_v4_turbo",
+  "lingua": "it",
+  "voice_settings": null,
+  "contesto": true,
+  "tariffe_previste": { "eleven_v4": 1, "eleven_v4_turbo": 0.5 }
+}

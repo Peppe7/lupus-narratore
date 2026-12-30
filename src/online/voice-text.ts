@@ -78,7 +78,8 @@ export function split(template: string): (Clip | Slot)[] {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const UNRECORDED: readonly string[] = [
+/** Senza registrazione le legge la voce del telefono: appena ce l'hanno, si usa quella. */
+export const UNRECORDED: readonly string[] = [
   'Vince lo scemo del villaggio.',
   'Ha vinto anche il criceto mannaro.',
   WIN_EMPTY,
@@ -86,8 +87,7 @@ const UNRECORDED: readonly string[] = [
 
 /** I pezzi per dire una frase, o null se manca una registrazione. */
 export function clipsFor(line: string, names: string[], has: (text: string) => boolean): Clip[] | null {
-  // Nuove battute senza registrazione: usa la stessa sintesi locale dei nomi.
-  if (UNRECORDED.includes(line))
+  if (UNRECORDED.includes(line) && !has(line))
     return [{ text: SOMEONE, say: line, gap: 0.6 }];
   const plain = split(line);
   if (plain.every((c) => !('slot' in c) && has(c.text))) return plain as Clip[];

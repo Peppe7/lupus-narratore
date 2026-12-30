@@ -7,3 +7,6 @@ dist-online
 .wrangler
 # Credenziali del Superadmin per le prove in locale
 .dev.vars*
+# Registrazioni ElevenLabs già pagate e copie di sicurezza della voce
+.voce-elevenlabs
+__pycache__

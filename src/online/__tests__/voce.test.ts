@@ -7,7 +7,7 @@ import DURATIONS from '../durations.json';
 import { handle, newRoom, nextWake, speechMs, tick } from '../room';
 import { lineStarts } from '../client/voice';
 import { FIXED_LINES, goodnight, sayLines } from '../narration';
-import { clipId, clipsFor, SOMEONE, speechPlan, split } from '../voice-text';
+import { clipId, clipsFor, SOMEONE, speechPlan, split, UNRECORDED } from '../voice-text';
 
 /** Tutto quello che il narratore può dire, con {x} al posto dei nomi. */
 function everyLine(): string[] {
@@ -27,6 +27,7 @@ function everyLine(): string[] {
     'Era lo scemo del villaggio, e ha vinto! La partita continua per tutti gli altri.',
     'Il legame di Cupido si porta via anche {x}.',
     'Ha vinto anche lo scemo del villaggio.',
+    ...UNRECORDED,
   ];
   for (const id of UNIVERSE_IDS) {
     const u = universeOf(id);
@@ -49,7 +50,9 @@ describe('voce del narratore', () => {
   const has = (t: string) => ids.has(clipId(t));
 
   it.skipIf(!!process.env.VOCE)('ogni frase possibile è registrata', () => {
-    expect(texts.filter((t) => !has(t))).toEqual([]);
+    // Le tre battute nuove possono mancare finché non si pubblica una voce che le ha: o tutte, o nessuna.
+    const missing = texts.filter((t) => !has(t));
+    expect(missing).toEqual(missing.length ? [...UNRECORDED] : []);
     // Nessuna registrazione di frasi che non esistono più.
     const wanted = new Set(texts.map(clipId));
     const names = readFileSync('scripts/voce-nomi.txt', 'utf8').split(/\s+/).filter(Boolean);
@@ -125,6 +128,13 @@ describe('voce del narratore', () => {
     const line = 'Il gufo ha indicato Ada.';
     const next = lineStarts([line, 'Le monete sono sparite.'], ['Ada'])[1];
     expect(Math.round(next * 1000)).toBe(speechMs([line], ['Ada']) - 600 + 600);
+  });
+
+  it('le tre battute nuove le legge il telefono solo finché non sono registrate', () => {
+    for (const line of UNRECORDED) {
+      expect(clipsFor(line, ['Ada'], () => false)).toEqual([{ text: SOMEONE, say: line, gap: 0.6 }]);
+      expect(clipsFor(line, ['Ada'], () => true)).toEqual([{ text: line, gap: 0 }]);
+    }
   });
 
   it('la pausa segue la punteggiatura, anche attorno ai nomi e tra due battute', () => {

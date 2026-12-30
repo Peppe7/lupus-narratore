@@ -170,20 +170,53 @@ Regole, universi e carte sono gli stessi; ogni ingresso rimanda all'altro (`src/
 
 ## Voce e scene sonore
 
-Entrambe le versioni usano le registrazioni italiane di [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
-con la voce M5. La prima notte classica si apre con «La porta». Per ascoltarla prima della partita
+Entrambe le versioni usano le registrazioni italiane della voce «Lupus - Basso profondo», creata e generata con
+[ElevenLabs](https://elevenlabs.io) (`eleven_v4_turbo`). La prima notte classica si apre con «La porta». Per ascoltarla prima della partita
 vai in **Opzioni**, attiva gli effetti sonori e premi **Ascolta «La porta»**. Il browser crea gli effetti
 in stereo e conserva in cache le battute già ascoltate. Per un nome sconosciuto o una registrazione
 non disponibile offline interviene la sintesi vocale del dispositivo, se disponibile.
 
-Le battute e i nomi di `scripts/voce-nomi.txt` si rigenerano come indicato in `scripts/generate-voce.py`.
-Se una parola esce con l’accento sbagliato, scrivila accentata in `scripts/voce-pronunce.json`; se non basta, scegli un
-altro seme per quella battuta in `scripts/voce-semi.json`. Elimina l’audio e rilancia lo script: rifà solo quelli mancanti.
-Il ritmo è `SPEED` nello stesso script. Le pause seguono la punteggiatura e stanno in `PAUSES`: sono scritte sia nello
-script, per l’interno delle battute, sia in `src/online/voice-text.ts`, per i nomi e tra una battuta e l’altra; cambiale insieme.
-Il test `voce` controlla la copertura. Pubblica insieme gli audio in `online/voce`, il catalogo in
-`src/online/client/voce.json` e i tempi in `src/online/durations.json`. Quando sostituisci file esistenti,
-aggiorna la versione della cache in `vite.voice.ts`, `src/online/client/voice.ts` e `src/site/main.tsx`.
+L’assistente scarica con calma anche le registrazioni non ancora ascoltate, circa 17 MB: poi la voce c’è tutta senza rete.
+La musica resta costante mentre parla il narratore, circa 12 LU sotto: i guadagni dei brani sono in `MIX` (`src/ui/sounds.ts`)
+e si misurano con `node scripts/qa/mix.mjs`.
+
+### Voce ElevenLabs
+
+`scripts/generate-voce-elevenlabs.py` registra, controlla e pubblica la voce «Lupus - Basso profondo». Voce, modello e impostazioni sono in
+`scripts/voce-elevenlabs.json`. Servono numpy, FFmpeg (nel PATH o da `imageio-ffmpeg`) e la chiave nella sola variabile
+d’ambiente `ELEVENLABS_API_KEY`. In PowerShell, dalla cartella del progetto:
+
+```powershell
+python -m pip install numpy imageio-ffmpeg
+$env:ELEVENLABS_API_KEY = [Net.NetworkCredential]::new('', (Read-Host 'Chiave ElevenLabs' -AsSecureString)).Password
+python scripts/generate-voce-elevenlabs.py verifica
+python scripts/generate-voce-elevenlabs.py prova --conferma
+Remove-Item Env:ELEVENLABS_API_KEY
+```
+
+- `verifica` legge voce, modelli e saldo senza generare. `prova` confronta v4 e v4 Turbo e non supera mai 150 crediti.
+- `genera` registra prima le frasi, poi con `--solo nomi` i nomi, anche scelti con `--nomi "Marco, Giulia"`; `--max-crediti` è il tetto.
+  Senza `--conferma` mostra solo il piano. Interrotto, riparte da dov’era: quello che è pagato resta in `.voce-elevenlabs`, da non cancellare.
+- `ascolto` apre il confronto con la voce in uso, `controlla` elenca cosa manca e cosa riascoltare, `genera --rifai ID` registra un’altra versione.
+- Le pronunce sbagliate si correggono in `scripts/voce-pronunce-elevenlabs.json`: `parole` per una parola ovunque, `testi` per una battuta intera.
+- `pubblica --conferma` salva la voce in uso e la sostituisce, con durate e versione della cache; `ripristina --conferma` torna indietro.
+
+Le registrazioni attuali sono state fatte con il piano gratuito di ElevenLabs: solo uso non commerciale, citando ElevenLabs
+(nell’app è in **Impostazioni → Crediti audio**).
+
+Lo script si prova senza spendere con `python -m unittest scripts/test_voce_elevenlabs.py`, la voce senza rete con
+`node scripts/qa/offline.mjs` dopo le due build.
+
+### Voce Supertonic
+
+Le registrazioni di prima (voce M5 di [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)) vengono da
+`scripts/generate-voce.py`, con pronunce in `scripts/voce-pronunce.json` e semi in
+`scripts/voce-semi.json`. Se con quello script sostituisci file esistenti, aumenta la versione in `src/online/voce-versione.json`:
+la leggono il lettore, il service worker e lo scaricamento.
+
+In entrambi i casi il test `voce` controlla la copertura, e si pubblicano insieme gli audio in `online/voce`, il catalogo
+`src/online/client/voce.json`, i tempi `src/online/durations.json` e la versione. Le pause fra le battute sono in `PAUSES`
+(`src/online/voice-text.ts`).
 
 ## Gioco online (con gli amici su Discord)
 

@@ -11,6 +11,7 @@ import '../atmosphere.css';
 import { NARRATOR_PATH, ONLINE_PATH, SUPERADMIN_PATH } from '../links';
 import { checkSuperadmin } from '../online/client/superadmin';
 import { registerServiceWorker } from '../pwa';
+import { dropOldVoices, keepVoiceOffline } from '../ui/offlineVoice';
 import { unlockAudio } from '../ui/sounds';
 import { installViewportFix } from '../ui/viewport';
 import { Crash } from './Crash';
@@ -45,5 +46,8 @@ createRoot(document.getElementById('root')!).render(
 );
 
 registerServiceWorker();
-// Registrazioni e musiche di prima, che non servono più.
-if ('caches' in window) for (const old of ['voce', 'voce-2', 'voce-3', 'voce-4', 'voce-5', 'voce-6', 'musiche-1']) void caches.delete(old).catch(() => undefined);
+// L'assistente funziona anche senza rete, con tutta la voce; le stanze la rete l'hanno sempre.
+if (path === NARRATOR_PATH) keepVoiceOffline();
+else if ('caches' in window) void dropOldVoices().catch(() => undefined);
+// Musiche di prima, che non servono più.
+if ('caches' in window) void caches.delete('musiche-1').catch(() => undefined);

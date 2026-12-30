@@ -164,7 +164,7 @@ const tests = [
     check('i sottotitoli seguono la voce, riga per riga', r.starts[0] === 0 && r.starts[1] > 2 && r.starts[1] * 1000 < r.after, `${r.starts.map((x) => x.toFixed(1)).join(', ')} s su ${(r.after / 1000).toFixed(1)}`);
     check('finita la voce non resta niente che suona', !r.live);
   },
-  async function abbassamento() {
+  async function costante() {
     // Registrazioni mute: quello che si misura è solo la musica.
     const page = await lab(async (p) => {
       await p.addInitScript(() => {
@@ -181,7 +181,7 @@ const tests = [
       });
     });
     const r = await page.evaluate(async (tale) => {
-      await window.startMusic('attesa', 0.6);
+      await window.startMusic('onepiece-notte', 0.6);
       await window.wait(2300);
       const alone = await window.loud(300);
       const done = window.speak(tale, []);
@@ -196,8 +196,8 @@ const tests = [
       await window.wait(700);
       return { alone, under, back, cut: await window.loud(300), live: window.live.size };
     }, TALE);
-    check('sotto la voce la musica scende al 28% e poi torna', Math.abs(r.under / r.alone - 0.28) < 0.05 && Math.abs(r.back / r.alone - 1) < 0.06, `${(r.under / r.alone).toFixed(2)} → ${(r.back / r.alone).toFixed(2)}`);
-    check('interrompendo la voce la musica torna subito e tace solo la voce', Math.abs(r.cut / r.alone - 1) < 0.06 && r.live === 1, `${(r.cut / r.alone).toFixed(2)}, sorgenti ${r.live}`);
+    check('sotto la voce la musica resta costante', Math.abs(r.under / r.alone - 1) < 0.06 && Math.abs(r.back / r.alone - 1) < 0.06, `${(r.under / r.alone).toFixed(2)} → ${(r.back / r.alone).toFixed(2)}`);
+    check('interrompendo la voce la musica continua e tace solo la voce', Math.abs(r.cut / r.alone - 1) < 0.06 && r.live === 1, `${(r.cut / r.alone).toFixed(2)}, sorgenti ${r.live}`);
   },
   async function lenta() {
     const page = await lab(slow(1200));

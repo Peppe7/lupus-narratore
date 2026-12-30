@@ -40,6 +40,7 @@ export const DAY_LEVEL = 0.4;
 export const LOBBY_LEVEL = 0.55;
 
 export const AUDIO_CREDITS: { what: string; author: string; source: string }[] = [
+  { what: 'Voce del narratore, generata con l’IA', author: 'ElevenLabs', source: 'elevenlabs.io' },
   { what: 'Ululato del lupo', author: 'killyourpepe', source: 'freesound.org/s/395192 (CC0)' },
   { what: 'Gufo', author: 'Anthousai', source: 'freesound.org/s/398734 (CC0)' },
   { what: 'Gallo', author: 'poorenglishjuggler', source: 'freesound.org/s/269496 (CC0)' },
@@ -291,7 +292,7 @@ interface Playing {
   track: Ambience;
   epoch?: number;
   started: number;
-  /** Volume: scelta di chi ascolta, e quanto si abbassa sotto la voce. */
+  /** Volume: scelta di chi ascolta, per l'equilibrio del brano con la voce. */
   gain: GainNode;
   /** Dissolvenza d'uscita, separata dal volume e da quella d'ingresso: ognuna parte da dov'è il suono, senza salti. */
   out: GainNode;
@@ -300,18 +301,25 @@ interface Playing {
 
 let music: Playing | null = null;
 let generation = 0;
-/** Volume scelto, e quanto si abbassa mentre parla il narratore (1 = per niente). */
+/** Volume scelto da chi ascolta. */
 let level = 0.7;
-let duck = 1;
 
-// Mix fisso sotto la voce. Il giorno arriva già ridotto da DAY_LEVEL.
-// Le registrazioni di Harry Potter misurano -16,3 e -28 LUFS: al massimo
-// entrambe restano intorno a -23 LUFS, sotto le battute del narratore.
-const fixedMix: Partial<Record<Ambience, number>> = {
+/**
+ * Equilibrio fisso di ogni brano con la voce, circa 12 LU sotto: la musica non si abbassa mentre parla il narratore.
+ * I file hanno volumi diversi; i valori si misurano con `node scripts/qa/mix.mjs`, sulla catena audio vera.
+ */
+export const MIX: Partial<Record<Ambience, number>> = {
+  // Ha picchi forti: un po’ più basso, per non distorcere a volume massimo.
+  inquietante: 0.55,
+  orrore: 0.66,
+  insistente: 0.71,
+  giorno: 1.43,
+  'onepiece-notte': 0.58,
+  'onepiece-giorno': 1.32,
   'harrypotter-giorno': 0.46 / DAY_LEVEL,
   'harrypotter-notte': 1.65,
 };
-const target = (track: Ambience) => level * (fixedMix[track] ?? duck);
+const target = (track: Ambience) => level * (MIX[track] ?? 1);
 
 /** Cambia il volume partendo da dov'è: aggiungere una curva a quella in corso non fa salti, cancellarla sì. */
 const glide = (a: AudioContext, m: Playing, constant: number) => void m.gain.gain.setTargetAtTime(target(m.track), a.currentTime, constant);
@@ -369,13 +377,6 @@ export async function startMusic(track: Ambience, volume = 0.7, epoch?: number) 
   } catch {
     /* audio non disponibile */
   }
-}
-
-/** Abbassa la musica sotto la voce (1 = la riporta al suo volume). */
-export function duckMusic(factor: number) {
-  duck = factor;
-  if (!music || !ctx || fixedMix[music.track] != null) return;
-  glide(ctx, music, 0.1);
 }
 
 /** Ferma la musica in dissolvenza (secondi). */

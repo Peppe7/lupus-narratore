@@ -1,11 +1,12 @@
-import { audioContext, loadAudio, duckMusic, setSoundScene, soundsOut } from '../../ui/sounds';
+import { audioContext, loadAudio, setSoundScene, soundsOut } from '../../ui/sounds';
 import { clipId, DOOR_REPLY, speechPlan } from '../voice-text';
 import DURATIONS from '../durations.json';
+import { voiceUrl } from '../../ui/offlineVoice';
 import { startScene, type Scene } from './sceneAudio';
 
 const duration = (text: string) => (DURATIONS as Record<string, number>)[clipId(text)] / 1000;
 const planFor = (lines: string[], names: string[]) => speechPlan(lines, names, (t) => duration(t) > 0);
-const url = (text: string) => `${import.meta.env.BASE_URL}voce/${clipId(text)}.m4a?v=7`;
+const url = (text: string) => voiceUrl(clipId(text));
 
 /** Non anticipare il finale della scena nei sottotitoli. */
 export function lineStarts(lines: string[], names: string[]): number[] {
@@ -20,14 +21,13 @@ export function lineStarts(lines: string[], names: string[]): number[] {
   return starts;
 }
 
-/** Volume della musica notturna, e quanto scende mentre parla il narratore. */
+/** Volume della musica all'inizio. Resta costante anche mentre parla il narratore: l'equilibrio è in MIX (sounds.ts). */
 export const MUSIC_VOLUME = 0.6;
-const MUSIC_UNDER_VOICE = 0.28;
 
 interface Bus {
   input: GainNode;
   level: GainNode;
-  a: AudioContext;
+  a: BaseAudioContext;
 }
 let bus: Bus | null = null;
 
@@ -39,7 +39,7 @@ export function setVoiceVolume(volume: number) {
 }
 
 /** Voce asciutta più una coda di riverbero scuro, come in una sala di pietra. */
-function voiceBus(a: AudioContext): Bus {
+export function voiceBus(a: BaseAudioContext): Bus {
   if (bus?.a === a) return bus;
   const seconds = 1.55;
   const ir = a.createBuffer(2, Math.round(a.sampleRate * seconds), a.sampleRate);
@@ -104,7 +104,6 @@ export function stopVoice() {
   turn++;
   window.speechSynthesis?.cancel();
   setSoundScene();
-  duckMusic(1);
   if (!current) return;
   const { gain, sources } = current;
   current = null;
@@ -187,7 +186,6 @@ export async function speak(lines: string[], names: string[], { scene, voice = t
   }
   if (!voice) return;
 
-  duckMusic(MUSIC_UNDER_VOICE);
   onTalk?.(true);
   try {
     if (!a || !clips || !buffers.length) {
@@ -226,7 +224,6 @@ export async function speak(lines: string[], names: string[], { scene, voice = t
   } finally {
     if (mine === turn) {
       current = null;
-      duckMusic(1);
       onTalk?.(false);
     }
   }
