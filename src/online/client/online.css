@@ -935,6 +935,15 @@
 .restart-sheet p {
   margin: 0;
 }
+/* Elenco di nomi fra cui scegliere. */
+.kick-list {
+  display: grid;
+  gap: 8px;
+}
+.kick-list .btn {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
 /* Una persona chiede di rientrare: resta in vista finché non si decide. */
 .claim {
   position: sticky;
@@ -945,13 +954,6 @@
 }
 .claim p {
   margin: 6px 0 0;
-}
-.restart-note {
-  margin: 0 auto 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: color-mix(in srgb, #ffd27a 14%, var(--panel));
-  border: 1px solid rgba(255, 210, 122, 0.5);
 }
 .notes-title {
   margin: 10px 0 0;

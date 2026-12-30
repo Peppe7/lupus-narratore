@@ -6,18 +6,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import { diff } from '../src/online/patch';
 import type { ClientMsg, RoomView, ServerMsg } from '../src/online/protocol';
+import { matchId, report, reportKey, roomId } from '../src/online/registry';
 import { universeOf, type UniverseId } from '../src/logic/universes';
-import { isOwnerKey } from '../src/online/owner';
-import { dropClaim, handle, isAbandoned, isOldDuplicate, MAX_MEMBERS, newRoom, nextWake, roomLife, setOnline, setOwner, sync, tick, turnOf, upgradeRoom, viewFor, type Outcome, type Room } from '../src/online/room';
+import { dropClaim, handle, isOldDuplicate, MAX_MEMBERS, newRoom, nextWake, roomLife, setOnline, stopGame, sync, tick, turnOf, upgradeRoom, viewFor, type Outcome, type Room } from '../src/online/room';
+import { body, inMaintenance, site, slow, type Env } from './env';
+import { ADMIN_API, isAdmin, superadmin } from './superadmin';
 
-interface Env {
-  ROOMS: DurableObjectNamespace<RoomDO>;
-  SITE: DurableObjectNamespace<SiteDO>;
-  ASSETS: Fetcher;
-  /** Limiti per indirizzo, contro chi crea stanze o connessioni a raffica. */
-  LIMIT_CREATE?: RateLimit;
-  LIMIT_JOIN?: RateLimit;
-}
+export { SiteDO } from './site';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_RE = /^[A-Z2-9]{4,8}$/;
@@ -41,6 +36,8 @@ interface Attachment {
   patch?: boolean;
   /** Pagina da cui arriva la connessione. */
   page?: string;
+  /** È il Superadmin: entra anche in manutenzione. */
+  admin?: true;
 }
 
 /** Scelte che per gli altri cambiano solo un conteggio, finché non chiudono lo scrutinio. */
@@ -58,29 +55,6 @@ function tell(ws: WebSocket, msg: ServerMsg) {
   }
 }
 
-/** Quello che vale per tutto il sito: per ora, solo se è in manutenzione. */
-export class SiteDO extends DurableObject<Env> {
-  async maintenance(): Promise<boolean> {
-    return (await this.ctx.storage.get<boolean>('manutenzione')) ?? false;
-  }
-
-  async setMaintenance(on: boolean) {
-    await this.ctx.storage.put('manutenzione', on);
-  }
-}
-
-const site = (env: Env) => env.SITE.get(env.SITE.idFromName('sito'));
-
-/** Se lo stato del sito non si riesce a leggere, si gioca. */
-async function inMaintenance(env: Env): Promise<boolean> {
-  try {
-    return await site(env).maintenance();
-  } catch (e) {
-    console.error('Stato del sito non disponibile', e);
-    return false;
-  }
-}
-
 export class RoomDO extends DurableObject<Env> {
   private room: Room | null = null;
   /** Ultimo segno di vita di ogni connessione. */
@@ -89,6 +63,10 @@ export class RoomDO extends DurableObject<Env> {
   private sent = new WeakMap<WebSocket, { memberId: string; rev: number; view: RoomView }>();
   /** Conteggi ancora da mandare. Finché aspetta il server resta sveglio; se cadesse, cadrebbero anche le connessioni. */
   private group: ReturnType<typeof setTimeout> | null = null;
+  /** Aggiornamenti per il registro del Superadmin, uno dopo l'altro. */
+  private reports: Promise<void> = Promise.resolve();
+  /** L'ultimo arrivato al registro; undefined se il server si è riaddormentato. */
+  private reported: string | null | undefined;
 
   /** Null se la stanza non è mai stata creata, o è stata cancellata. */
   private async load(): Promise<Room | null> {
@@ -102,6 +80,8 @@ export class RoomDO extends DurableObject<Env> {
   /** `used`: qualcuno sta usando la stanza (non è solo l'orologio del gioco). */
   private async save(room: Room, used = true): Promise<void> {
     if (used || !room.usedAt) room = { ...room, usedAt: Date.now() };
+    // Le stanze di prima del registro ci entrano da adesso.
+    room.createdAt ??= Date.now();
     this.room = room;
     try {
       await this.ctx.storage.put('room', room);
@@ -112,6 +92,44 @@ export class RoomDO extends DurableObject<Env> {
       return this.save({ ...room, past: room.past.length > 10 ? room.past.slice(-10) : [] }, used);
     }
     await this.ctx.storage.setAlarm(nextWake(room) ?? Math.max(Date.now() + 3_600_000, room.usedAt! + roomLife(room)));
+    this.record(room);
+  }
+
+  /** Il registro serve solo al Superadmin: se non risponde la stanza va avanti, e si riprova alla mossa dopo. */
+  private record(room: Room) {
+    const now = report(room);
+    const key = reportKey(now);
+    this.later(async () => {
+      if (this.reported === undefined) this.reported = (await this.ctx.storage.get<string>('registro')) ?? null;
+      if (this.reported === key) return;
+      await site(this.env).report(now);
+      this.reported = key;
+      // Nel frattempo la stanza può essere stata cancellata.
+      if (this.room) await this.ctx.storage.put('registro', key);
+    });
+  }
+
+  private later(job: () => Promise<void>) {
+    this.reports = this.reports.then(job).catch((e) => console.error('Registro non aggiornato', e));
+  }
+
+  /** Dal pannello Superadmin: cancella la stanza, se è ancora quella. */
+  async destroy(id: string) {
+    const room = await this.load();
+    if (room && roomId(room) === id) await this.erase('La stanza è stata eliminata da chi gestisce l’app. Il codice non è più valido.');
+    // Un aggiornamento in ritardo la rimetterebbe nel registro.
+    await this.reports;
+  }
+
+  /** Dal pannello Superadmin: cancella la partita, se è ancora nella stanza, e riporta tutti in sala d'attesa. */
+  async stopMatch(id: string) {
+    const room = await this.load();
+    if (room && matchId(room) === id) {
+      await this.save(stopGame(room, 'La partita è stata eliminata da chi gestisce l’app.', Date.now()), false);
+      await this.settle();
+      this.broadcast({});
+    }
+    await this.reports;
   }
 
   /** Crea la stanza, se il codice è libero. */
@@ -124,10 +142,11 @@ export class RoomDO extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Serve un WebSocket.', { status: 426 });
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('Troppe connessioni a questa stanza.', { status: 429 });
+    const admin = await isAdmin(request, this.env);
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ memberId: null } satisfies Attachment);
+    server.serializeAttachment({ memberId: null, ...(admin && { admin }) } satisfies Attachment);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -142,10 +161,8 @@ export class RoomDO extends DurableObject<Env> {
     }
     if (!msg || typeof msg.t !== 'string') return;
     if (msg.t === 'ping') return tell(ws, { t: 'pong' });
-    let owner = false;
     if (msg.t === 'join') {
-      owner = await isOwnerKey(msg.key);
-      if (!owner && (await inMaintenance(this.env))) {
+      if (!attachment(ws).admin && (await inMaintenance(this.env))) {
         tell(ws, { t: 'maintenance' });
         return ws.close(4003, 'manutenzione');
       }
@@ -177,10 +194,9 @@ export class RoomDO extends DurableObject<Env> {
       console.error('Messaggio non valido', msg.t, e);
       out = { room: base, error: 'Richiesta non valida.' };
     }
-    if (owner && out.memberId) out = { ...out, room: setOwner(out.room, out.memberId) };
     // Durante l'attesa la stanza può essere stata cancellata: non va salvata di nuovo.
     if (!this.room) return tell(ws, { t: 'error', message: NO_ROOM });
-    if (out.closeRoom) return this.erase(true);
+    if (out.closeRoom) return this.erase('La stanza è stata chiusa. Il codice non è più valido.');
     if (msg.t === 'join') {
       // Chi entra o rientra riparte da una vista intera.
       this.sent.delete(ws);
@@ -209,8 +225,7 @@ export class RoomDO extends DurableObject<Env> {
       this.group ??= setTimeout(() => this.broadcast({}), GROUP_MS);
       return;
     }
-    await this.settle(msg.t, msg.t === 'leave' ? att.memberId : null);
-    if (msg.t === 'leave' && !out.error && isAbandoned(this.room)) return this.erase();
+    await this.settle();
     if (out.error && !att.memberId) {
       tell(ws, { t: 'error', message: out.error, back: out.back, waiting: out.waiting });
       if (out.waiting) this.broadcast({});
@@ -219,13 +234,14 @@ export class RoomDO extends DurableObject<Env> {
     this.broadcast(att.memberId ? { [att.memberId]: out.error ?? null } : {}, out.error ? undefined : { ws, action: msg.t });
   }
 
-  /** Cancella la stanza: il codice torna libero. */
-  private async erase(closedByHost = false) {
+  /** Cancella la stanza: il codice torna libero. `message`: l'ha chiusa qualcuno, e chi c'è va salutato. */
+  private async erase(message?: string) {
+    const id = this.room && roomId(this.room);
     this.room = null;
     for (const ws of this.ctx.getWebSockets()) {
-      if (closedByHost && ws.readyState === WebSocket.OPEN) {
+      if (message && ws.readyState === WebSocket.OPEN) {
         ws.serializeAttachment({ memberId: null } satisfies Attachment);
-        tell(ws, { t: 'out', message: 'L’host ha chiuso la stanza. Il codice non è più valido.' });
+        tell(ws, { t: 'out', message });
         ws.close(4001, 'stanza chiusa');
         continue;
       }
@@ -236,19 +252,23 @@ export class RoomDO extends DurableObject<Env> {
     }
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
+    this.later(async () => {
+      this.reported = null;
+      if (id) await site(this.env).closed(id);
+    });
   }
 
   /** Dopo ogni mossa: saluta chi non è più al tavolo e fa entrare chi ha avuto la conferma. */
-  private async settle(cause: ClientMsg['t'], leaving: string | null) {
+  private async settle() {
     for (const ws of this.ctx.getWebSockets()) {
       if (ws.readyState !== WebSocket.OPEN) continue;
       const att = attachment(ws);
       const room = this.room!;
       if (att.memberId) {
-        if (att.memberId !== leaving && room.members.some((m) => m.id === att.memberId)) continue;
+        if (room.members.some((m) => m.id === att.memberId)) continue;
         // Da qui questa connessione non riceve più niente della stanza.
         ws.serializeAttachment({ memberId: null } satisfies Attachment);
-        tell(ws, { t: 'out', message: cause === 'kick' || cause === 'start' ? 'Chi gestisce la stanza ti ha tolto dal tavolo.' : 'Hai lasciato la stanza.' });
+        tell(ws, { t: 'out', message: 'Chi gestisce la stanza ti ha tolto dal tavolo.' });
         ws.close(4001, 'fuori dalla stanza');
       } else if (att.claim) {
         const member = room.members.find((m) => m.token === att.claim);
@@ -314,13 +334,13 @@ export class RoomDO extends DurableObject<Env> {
     let next = tick(room, now, rand);
     if (next === room) next = sync(structuredClone(room), now, rand);
     await this.save(next, false);
-    await this.settle('ping', null);
+    await this.settle();
     this.broadcast({});
   }
 
   /**
    * La stessa pagina si è ricollegata: la connessione di prima, magari caduta senza dirlo, non parla più per questa
-   * persona. Un «esci» rimasto per strada non la fa uscire dopo che è rientrata.
+   * persona. Una mossa rimasta per strada non vale più dopo che è rientrata.
    */
   private replaced(ws: WebSocket, memberId: string, page: string) {
     for (const s of this.socketsOf(memberId)) {
@@ -364,14 +384,6 @@ export class RoomDO extends DurableObject<Env> {
   }
 }
 
-/** Il contenuto di una richiesta, vuoto se manca o non è valido. */
-const body = async (request: Request): Promise<Record<string, unknown>> => {
-  const data: unknown = await request.json().catch(() => null);
-  return data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
-};
-
-const slow = () => new Response('Troppe richieste. Riprova tra un minuto.', { status: 429 });
-
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -379,7 +391,7 @@ export default {
     if (url.pathname === '/api/nuova' && request.method === 'POST') {
       if (env.LIMIT_CREATE && !(await env.LIMIT_CREATE.limit({ key })).success) return slow();
       const options = await body(request);
-      if (!(await isOwnerKey(options.key)) && (await inMaintenance(env))) return new Response('App in manutenzione.', { status: 423 });
+      if ((await inMaintenance(env)) && !(await isAdmin(request, env))) return new Response('App in manutenzione.', { status: 423 });
       for (let i = 0; i < 5; i++) {
         const code = newCode();
         if (await env.ROOMS.get(env.ROOMS.idFromName(code)).create(code, universeOf(options.universe).id)) return Response.json({ code });
@@ -394,16 +406,12 @@ export default {
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
     }
     if (url.pathname === '/api/stato') {
-      if (request.method === 'POST') {
-        if (env.LIMIT_CREATE && !(await env.LIMIT_CREATE.limit({ key })).success) return slow();
-        const wanted = await body(request);
-        if (!(await isOwnerKey(wanted.key))) return new Response('Codice non valido.', { status: 403 });
-        if (typeof wanted.maintenance !== 'boolean') return new Response('Richiesta non valida.', { status: 400 });
-        await site(env).setMaintenance(wanted.maintenance);
-      } else if (env.LIMIT_JOIN && !(await env.LIMIT_JOIN.limit({ key })).success) return slow();
+      if (request.method !== 'GET') return new Response('Metodo non previsto.', { status: 405 });
+      if (env.LIMIT_JOIN && !(await env.LIMIT_JOIN.limit({ key })).success) return slow();
       // Lo legge anche la copia dell'assistente su GitHub Pages, che sta a un altro indirizzo.
       return Response.json({ maintenance: await site(env).maintenance() }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
     }
+    if (url.pathname.startsWith(ADMIN_API)) return superadmin(request, env, url, key);
     if (url.pathname.startsWith('/api/')) return new Response('Non trovato.', { status: 404 });
     return env.ASSETS.fetch(request);
   },

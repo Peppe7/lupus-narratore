@@ -1,15 +1,89 @@
-import type { Role } from '../../logic';
+import { MAX_PLAYERS, MIN_PLAYERS, withoutTrail, type Role } from '../../logic';
 
 export interface Ruling {
   roles: Role[];
   question: string;
   answer: string;
-  coins?: boolean;
+  /** Vale solo in Party. */
+  coins?: true;
+  /** Parla della falsa traccia: senza non serve. */
+  trail?: true;
+  /** Fra le domande che fanno tutti: va in cima. */
+  common?: true;
 }
+
+/** Le risposte adatte alla partita. */
+export const rulingsFor = (coins: boolean, trail: boolean): Ruling[] =>
+  rulings.filter((r) => (coins || !r.coins) && (trail || !r.trail)).map((r) => (trail ? r : { ...r, answer: withoutTrail(r.answer) }));
 
 export const rulings: Ruling[] = [
   {
-    roles: ['lupo', 'veggente', 'mitomane'],
+    roles: [], common: true,
+    question: 'In quanti si gioca?',
+    answer: `Da ${MIN_PLAYERS} a ${MAX_PLAYERS} giocatori, oltre a chi narra. Online può narrare l’app: in quel caso giocate tutti.`,
+  },
+  {
+    roles: ['lupo'], common: true,
+    question: 'Quanti lupi mettiamo?',
+    answer: 'L’app ne suggerisce uno fino a 7 giocatori, due da 8, tre da 14 e poi uno in più ogni sei. Il numero si può cambiare prima di distribuire le carte.',
+  },
+  {
+    roles: [], common: true,
+    question: 'È la prima volta: quali ruoli usiamo?',
+    answer: 'Bastano quelli che ci sono sempre: lupo, veggente, tenente e cittadini. I ruoli facoltativi si aggiungono poco alla volta, quando conoscete il gioco.',
+  },
+  {
+    roles: ['lupo', 'veggente'], common: true, trail: true,
+    question: 'Che cos’è la falsa traccia? Si può togliere?',
+    answer: 'Una volta a partita i lupi possono far sembrare un lupo chi non lo è, solo per quella notte: se il veggente lo guarda, riceve un SÌ. Con pochi giocatori o pochi ruoli pesa molto, perciò chi prepara la partita può disattivarla.',
+  },
+  {
+    roles: ['lupo'], common: true,
+    question: 'Quando vincono i lupi?',
+    answer: 'Appena sono almeno tanti quanti tutti gli altri vivi. Per esempio, con due lupi e altre due persone vive la partita è finita.',
+  },
+  {
+    roles: ['veggente'], common: true,
+    question: 'Si può dire il proprio ruolo?',
+    answer: 'Sì, a voce e di giorno, dicendo la verità o mentendo. La carta però non si mostra mai. Il veggente che racconta ciò che ha visto aiuta il villaggio, ma i lupi sapranno chi attaccare.',
+  },
+  {
+    roles: [], common: true,
+    question: 'Ci si può astenere dal voto?',
+    answer: 'Sì, ma la soglia non si abbassa: per eliminare qualcuno serve sempre più della metà dei voti disponibili.',
+  },
+  {
+    roles: [], common: true,
+    question: 'Che cosa succede se i voti sono in parità?',
+    answer: 'Si rivota una volta tra i più votati. Se nessuno raggiunge la maggioranza, quel giorno non esce nessuno. Fa eccezione il ballottaggio decisivo, al terzo giorno di fila senza morti né risurrezioni: lì qualcuno esce sempre.',
+  },
+  {
+    roles: ['tenente'], common: true,
+    question: 'Il tenente può proteggere se stesso?',
+    answer: 'Sì. Non può però proteggere la stessa persona per due notti di fila, nemmeno se stesso.',
+  },
+  {
+    roles: ['lupo'], common: true, coins: true,
+    question: 'I lupi possono non attaccare nessuno?',
+    answer: 'Sì, una volta a partita e solo se il villaggio ha almeno una moneta. Le monete spariscono.',
+  },
+  {
+    roles: [], common: true,
+    question: 'Online: se chiudo l’app perdo il posto?',
+    answer: 'No. Riapri la stanza dallo stesso dispositivo e ritrovi il tuo posto e la tua carta. Con il Narratore Automatico, se manchi per più di un minuto chi gestisce la stanza può far giocare un bot finché non torni.',
+  },
+  {
+    roles: [], common: true,
+    question: 'Online: devo andare via. Come lascio la partita?',
+    answer: 'Dillo a chi gestisce la partita. Con il Narratore Automatico l’host ti espelle e un bot prende il tuo posto. Con il Narratore al Tavolo ti toglie chi narra, e la partita continua senza di te.',
+  },
+  {
+    roles: [], common: true,
+    question: 'Online: chi può terminare la partita o chiudere la stanza?',
+    answer: 'Con il Narratore Automatico l’host. Con il Narratore al Tavolo termina la partita chi narra, e la stanza la può chiudere anche l’host. Terminando si torna in sala d’attesa, senza un vincitore.',
+  },
+  {
+    roles: ['lupo', 'veggente', 'mitomane'], trail: true,
     question: 'La falsa traccia funziona sul mitomane diventato veggente?',
     answer: 'No. Come sul veggente originale si consuma senza effetto. Una traccia su un altro bersaglio può ingannare entrambi.',
   },
@@ -19,12 +93,12 @@ export const rulings: Ruling[] = [
     answer: 'Al terzo giorno consecutivo senza morti né risurrezioni. Le trasformazioni non interrompono il conto, altrimenti si scoprirebbero. Il primo turno resta a maggioranza assoluta. Se nessuno o una sola persona riceve voti, vanno al ballottaggio tutti i vivi. Con il gufo no: se i voti sono andati tutti a un’altra persona, si sfidano solo lei e l’indicato; se l’indicato è l’unico nome, ci va da solo ed esce. Al ballottaggio esce il più votato dopo gli eventuali scambi. In parità si sorteggia tra i primi, anche se tutti hanno zero voti.',
   },
   {
-    roles: ['cittadino', 'lupo', 'scemo'],
+    roles: ['cittadino', 'lupo', 'scemo'], common: true,
     question: 'Quando qualcuno esce si dice che ruolo aveva?',
     answer: 'No, mai: né al voto né di notte, qualunque sia il ruolo. Il narratore annuncia solo il nome e chi esce tiene la carta segreta. I ruoli si scoprono a fine partita. Solo il medium viene a sapere, in segreto, se chi è uscito al voto era un lupo.',
   },
   {
-    roles: ['cittadino', 'guaritrice', 'fantasma'],
+    roles: ['cittadino', 'guaritrice', 'fantasma'], common: true,
     question: 'Chi è fuori può restare sveglio di notte o guardare le carte degli altri?',
     answer: 'No. Dorme tutte le notti e scopre i ruoli solo a fine partita, al tavolo e online, anche se nessuno può più riportarlo in vita. Solo chi è diventato fantasma apre gli occhi quando viene chiamato. Online, con il Narratore Automatico, i lupi morti continuano a vedere i nomi di tutto il branco, inclusi i nuovi lupi.',
   },
@@ -59,7 +133,7 @@ export const rulings: Ruling[] = [
     answer: 'Vincono con i lupi ma non sono lupi. Il medium riceve NO e il veggente riceve NO salvo falsa traccia. Se la pettegola confronta uno di loro con un lupo, annuncia «stessa fazione».',
   },
   {
-    roles: ['criceto', 'veggente', 'lupo', 'tenente'],
+    roles: ['criceto', 'veggente', 'lupo', 'tenente'], trail: true,
     question: 'La falsa traccia salva il criceto mannaro?',
     answer: 'No. Il veggente riceve SÌ, ma il criceto muore comunque all’alba se il tenente non lo protegge.',
   },

@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useModal } from '../../ui/hooks';
+import { useModal } from './hooks';
 
 /**
  * Finestra con una domanda. Se non ci sta tutta (tanti nomi, telefono piccolo, testo ingrandito) scorre intera,

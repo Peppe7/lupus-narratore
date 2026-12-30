@@ -1,13 +1,13 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { checkMaintenance, switchMaintenance, useMaintenance } from '../online/client/maintenance';
-import { activateOwner, useOwner } from '../online/client/owner';
+import { useSuperadmin } from '../online/client/superadmin';
 import { stopMusic } from '../ui/sounds';
 import { Forest } from './Forest';
 
-/** In manutenzione l'app si apre solo a chi l'ha creata; gli altri rientrano da soli alla riapertura. */
+/** In manutenzione l'app si apre solo al Superadmin; gli altri rientrano da soli alla riapertura. */
 export function Gate({ children }: { children: ReactNode }) {
   const closed = useMaintenance();
-  const owner = useOwner();
+  const admin = useSuperadmin();
   useEffect(() => {
     const check = () => {
       if (document.visibilityState === 'visible') void checkMaintenance();
@@ -22,41 +22,25 @@ export function Gate({ children }: { children: ReactNode }) {
       window.removeEventListener('online', check);
     };
   }, []);
-  if (!closed || owner) return children;
-  return owner === null ? null : <Closed />;
+  return closed && !admin ? <Closed /> : children;
 }
 
 function Closed() {
-  const [key, setKey] = useState('');
-  const [wrong, setWrong] = useState(false);
   // La pagina di prima può aver lasciato la musica accesa.
   useEffect(() => stopMusic(0.5), []);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setWrong(!(await activateOwner(key)));
-  };
   return (
     <Forest>
       <div className="closed">
         <h2>App in manutenzione</h2>
         <p>Torna più tardi: alla riapertura questa pagina si aggiorna da sola. Se stavi giocando, la partita è ferma e la ritrovi.</p>
-        <details>
-          <summary>Ho il codice capo</summary>
-          <form className="add-row" onSubmit={submit}>
-            <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="Codice capo" autoCapitalize="characters" autoComplete="off" maxLength={24} aria-label="Codice capo" />
-            <button className="btn" disabled={!key.trim()}>
-              Entra
-            </button>
-          </form>
-          {wrong && <p className="blocked-inline" role="alert">Codice non valido.</p>}
-        </details>
       </div>
     </Forest>
   );
 }
 
-/** L'interruttore, sulla pagina iniziale di chi ha creato l'app. */
+/** L'interruttore, nel pannello del Superadmin. */
 export function MaintenanceSwitch() {
+  useEffect(() => void checkMaintenance(), []);
   const on = useMaintenance();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

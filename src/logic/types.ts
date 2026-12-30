@@ -34,6 +34,8 @@ export interface Player {
   /** Quando e come è morto. */
   /** `vote`: è uscito lui al voto, non per il legame di Cupido. */
   death?: { phase: 'notte' | 'giorno'; n: number; vote?: boolean };
+  /** Tolto dalla partita da chi narra: non diventa fantasma e non può tornare in vita. */
+  gone?: true;
 }
 
 /** Ruoli che si svegliano di notte e si scoprono nella prima notte. */
@@ -171,6 +173,7 @@ export type StoryEvent =
   | { k: 'trucco'; who: string; other: string }
   | { k: 'scambio'; who: string; other: string }
   | { k: 'scemo'; who: string }
+  | { k: 'espulso'; who: string }
   | { k: 'vittoria'; team: Winner };
 
 export interface LogEntry {
@@ -202,8 +205,8 @@ export interface GameState {
   id: string;
   startedAt: string;
   endedAt: string | null;
-  /** wolves: numero di lupi (manca nelle partite più vecchie, se era quello suggerito). coins: c’è solo se si gioca senza monete. */
-  settings: { wolves?: number; extras?: ExtraRole[]; universe?: UniverseId; coins?: false };
+  /** wolves: numero di lupi (manca nelle partite più vecchie, se era quello suggerito). coins e falseTrail: ci sono solo se si gioca senza monete o senza falsa traccia. */
+  settings: { wolves?: number; extras?: ExtraRole[]; universe?: UniverseId; coins?: false; falseTrail?: false };
   players: Player[];
   /**
    * Chi è fantasma adesso, in ordine di uscita: conserva il ruolo e la fazione della sua carta.
@@ -271,7 +274,9 @@ export type GameAction =
   | { type: 'RIG'; pair: Pair | null }
   | { type: 'COINS'; decision: CoinDecision }
   | { type: 'DAY_VOTES'; votes: Record<string, string | null> }
-  | { type: 'DAY_ELIMINATE'; target: string | null };
+  | { type: 'DAY_ELIMINATE'; target: string | null }
+  /** Chi narra toglie una persona dalla partita, in qualunque momento. */
+  | { type: 'EXPEL'; target: string };
 
 export interface SetupPlayer {
   name: string;

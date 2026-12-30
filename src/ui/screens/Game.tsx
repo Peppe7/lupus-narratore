@@ -17,6 +17,8 @@ import {
   listNames,
   majorityNeeded,
   manualMajorityError,
+  expelTargetError,
+  lastOutcomeLines,
   morningLinesFlavored,
   toRecord,
   victoryLines,
@@ -37,6 +39,7 @@ import { playSound } from '../sounds';
 import { loadVotes, saveVotes } from '../storage';
 import { pauseTimer, stopBell } from '../timer';
 import { Night } from './Night';
+import { Sheet } from '../Sheet';
 import { ActionBar, NextButton, usePrefs, type Dispatch } from './shared';
 import { StorySheet } from './Story';
 import { NightRecap } from '../NightRecap';
@@ -53,16 +56,15 @@ interface Props {
   turn?: number;
   dispatch: Dispatch;
   sounds: boolean;
-  /** Pulsante accanto a «Nuova partita». */
-  home?: string;
-  onHome: () => void;
+  /** «Home» accanto a «Nuova partita». Nelle stanze non c'è. */
+  onHome?: () => void;
   onNewGame: () => void;
 }
 
 /** Cambia a ogni passo: la pagina torna in cima. */
 export const sceneOf = (g: GameState) => `${g.phase}-${g.nightStep}-${g.night}-${g.day?.step}-${g.day?.round}-${g.draft.suspectIndex}`;
 
-export function Game({ hidden, g, moves, turn = moves, dispatch, sounds, home = 'Home', onHome, onNewGame }: Props) {
+export function Game({ hidden, g, moves, turn = moves, dispatch, sounds, onHome, onNewGame }: Props) {
   useAmbientSounds(g, turn, sounds);
   const step = g.day?.step;
   // Finita la votazione, o annullata, i voti segnati a metà non servono più.
@@ -78,7 +80,7 @@ export function Game({ hidden, g, moves, turn = moves, dispatch, sounds, home = 
   const key = `${g.night}-${g.phase}-${g.nightStep}-${g.day?.step ?? ''}-${g.day?.round ?? ''}`;
 
   let body: ReactNode;
-  if (g.phase === 'fine') body = <Victory g={g} home={home} onHome={onHome} onNewGame={onNewGame} />;
+  if (g.phase === 'fine') body = <Victory g={g} onHome={onHome} onNewGame={onNewGame} />;
   else if (g.phase === 'notte') body = <Night key={key} g={g} dispatch={dispatch} />;
   else if (g.phase === 'mattina') body = <Morning key={key} g={g} dispatch={dispatch} />;
   else body = <Day key={key} g={g} dispatch={dispatch} />;
@@ -94,6 +96,8 @@ export function Game({ hidden, g, moves, turn = moves, dispatch, sounds, home = 
         <button className="btn ghost small" disabled={!moves} onClick={() => dispatch({ type: 'UNDO' })}>
           <UndoIcon size={18} /> Annulla ultima azione
         </button>
+        {/* Con le stanze si toglie anche dalla stanza: il comando è fra quelli della stanza. */}
+        {g.phase !== 'fine' && !phones && <Expel g={g} dispatch={dispatch} />}
       </div>
     </div>
   );
@@ -127,6 +131,65 @@ function BotTurn({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
         {suspects ? 'Fai indicare i bot' : who.length > 1 ? 'Fai scegliere i bot' : 'Fai scegliere il bot'}
       </button>
     </div>
+  );
+}
+
+/** Una persona deve andare via: chi narra la toglie, e la partita continua. */
+function Expel({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const who = g.players.find((p) => p.id === picked);
+  const list = g.players.filter((p) => !p.gone);
+  const blocked = expelTargetError(g, list[0].id);
+  const close = () => {
+    setOpen(false);
+    setPicked(null);
+  };
+  return (
+    <>
+      <button className="btn ghost small" onClick={() => setOpen(true)}>
+        Togli un giocatore
+      </button>
+      {open && !who && (
+        <Sheet title="Chi lascia la partita?" onClose={close}>
+          {blocked ? (
+            <p className="muted">{blocked}</p>
+          ) : (
+            <div className="kick-list">
+              {list.map((p) => (
+                <button key={p.id} className="btn" onClick={() => setPicked(p.id)}>
+                  {p.name}
+                  {!p.alive && <small className="muted"> · già fuori</small>}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="btn ghost wide" autoFocus onClick={close}>
+            {blocked ? 'Ho capito' : 'Annulla'}
+          </button>
+        </Sheet>
+      )}
+      {open && who && (
+        <Sheet title={`Togliere ${who.name}?`} onClose={close}>
+          <p className="muted">
+            Esce subito dalla partita e la sua carta resta segreta. Non diventa un fantasma, non può tornare in vita e un eventuale legame di Cupido si scioglie.
+            Se sbagli, usa «Annulla ultima azione».
+          </p>
+          <button
+            className="btn primary wide"
+            onClick={() => {
+              close();
+              dispatch({ type: 'EXPEL', target: who.id });
+            }}
+          >
+            Togli {who.name}
+          </button>
+          <button className="btn ghost wide" autoFocus onClick={() => setPicked(null)}>
+            Scegli un’altra persona
+          </button>
+        </Sheet>
+      )}
+    </>
   );
 }
 
@@ -555,20 +618,16 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
 
 /* ====================== VITTORIA ====================== */
 
-function Victory({ g, home, onHome, onNewGame }: { g: GameState; home: string; onHome: () => void; onNewGame: () => void }) {
+function Victory({ g, onHome, onNewGame }: { g: GameState; onHome?: () => void; onNewGame: () => void }) {
   const wolves = g.winner === 'lupi';
   const solo = g.winner === 'criceto' || g.winner === 'scemo';
-  const day = g.day;
   const { flavor, bots } = usePrefs();
+  const outcome = lastOutcomeLines(g, flavor);
   const [story, setStory] = useState(false);
   const record = useMemo(() => toRecord(g, g.endedAt ?? new Date().toISOString()), [g]);
   return (
     <>
-      {day?.eliminated ? (
-        <Phrase step="Leggi ad alta voce" say={<MultiLine lines={dayOutcomeLines(g, flavor)} />} />
-      ) : g.morning ? (
-        <Phrase step="Leggi ad alta voce" say={<MultiLine lines={morningLinesFlavored(g, flavor)} />} />
-      ) : null}
+      {outcome.length > 0 && <Phrase step="Leggi ad alta voce" say={<MultiLine lines={outcome} />} />}
       <section className={`victory ${wolves ? 'v-wolves' : solo ? 'v-hamster' : 'v-village'}`}>
         {wolves ? (
           <HowlingWolf className="v-art" />
@@ -594,9 +653,11 @@ function Victory({ g, home, onHome, onNewGame }: { g: GameState; home: string; o
       <NightRecap record={record} />
       <RoleList g={g} />
       <ActionBar>
-        <button className="btn ghost" onClick={onHome}>
-          {home}
-        </button>
+        {onHome && (
+          <button className="btn ghost" onClick={onHome}>
+            Home
+          </button>
+        )}
         <button className="btn primary" onClick={onNewGame}>
           Nuova partita
         </button>
@@ -620,7 +681,7 @@ export function RoleList({ g }: { g: GameState }) {
             {g.lovers?.includes(p.id) ? ' · frecciato' : ''}
           </span>
           <span className="rl-state">
-            {p.alive ? 'vivo' : p.death ? `morto (${p.death.phase} ${p.death.n})` : 'morto'}
+            {p.alive ? 'vivo' : p.gone ? 'espulso' : p.death ? `morto (${p.death.phase} ${p.death.n})` : 'morto'}
           </span>
         </li>
       ))}

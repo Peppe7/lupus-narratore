@@ -23,3 +23,4 @@
 .time-settings label { display: flex; align-items: center; gap: .6rem; padding: 10px 0; }
 .time-settings input { width: 1.1rem; height: 1.1rem; }
 .room-tools .btn { margin: 4px; }
+.room-tools .room-tools { margin: 0 auto; }

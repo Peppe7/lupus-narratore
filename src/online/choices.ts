@@ -25,6 +25,9 @@ export function tableNotes(before: GameState, now: GameState, open: boolean): Ta
   const name = (id: string) => nameOf(now, id);
   const names = (ids: readonly string[]) => listNames(ids.map(name));
 
+  const gone = now.players.filter((p, i) => p.gone && !before.players[i].gone);
+  if (gone.length) add('esce', 'Tolto dalla partita', listNames(gone.map((p) => p.name)));
+
   if (before.phase === 'notte' && now.phase !== 'notte' && now.morning) {
     const m = now.morning;
     const role = (r: 'gufo' | 'pettegola' | 'fantasma' | 'burattinaio') => capital(onCard(now.settings.universe, r).name);
@@ -56,6 +59,7 @@ export function tableNotes(before: GameState, now: GameState, open: boolean): Ta
         open ? now.log.slice(before.log.length).find((e) => e.votes)?.votes : undefined);
     }
     if (day.swapped) add('truccavoti', 'Voti truccati', `si scambiano quelli di ${names(day.swapped)}`);
+    if (day.step === 'voto' && gone.length) return notes;
     if (day.step === 'voto') {
       const all = day.candidates!.length === alivePlayers(now).length;
       add('voto', 'Vanno al ballottaggio', all ? 'tutti i vivi' : names(day.candidates!));

@@ -36,6 +36,8 @@ export interface Settings {
   universe: UniverseId;
   /** Monete del villaggio nella prossima partita. */
   coins: boolean;
+  /** I lupi possono lasciare una falsa traccia, una volta a partita. */
+  falseTrail: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   extras: [],
   universe: 'classico',
   coins: true,
+  falseTrail: true,
 };
 
 function readJSON<T>(key: string): T | null {

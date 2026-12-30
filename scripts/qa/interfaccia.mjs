@@ -121,7 +121,17 @@ async function universe(u) {
     await page.waitForTimeout(150);
     await look(page, `scheda-${tab.trim()}`, u);
   }
-  // Finestre: racconto (di una partita lunga), guida, schermo coperto.
+  // Le tre schede della guida, chiuse e con ogni dettaglio aperto, poi la ricerca.
+  await page.locator('.bottomnav button', { hasText: 'Guida' }).click();
+  for (const name of ['Regolamento', 'Ruoli', 'FAQ']) {
+    await page.locator('.manual-tabs button', { hasText: name }).click();
+    await look(page, `guida-${name}`, u);
+    await page.evaluate(() => document.querySelectorAll('.manual details').forEach((d) => (d.open = true)));
+    await look(page, `guida-${name}-aperta`, u, { sizes: SOME });
+  }
+  await page.getByRole('searchbox').fill('lupo');
+  await look(page, 'guida-ricerca', u, { sizes: SOME });
+  // Finestre: racconto (di una partita lunga), schermo coperto.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('.bottomnav button', { hasText: 'Storico' }).click();
   await page.locator('.game-row-head').first().click();

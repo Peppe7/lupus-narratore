@@ -98,12 +98,10 @@ export interface Member {
   online: boolean;
   offlineSince?: number;
   substitute?: boolean;
-  /** Ha lasciato la partita di sua scelta: può rientrare, ma in sala non torna. */
-  left?: boolean;
   /** Giocatore di prova: sceglie da solo, a caso. */
   bot?: boolean;
-  /** Ha creato l'app: il suo codice è stato verificato. */
-  owner?: boolean;
+  /** Bot al posto di una persona espulsa: resta fino alla fine della partita. */
+  standIn?: true;
 }
 
 const POWERS: CoinPower[] = ['doppioVoto', 'scudo', 'rimanda'];
@@ -139,6 +137,8 @@ export interface Pending {
 }
 
 export interface Room {
+  /** Quando è nata: i codici si riusano. */
+  createdAt?: number;
   pausedAt?: number;
   emptyPause?: boolean;
   quietCycles?: number;
@@ -171,8 +171,6 @@ export interface Room {
   botMove?: { at: number; key: string } | null;
   /** Ultimo avviso per tutti. */
   notice?: { text: string; at: number };
-  /** La partita in corso è cominciata interrompendone un'altra. */
-  restarted?: boolean;
   /** Narratore al Tavolo: com'era la partita prima di ogni mossa, per annullarla. */
   past?: { game: GameState; notes: Room['notes']; choices?: Room['choices'] }[];
   /** Narratore al Tavolo: mosse registrate finora, annullamenti compresi. Non riparte mai da zero. */
@@ -345,10 +343,26 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
 
   if (msg.t === 'closeRoom') {
     // La gestione temporanea non autorizza a cancellare la stanza.
-    if (memberId !== room.hostId) return fail('Solo l’host può chiudere la stanza.');
+    if (!canClose(room, memberId)) return fail('Solo l’host o chi narra può chiudere la stanza.');
     return { room: room0, closeRoom: true };
   }
-  if (msg.t === 'leave') return { room: leave(room, me, now, rand) };
+  if (msg.t === 'leave') return fail('Dalla stanza non si esce da soli: chiedi a chi gestisce la partita. Se chiudi l’app il posto resta tuo.');
+  if (msg.t === 'restart') {
+    if (msg.to !== 'sala' || !canStop(room, memberId)) return fail('Non puoi terminare questa partita.');
+    return { room: stopGame(room, `${me.name} ha terminato la partita.`, now) };
+  }
+  if (msg.t === 'kick') {
+    const target = room.members.find((m) => m.id === msg.id);
+    // La gestione temporanea può togliere qualcuno dalla sala, non da una partita in corso.
+    if (!(isRunning(room) ? canStop(room, memberId) : host || isNarrator(room, memberId))) return fail('Non puoi farlo adesso.');
+    if (msg.id === memberId) return fail('Non puoi toglierti da solo.');
+    if (!target) return fail('Questa persona non è più nella stanza.');
+    const err = expel(room, target, memberId, now);
+    if (err) return fail(err);
+    // Con una persona in meno la proposta di interrompere può aver già la maggioranza.
+    if (pollPassed(room, memberId, now)) backToLobby(room);
+    return { room: room.game ? sync(room, now, rand) : room };
+  }
   if (msg.t === 'admit') {
     const claim = room.claims?.find((c) => c.id === msg.id);
     if (!host) return fail('Solo chi gestisce la stanza può farlo.');
@@ -363,8 +377,8 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
     else if (result) return fail(result);
     return { room: sync(room, now, rand) };
   }
-  if (room.pausedAt != null && msg.t !== 'restart') return fail('La partita è in pausa.');
-  if (room.pending.deadline && now >= room.pending.deadline.at && msg.t !== 'restart') {
+  if (room.pausedAt != null) return fail('La partita è in pausa.');
+  if (room.pending.deadline && now >= room.pending.deadline.at) {
     return { room: tick(room0, now, rand), error: 'Tempo scaduto.' };
   }
 
@@ -381,6 +395,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
         universe: universeOf(c.universe).id,
         minutes: Math.min(20, Math.max(1, Math.round(c.minutes))),
         coins: c.coins !== false,
+        ...(c.falseTrail === false && { falseTrail: false }),
         relaxed: c.relaxed === true,
         antiStall: c.antiStall === true,
       };
@@ -393,12 +408,6 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       if (room.members.some((m) => m.id === msg.id && m.bot)) return fail('Un giocatore di prova non può fare il narratore.');
       room.narratorId = msg.id;
       balanceBots(room);
-      return { room };
-    }
-    case 'kick': {
-      if (!host || room.stage !== 'lobby') return fail('Non puoi farlo adesso.');
-      if (msg.id === memberId) return fail('Non puoi toglierti da solo.');
-      removeMember(room, msg.id);
       return { room };
     }
     case 'bots':
@@ -424,20 +433,6 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       if (!(manage(room, memberId) || isNarrator(room, memberId)) || (room.game && room.game.phase !== 'fine')) return fail('Solo chi gestisce la stanza può farlo, a partita finita.');
       backToLobby(room);
       return { room };
-    case 'restart': {
-      // Chi narra può solo terminarla: dare subito nuove carte resta a chi ha creato l'app.
-      if (!canRestart(room, me) && !(msg.to === 'sala' && isRunning(room) && isNarrator(room, memberId)))
-        return fail(`Non puoi ${msg.to === 'sala' ? 'fermare' : 'ricominciare'} questa partita.`);
-      backToLobby(room);
-      if (msg.to === 'sala') {
-        room.notice = { text: `${me.name} ha fermato la partita.`, at: now };
-        return { room };
-      }
-      const out = start(room, now, rand);
-      if (out.error) return fail(out.error);
-      out.room.restarted = true;
-      return out;
-    }
     default:
       return play(room, room0, memberId, msg, now, rand);
   }
@@ -455,34 +450,44 @@ function removeMember(room: Room, id: string) {
   if (!people.length) room.members = [];
 }
 
-function leave(room: Room, me: Member, now: number, rand: Rand): Room {
-  const g = room.game;
-  if (!g || g.phase === 'fine') {
-    removeMember(room, me.id);
-    if (!g) balanceBots(room);
-    return room;
+/** Espelle una persona. A partita in corso nessuno deve aspettarla: il suo posto passa a un bot o, al tavolo, lascia la partita. */
+function expel(room: Room, m: Member, by: string, now: number): string | null {
+  if (isRunning(room)) {
+    const pid = room.seat[m.id];
+    let then = '';
+    if (m.bot && !atTable(room)) return 'Al suo posto gioca già un bot.';
+    if (pid && atTable(room)) {
+      const err = apply(room, { type: 'EXPEL', target: pid });
+      if (err) return err;
+      // Annullando tornerebbe in partita una persona che nella stanza non c'è più.
+      delete room.past;
+      room.seq = (room.seq ?? 0) + 1;
+    } else if (pid) {
+      const bot: Member = { id: freeId(room), name: `${m.name} (bot)`, token: '', online: true, bot: true, standIn: true };
+      room.members.splice(room.members.indexOf(m), 0, bot);
+      room.seat[bot.id] = pid;
+      if (room.pending.held?.memberId === m.id) room.pending.held.memberId = bot.id;
+      if (playerById(room.game!, pid)!.alive) then = ': un bot gioca al suo posto';
+    }
+    room.notice = { at: now, text: `${m.name} non è più in partita${then}.` };
   }
-  // Il posto resta suo: al rientro lo ritrova. Intanto nessuno deve aspettarlo.
-  const seated = playerOf(room, me.id);
-  onPresence(room, me.id, false, now);
-  me.left = true;
-  let then = '';
-  if (atTable(room)) then = isNarrator(room, me.id) ? ': si riprende quando rientra' : '';
-  else if (seated) {
-    me.substitute = true;
-    if (seated.alive) then = ': un bot gioca al suo posto';
-  }
-  room.notice = { at: now, text: `${me.name} ha lasciato la partita${then}.` };
-  if (pollPassed(room, me.id, now)) {
-    backToLobby(room);
-    return room;
-  }
-  return sync(room, now, rand);
+  const wasHost = room.hostId === m.id;
+  removeMember(room, m.id);
+  if (wasHost) room.hostId = by;
+  return null;
+}
+
+/** Termina la partita per tutti, senza vincitore. */
+export function stopGame(room0: Room, text: string, now: number): Room {
+  const room = clone(room0);
+  backToLobby(room);
+  room.notice = { text, at: now };
+  return room;
 }
 
 function backToLobby(room: Room) {
   room.hostId = room.members.find((m) => manage(room, m.id))?.id ?? room.hostId;
-  for (const m of room.members.filter((x) => x.left)) removeMember(room, m.id);
+  room.members = room.members.filter((m) => !m.standIn);
   delete room.claims;
   delete room.pausedAt;
   delete room.emptyPause;
@@ -498,7 +503,6 @@ function backToLobby(room: Room) {
   room.scheduled = null;
   room.botMove = null;
   room.pending = emptyPending('');
-  room.restarted = false;
   delete room.past;
   balanceBots(room);
 }
@@ -507,31 +511,17 @@ function isRunning(room: Room): boolean {
   return room.stage === 'gioco' && !!room.game && room.game.phase !== 'fine';
 }
 
-/** Partita in corso, con qualsiasi narratore, e a chiederlo è chi ha creato l'app. */
-function canRestart(room: Room, m: Member): boolean {
-  return !!m.owner && isRunning(room);
-}
+/** Termina la partita in corso ed espelle i giocatori: al tavolo chi narra, con il Narratore Automatico l'host. */
+const canStop = (room: Room, id: string): boolean => isRunning(room) && (atTable(room) ? isNarrator(room, id) : id === room.hostId);
 
-/** Il codice è stato verificato: da ora questa persona può fermare o ricominciare le partite in questa stanza. */
-export function setOwner(room0: Room, memberId: string): Room {
-  if (room0.members.find((m) => m.id === memberId)?.owner !== undefined) return room0;
-  const room = clone(room0);
-  const m = room.members.find((x) => x.id === memberId);
-  if (m) m.owner = true;
-  return room;
-}
+const canClose = (room: Room, id: string): boolean => id === room.hostId || isNarrator(room, id);
 
-/** Sono usciti tutti di loro scelta. Chi si è solo scollegato (schermo bloccato, rete assente) conta ancora. */
-export const isAbandoned = (room: Room): boolean => !room.members.some((m) => !m.bot && !m.left);
-
-/** Per quanto si tiene una stanza dove non è collegato nessuno. */
-export const roomLife = (room: Room): number => (isAbandoned(room) ? 1 : ROOM_HOURS) * 3_600_000;
+/** Per quanto si tiene una stanza dove non è collegato nessuno: meno, se non c'è mai entrato nessuno. */
+export const roomLife = (room: Room): number => (room.members.some((m) => !m.bot) ? ROOM_HOURS : 1) * 3_600_000;
 
 /** Il posto passa a un altro dispositivo: lo sanno tutti. */
 function takeSeat(room: Room, m: Member, token: string, now: number) {
   m.token = token;
-  // Il permesso di ricominciare si verifica da capo, con il codice di questo dispositivo.
-  delete m.owner;
   room.claims = room.claims?.filter((c) => c.id !== m.id);
   room.notice = { text: `${m.name} è di nuovo in gioco, da un altro dispositivo.`, at: now };
 }
@@ -555,7 +545,7 @@ function join(room: Room, rawName: string, token: string, back: boolean, now: nu
     if (same.online) return { room, error: `${same.name} sta giocando adesso da un altro dispositivo: chiudi lì il gioco e riprova.`, back: true, busy: same.id };
     // Il nome lo sanno tutti: a partita in corso, prima di mostrare la carta serve la conferma di qualcun altro.
     const secret = !!room.game && room.game.phase !== 'fine';
-    if (secret && room.members.some((m) => m !== same && !m.bot && !m.left)) {
+    if (secret && room.members.some((m) => m !== same && !m.bot)) {
       room.claims = [...(room.claims ?? []).filter((c) => c.id !== same.id && c.token !== token), { id: same.id, token }];
       const boss = room.members.find((m) => manage(room, m.id));
       return {
@@ -651,6 +641,7 @@ function start(room: Room, now: number, rand: Rand): Outcome {
     extras: room.config.extras,
     universe: room.config.universe,
     coins: room.config.coins,
+    falseTrail: room.config.falseTrail,
     seed: Math.floor(rand() * 2 ** 31) + 1,
     id: `o-${room.code}-${now.toString(36)}`,
     now: new Date(now).toISOString(),
@@ -802,6 +793,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
 
   if (atTable(room) || msg.t === 'table') {
     if (!isNarrator(room, memberId) || msg.t !== 'table') return fail(NOT_AT_TABLE);
+    // Espellere tocca anche la stanza: passa solo da «kick».
+    if (msg.action.type === 'EXPEL') return fail('Comando non valido.');
     // Un doppio tocco, o una mossa partita prima di vedere l'ultima: vale quello che c'è già.
     if (msg.seq !== (room.seq ?? 0)) return { room: room0 };
     const past = room.past ?? [];
@@ -1584,7 +1577,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     bot: !!x.bot,
     offlineSince: x.offlineSince,
     substitute: x.substitute,
-    left: x.left,
+    standIn: x.standIn,
   }));
 
   let game: PublicGame | null = null;
@@ -1614,7 +1607,6 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       deadline: task || g.phase !== 'notte' ? room.pending.deadline?.at ?? null : null,
       id: g.id,
       turn: turnOf(room),
-      restarted: !!room.restarted,
       night: g.night,
       phase: g.phase,
       nightStep: g.nightStep,
@@ -1654,7 +1646,8 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       pid: p?.id,
       name: m.name,
       host: room.hostId === m.id,
-      canRestart: canRestart(room, m),
+      canStop: canStop(room, m.id),
+      canClose: canClose(room, m.id),
       narrator,
       role: p?.role,
       wolf: meWolf,

@@ -12,6 +12,7 @@ import {
   roleInGame,
   scaredToday,
   tallySuspicions,
+  trailOn,
 } from './rules';
 import type { GameState, Player } from './types';
 import { CAST, onCard } from './universes';
@@ -91,7 +92,7 @@ export function boardFacts(g: GameState): string[] {
     facts.push(`Monete: ${g.coins}${g.coinsHeld ? ' (rimandate)' : ''}`);
     facts.push(`Braccia incrociate: ${g.used.braccia ? 'usate' : 'disponibili'}`);
   }
-  facts.push(`Falsa traccia: ${g.used.falsaTraccia ? 'usata' : 'disponibile'}`);
+  if (trailOn(g)) facts.push(`Falsa traccia: ${g.used.falsaTraccia ? 'usata' : 'disponibile'}`);
   if (roleInGame(g, 'guaritrice')) facts.push(`Risurrezioni rimaste: ${revivesLeft(g)}`);
   for (const role of ['cupido', 'truccavoti'] as const)
     if (roleInGame(g, role)) facts.push(`${CAST[role].name}: ${pairLeft(g, role) ? 'può ancora scegliere' : 'ha già scelto'}`);

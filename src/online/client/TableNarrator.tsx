@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { coinsOn, universeOf } from '../../logic';
+import { coinsOn, trailOn, universeOf } from '../../logic';
 import { BookIcon, MoonIcon, ScrollIcon } from '../../ui/art/icons';
 import { Cover, TopBar } from '../../ui/components';
 import { useArchive } from '../../ui/hooks';
@@ -31,7 +31,6 @@ export function TableNarrator({
   sky,
   tools,
   banners,
-  onLeave,
 }: {
   view: RoomView;
   send: (msg: ClientMsg) => boolean;
@@ -41,7 +40,6 @@ export function TableNarrator({
   tools: ReactNode;
   /** Avvisi della stanza. */
   banners: ReactNode;
-  onLeave: () => void;
 }) {
   const g = view.full!;
   const { seq, undo } = view.table!;
@@ -50,7 +48,7 @@ export function TableNarrator({
   const [timerMinutes, setTimerMinutes] = useState(view.config.minutes);
   const over = g.phase === 'fine';
   // I giocatori hanno lo stesso nome dei membri della stanza.
-  const fake = view.members.filter((m) => m.bot).map((m) => m.name).join('|');
+  const fake = view.members.filter((m) => m.bot && !m.standIn).map((m) => m.name).join('|');
   const bots = useMemo(() => new Set(g.players.filter((p) => fake.split('|').includes(p.name)).map((p) => p.id)), [g.players, fake]);
   // Una prova con giocatori finti non va nello storico.
   useArchive(g, !GUEST && !fake);
@@ -99,14 +97,12 @@ export function TableNarrator({
           moves={undo}
           dispatch={dispatch}
           sounds={false}
-          home="Esci"
-          onHome={onLeave}
           onNewGame={() => send({ t: 'lobby' })}
         />
       </PrefsContext.Provider>
-      {tab === 'partita' && !over && <RoomControls view={view} send={send} offset={offset} onLeave={onLeave} />}
+      {tab === 'partita' && !over && <RoomControls view={view} send={send} offset={offset} />}
       {tab === 'riepilogo' && <SummaryScreen game={g} />}
-      {tab === 'regole' && <RulesScreen coins={coinsOn(g)} />}
+      {tab === 'regole' && <RulesScreen coins={coinsOn(g)} trail={trailOn(g)} />}
     </Shell>
   );
 }

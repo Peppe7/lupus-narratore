@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ClientMsg, RoomView } from '../protocol';
-import { Sheet } from './Sheet';
+import { Sheet } from '../../ui/Sheet';
 import './room-controls.css';
-
-/** Tutti gli altri sono usciti: se esce anche questa persona la stanza si cancella. */
-export const isLastHere = (view: RoomView) => !view.members.some((m) => !m.bot && !m.left && m.id !== view.me.id);
 
 type Props = { view: RoomView; send: (msg: ClientMsg) => boolean };
 
@@ -38,39 +35,80 @@ export function TimeSettings({ view, send }: Props) {
   );
 }
 
+/** Termina la partita, espelli una persona, chiudi la stanza: chi narra al tavolo, o l'host con il Narratore Automatico. */
 export function SessionActions({ view, send }: Props) {
   const { me, game } = view;
-  const [closing, setClosing] = useState(false);
-  const [stopping, setStopping] = useState(false);
-  const canStop = me.narrator && game && game.phase !== 'fine';
-  if (!me.host && !canStop) return null;
+  const [open, setOpen] = useState<'termina' | 'espelli' | 'chiudi' | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const table = view.config.mode === 'tavolo';
+  const others = view.members.filter((m) => m.id !== me.id && (table || !m.bot));
+  // Nel frattempo può non esserci più.
+  const target = others.find((m) => m.id === picked);
+  const close = () => {
+    setOpen(null);
+    setPicked(null);
+  };
+  const act = (msg: ClientMsg) => {
+    close();
+    send(msg);
+  };
+  if (!me.canStop && !me.canClose) return null;
   return (
     <div className="room-tools">
-      {canStop && <button type="button" className="btn small" onClick={() => setStopping(true)}>Termina partita</button>}
-      {canStop && stopping && (
-        <Sheet title="Terminare la partita?" onClose={() => setStopping(false)}>
+      {me.canStop && <button type="button" className="btn small" onClick={() => setOpen('termina')}>Termina partita</button>}
+      {me.canStop && others.length > 0 && <button type="button" className="btn small" onClick={() => setOpen('espelli')}>Espelli un giocatore</button>}
+      {me.canClose && <button type="button" className="btn ghost small" onClick={() => setOpen('chiudi')}>Chiudi stanza</button>}
+      {me.canStop && open === 'termina' && (
+        <Sheet title="Terminare la partita?" onClose={close}>
           <p className="muted">Si interrompe subito per tutti e tornate in sala d’attesa. Non c’è un vincitore e la partita non va nello storico.</p>
-          <button className="btn primary wide" onClick={() => { setStopping(false); send({ t: 'restart', to: 'sala' }); }}>Termina per tutti</button>
-          <button className="btn ghost wide" autoFocus onClick={() => setStopping(false)}>Continua la partita</button>
+          <button className="btn primary wide" onClick={() => act({ t: 'restart', to: 'sala' })}>Termina per tutti</button>
+          <button className="btn ghost wide" autoFocus onClick={close}>Continua la partita</button>
         </Sheet>
       )}
-      {me.host && <button type="button" className="btn ghost small" onClick={() => setClosing(true)}>Chiudi stanza</button>}
-      {me.host && closing && (
-        <Sheet title="Chiudere la stanza per tutti?" onClose={() => setClosing(false)}>
+      {me.canStop && open === 'espelli' && !target && (
+        <Sheet title="Chi vuoi espellere?" onClose={close}>
+          <p className="muted">
+            {table ? 'La persona lascia la partita e la stanza. Prima ti chiedo conferma.' : 'Un bot prende subito il suo posto. Prima ti chiedo conferma.'}
+          </p>
+          <div className="kick-list">
+            {others.map((m) => (
+              <button key={m.id} className="btn" onClick={() => setPicked(m.id)}>
+                {m.name}
+                {!m.online && <small className="muted"> · non collegato</small>}
+              </button>
+            ))}
+          </div>
+          <button className="btn ghost wide" autoFocus onClick={close}>Annulla</button>
+        </Sheet>
+      )}
+      {me.canStop && open === 'espelli' && target && (
+        <Sheet title={`Espellere ${target.name}?`} onClose={close}>
+          <p className="muted">
+            {table
+              ? 'Esce subito dalla partita e la sua carta resta segreta. Non diventa un fantasma, non può tornare in vita e un eventuale legame di Cupido si scioglie. Non si può annullare.'
+              : 'Un bot prende la sua carta e gioca al suo posto fino alla fine: la partita non si ferma. Non si può annullare.'}{' '}
+            Finita la partita potrà rientrare con il codice della stanza.
+          </p>
+          <button className="btn primary wide" onClick={() => act({ t: 'kick', id: target.id })}>Espelli {target.name}</button>
+          <button className="btn ghost wide" autoFocus onClick={() => setPicked(null)}>Scegli un’altra persona</button>
+        </Sheet>
+      )}
+      {me.canClose && open === 'chiudi' && (
+        <Sheet title="Chiudere la stanza per tutti?" onClose={close}>
           <p className="muted">Tutti usciranno e il codice non sarà più valido. {game && game.phase !== 'fine' && 'La partita in corso andrà persa.'}</p>
-          <button className="btn primary wide" onClick={() => { setClosing(false); send({ t: 'closeRoom' }); }}>Chiudi per tutti</button>
-          <button className="btn ghost wide" autoFocus onClick={() => setClosing(false)}>Annulla</button>
+          <button className="btn primary wide" onClick={() => act({ t: 'closeRoom' })}>Chiudi per tutti</button>
+          <button className="btn ghost wide" autoFocus onClick={close}>Annulla</button>
         </Sheet>
       )}
     </div>
   );
 }
 
-export function RoomControls({ view, send, offset, onLeave }: Props & { offset: number; onLeave: () => void }) {
+export function RoomControls({ view, send, offset }: Props & { offset: number }) {
   const g = view.game!;
   const { me } = view;
   const { paused, endPoll, deadline } = g;
-  const [confirm, setConfirm] = useState<'interrompi' | 'esci' | null>(null);
+  const [proposing, setProposing] = useState(false);
   const [, refresh] = useState(0);
   const away = view.members.filter((m) => !m.online && m.offlineSince != null);
   const running = !!(endPoll || away.length || deadline);
@@ -88,7 +126,7 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
   const voting = g.phase === 'giorno' && g.day?.step === 'voto';
   const voted = g.players.filter((p) => p.voted);
   const hasTime = !paused && deadline && now >= (g.openAt ?? 0);
-  // Al tavolo conduce chi narra: finché c'è, sugli altri telefoni resta solo l'uscita.
+  // Al tavolo conduce chi narra: finché c'è, la gestione temporanea non serve.
   const manages = me.manages && (!table || me.narrator || !view.members.some((m) => m.narrator && m.online));
   const acting = manages && !me.host;
   return (
@@ -100,47 +138,33 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
         </strong>
       )}
       {g.shortDiscussion && <span>Due cicli senza eliminazioni. Si vota entro un minuto.</span>}
-      <details onToggle={(e) => !e.currentTarget.open && setConfirm(null)}>
-        <summary>{!manages ? 'Esci' : acting ? 'Gestione temporanea' : 'Gestisci stanza'}</summary>
-        <div className="control-actions">
-          {manages && !confirm && (
-            <>
-              {!table && (
-                <button type="button" className="btn small" onClick={() => send({ t: 'pause', paused: !paused })}>
-                  {paused ? 'Riprendi partita' : 'Pausa per tutti'}
-                </button>
-              )}
-              {!table && !paused && g.day?.step === 'discussione' && !g.shortDiscussion &&
-                <button className="btn small" onClick={() => send({ t: 'timer', action: 'add' })}>+1 min di discussione</button>}
-              {!endPoll && !me.narrator && <button className="btn ghost small" onClick={() => setConfirm('interrompi')}>Proponi di interrompere</button>}
-              <button className="btn ghost small" onClick={() => setConfirm('esci')}>Esci dalla partita</button>
-            </>
-          )}
-          {confirm === 'interrompi' && !endPoll && (
-            <>
-              <p>Se la maggioranza accetta, tornate in sala senza salvare questa partita. La tua proposta conta come un sì.</p>
-              <button className="btn small" onClick={() => { setConfirm(null); send({ t: 'endPoll' }); }}>Conferma proposta</button>
-              <button className="btn ghost small" onClick={() => setConfirm(null)}>Annulla</button>
-            </>
-          )}
-          {(confirm === 'esci' || !manages) && (
-            <>
-              {isLastHere(view) ? (
-                <p>Al tavolo non c’è nessun’altra persona: se esci, la stanza e la partita si cancellano.</p>
-              ) : (
-                <p>
-                  {table
-                    ? me.narrator ? 'Senza di te la partita resta ferma.' : 'La partita continua: il tuo posto resta tuo.'
-                    : me.alive ? 'Un bot gioca al tuo posto.' : 'La partita continua senza di te.'}{' '}
-                  Finché si gioca puoi rientrare da questo dispositivo.
-                </p>
-              )}
-              <button className="btn small" onClick={onLeave}>Esci dalla partita</button>
-              {manages && <button className="btn ghost small" onClick={() => setConfirm(null)}>Annulla</button>}
-            </>
-          )}
-        </div>
-      </details>
+      {(manages || me.canClose) && (
+        <details onToggle={(e) => !e.currentTarget.open && setProposing(false)}>
+          <summary>{acting ? 'Gestione temporanea' : 'Gestisci stanza'}</summary>
+          <div className="control-actions">
+            {manages && !proposing && (
+              <>
+                {!table && (
+                  <button type="button" className="btn small" onClick={() => send({ t: 'pause', paused: !paused })}>
+                    {paused ? 'Riprendi partita' : 'Pausa per tutti'}
+                  </button>
+                )}
+                {!table && !paused && g.day?.step === 'discussione' && !g.shortDiscussion &&
+                  <button className="btn small" onClick={() => send({ t: 'timer', action: 'add' })}>+1 min di discussione</button>}
+                {!endPoll && !me.canStop && <button className="btn ghost small" onClick={() => setProposing(true)}>Proponi di interrompere</button>}
+              </>
+            )}
+            {proposing && !endPoll && (
+              <>
+                <p>Se la maggioranza accetta, tornate in sala senza salvare questa partita. La tua proposta conta come un sì.</p>
+                <button className="btn small" onClick={() => { setProposing(false); send({ t: 'endPoll' }); }}>Conferma proposta</button>
+                <button className="btn ghost small" onClick={() => setProposing(false)}>Annulla</button>
+              </>
+            )}
+          </div>
+          <SessionActions view={view} send={send} />
+        </details>
+      )}
       {voting && voted.length > 0 && (
         <details>
           <summary>Voti ricevuti · {voted.length}</summary>
@@ -151,7 +175,7 @@ export function RoomControls({ view, send, offset, onLeave }: Props & { offset: 
         const remaining = left(m.offlineSince! + 60_000);
         return (
           <span key={m.id}>
-            {m.name} · {m.left ? 'ha lasciato la partita' : m.substitute ? 'bot fino al rientro' : 'disconnesso'}
+            {m.name} · {m.substitute ? 'bot fino al rientro' : 'disconnesso'}
             {!m.substitute && me.manages && (
               remaining === 0
                 ? <button className="btn small" onClick={() => send({ t: 'substitute', id: m.id })}>Attiva bot fino al rientro</button>

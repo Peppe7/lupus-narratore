@@ -1,4 +1,3 @@
-import { webcrypto } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const KEY = 'lupus.manutenzione';
@@ -13,7 +12,6 @@ const answer = (maintenance: boolean) => new Response(JSON.stringify({ maintenan
 
 beforeEach(() => {
   saved = new Map();
-  vi.stubGlobal('crypto', webcrypto);
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => saved.get(k) ?? null,
     setItem: (k: string, v: string) => void saved.set(k, v),
@@ -44,10 +42,12 @@ describe('manutenzione', () => {
     }
   });
 
-  it('cambia solo se il server accetta il codice', async () => {
+  it('cambia solo se il server riconosce il Superadmin; se l’accesso è scaduto il dispositivo torna come gli altri', async () => {
+    saved.set('lupus.superadmin', '1');
     const m = await open();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('Codice non valido.', { status: 403 })));
-    await expect(m.switchMaintenance(true)).rejects.toThrow('non è valido');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"Accesso scaduto. Entra di nuovo."}', { status: 401 })));
+    await expect(m.switchMaintenance(true)).rejects.toThrow('Accesso scaduto');
+    expect(saved.has('lupus.superadmin')).toBe(false);
     expect(saved.has(KEY)).toBe(false);
     vi.stubGlobal('fetch', vi.fn(async () => answer(true)));
     await m.switchMaintenance(true);
@@ -63,12 +63,5 @@ describe('manutenzione', () => {
     reply(answer(false));
     await old;
     expect(saved.get(KEY)).toBe('1');
-  });
-
-  it('un codice capo inventato non si salva', async () => {
-    vi.resetModules();
-    const { activateOwner, ownerKey } = await import('../client/owner');
-    expect(await activateOwner('CAPO-AAAA-AAAA-AAAA-AAAA')).toBe(false);
-    expect(ownerKey()).toBe(null);
   });
 });

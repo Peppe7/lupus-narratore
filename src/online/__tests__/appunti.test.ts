@@ -5,7 +5,7 @@ import { alivePlayers, dayVoters, type GameAction } from '../../logic';
 import { noteSections } from '../../ui/noteSections';
 import { Notes } from '../../ui/Notes';
 import type { ClientMsg, NarratorMode, Note, TableNote } from '../protocol';
-import { handle, newRoom, nextWake, setOwner, tick, viewFor, type Room } from '../room';
+import { handle, newRoom, nextWake, tick, viewFor, type Room } from '../room';
 
 const seeded = (seed: number) => {
   let s = seed;
@@ -44,7 +44,6 @@ function open(mode: NarratorMode, players = 8, seed = 4) {
   for (let i = 0; i < players + Number(mode !== 'auto'); i++) t.ids.push(t.send(null, { t: 'join', name: `Nome ${i}`, token: `appunti-${i}-xxxx` }));
   t.send(t.ids[0], { t: 'config', config: { mode, extras: [], wolves: 2 } });
   if (mode !== 'auto') t.send(t.ids[0], { t: 'narrator', id: t.ids[0] });
-  t.room = setOwner(t.room, t.ids[0]);
   t.send(t.ids[0], { t: 'start' });
   return t;
 }
@@ -100,7 +99,8 @@ describe('le scelte del tavolo negli appunti', () => {
     t.move({ type: 'DAY_ELIMINATE', target: wolf.id });
     expect(t.choices().slice(2)).toEqual([`1 Fuori al voto: ${wolf.name}`]);
 
-    t.send(t.ids[0], { t: 'restart', to: 'carte' });
+    t.send(t.ids[0], { t: 'restart', to: 'sala' });
+    t.send(t.ids[0], { t: 'start' });
     expect(t.choices()).toEqual([]);
   });
 

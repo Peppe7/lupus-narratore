@@ -17,7 +17,7 @@ const block = () => {
 const full = () => {
   Storage.prototype.setItem = function () { throw new DOMException('Spazio finito', 'QuotaExceededError'); };
 };
-const KEYS = ['lupus.partita.v1', 'lupus.rubrica.v1', 'lupus.impostazioni.v1', 'lupus.preparazione.v1', 'lupus.archiviate.v1', 'lupus.voti.v1', 'lupus.online.token', 'lupus.online.nome', 'lupus.online.ultima', 'lupus.online.audio', 'lupus.creatore', 'lupus.manutenzione'];
+const KEYS = ['lupus.partita.v1', 'lupus.rubrica.v1', 'lupus.impostazioni.v1', 'lupus.preparazione.v1', 'lupus.archiviate.v1', 'lupus.voti.v1', 'lupus.online.token', 'lupus.online.nome', 'lupus.online.ultima', 'lupus.online.audio', 'lupus.superadmin', 'lupus.manutenzione'];
 const fill = (value) => `(() => { if (sessionStorage.getItem('qa')) return; sessionStorage.setItem('qa', '1'); sessionStorage.setItem('lupus.timer.v1', ${JSON.stringify(value)}); sessionStorage.setItem('lupus.inGame', ${JSON.stringify(value)}); for (const k of ${JSON.stringify(KEYS)}) localStorage.setItem(k, ${JSON.stringify(value)}); })()`;
 const CASES = {
   normale: null,

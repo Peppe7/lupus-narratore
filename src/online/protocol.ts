@@ -21,6 +21,8 @@ export interface RoomConfig {
   minutes: number;
   /** Monete del villaggio, con i sospetti di ogni notte (se manca: sì, come nelle stanze di prima). */
   coins?: boolean;
+  /** I lupi possono lasciare una falsa traccia, una volta a partita (se manca: sì, come nelle stanze di prima). */
+  falseTrail?: boolean;
   /** Raddoppia i limiti di scelta per tutto il tavolo. */
   relaxed?: boolean;
   /** Dopo due cicli senza eliminazioni, discussione di un minuto e voto obbligatorio. */
@@ -54,14 +56,16 @@ export type ClientMsg = { turn?: string } & (
    * `back`: «sono io», per riprendersi il posto da un altro dispositivo. `patch`: sa ricevere le sole differenze.
    * `page`: la pagina aperta; quando si ricollega, la sua connessione di prima non conta più.
    */
-  | { t: 'join'; name: string; token: string; back?: boolean; key?: string; patch?: boolean; page?: string }
+  | { t: 'join'; name: string; token: string; back?: boolean; patch?: boolean; page?: string }
   | { t: 'config'; config: Partial<RoomConfig> }
   | { t: 'narrator'; id: string | null }
+  /** In sala libera il posto. In partita: con il Narratore Automatico passa a un bot, al tavolo la persona lascia la partita. */
   | { t: 'kick'; id: string }
   /** `away`: che fare di chi non è collegato. Senza, se manca qualcuno la partita non comincia. */
   | { t: 'start'; away?: 'togli' | 'tieni' }
-  /** Lascia la stanza: in sala libera il posto, in partita gioca un bot fino al rientro. */
+  /** Chiude la stanza per tutti: l'host, o chi narra al tavolo. */
   | { t: 'closeRoom' }
+  /** Lo mandano solo le app di prima: dalla stanza non si esce più da soli, e il server risponde con un errore. */
   | { t: 'leave' }
   /** Risposta a chi chiede di riprendersi il posto da un altro dispositivo. */
   | { t: 'admit'; id: string; yes: boolean }
@@ -99,8 +103,8 @@ export type ClientMsg = { turn?: string } & (
   | { t: 'endPoll' }
   | { t: 'endVote'; yes: boolean }
   | { t: 'lobby' }
-  /** Ferma una partita in corso: si ricomincia subito con nuove carte, o si torna in sala d'attesa. Per chi ha creato l'app; in sala può riportare tutti anche chi narra. */
-  | { t: 'restart'; to: 'carte' | 'sala' }
+  /** Termina la partita in corso e riporta tutti in sala d'attesa: chi narra al tavolo, o l'host con il Narratore Automatico. */
+  | { t: 'restart'; to: 'sala' }
   /** Manca un pezzo della vista: la si rimanda intera. */
   | { t: 'sync' }
   | { t: 'ping' }
@@ -119,8 +123,8 @@ export interface MemberView {
   bot: boolean;
   offlineSince?: number;
   substitute?: boolean;
-  /** Ha lasciato la partita di sua scelta. */
-  left?: boolean;
+  /** Bot che ha preso il posto di una persona espulsa: non è una partita di prova. */
+  standIn?: boolean;
 }
 
 export interface PlayerPublic {
@@ -211,8 +215,6 @@ export interface PublicGame {
   id: string;
   /** Momento preciso della partita: cambia a ogni passo e a ogni scrutinio, ballottaggi compresi. Va rimandato con le scelte. */
   turn: string;
-  /** Le carte sono state ridistribuite interrompendo la partita di prima. */
-  restarted: boolean;
   night: number;
   phase: GameState['phase'];
   nightStep: NightStep;
@@ -276,8 +278,10 @@ export interface Me {
   pid?: string;
   name: string;
   host: boolean;
-  /** Può fermare o ricominciare la partita in corso (chi ha creato l'app). */
-  canRestart: boolean;
+  /** Può terminare la partita in corso ed espellere un giocatore. */
+  canStop: boolean;
+  /** Può chiudere la stanza per tutti. */
+  canClose: boolean;
   narrator: boolean;
   /** Ruolo (assente per il narratore e prima dell'inizio). */
   role?: Role;
@@ -327,7 +331,7 @@ export type ServerMsg =
   | { t: 'error'; message: string; back?: boolean; waiting?: boolean }
   /** Non si è più in questa stanza: la connessione si chiude qui. */
   | { t: 'out'; message: string }
-  /** L'app è in manutenzione: entra solo chi l'ha creata. */
+  /** L'app è in manutenzione: entra solo il Superadmin. */
   | { t: 'maintenance' }
   | { t: 'pong' }
   | { t: 'check' };

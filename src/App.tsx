@@ -7,7 +7,7 @@ import { OfflineStatus } from './ui/OfflineStatus';
 import { Entry } from './ui/Entry';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ExtraRole, GameHistory, HistoryAction, SetupPlayer, UniverseId } from './logic';
-import { coinsOn, createGame, historyReducer, initHistory, movesOf, normalizeExtras, universeOf, wolvesOf } from './logic';
+import { coinsOn, createGame, historyReducer, initHistory, movesOf, normalizeExtras, trailOn, universeOf, wolvesOf } from './logic';
 import { BookIcon, ChartIcon, GearIcon, MoonIcon, ScrollIcon } from './ui/art/icons';
 import { UniverseContext } from './ui/art/universe';
 import { Cover, TopBar } from './ui/components';
@@ -190,6 +190,7 @@ export default function App() {
       game.settings.extras ?? [],
       game.settings.universe ?? 'classico',
       coinsOn(game),
+      trailOn(game),
       true,
     );
   };
@@ -212,6 +213,7 @@ export default function App() {
     extras: ExtraRole[] = [],
     universe: UniverseId = universeOf(settings.universe).id,
     coins = settings.coins,
+    falseTrail = settings.falseTrail,
     again = false,
   ) => {
     const g = createGame({
@@ -221,6 +223,7 @@ export default function App() {
       extras,
       universe,
       coins,
+      falseTrail,
       again,
       seed: randomSeed(),
       id: newId(),
@@ -246,6 +249,7 @@ export default function App() {
 
   // Schede e regole seguono la partita aperta; altrimenti quella che si sta per preparare.
   const withCoins = inGame && game ? coinsOn(game) : settings.coins;
+  const withTrail = inGame && game ? trailOn(game) : settings.falseTrail;
   let screen: ReactNode;
   switch (view) {
     case 'setup':
@@ -264,6 +268,8 @@ export default function App() {
           onExtrasChange={(e) => setSettings((s) => ({ ...s, extras: e }))}
           coins={settings.coins}
           onCoinsChange={(coins) => setSettings((s) => ({ ...s, coins }))}
+          falseTrail={settings.falseTrail}
+          onFalseTrailChange={(falseTrail) => setSettings((s) => ({ ...s, falseTrail }))}
           onUniverseChange={(universe) => setSettings((s) => ({ ...s, universe }))}
           onCancel={() => {
             setStage(null);
@@ -273,7 +279,7 @@ export default function App() {
       );
       break;
     case 'regole':
-      screen = <RulesScreen coins={withCoins} />;
+      screen = <RulesScreen coins={withCoins} trail={withTrail} />;
       break;
     case 'riepilogo':
       screen = <SummaryScreen game={game} />;

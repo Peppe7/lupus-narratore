@@ -1,23 +1,30 @@
-import { useId, useRef, useState } from 'react';
-import { CAST, ROLE_ORDER, UNIVERSES, UNIVERSE_IDS,
-  coinsOn, inUniverse, listNames, nameOf, onCard, revivesLeft, roleInGame, roleInfo,
+import { useRef, useState } from 'react';
+import { CAST, ROLES, ROLE_ORDER, UNIVERSES, UNIVERSE_IDS,
+  coinsOn, inUniverse, listNames, nameOf, onCard, revivesLeft, roleInGame, roleInfo, trailOn,
   type GameState, type Role, type UniverseId } from '../../logic';
 import { Chronicle } from '../Chronicle';
 import { RoleCard } from '../art/RoleCard';
 import { useUniverse } from '../art/universe';
 import { RoleList } from './Game';
-import { rulings, type Ruling } from './faq';
+import { rulingsFor, type Ruling } from './faq';
+import { ROLE_TEXT } from './shared';
 import './manual.css';
 
 import { matchGuide } from './matchGuide';
-import { CoinIcon } from '../art/icons';
-
-function jump(target: HTMLElement | null) {
-  target?.focus({ preventScroll: true });
-  target?.scrollIntoView({ block: 'start' });
-}
+import { CoinIcon, MoonIcon, ScrollIcon, SunIcon } from '../art/icons';
 
 const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+
+export type GuideTab = 'regolamento' | 'ruoli' | 'faq';
+const TABS: [GuideTab, string][] = [['regolamento', 'Regolamento'], ['ruoli', 'Ruoli'], ['faq', 'FAQ']];
+
+/** Le carte per fazione. Il fantasma non è una carta, quindi sta a parte. */
+const GROUPS: { title: string; text: string; has: (role: Role) => boolean }[] = [
+  { title: 'Dalla parte del villaggio', text: 'Vincono quando non resta vivo nessun lupo.', has: (r) => r !== 'fantasma' && ROLES[r].team === 'villaggio' },
+  { title: 'Dalla parte dei lupi', text: 'Vincono quando i lupi sono almeno tanti quanti gli altri vivi.', has: (r) => ROLES[r].team === 'lupi' },
+  { title: 'Per conto loro', text: 'Hanno un obiettivo tutto loro.', has: (r) => ROLES[r].team === 'criceto' || ROLES[r].team === 'scemo' },
+  { title: 'Per chi è già fuori', text: 'Non è una carta: ci si diventa uscendo dal gioco, se la scelta è attiva.', has: (r) => r === 'fantasma' },
+];
 
 function Questions({ items, id }: { items: Ruling[]; id: UniverseId }) {
   return items.map(({ question, answer }) => (
@@ -28,17 +35,19 @@ function Questions({ items, id }: { items: Ruling[]; id: UniverseId }) {
   ));
 }
 
-function CardEntry({ role, id, coins, related }: { role: Role; id: UniverseId; coins: boolean; related: Ruling[] }) {
-  const info = roleInfo(role, coins, id);
+function CardEntry({ role, id, coins, trail, related }: { role: Role; id: UniverseId; coins: boolean; trail: boolean; related: Ruling[] }) {
+  const info = roleInfo(role, coins, id, trail);
   const character = UNIVERSES[id].characters?.[role];
-  // Chi diventa fantasma resta con la fazione della sua carta.
-  const team = role === 'fantasma' ? 'Non è una carta' : info.team === 'lupi' ? 'Lupi' : info.team === 'villaggio' ? 'Villaggio' : 'Solitario';
   return (
     <details className="entry">
       <summary>
         <RoleCard role={role} width={45} universe={id} />
-        <span><strong>{onCard(id, role).name}</strong>{character && <small>{character.name}</small>}
-          <small>{team}{info.optional && ' · Facoltativo'}</small></span>
+        <span>
+          <strong>{onCard(id, role).name}</strong>
+          {character && <small className="entry-as">{character.name}</small>}
+          <span className="entry-text">{inUniverse(id, ROLE_TEXT[role])}</span>
+          {info.optional && <small>Facoltativo</small>}
+        </span>
       </summary>
       <div className="reading">
         <div className="card-intro">
@@ -53,89 +62,106 @@ function CardEntry({ role, id, coins, related }: { role: Role; id: UniverseId; c
   );
 }
 
-export function RulesScreen({ coins: activeCoins, initialFaq = false }: { coins?: boolean; initialFaq?: boolean }) {
+/** Guida in tre schede: come si gioca, chi c'è, i dubbi più comuni. La ricerca le guarda tutte insieme. */
+export function RulesScreen({ coins: activeCoins, trail = true, initial = 'regolamento' }: { coins?: boolean; trail?: boolean; initial?: GuideTab }) {
   const coins = activeCoins ?? true;
   const [id, setId] = useState(useUniverse().id);
-  const [faq, setFaq] = useState(initialFaq);
-  const cards = useRef<HTMLHeadingElement>(null);
+  const [tab, setTab] = useState<GuideTab>(initial);
   const [query, setQuery] = useState('');
+  const top = useRef<HTMLDivElement>(null);
   const words = normalize(query).split(/[^a-z0-9]+/).filter(Boolean);
+  const searching = words.length > 0;
   const matches = (parts: string[]) => {
     const text = normalize(parts.join(' '));
     return words.every(w => text.includes(w));
   };
-  const names = (r: Role) => [CAST[r].name, onCard(id, r).name, UNIVERSES[id].characters?.[r]?.name ?? ''];
-  const available = rulings.filter(q => coins || !q.coins);
-  const questions = available.filter(q => matches([...q.roles.flatMap(names), q.question, q.answer, inUniverse(id, q.question + ' ' + q.answer)]));
-  const roles = ROLE_ORDER.filter(r => matches(names(r)));
-  const prefix = useId();
-  const index = useRef<HTMLElement>(null);
   const local = (text: string) => inUniverse(id, text);
-  const sections = matchGuide(coins).map(({title, role, steps, example}, i) => ({
-    number: String(i + 1).padStart(2, '0'), role, title: local(title), example: local(example),
+  const names = (r: Role) => [CAST[r].name, onCard(id, r).name, UNIVERSES[id].characters?.[r]?.name ?? ''];
+  const rulings = rulingsFor(coins, trail);
+  const questions = rulings.filter(q => matches([...q.roles.flatMap(names), q.question, q.answer, local(q.question + ' ' + q.answer)]));
+  const roles = ROLE_ORDER.filter(r => matches([...names(r), local(ROLE_TEXT[r])]));
+  const chapters = matchGuide(coins, trail).map(({ title, role, brief, steps, example }, i) => ({
+    number: i + 1, role, title: local(title), brief: brief.map(local), example: local(example),
     steps: steps.map(([heading, body]) => [local(heading), local(body)]),
-  })).filter(c => matches([c.title, c.example, ...c.steps.flat()]));
-  const searching = !!query.trim();
+  })).filter(c => matches([c.title, c.example, ...c.brief, ...c.steps.flat()]));
+  const show = (t: GuideTab) => searching || tab === t;
+  const open = (t: GuideTab) => {
+    setTab(t);
+    setQuery('');
+    top.current?.scrollIntoView({ block: 'start' });
+  };
+  const list = (title: string, items: Ruling[]) => items.length > 0 && (
+    <section>
+      <h2>{title} <small>{items.length}</small></h2>
+      <Questions items={items} id={id} />
+    </section>
+  );
   return (
-    <div className="screen manual">
+    <div className="screen manual" ref={top}>
       <div className="manual-title">
-        <h1>Regole e ruoli</h1>
+        <h1>Come si gioca</h1>
         <select aria-label="Cronaca della guida" value={id} onChange={e => setId(e.target.value as UniverseId)}>
           {UNIVERSE_IDS.map(u => <option key={u} value={u}>{UNIVERSES[u].name}</option>)}
         </select>
       </div>
-      <div className="seg wide-seg" role="group" aria-label="Sezione della guida">
-        {['Regolamento', 'FAQ e incroci'].map((label, i) =>
-          <button key={label} aria-pressed={faq === !!i} className={'seg-btn' + (faq === !!i ? ' sel' : '')} onClick={() => setFaq(!!i)}>{label}</button>)}
+      <div className="seg wide-seg manual-tabs" role="group" aria-label="Sezione della guida">
+        {TABS.map(([t, label]) => (
+          <button key={t} aria-pressed={!searching && tab === t} className={'seg-btn' + (!searching && tab === t ? ' sel' : '')} onClick={() => open(t)}>{label}</button>
+        ))}
       </div>
-      <input type="search" aria-label="Cerca nella guida" placeholder="Cerca un ruolo o un incrocio…" value={query} onChange={e => setQuery(e.target.value)} />
-      {activeCoins !== undefined && <p className="muted small">Modalità selezionata · {coins ? 'Party' : 'Classica'}</p>}
-      {!faq && <>
-        {!searching && <nav ref={index} tabIndex={-1} className="manual-index" aria-label="Indice del regolamento">
-          <div className="folio-intro">
-            <div>
-              <small>Classica · una partita passo dopo passo</small>
-              <h2>Chi si nasconde nel villaggio?</h2>
-              <p>{local('I lupi attaccano di notte e cercano di raggiungere la parità. Il villaggio vince se li elimina tutti. Segui una partita in sette, dalla prima carta all’ultimo voto.')}</p>
-              {coins && <p>Giocate in <strong>Party</strong>? All’ultimo capitolo trovate i passaggi da aggiungere.</p>}
-            </div>
-            <RoleCard role="lupo" width={94} universe={id} />
-          </div>
-          <div className="contents">
-            {sections.map(c => <button key={c.number} onClick={() => jump(document.getElementById(prefix + c.number))}>
-              <b>{c.number}</b>{c.title}
-            </button>)}
-            <button onClick={() => jump(cards.current)}><b>✦</b>Le carte dei ruoli</button>
-          </div>
-          <a className="btn ghost wide" href={`${import.meta.env.BASE_URL}regole-lupus.pdf`} download>Scarica le 9 regole per il gruppo (PDF)</a>
-        </nav>}
-        {sections.length > 0 && <div className="folio">
-          {sections.map(c => <section key={c.number} className="chapter" id={prefix + c.number} tabIndex={-1}>
+      <input type="search" aria-label="Cerca nella guida" placeholder="Cerca un ruolo, una regola, un dubbio…" value={query} onChange={e => setQuery(e.target.value)} />
+      {activeCoins !== undefined && (
+        <p className="muted small">Per la vostra partita · {coins ? 'Party' : 'Classica'}{trail ? '' : ', senza falsa traccia'}</p>
+      )}
+
+      {show('regolamento') && <>
+        {!searching && (
+          <section className="gist">
+            <h2>In breve</h2>
+            <p>{local('Fra voi si nascondono dei lupi. Di notte colpiscono in segreto, di giorno il villaggio discute e vota chi eliminare.')}</p>
+            <ol className="loop" aria-label="Un giro di gioco">
+              <li><MoonIcon size={22} /><strong>Notte</strong><span>agiscono i ruoli</span></li>
+              <li><SunIcon size={22} /><strong>Risveglio</strong><span>si scopre chi è uscito</span></li>
+              <li><ScrollIcon size={22} /><strong>Voto</strong><span>il villaggio decide</span></li>
+            </ol>
+            <p className="muted small">Si ripete finché una parte vince. Tocca «Nel dettaglio» per le regole complete di ogni fase.</p>
+          </section>
+        )}
+        {chapters.length > 0 && <div className="folio">
+          {chapters.map(c => <section key={c.number} className="chapter">
             <header><span>{c.number}</span><h2>{c.title}</h2>
               {c.role === 'monete' ? <CoinIcon size={42} /> : <RoleCard role={c.role} width={44} universe={id} />}
             </header>
-            {c.steps.map(([heading, body]) => <p key={heading}><strong>{heading}</strong> {body}</p>)}
-            <aside><b>{c.role === 'monete' ? 'Esempio · la prima notte in Party' : 'Al tavolo · partita in sette'}</b>{c.example}</aside>
-            {!searching && <footer>
-              <button onClick={() => jump(index.current)}>↑ Indice</button>
-              <button onClick={() => jump(cards.current)}>Le carte ↓</button>
-            </footer>}
+            <ul>{c.brief.map(t => <li key={t}>{t}</li>)}</ul>
+            <details key={String(searching)} open={searching}>
+              <summary>Nel dettaglio</summary>
+              {c.steps.map(([heading, body]) => <p key={heading}><strong>{heading}</strong> {body}</p>)}
+              <aside><b>{c.role === 'monete' ? 'Esempio · la prima notte in Party' : 'Esempio · partita in sette'}</b>{c.example}</aside>
+            </details>
           </section>)}
         </div>}
-        {roles.length > 0 && <section><h2 ref={cards} tabIndex={-1}>Le carte <small>{roles.length}</small></h2>
-          <div className="entries">{roles.map(role => <CardEntry key={role} role={role} coins={coins} id={id} related={available.filter(q => q.roles.includes(role))} />)}</div>
-        </section>}
+        {!searching && <a className="btn ghost wide" href={`${import.meta.env.BASE_URL}regole-lupus.pdf`} download>Scarica le 9 regole per il gruppo (PDF)</a>}
       </>}
-      {(faq || searching) && questions.length > 0 && <section><h2>FAQ e incroci <small>{questions.length}</small></h2>
-        {!searching && <p className="muted">Cerca anche due ruoli insieme, per esempio «Cupido Tenente».</p>}
-        <Questions items={questions} id={id} />
-      </section>}
-      {!questions.length && (faq || (!roles.length && !sections.length)) && <p role="status">Nessun risultato. Prova con un solo nome.</p>}
-      <button className="btn ghost wide" onClick={e => {
-        setFaq(!faq);
-        setQuery('');
-        e.currentTarget.closest('.manual')?.scrollIntoView();
-      }}>{faq ? 'Torna al regolamento' : 'Apri le FAQ sugli incroci'}</button>
+
+      {show('ruoli') && GROUPS.map(({ title, text, has }) => {
+        const cards = roles.filter(has);
+        return cards.length > 0 && (
+          <section key={title}>
+            <h2>{local(title)} <small>{cards.length}</small></h2>
+            <p className="muted small group-text">{local(text)}</p>
+            <div className="entries">
+              {cards.map(role => <CardEntry key={role} role={role} coins={coins} trail={trail} id={id} related={rulings.filter(q => q.roles.includes(role))} />)}
+            </div>
+          </section>
+        );
+      })}
+
+      {show('faq') && <>
+        {list('Le più comuni', questions.filter(q => q.common))}
+        {list('Quando due ruoli si incrociano', questions.filter(q => !q.common))}
+      </>}
+
+      {searching && !questions.length && !roles.length && !chapters.length && <p role="status">Nessun risultato. Prova con una parola sola.</p>}
     </div>
   );
 }
@@ -175,7 +201,7 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
             <li>Braccia incrociate: {g.used.braccia ? 'usate' : 'disponibili'}</li>
           </>
         )}
-        <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>
+        {trailOn(g) && <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>}
         {roleInGame(g, 'guaritrice') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
         {roleInGame(g, 'pettegola') && <li>{lastGossip}: {g.lastGossip ? nameOf(g, g.lastGossip) : 'nessuna'}</li>}
         {roleInGame(g, 'cupido') && <li>Legati da Cupido: {g.lovers ? listNames(g.lovers.map((id) => nameOf(g, id))) : g.used.cupido ? 'nessuno, legame finito' : 'nessuno'}</li>}

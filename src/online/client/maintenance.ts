@@ -1,10 +1,10 @@
 import { IN_SITE, SITE_URL } from '../../links';
 import { local } from '../../ui/safeStorage';
 import { signal } from '../../ui/signal';
-import { ownerKey } from './owner';
+import { setMaintenance } from './superadmin';
 
 /**
- * Manutenzione: la accende e la spegne chi ha creato l'app, e vale per tutti. Lo stato vero è sul server;
+ * Manutenzione: la accende e la spegne il Superadmin, e vale per tutti. Lo stato vero è sul server;
  * qui resta l'ultimo conosciuto, che vale anche senza rete.
  */
 const KEY = 'lupus.manutenzione';
@@ -34,9 +34,7 @@ export async function checkMaintenance() {
 }
 
 export async function switchMaintenance(on: boolean) {
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ key: ownerKey(), maintenance: on }) }).catch(() => null);
-  if (r?.status === 403) throw new Error('Il codice capo di questo dispositivo non è valido.');
-  if (!r?.ok) throw new Error('Il server non risponde. Controlla la connessione e riprova.');
+  const { maintenance } = await setMaintenance(on);
   changes++;
-  update(on);
+  update(maintenance);
 }

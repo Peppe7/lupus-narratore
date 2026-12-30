@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { awakeWolves, chronicle, isWolf, type ExtraRole, type GameAction, type GameState } from '../../logic';
 import { sayLines } from '../narration';
 import type { ClientMsg, Task } from '../protocol';
-import { isOwnerKey } from '../owner';
-import { handle, newRoom, playingMembers, speechMs, startBlock, upgradeRoom, sync, setOwner, tick, setOnline, viewFor } from '../room';
+import { handle, newRoom, playingMembers, speechMs, startBlock, upgradeRoom, sync, tick, setOnline, viewFor } from '../room';
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -367,65 +366,6 @@ describe('appunti e riavvio', () => {
     }
   });
 
-  it('ferma o ricomincia a partita in corso solo chi ha creato l’app', () => {
-    const t = setup('auto');
-    const [host, boss] = t.ids;
-    const first = t.g.id;
-    expect(t.send(host, { t: 'restart', to: 'carte' })).toMatch(/Non puoi/);
-    expect(t.send(host, { t: 'lobby' })).toBeTruthy();
-    expect(t.g.id).toBe(first);
-    t.room = setOwner(t.room, boss);
-    expect(viewFor(t.room, host, t.now).me.canRestart).toBe(false);
-    expect(viewFor(t.room, boss, t.now).me.canRestart).toBe(true);
-    t.untilLeft('intro');
-    for (const id of t.g.draft.suspectOrder) t.ok(t.member(id), { t: 'suspect', target: null });
-    t.now += 1000;
-    t.ok(boss, { t: 'restart', to: 'carte' });
-    expect(t.g.id).not.toBe(first);
-    expect([t.g.night, t.g.nightStep, t.g.players.length]).toEqual([1, 'intro', 10]);
-    expect(viewFor(t.room, host, t.now).game!.restarted).toBe(true);
-    expect(Object.values(t.room.notes).flat().filter((n) => n.label === 'Sospetto')).toEqual([]);
-    // La nuova partita va avanti da sola.
-    t.untilLeft('intro');
-    expect(t.g.nightStep).toBe('sospetti');
-    // Anche in pausa.
-    t.ok(host, { t: 'pause', paused: true });
-    t.ok(boss, { t: 'restart', to: 'sala' });
-    expect([t.room.stage, t.room.pausedAt]).toEqual(['lobby', undefined]);
-    expect(viewFor(t.room, host, t.now).notice?.text).toBe('Bea ha fermato la partita.');
-    t.ok(host, { t: 'start' });
-    expect(viewFor(t.room, host, t.now).game!.restarted).toBe(false);
-  });
-
-  it('chi ha creato l’app ferma la partita anche con il Narratore al Tavolo', () => {
-    const t = setup('tavolo');
-    const [narr, boss, other] = t.ids;
-    expect(t.send(boss, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
-    t.room = setOwner(t.room, boss);
-    expect([narr, boss, other].map((id) => viewFor(t.room, id, t.now).me.canRestart)).toEqual([false, true, false]);
-    const first = t.g.id;
-    t.move(narr, { type: 'NEXT' });
-    t.now += 1000;
-    t.ok(boss, { t: 'restart', to: 'carte' });
-    expect(t.g.id).not.toBe(first);
-    expect([t.g.nightStep, t.room.narratorId, t.room.seat[narr]]).toEqual(['intro', narr, undefined]);
-    const view = viewFor(t.room, narr, t.now);
-    expect([view.me.narrator, view.game!.restarted]).toEqual([true, true]);
-    // A condurre resta chi narra.
-    t.move(narr, { type: 'NEXT' });
-    expect(t.g.nightStep).toBe('sospetti');
-    t.ok(boss, { t: 'restart', to: 'sala' });
-    expect([t.room.stage, t.room.game, t.room.narratorId]).toEqual(['lobby', null, narr]);
-    // Chi narra può anche essersene andato: per ripartire si sceglie di nuovo dalla sala.
-    t.ok(narr, { t: 'start' });
-    t.ok(narr, { t: 'leave' });
-    const going = t.g.id;
-    expect(t.send(boss, { t: 'restart', to: 'carte' })).toMatch(/narratore/i);
-    expect(t.g.id).toBe(going);
-    t.ok(boss, { t: 'restart', to: 'sala' });
-    expect(t.room.stage).toBe('lobby');
-  });
-
   it('chi narra al tavolo termina la partita da solo, ma non dà nuove carte', () => {
     const t = setup('tavolo');
     const [host, narr, other] = t.ids;
@@ -435,22 +375,18 @@ describe('appunti e riavvio', () => {
     t.ok(host, { t: 'narrator', id: narr });
     t.ok(host, { t: 'start' });
     const going = t.g.id;
-    expect(t.send(narr, { t: 'restart', to: 'carte' })).toMatch(/Non puoi ricominciare/);
-    for (const id of [host, other]) expect(t.send(id, { t: 'restart', to: 'sala' })).toMatch(/Non puoi fermare/);
+    expect(t.send(narr, { t: 'restart', to: 'carte' } as unknown as ClientMsg)).toMatch(/Non puoi/);
+    for (const id of [host, other]) expect(t.send(id, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
     expect(t.g.id).toBe(going);
     t.move(narr, { type: 'NEXT' });
     t.ok(narr, { t: 'restart', to: 'sala' });
     expect([t.room.stage, t.room.game, t.room.narratorId]).toEqual(['lobby', null, narr]);
-    expect(viewFor(t.room, other, t.now).notice?.text).toMatch(/ ha fermato la partita\.$/);
+    expect(viewFor(t.room, other, t.now).notice?.text).toMatch(/ ha terminato la partita\.$/);
     expect(t.send(narr, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
     // Con il narratore automatico chi era stato scelto non ha più questo potere.
     t.ok(host, { t: 'config', config: { mode: 'auto' } });
     t.ok(host, { t: 'start' });
     expect(t.send(narr, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
-  });
-
-  it('codici sbagliati non danno i permessi di chi ha creato l’app', async () => {
-    for (const k of ['', 'CAPO-AAAA-AAAA-AAAA-AAAA', null, 7, 'x'.repeat(5000)]) expect(await isOwnerKey(k)).toBe(false);
   });
 
   it('mentre si sceglie si rivedono i propri sospetti e i propri voti', () => {

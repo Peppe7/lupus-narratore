@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameState, Player } from '../logic';
-import { aliveCounts, becameOf, boardFacts, boardTags, CAST, coinsOn, isWolf, onCard, onStage } from '../logic';
+import { aliveCounts, becameOf, boardFacts, boardTags, CAST, coinsOn, isWolf, onCard, onStage, trailOn } from '../logic';
 import { useModal } from './hooks';
 import { usePrefs } from './screens/shared';
 import {
@@ -75,7 +75,7 @@ export function TopBar({ game, onCover, children }: { game: GameState | null; on
   const coins = coinsOn(game);
   const once: [boolean, ReactNode, string][] = [
     ...(coins ? [[game.used.braccia, <BracciaIcon size={18} />, 'Braccia incrociate'] as [boolean, ReactNode, string]] : []),
-    [game.used.falsaTraccia, <PawIcon size={18} />, 'Falsa traccia'],
+    ...(trailOn(game) ? [[game.used.falsaTraccia, <PawIcon size={18} />, 'Falsa traccia'] as [boolean, ReactNode, string]] : []),
   ];
   return (
     <header className="topbar in-game">
@@ -241,7 +241,7 @@ export function Board({ g, players = [], selected = [], onPick, reason, onBlocke
                 <span className="bcell-role">
                   {onCard(g.settings.universe, p.role).name}
                   {became && `, ora ${CAST[became].name.toLowerCase()}`}
-                  {!p.alive && ` · fuori${p.death ? ` (${p.death.phase} ${p.death.n})` : ''}`}
+                  {!p.alive && ` · ${p.gone ? 'espulso' : 'fuori'}${p.death ? ` (${p.death.phase} ${p.death.n})` : ''}`}
                 </span>
               </span>
               {(tags[p.id] || extra) && (

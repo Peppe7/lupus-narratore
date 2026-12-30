@@ -140,13 +140,9 @@
 .library button:hover .rolecard:first-child { transform: rotate(-28deg); }
 .library button:hover .rolecard:last-child { transform: rotate(28deg); }
 .library button:hover { color: #fff3dc; }
-.owner-panel { width: min(94%, 440px); margin: 14px auto 0; text-shadow: none; }
-.owner-panel .switch-row { margin: 0; text-align: left; color: var(--text); }
 .closed { width: min(94%, 440px); margin: clamp(22px,4svh,48px) auto 0; animation: dawn .65s .16s ease-out backwards; }
 .closed h2 { margin: 0; font: 700 clamp(21px,2vw,28px)/1.2 var(--font-title); }
 .closed p { margin: 10px 0 0; color: #e3ebee; }
-.closed details { margin-top: 26px; }
-.closed summary { padding: 12px; font-size: .9rem; cursor: pointer; color: #d3e2e8; }
 .forest :focus-visible { outline: 3px solid ivory; outline-offset: 3px; }
 @media (hover: hover) {
   .path:hover { filter: brightness(1.13) drop-shadow(0 3px 14px #f7a93f3b); transform: translateY(-3px); }

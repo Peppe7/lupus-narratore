@@ -102,6 +102,7 @@ const LINES: Record<string, readonly string[]> = {
   cuore: ['Il cuore di {x} si fermò insieme a quello di {y}.'],
   trucco: ['Nell’ombra qualcuno segnò due nomi sulle schede: {x} e {y}.'],
   scambio: ['Ma le schede erano truccate, e i voti di {x} e {y} si scambiarono di posto.'],
+  espulso: ['{x} raccolse le sue cose e lasciò il paese prima della fine della storia.'],
   scemo: ['{x} se ne andò ridendo: farsi cacciare era proprio quello che voleva.'],
   quieta: ['Una notte senza storia: si sentiva solo russare.', 'Notte calma. Troppo calma.'],
 };
@@ -208,6 +209,7 @@ export function buildStory(r: GameRecord): Story {
         return [say(ev.k, { x: ev.who, y: ev.other })];
       case 'spavento':
       case 'scemo':
+      case 'espulso':
         return [say(ev.k, { x: ev.who })];
       case 'vittoria':
         return [];

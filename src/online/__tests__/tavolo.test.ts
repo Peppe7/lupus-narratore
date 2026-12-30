@@ -212,7 +212,7 @@ describe('Narratore al Tavolo', () => {
     expect(t.g.nightStep).toBe('lupetto');
   });
 
-  it('niente va avanti da solo: il telefono di chi narra può spegnersi, o uscire e rientrare', () => {
+  it('niente va avanti da solo: il telefono di chi narra può spegnersi e rientrare', () => {
     const t = table();
     t.move({ type: 'NEXT' });
     const before = t.g;
@@ -221,8 +221,6 @@ describe('Narratore al Tavolo', () => {
     t.now += 3_600_000;
     t.room = tick(t.room, t.now, t.rand);
     t.ok(t.narr, { t: 'join', name: 'Nome 1', token: 'token-1-xxxx' });
-    t.ok(t.narr, { t: 'leave' });
-    expect(t.room.notice!.text).toBe('Nome 1 ha lasciato la partita: si riprende quando rientra.');
     // Anche se si scollegano tutti: al rientro si riparte da lì.
     for (const id of t.ids) t.room = setOnline(t.room, id, false, t.now, t.rand);
     t.ok(t.narr, { t: 'join', name: 'Nome 1', token: 'token-1-xxxx' });
@@ -231,11 +229,10 @@ describe('Narratore al Tavolo', () => {
     expect(t.g.draft.suspectIndex).toBe(1);
   });
 
-  it('chi gioca ed esce non passa il posto a un bot', () => {
+  it('chi gioca e si scollega non passa il posto a un bot', () => {
     const t = table();
     const out = t.ids[4];
-    t.ok(out, { t: 'leave' });
-    expect(t.room.notice!.text).toBe('Nome 4 ha lasciato la partita.');
+    t.room = setOnline(t.room, out, false, t.now, t.rand);
     expect(t.room.members.find((m) => m.id === out)!.substitute).toBeUndefined();
     t.now += 120_000;
     expect(t.send(t.host, { t: 'substitute', id: out })).toBeTruthy();

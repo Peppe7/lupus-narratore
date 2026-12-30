@@ -219,6 +219,8 @@ export interface CreateGameOptions {
   universe?: UniverseId;
   /** Monete del villaggio, con i sospetti di ogni notte (predefinito: sì). */
   coins?: boolean;
+  /** I lupi possono lasciare una falsa traccia, una volta a partita (predefinito: sì). */
+  falseTrail?: boolean;
   /** Si rifà una partita già giocata: va bene il numero di lupi con cui era cominciata. */
   again?: boolean;
 }
@@ -245,6 +247,7 @@ export function createGame(opts: CreateGameOptions): GameState {
       ...(extras.length ? { extras } : {}),
       ...(opts.universe && opts.universe !== 'classico' ? { universe: universeOf(opts.universe).id } : {}),
       ...(opts.coins === false ? { coins: false as const } : {}),
+      ...(opts.falseTrail === false ? { falseTrail: false as const } : {}),
     },
     players,
     ...(extras.includes('fantasma') ? { ghosts: [] } : {}),

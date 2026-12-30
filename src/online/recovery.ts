@@ -41,7 +41,6 @@ export function onPresence(room: Room, id: string, online: boolean, now: number)
   if (online) {
     delete m.offlineSince;
     delete m.substitute;
-    delete m.left;
     if (room.emptyPause) resume(room, now);
   } else {
     m.offlineSince ??= now;
@@ -56,7 +55,7 @@ export function onPresence(room: Room, id: string, online: boolean, now: number)
 export function pollStatus(room: Room, id: string) {
   if (!room.endPoll) return null;
   const { votes, expires } = room.endPoll;
-  const humans = room.members.filter((m) => !m.bot && !m.left);
+  const humans = room.members.filter((m) => !m.bot);
   return { expires, mine: votes[id], yes: humans.filter((m) => votes[m.id]).length, required: Math.floor(humans.length / 2) + 1 };
 }
 

@@ -1,8 +1,8 @@
 // Prove di rete con WebSocket veri: partite automatiche intere, scrutini simultanei e misure. Con i tempi veri una partita
 // dura decine di minuti: conviene il server con l'orologio accelerato.
 //   npx wrangler dev scripts/qa/veloce.mjs --port 8787
-//   node scripts/qa/rete.mjs --base http://127.0.0.1:8787 --giocatori 30 --partite 1 [--extra tutti] [--seme 1] [--bot 0] [--usciti 0] [--viste intere] [--json file]
-// --bot: posti riempiti dalla stanza (si ferma da sola al numero adatto ai ruoli). --usciti: persone che lasciano appena date
+//   node scripts/qa/rete.mjs --base http://127.0.0.1:8787 --giocatori 30 --partite 1 [--extra tutti] [--seme 1] [--bot 0] [--espulsi 0] [--viste intere] [--json file]
+// --bot: posti riempiti dalla stanza (si ferma da sola al numero adatto ai ruoli). --espulsi: persone tolte dall'host appena date
 // le carte, e al loro posto gioca un bot: è il modo vero per averne quanti si vuole, fino a 30.
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -14,7 +14,7 @@ const { values: o } = parseArgs({
     giocatori: { type: 'string', default: '30' },
     partite: { type: 'string', default: '1' },
     bot: { type: 'string', default: '0' },
-    usciti: { type: 'string', default: '0' },
+    espulsi: { type: 'string', default: '0' },
     lupi: { type: 'string' },
     seme: { type: 'string', default: '1' },
     extra: { type: 'string', default: 'tutti' },
@@ -27,7 +27,7 @@ const { values: o } = parseArgs({
 const base = localBase(o.base);
 const ALL = ['lupetto', 'medium', 'gufo', 'burattinaio', 'pettegola', 'guaritrice', 'cupido', 'criceto', 'scemo', 'indemoniato', 'truccavoti', 'mitomane', 'fantasma'];
 const n = Number(o.giocatori);
-const gone = Number(o.usciti);
+const gone = Number(o.espulsi);
 const bots = Number(o.bot) + gone;
 const extras = o.extra === 'tutti' ? [...ALL.slice(0, Math.max(0, n - 3 - (n >= 15 ? 0 : 1))), ...(n >= 15 ? ['fantasma'] : [])].filter((x, i, a) => a.indexOf(x) === i) : o.extra === 'nessuno' ? [] : o.extra.split(',');
 const pct = (list, p) => list.length ? Math.round([...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))]) : null;
@@ -75,8 +75,8 @@ async function game(index) {
   const t0 = Date.now();
   await measure('carte', () => host.send({ t: 'start' }), (v) => !!v.game);
   const left = players.splice(1, gone);
-  for (const p of left) p.send({ t: 'leave' });
-  if (gone) await host.until((v) => v.members.filter((x) => x.substitute).length === gone, 20000, 'bot al posto di chi è uscito');
+  for (const p of left) host.send({ t: 'kick', id: p.view.me.id });
+  if (gone) await host.until((v) => v.members.filter((x) => x.standIn).length === gone, 20000, 'bot al posto di chi è stato espulso');
   for (const p of left) all.splice(all.indexOf(p), 1);
   let turn = '';
   let since = 0;
@@ -111,7 +111,7 @@ async function game(index) {
   const reconnect = { ms: Math.round(performance.now() - r0), chars: again.stats.chars - before };
   const t = total();
   const out = {
-    stanza: code, seme: seed, giocatori: seats, bot: bots && host.view.members.filter((x) => x.bot || x.substitute || x.left).length, extra: extras.length, universo: o.universo, modalita: o.classica ? 'classica' : 'party',
+    stanza: code, seme: seed, giocatori: seats, bot: bots && host.view.members.filter((x) => x.bot || x.substitute).length, extra: extras.length, universo: o.universo, modalita: o.classica ? 'classica' : 'party',
     notti: host.view.game.night, vincitore: host.view.game.winner, durata_s: Math.round((Date.now() - t0) / 1000),
     messaggi: t.messages, caratteri: t.chars, viste: all.reduce((s, p) => s + p.stats.views, 0), parziali: all.reduce((s, p) => s + p.stats.patches, 0),
     risincronizzazioni: all.reduce((s, p) => s + p.stats.resyncs, 0), stati_finali_diversi: finals.size,

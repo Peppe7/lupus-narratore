@@ -1,8 +1,9 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { ExtraCard, ExtraRole, GameAction, GameState } from '../../logic';
+import type { ExtraCard, ExtraRole, GameAction, GameState, Role } from '../../logic';
 import { MAX_GHOSTS, toggleExtra, validateAction } from '../../logic';
 import { RoleScene } from '../art/RoleCard';
 import { CoinIcon, MoonIcon } from '../art/icons';
+import { useWords } from '../art/universe';
 import { useSettled } from '../hooks';
 
 export type Dispatch = (a: GameAction | { type: 'UNDO' }) => void;
@@ -74,6 +75,16 @@ export const EXTRA_TEXT: Record<ExtraCard, string> = {
   mitomane: 'La prima notte imita qualcuno',
 };
 
+/** Ogni ruolo in una frase. */
+export const ROLE_TEXT: Record<Role, string> = {
+  ...EXTRA_TEXT,
+  lupo: 'Di notte attacca insieme al branco',
+  veggente: 'Ogni notte scopre se una persona è un lupo',
+  tenente: 'Ogni notte protegge una persona dai lupi',
+  cittadino: 'Discute e vota per trovare i lupi',
+  fantasma: 'I primi tre che escono: ogni notte tolgono un voto',
+};
+
 export function GameModePicker({ coins, disabled = false, onChange }: {
   coins: boolean;
   disabled?: boolean;
@@ -97,6 +108,26 @@ export function GameModePicker({ coins, disabled = false, onChange }: {
           ? 'Ogni notte indicate un sospettato. Con due monete il villaggio può scegliere il doppio voto o lo scudo. I lupi possono incrociare le braccia per azzerare le monete.'
           : 'La notte inizia con i lupi. Si gioca senza sospetti notturni, doppio voto, scudo o braccia incrociate.'}
         {' '}Tutti i ruoli sono disponibili in entrambe le modalità.
+      </p>
+    </section>
+  );
+}
+
+/** Con pochi ruoli la falsa traccia pesa molto: si può giocare senza. */
+export function TrailSwitch({ on, disabled = false, onChange }: { on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const w = useWords();
+  return (
+    <section className="ghost-pick">
+      <h2>{w('Falsa traccia dei lupi')}</h2>
+      <button className={`extra-card role-lupo${on ? ' on' : ''}`} aria-pressed={on} disabled={disabled} onClick={() => onChange(!on)}>
+        <RoleScene role="lupo" width={44} />
+        <span>
+          <strong>{w('I lupi possono ingannare il veggente')}</strong>
+          <span className="extra-state">{on ? '✓ Attiva' : 'Disattivata'}</span>
+        </span>
+      </button>
+      <p className="muted small">
+        {w('Una volta a partita i lupi scelgono una persona che, per quella notte, al veggente sembrerà un lupo. Se siete in pochi o usate pochi ruoli, toglila per aiutare il villaggio.')}
       </p>
     </section>
   );

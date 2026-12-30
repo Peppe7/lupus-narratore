@@ -1,7 +1,7 @@
 .manual { line-height: 1.55; color: var(--text); }
 .manual .manual-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .manual h2 small {
-  color: var(--primary); font: 700 .76rem var(--font-text); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--text); font: 700 .76rem var(--font-text); letter-spacing: .1em; text-transform: uppercase;
 }
 .manual h1 { font: 700 clamp(1.45rem, 5vw, 2rem) var(--font-title); margin: 3px 0; }
 .manual .manual-title select { width: auto; max-width: 100%; padding: 9px; font-size: .9rem; }
@@ -31,6 +31,7 @@
 .manual .entry[open] { grid-column: 1 / -1; }
 .manual .entry > summary { padding: 10px 0; }
 .manual .entry small { display: block; font-size: .82rem; font-weight: 400; color: var(--muted); }
+.manual .entry-text { display: block; font-size: .92rem; font-weight: 400; }
 .manual .card-intro { display: flex; gap: 16px; align-items: center; }
 .manual .rolecard { flex: none; }
 .manual .card-intro .rolecard { width: min(34%,124px); height: auto; }
@@ -38,23 +39,18 @@
 .manual > .btn { margin-top: 24px; }
 .manual h2[tabindex] { scroll-margin-top: 12px; }
 dialog.guide:has(.manual) { background-color: var(--bar-solid, #060b1e); }
-.manual .manual-index { display: block; margin: 20px 0; scroll-margin-top: 12px; }
-.manual .folio-intro { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-.manual .folio-intro small, .manual .chapter aside b {
-  display: block; font: 700 .72rem/1.5 var(--font-text); letter-spacing: .09em; text-transform: uppercase;
+.manual .manual-tabs { position: sticky; top: 0; z-index: 3; box-shadow: 0 10px 14px -10px #000a; background-color: var(--bar-solid, #060b1e); }
+.manual .group-text { margin: -4px 0 10px; }
+.manual .gist { margin-top: 18px; }
+.manual .gist h2 { margin-top: 0; }
+.manual .gist > p { margin: 0 0 12px; }
+.manual .loop { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.manual .loop li {
+  display: grid; justify-items: center; align-content: start; gap: 2px; margin: 0; padding: 12px 6px; text-align: center;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
 }
-.manual .folio-intro small { color: var(--primary); }
-.manual .folio-intro h2 { margin: 6px 0; font-size: clamp(1.14rem,4vw,1.55rem); }
-.manual .folio-intro p { margin: 0; font-size: .94rem; }
-.manual .folio-intro .rolecard { width: min(24%,100px); height: auto; margin-right: 10px; transform: rotate(6deg); }
-.manual .contents { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,245px),1fr)); gap: 0 20px; }
-.manual .contents button, .manual .chapter button {
-  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 2px;
-  background: none; border: 0; color: inherit; text-align: left; font: 600 .93rem/1.4 var(--font-text); cursor: pointer;
-}
-.manual .contents button { border-top: 1px solid var(--border); }
-.manual .contents b { color: var(--primary); min-width: 22px; font-family: var(--font-title); }
-.manual .contents button::after { content: '›'; color: var(--muted); margin-left: auto; }
+.manual .loop svg { color: var(--primary); }
+.manual .loop span { font-size: .8rem; line-height: 1.35; color: var(--muted); }
 .manual .folio {
   color: #38281d; background: radial-gradient(ellipse at center,#fff9e9,#f2e3bf);
   border-radius: 12px; border: 1px solid #af8852; box-shadow: inset 0 0 36px #9a601631;
@@ -67,9 +63,12 @@ dialog.guide:has(.manual) { background-color: var(--bar-solid, #060b1e); }
 .manual .chapter header span { font: 700 1.65rem var(--font-title); }
 .manual .chapter header svg { margin-left: auto; flex: none; }
 .manual .chapter h2 { margin: 0; color: inherit; font-size: clamp(1.1rem,4vw,1.5rem); }
-.manual .chapter p, .manual .chapter aside { font: 1.08rem/1.52 Georgia,serif; margin: 0 0 16px; }
+.manual .chapter details p, .manual .chapter aside { font: 1.08rem/1.52 Georgia,serif; margin: 0 0 16px; }
 .manual .chapter strong { display: block; color: #602f1c; font: 700 .94rem/1.55 var(--font-text); margin-bottom: 2px; }
 .manual .chapter aside { padding: 12px 14px; background: #fffaf0a6; border-left: 3px solid #a34a24; }
 .manual .chapter aside b { color: #80381b; margin-bottom: 6px; }
-.manual .chapter footer { display: flex; justify-content: space-between; color: #78361d; }
-.manual .chapter button:hover, .manual .contents button:hover { text-decoration: underline; }
+.manual .chapter > ul { margin: 0 0 6px; padding-left: 1.2em; font-size: 1rem; line-height: 1.5; }
+.manual .chapter > ul li::marker { color: #a34a24; }
+.manual .chapter details { border-color: #b2946280; }
+.manual .chapter summary { padding: 12px 0; min-height: 44px; color: #7d361c; font-size: .93rem; }
+.manual .chapter summary::after { color: inherit; }

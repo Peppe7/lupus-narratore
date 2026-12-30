@@ -170,11 +170,10 @@ describe('partite in corso con il Narratore Remoto', () => {
     expect(t.room).toBe(before);
     // Neanche chi gioca può mandare avanti la partita con un messaggio vecchio.
     expect(t.send(t.ids[1], { t: 'next' } as unknown as ClientMsg).error).toBeTruthy();
-    // Chi gestisce la stanza può ancora metterla in pausa, e uscire senza fermare gli altri.
+    // Chi gestisce la stanza può ancora metterla in pausa, e se si scollega non ferma gli altri.
     expect(t.send(t.ids[0], { t: 'pause', paused: true }).error).toBeUndefined();
     expect(t.send(t.ids[0], { t: 'pause', paused: false }).error).toBeUndefined();
-    t.send(t.ids[0], { t: 'leave' });
-    expect(t.room.notice!.text).toBe('Nome 0 ha lasciato la partita.');
+    t.room = setOnline(t.room, t.ids[0], false, t.now, () => 0.5);
     expect(nextWake(t.room)).not.toBeNull();
   });
 

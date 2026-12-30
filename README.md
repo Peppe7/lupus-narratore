@@ -22,12 +22,15 @@ in segreto e nell’app si annota chi ha quale ruolo.
   **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
 - **Fantasmi** a scelta, senza carta: nessuno lo è all’inizio, lo diventano i primi tre che escono e ogni notte tolgono il voto a
   una persona. Conservano ruolo e fazione; se uno torna in vita, il suo posto va a chi esce dopo.
+- **Falsa traccia** a scelta: senza, i lupi non possono ingannare il veggente. Utile a bilanciare quando si è in pochi o con pochi ruoli.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
 - Di chi esce si annuncia solo il nome: il ruolo resta segreto fino a fine partita, qualunque sia.
 - **Classica** senza monete oppure **Party** con sospetti notturni, monete, doppio voto, scudo e braccia incrociate.
   Scegliete prima della distribuzione delle carte, al tavolo o nella stanza online. Tutti i ruoli restano disponibili.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.
+- **Togli un giocatore** se qualcuno deve andare via: esce senza svelare il ruolo e la partita continua.
+- Guida in tre schede, **Regolamento**, **Ruoli** e **FAQ**, con una ricerca unica.
 - **Annulla ultima azione**, **Riprendi partita** (la partita è salvata sul telefono), **copri schermo**.
 - Storico, statistiche, indicatore di equilibrio, backup JSON condivisibile.
 - Musica notturna inquietante e versi reali di gufo, lupo e gallo (facoltativi, dalle Opzioni).
@@ -215,7 +218,7 @@ carta, da scoprire e coprire, e i propri [appunti](#gli-appunti), anche quando �
   rimasti. Per registrare una mossa tocca lì il nome. Effetti e poteri vengono da `src/logic/board.ts`.
 - Di notte, mentre un ruolo sceglie, chi è chiamato sparisce dalla plancia se non può indicare se stesso (i lupi, per esempio);
   tenente e truccavoti restano, perché possono scegliersi.
-- Chi gioca, oltre alla carta e agli appunti, ha solo la scheda del proprio ruolo e il pulsante per uscire.
+- Chi gioca, oltre alla carta e agli appunti, ha solo la scheda del proprio ruolo.
 - Ogni mossa parte dal telefono di chi narra come messaggio `table`: il server la applica con le regole dell’assistente
   e la scrive negli appunti di chi l’ha fatta. Le mosse che arrivano dagli altri telefoni sono rifiutate.
 - **Annulla ultima azione** riporta indietro partita e appunti, fino a 60 mosse. Con il voto rapido, contato per alzata
@@ -223,7 +226,7 @@ carta, da scoprire e coprire, e i propri [appunti](#gli-appunti), anche quando �
 - Musica e versi escono dal telefono di chi narra. Quelli di chi gioca partono muti, così non suonano tutti insieme: ognuno può
   accendere il suo dall’altoparlante in alto e regolarne i volumi con ♪, e la scelta resta su quel telefono.
   Con l’audio acceso lo schermo non si spegne.
-- Non ci sono voce registrata, tempi, pause né subentri: se chi narra si scollega o esce, la partita aspetta il suo rientro.
+- Non ci sono voce registrata, tempi, pause né subentri: se chi narra si scollega, la partita aspetta il suo rientro.
 - Per provarla da un telefono solo si aggiungono i giocatori di prova dalla sala, come con il Narratore Automatico. Qui le mosse sono
   tutte di chi narra: al turno di un bot (sospetti, notte, monete, voto) compare un pulsante che fa scegliere a caso l’app
   (`src/logic/bots.ts`). Le persone vere si registrano come sempre, e le prove con i bot non finiscono nello storico.
@@ -278,21 +281,58 @@ Per il branco sceglie tra le vittime proposte, oppure fra tutti i bersagli valid
 Con l’opzione antistallo, dopo due cicli senza eliminazioni e un’altra notte senza vittime, si vota entro
 un minuto. Questa opzione cambia solo il tempo della discussione.
 
-Chi gestisce la stanza può mettere in pausa, prolungare la discussione ordinaria e proporre di tornare
-in sala senza salvare. Per interrompere serve il sì di oltre metà delle persone, inclusi chi narra al tavolo e
-chi è fuori dal gioco, esclusi i bot. Chi narra al tavolo può invece terminare la partita da solo, con **Termina partita**. Chi ha creato l’app può fermare o ricominciare da solo qualsiasi partita, con ↻,
-dopo aver attivato il suo codice sul dispositivo. Se chi gestisce si scollega subentra temporaneamente la prima persona connessa.
-Dopo un minuto di assenza si può affidare un posto a un bot fino al rientro.
-Chi esce di sua volontà lascia subito il posto a un bot e può rientrare dallo stesso dispositivo; da un altro
-dispositivo, a partita iniziata, serve la conferma di chi gestisce. La stanza si cancella appena
-sono usciti tutti; se invece si scollegano senza uscire, dopo dodici ore. Se si scollegano tutti, la partita si ferma fino al primo rientro.
+Chi gestisce la stanza può mettere in pausa e prolungare la discussione ordinaria. Se si scollega subentra temporaneamente la
+prima persona connessa, che può solo proporre di interrompere: serve il sì di oltre metà delle persone, comprese quelle fuori
+dal gioco, esclusi i bot. Dopo un minuto di assenza si può affidare un posto a un bot fino al rientro.
+Chi si scollega ritrova il suo posto dallo stesso dispositivo; da un altro, a partita iniziata, serve la conferma di chi gestisce.
+Una stanza senza nessuno collegato si cancella dopo dodici ore. Se si scollegano tutti, la partita si ferma fino al primo rientro.
+
+### Terminare, espellere, chiudere
+
+Dalla stanza non si esce da soli: chi vuole andare via lo chiede a chi conduce, che trova i comandi in **Gestisci stanza**.
+
+| | Narratore Automatico | Narratore al Tavolo |
+| --- | --- | --- |
+| **Termina partita** | l’host | chi narra |
+| **Espelli un giocatore** | l’host; un bot prende la carta fino alla fine | chi narra; la persona esce dalla partita e nessuno la sostituisce |
+| **Chiudi stanza** | l’host | chi narra e l’host |
+
+Senza sostituto (al tavolo e nell’assistente) chi è espulso conta come fuori: il ruolo resta segreto, non diventa un fantasma e non può
+tornare in vita, un legame di Cupido si scioglie senza far uscire l’altra persona e la vittoria si ricontrolla subito. A carte
+coperte si può fare dalla prima alba. In sala basta la ✕ accanto al nome. Finita la partita, chi è stato espulso può rientrare con il codice.
+
+### Superadmin
+
+Il pannello è su **`/superadmin`** e non compare in nessun menu. Elenca tutte le stanze (in attesa, in gioco, finite, chiuse) e tutte
+le partite, comprese quelle in pausa, ferme o interrotte, e le elimina per sempre, una alla volta o tutte quelle elencate. Chi è
+collegato a una stanza eliminata esce subito; eliminando una partita aperta si torna in sala. L’elenco non contiene ruoli né scelte.
+
+Nome utente e password sono segreti del Worker: non stanno nel codice, nel repository o nelle pagine. Si impostano una volta sola e
+le pubblicazioni successive non li toccano:
+
+```bash
+npx wrangler secret put SUPERADMIN_USER
+npx wrangler secret put SUPERADMIN_PASSWORD
+```
+
+Da telefono: **dash.cloudflare.com → Workers e Pages → lupus-online → Settings → Variables and Secrets → Add**, tipo **Secret**. La
+password deve avere almeno 12 caratteri, altrimenti l’accesso resta chiuso. In locale si mettono in `.dev.vars`, che Git ignora:
+
+```
+SUPERADMIN_USER="…"
+SUPERADMIN_PASSWORD="…"
+```
+
+L’accesso dura dodici ore in un cookie che le pagine non possono leggere; cinque errori in un quarto d’ora bloccano i tentativi da
+quell’indirizzo. Cambiando la password le sessioni aperte decadono. Le stanze nate prima di questa versione entrano nell’elenco
+quando qualcuno le usa. Il codice è in `worker/superadmin.ts`, `worker/site.ts` e `src/site/Superadmin.tsx`.
 
 ### Manutenzione
 
-Chi ha attivato il codice capo sul proprio dispositivo trova nella pagina iniziale l’interruttore **App in manutenzione**.
+Nel pannello del Superadmin c’è l’interruttore **App in manutenzione**.
 Quando è acceso tutti gli altri vedono un avviso al posto dell’app, entro un minuto anche se stavano giocando: vale per il
 gioco online, per l’assistente e per la copia su GitHub Pages. Le partite restano ferme e si riprendono alla riapertura.
-Lo stato sta nel server (`SiteDO` in `worker/index.ts`), che rifiuta stanze e ingressi a chi non ha il codice. Chi è senza
+Lo stato sta nel server (`SiteDO` in `worker/site.ts`), che rifiuta stanze e ingressi a tutti tranne il Superadmin. Chi è senza
 rete resta all’ultimo stato conosciuto. La pagina è in `src/site/Maintenance.tsx`.
 
 ### Simulazioni locali
@@ -317,7 +357,8 @@ progetto: va installato a parte (se non si trova da solo, il suo percorso va in 
 | `rete.mjs`, `tavoli.mjs` | partite fino a 30 persone con WebSocket veri; doppioni, cadute, rientri, pause, sostituti. Conviene il server accelerato: `npx wrangler dev scripts/qa/veloce.mjs` |
 | `automatica.mjs` | una partita con i tempi veri del Narratore Automatico; `--riavvii 60` spegne e riaccende il server mentre si gioca |
 | `interfaccia.mjs`, `interfaccia-online.mjs` | ogni schermata nei tre universi: sbordi, pulsanti coperti, contrasto, finestre da tastiera |
-| `schermate.mjs`, `uscita.mjs`, `chat.mjs`, `assistente.mjs` | nomi lunghi, uscita senza rete, chat dei lupi, doppi tocchi e timer |
+| `schermate.mjs`, `chat.mjs`, `assistente.mjs` | nomi lunghi, chat dei lupi, doppi tocchi e timer |
+| `gestione.mjs` | espulsioni, partita terminata, stanza chiusa, pannello Superadmin, falsa traccia e guida |
 | `archivio.mjs`, `ripresa.mjs` | telefono che non salva o con dati rovinati, ripresa, uso senza rete, aggiornamento, backup |
 | `audio.mjs`, `risorse.mjs` | l’audio misurato mentre suona; ogni file si apre, nessuno manca o avanza |
 

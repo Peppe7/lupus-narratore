@@ -3,14 +3,23 @@ import { CAST, EXTRA_ROLES, MAX_GHOSTS, MAX_PLAYERS, MIN_PLAYERS, SUSPECT_ROLES,
 export interface Chapter {
   title: string;
   role: Role | 'monete';
+  /** L'essenziale, da leggere a colpo d'occhio. */
+  brief: string[];
+  /** Le stesse cose per intero, con i casi particolari. */
   steps: [string, string][];
   example: string;
 }
 
-export function matchGuide(coins: boolean): Chapter[] {
+/** `trail`: i lupi possono lasciare la falsa traccia. */
+export function matchGuide(coins: boolean, trail = true): Chapter[] {
   const chapters: Chapter[] = [
     {
       title: 'Preparazione', role: 'cittadino',
+      brief: [
+        `Giocate in ${MIN_PLAYERS}–${MAX_PLAYERS}, più chi narra: una persona o l’app.`,
+        'Nel mazzo ci sono sempre un veggente, un tenente e almeno un lupo. Gli altri sono cittadini o ruoli a scelta.',
+        'Ognuno guarda la propria carta e la tiene segreta.',
+      ],
       steps: [
         ['Scegliete chi narra', `Giocate in ${MIN_PLAYERS}–${MAX_PLAYERS}, oltre a chi narra. Al tavolo, affidate il telefono a chi guida la partita. Online condividete il codice della stanza e scegliete se narra l’app o una persona al tavolo. Se siete lontani narra l’app, e per parlare usate una chiamata.`],
         ['Componete il mazzo', 'Inserite un veggente, un tenente e almeno un lupo. L’app suggerisce un lupo fino a 7 giocatori, due da 8, tre da 14 e poi uno in più ogni sei, se c’è posto. Completate il mazzo con i cittadini.'],
@@ -21,9 +30,16 @@ export function matchGuide(coins: boolean): Chapter[] {
     },
     {
       title: 'La prima notte', role: 'lupo',
+      brief: [
+        'Tutti chiudono gli occhi. Chi narra chiama un ruolo alla volta.',
+        'I lupi scelgono insieme una vittima.',
+        'Il tenente protegge una persona.',
+        'Il veggente chiede se una persona è un lupo.',
+        'Poi tocca agli altri ruoli in gioco.',
+      ],
       steps: [
         ['«Chiudete gli occhi»', 'Il narratore chiama un ruolo alla volta. Al tavolo, aprite gli occhi solo alla vostra chiamata, indicate la scelta in silenzio e richiudeteli alla buonanotte. Online seguite le richieste sullo schermo.'],
-        ['I lupi attaccano', 'Il branco concorda una vittima viva che non sia un lupo. Una volta a partita può lasciare una falsa traccia su un non lupo vivo, che quella notte apparirà come lupo al veggente. Sul veggente e sul mitomane già veggente la traccia si spreca.'],
+        ['I lupi attaccano', `Il branco concorda una vittima viva che non sia un lupo.${trail ? ' Una volta a partita può lasciare una falsa traccia su un non lupo vivo, che quella notte apparirà come lupo al veggente. Sul veggente e sul mitomane già veggente la traccia si spreca.' : ''}`],
         ['Il tenente protegge', 'Sceglie una persona, anche se stesso. Non può proteggere la stessa persona due notti di fila. Se c’è il lupetto, ora riceve il segnale della trasformazione.'],
         ['Il veggente indaga', 'Indica un’altra persona viva. Il narratore risponde in segreto con un sì o un no alla domanda «È un lupo?». La risposta rimane privata.'],
         ['Prima di svegliare il villaggio', 'Seguite le altre chiamate indicate dall’app. Il mitomane sceglie chi imitare solo la prima notte. Le trasformazioni e i cambi di potere valgono dall’alba. Per i confronti della pettegola conta la fazione di inizio notte.'],
@@ -32,6 +48,11 @@ export function matchGuide(coins: boolean): Chapter[] {
     },
     {
       title: 'Il risveglio', role: 'tenente',
+      brief: [
+        'Chi narra dice chi è uscito nella notte, mai il suo ruolo né la causa.',
+        'Chi esce non parla, non vota e tiene la carta segreta.',
+        'Se nessuno ha ancora vinto, comincia il giorno.',
+      ],
       steps: [
         ['Prima di annunciare i nomi', 'L’app risolve attacco e protezioni, poi lo sguardo del veggente. Se muore una persona legata da Cupido, muore anche l’altra. Infine si applica l’eventuale risurrezione.'],
         ['«Buongiorno villaggio»', 'Chi narra annuncia i morti e chi torna in gioco, senza svelare ruoli o cause. Legge gli eventuali avvisi del gufo, della pettegola, del fantasma e del burattinaio.'],
@@ -43,6 +64,12 @@ export function matchGuide(coins: boolean): Chapter[] {
   chapters.push(
     {
       title: 'Discussione e voto', role: 'truccavoti',
+      brief: [
+        'Discutete: chi è vivo può accusare, difendersi o bluffare.',
+        'Votate una persona, oppure astenetevi.',
+        'Esce chi prende più della metà dei voti disponibili.',
+        'Se nessuno ci arriva, si rivota una volta tra i più votati. Se ancora non basta, di solito non esce nessuno.',
+      ],
       steps: [
         ['Confrontate i sospetti', 'Chi è vivo può accusare, difendersi o bluffare. Il veggente può raccontare ciò che ha scoperto, ma rischia di attirare l’attenzione dei lupi.'],
         ['Votate', 'Scegliete un’altra persona viva oppure astenetevi. Con tre vivi o meno all’alba lo spavento si annulla e votano tutti. Chi è spaventato può essere votato ma non vota e non conta per la soglia. Per eliminare qualcuno serve più della metà dei voti disponibili. Astenersi non abbassa la soglia.'],
@@ -55,6 +82,10 @@ export function matchGuide(coins: boolean): Chapter[] {
     },
     {
       title: 'La notte successiva', role: 'medium',
+      brief: [
+        'Si ricomincia: notte, risveglio, voto, finché qualcuno vince.',
+        'Dalla seconda notte agiscono anche il medium e la guaritrice, e la pettegola può confrontare due persone.',
+      ],
       steps: [
         ['Il ciclo ricomincia', 'Se nessuno ha vinto, richiudete gli occhi. Ripetete la notte, il risveglio e il voto. Chi narra continua a chiamare anche i ruoli morti o con poteri già usati, lasciando qualche secondo di silenzio.'],
         ['Dalla seconda notte', 'Il medium scopre se chi è uscito al voto era un lupo. La pettegola può confrontare due scelte consecutive. La guaritrice può riportare in vita una persona già morta prima di questa notte, al massimo due volte a partita. Chi risorge mantiene il ruolo che aveva alla morte, anche se era un lupetto o un mitomane trasformato. I poteri usati non si ricaricano. Se era un fantasma smette di esserlo, e il suo posto va a chi esce dopo.'],
@@ -63,6 +94,11 @@ export function matchGuide(coins: boolean): Chapter[] {
     },
     {
       title: 'La fine della partita', role: 'criceto',
+      brief: [
+        'Il villaggio vince quando non resta vivo nessun lupo.',
+        'I lupi vincono quando sono almeno tanti quanti tutti gli altri vivi.',
+        'Il criceto mannaro e lo scemo del villaggio vincono a modo loro: lo spiegano le loro carte.',
+      ],
       steps: [
         ['Le due fazioni', 'Il villaggio vince quando non restano lupi vivi. I lupi vincono quando sono almeno tanti quanti tutti gli altri vivi. Indemoniato e truccavoti vincono col branco ma nel conteggio sono non lupi. Se nessuna condizione è soddisfatta, continuate a giocare.'],
         ['Il criceto mannaro', 'Se vincono i lupi e il criceto è ancora vivo, vince insieme a loro. Se vince il villaggio perde, anche da vivo.'],
@@ -74,6 +110,12 @@ export function matchGuide(coins: boolean): Chapter[] {
   );
   if (coins) chapters.push({
     title: 'Party · le monete del villaggio', role: 'monete',
+    brief: [
+      'Di notte ogni persona viva indica in segreto un sospettato.',
+      'Se il più indicato era un lupo, il villaggio guadagna una moneta. Se ne tengono al massimo due.',
+      'Con due monete, di giorno, il villaggio può comprare un doppio voto o uno scudo.',
+      'Una volta a partita, se c’è almeno una moneta, i lupi possono rinunciare all’attacco e farle sparire.',
+    ],
     steps: [
       ['Cosa cambia', 'In modalità Party seguite le regole della Classica e aggiungete questi passaggi a ogni turno. Ruoli e condizioni di vittoria restano uguali.'],
       ['Di notte, prima dei lupi', 'Ogni persona viva indica in segreto un sospettato o si astiene. Nessuno viene eliminato dai sospetti.'],

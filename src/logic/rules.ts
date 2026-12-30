@@ -125,7 +125,11 @@ export function bracciaAvailability(state: GameState): Availability {
   return { ok: true };
 }
 
+/** I lupi possono lasciare una falsa traccia, una volta a partita? */
+export const trailOn = (state: GameState): boolean => state.settings.falseTrail !== false;
+
 export function falseTrailAvailability(state: GameState): Availability {
+  if (!trailOn(state)) return { ok: false, reason: 'Si gioca senza falsa traccia.' };
   if (state.used.falsaTraccia) return { ok: false, reason: 'La falsa traccia è già stata usata.' };
   return { ok: true };
 }
@@ -153,11 +157,23 @@ export function revivesLeft(state: GameState): number {
 export function reviveTargetError(state: GameState, id: string): string | null {
   const p = playerById(state, id);
   if (!p) return 'Giocatore sconosciuto.';
+  if (p.gone) return `${p.name} è fuori dalla partita.`;
   return p.alive ? `${p.name} è già in gioco.` : null;
 }
 
+/** Chi può tornare in vita: non chi è stato tolto dalla partita. */
 export function deadPlayers(state: GameState): Player[] {
-  return state.players.filter((p) => !p.alive);
+  return state.players.filter((p) => !p.alive && !p.gone);
+}
+
+/** Motivo per cui chi narra non può togliere questa persona dalla partita (null = può). */
+export function expelTargetError(state: GameState, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (p.gone) return `${p.name} è già fuori dalla partita.`;
+  if (state.phase === 'fine') return 'La partita è finita.';
+  // Senza conoscere la sua carta non si saprebbe chi sta vincendo.
+  return state.discovering ? 'Prima finite di scoprire i ruoli: si può fare dalla prima alba.' : null;
 }
 
 export function copyTargetError(state: GameState, id: string): string | null {

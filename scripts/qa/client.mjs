@@ -44,7 +44,8 @@ export function leaksIn({ me, game, task, full, log, table, claims, config }) {
     if (!me.wolf || !p.wolf) out.push(`ruolo di un altro (${p.role}) a ${me.role}`);
   }
   if (config.mode !== 'tavolo' && game.choices?.some((c) => c.votes)) out.push('chi ha votato chi');
-  if (game.phase === 'notte' && game.choices?.some((c) => c.n >= game.night)) out.push('appunti di una notte in corso');
+  // Chi viene tolto dalla partita lo vedono tutti, anche di notte.
+  if (game.phase === 'notte' && game.choices?.some((c) => c.n >= game.night && c.label !== 'Tolto dalla partita')) out.push('appunti di una notte in corso');
   if (!me.pid && task) out.push('compito a chi non gioca');
   const owner = { protect: 'tenente', lupetto: 'lupetto', medium: 'medium', revive: 'guaritrice', copy: 'mitomane', owl: 'gufo', puppet: 'burattinaio', gossip: 'pettegola' };
   if (task && ((owner[task.k] && owner[task.k] !== me.role) || (task.role && task.role !== me.role) || (task.k === 'wolves' && !me.wolf) || (task.k === 'scare' && !me.ghost))) out.push(`compito ${task.k} a ${me.role}`);

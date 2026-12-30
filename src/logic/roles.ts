@@ -352,12 +352,23 @@ const WITHOUT_COINS: Record<string, string> = {
   'Né il tenente né lo scudo impediscono la morte per il legame.': 'Il tenente non impedisce la morte per il legame.',
 };
 
-/** Scheda di un ruolo, adatta alla partita: con i nomi dell'universo, con o senza le monete del villaggio. */
-export function roleInfo(role: Role, coins = true, universe?: UniverseId): RoleInfo {
-  const info = rulesOf(role, coins);
+/** Lo stesso testo per chi gioca senza la falsa traccia dei lupi. */
+export const withoutTrail = (text: string): string =>
+  text
+    .replace(/^Salvo falsa traccia, (.)/, (_, first: string) => first.toUpperCase())
+    .replace(/,? salvo falsa traccia|, compresa l’immunità alla falsa traccia/g, '');
+
+/** Scheda di un ruolo, adatta alla partita: con i nomi dell'universo, con o senza le monete del villaggio e la falsa traccia. */
+export function roleInfo(role: Role, coins = true, universe?: UniverseId, trail = true): RoleInfo {
+  const info = trail ? rulesOf(role, coins) : trailless(rulesOf(role, coins));
   if (!universeOf(universe).words) return info;
   const w = (t: string) => inUniverse(universe, t);
   return { ...info, name: w(info.name), plural: w(info.plural), power: w(info.power), limits: info.limits.map(w), special: info.special.map(w) };
+}
+
+function trailless(info: RoleInfo): RoleInfo {
+  const adapt = (lines: string[]) => lines.map(withoutTrail).filter((l) => !/falsa traccia/.test(l));
+  return { ...info, limits: adapt(info.limits), special: adapt(info.special) };
 }
 
 function rulesOf(role: Role, coins: boolean): RoleInfo {

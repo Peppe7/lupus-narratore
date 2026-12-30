@@ -4,6 +4,7 @@ import {
   awakeWolves,
   bracciaAvailability,
   coinsOn,
+  falseTrailAvailability,
   identifyRole,
   isLupettoTransformed,
   lupettoWillTransform,
@@ -21,6 +22,7 @@ import {
   scaredLine,
   scaredToday,
   swappedPair,
+  trailOn,
 } from './rules';
 import { penanceLine } from './penances';
 import { ROLES, SUSPECT_ROLES } from './roles';
@@ -47,7 +49,8 @@ export function bracciaLine(state: GameState): string | null {
   return a.ok ? `Braccia incrociate: disponibili (${state.coins === 1 ? '1 moneta' : `${state.coins} monete`}).` : 'Braccia incrociate: non disponibili (0 monete).';
 }
 
-export function falseTrailLine(state: GameState): string {
+export function falseTrailLine(state: GameState): string | null {
+  if (!trailOn(state)) return null;
   return state.used.falsaTraccia ? 'Falsa traccia già usata.' : 'Falsa traccia ancora disponibile (una volta a partita).';
 }
 
@@ -102,7 +105,7 @@ export function reminders(state: GameState): string[] {
         push('Non possono scegliere un lupo come vittima.');
         push(bracciaLine(state));
         push(falseTrailLine(state));
-        if (!state.used.falsaTraccia) push('I lupi possono indicare un non lupo vivo. Sul veggente e sul mitomane già veggente la traccia si consuma senza effetto. Non rivelarlo al branco.');
+        if (falseTrailAvailability(state).ok) push('I lupi possono indicare un non lupo vivo. Sul veggente e sul mitomane già veggente la traccia si consuma senza effetto. Non rivelarlo al branco.');
         if (state.shield) push(`${nameOf(state, state.shield)} ha lo scudo: blocca solo il morso e la conseguente trasformazione.`);
         if (hamsterAround(state)) push('Se scelgono il criceto mannaro non sbranano nessuno: non far capire niente.');
         break;
@@ -130,7 +133,7 @@ export function reminders(state: GameState): string[] {
             push(`Falsa traccia stanotte su ${nameOf(state, state.draft.falseTrail)}: se interrogato risulta SÌ.`);
           if (lupettoWillTransform(state)) push('Il lupetto si trasforma stanotte: per il veggente risulta ancora NO.');
           if (hamsterAround(state))
-            push('Il criceto mannaro risulta NO salvo falsa traccia. Muore a fine notte se il tenente non lo protegge.');
+            push(`Il criceto mannaro risulta NO${trailOn(state) ? ' salvo falsa traccia' : ''}. Muore a fine notte se il tenente non lo protegge.`);
         }
         break;
       case 'gufo':

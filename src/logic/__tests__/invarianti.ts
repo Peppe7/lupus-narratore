@@ -43,6 +43,10 @@ export interface Table {
   coins: boolean;
   covered: boolean;
   universe: UniverseId;
+  /** Quanto spesso chi narra toglie qualcuno dalla partita, da 0 a 1 (se manca: mai). */
+  expel?: number;
+  /** Senza la falsa traccia dei lupi. */
+  noTrail?: boolean;
 }
 export interface Failure {
   table: Table;
@@ -90,6 +94,7 @@ export function deal(t: Table): { game: GameState; truth: Role[] } {
     wolves: t.wolves,
     extras: t.extras,
     coins: t.coins,
+    ...(t.noTrail && { falseTrail: false }),
     universe: t.universe,
     seed: t.seed + 1,
     id: `seme-${t.seed}`,
@@ -194,6 +199,7 @@ export function stateProblem(g: GameState): string | null {
   }
   if ((g.revives ?? 0) > MAX_REVIVES || (g.revives ?? 0) !== (g.powers.risurrezioni ?? 0)) return `risurrezioni: ${g.revives}`;
   if (g.powers.braccia > 1 || g.used.braccia !== g.powers.braccia > 0) return 'braccia incrociate';
+  if (g.settings.falseTrail === false && (g.used.falsaTraccia || g.draft.falseTrail)) return 'falsa traccia in una partita senza';
   if (g.powers.falsaTraccia > 1 || (g.powers.falsaTraccia > 0 && !g.used.falsaTraccia)) return 'falsa traccia';
   if (g.lovers && !g.lovers.every((id) => playerById(g, id)!.alive)) return 'legame rimasto con un morto';
   const { wolves, village } = aliveCounts(g);
@@ -258,6 +264,15 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
   const died = alive(a).filter((id) => !playerById(b, id)!.alive);
   const born = alive(b).filter((id) => !playerById(a, id)!.alive);
 
+  if (action.type === 'EXPEL') {
+    const p = playerById(a, action.target)!;
+    if (died.join() !== (p.alive ? p.id : '') || born.length) return `espulso ${p.id}: escono ${died}, tornano ${born}`;
+    if (!playerById(b, p.id)!.gone || b.ghosts?.includes(p.id)) return 'chi è stato espulso è ancora in gioco';
+    if (b.night !== a.night || b.coins !== a.coins) return 'l’espulsione ha cambiato altro';
+    return null;
+  }
+  if (a.players.some((p, i) => p.gone !== b.players[i].gone)) return 'espulso senza un comando';
+  if (b.players.some((p) => p.gone && p.alive)) return 'chi è stato espulso è tornato in vita';
   if (a.phase === 'notte' && b.phase !== 'notte') {
     const want = dawnAlive(a);
     if (b.players.some((p) => p.alive !== want.has(p.id))) return `alba: vivi ${alive(b)} invece di ${[...want]}`;
@@ -337,7 +352,8 @@ export function playChecked(table: Table): { start: GameState; game: GameState; 
     // Una mossa a caso: se non è valida non deve cambiare niente.
     const odd = anyMove(g, rand, truth);
     if ((validateAction(g, odd) === null) === (gameReducer(g, odd) === g)) return fail('controllo e motore non sono d’accordo', odd, gameReducer(g, odd));
-    const action = goodMove(g, rand, truth);
+    const out: GameAction | null = table.expel && rand() < table.expel ? { type: 'EXPEL', target: pick(g.players, rand).id } : null;
+    const action = out && !validateAction(g, out) ? out : goodMove(g, rand, truth);
     if (!action) return fail('nessuna mossa possibile', null);
     const frozen = JSON.stringify(g);
     const next = gameReducer(g, action);

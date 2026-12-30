@@ -24,7 +24,7 @@ import {
 } from '../../logic';
 import { RoleIcon } from '../art/icons';
 import { RoleScene } from '../art/RoleCard';
-import { GameModePicker, EXTRA_TEXT, GhostSwitch } from './shared';
+import { GameModePicker, EXTRA_TEXT, GhostSwitch, TrailSwitch } from './shared';
 import { UniversePicker, useUniverse, useWords } from '../art/universe';
 
 /** Passo della preparazione. */
@@ -48,6 +48,9 @@ interface Props {
   /** Si gioca con le monete del villaggio. */
   coins: boolean;
   onCoinsChange: (on: boolean) => void;
+  /** I lupi possono lasciare una falsa traccia. */
+  falseTrail: boolean;
+  onFalseTrailChange: (on: boolean) => void;
   onUniverseChange: (u: UniverseId) => void;
 }
 
@@ -75,6 +78,8 @@ export function Setup({
   onExtrasChange,
   coins,
   onCoinsChange,
+  falseTrail,
+  onFalseTrailChange,
   onUniverseChange,
 }: Props) {
   const u = useUniverse();
@@ -247,6 +252,7 @@ export function Setup({
           <p className="muted small">Ogni ruolo in più prende il posto di {onCard(u.id, 'cittadino').the}: con {n} giocatori e {wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo {maxExtras(n, wolves)}. Trovi le schede dei ruoli nella Guida.</p>
         </section>
         <GhostSwitch extras={extras} onChange={onExtrasChange} />
+        <TrailSwitch on={falseTrail} onChange={onFalseTrailChange} />
         <p className="muted">Carte da distribuire ({n} giocatori):</p>
         <ul className={`deal-list${u.id === 'classico' && shown.length <= 6 ? '' : ' long'}`} style={{ '--cols': shown.length } as CSSProperties}>
           {shown.map((r, i) => (

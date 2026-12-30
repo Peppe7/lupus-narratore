@@ -286,7 +286,7 @@ describe('server della stanza', () => {
     expect(me.view!.error).toBeNull();
   });
 
-  it('chi esce ha la conferma dal server; un «esci» rimasto per strada non vale dopo il rientro', async () => {
+  it('la stessa pagina che si ricollega fa tacere la connessione di prima; un’altra scheda resta', async () => {
     const all = await voting(6);
     const me = all[2];
     const { id, name } = room!.members.find((m) => m.id === me.view!.me.id)!;
@@ -302,27 +302,45 @@ describe('server della stanza', () => {
     // La stessa pagina si ricollega: la connessione di prima si chiude e non parla più per lui.
     const second = await connect(join);
     expect(first.readyState).toBe(3);
-    await say(first, { t: 'leave' });
+    const before = room;
+    await say(first, { t: 'vote', target: null, turn: turnOf(room!) });
     await server.webSocketClose(first);
+    expect(room!.pending).toEqual(before!.pending);
     expect(room!.members.find((m) => m.id === id)).toMatchObject({ online: true });
-    expect(room!.members.find((m) => m.id === id)!.left).toBeFalsy();
     // Un'altra scheda, o un altro telefono, resta collegata.
     const other = await connect({ ...join, page: 'pagina-2' });
     expect(second.readyState).toBe(1);
-    await say(second, { t: 'leave' });
-    expect(second.inbox.at(-1)).toEqual({ t: 'out', message: 'Hai lasciato la stanza.' });
-    expect(other.inbox.at(-1)!.t).toBe('out');
-    expect(room!.members.find((m) => m.id === id)).toMatchObject({ online: false, left: true, substitute: true });
-    // Finché si gioca può rientrare al suo posto.
-    const back = await connect(join);
-    expect(back.view!.me.id).toBe(id);
-    expect(room!.members.find((m) => m.id === id)!.left).toBeFalsy();
+    expect(other.view!.me.id).toBe(id);
   });
 
-  it('uscita l’ultima persona la stanza si cancella, e chi è uscito lo sa', async () => {
+  it('chi viene espulso lo sa subito su tutte le sue schede, e gli altri vedono il bot', async () => {
+    const all = await voting(6);
+    const [host, , me, witness] = all;
+    const mine = room!.members.find((m) => m.id === me.view!.me.id)!;
+    const two = socket();
+    sockets.push(two);
+    await say(two, { t: 'join', name: mine.name, token: mine.token, patch: true });
+    await say(host, { t: 'kick', id: mine.id });
+    for (const s of [me, two]) {
+      expect(s.inbox.at(-1)).toEqual({ t: 'out', message: 'Chi gestisce la stanza ti ha tolto dal tavolo.' });
+      expect(s.readyState).toBe(3);
+    }
+    expect(witness.view!.members.filter((m) => m.standIn).map((m) => m.name)).toEqual([`${mine.name} (bot)`]);
+    exact(all.filter((s) => s !== me));
+  });
+
+  it('da soli non si esce: chi ci prova resta al suo posto', async () => {
     const only = await enter(0);
     await say(only, { t: 'leave' });
-    expect(only.inbox.at(-1)!.t).toBe('out');
+    expect(only.view!.error).toMatch(/non si esce da soli/);
+    expect(only.readyState).toBe(1);
+    expect(room!.members).toHaveLength(1);
+  });
+
+  it('chiusa la stanza, chi c’è viene salutato e il codice torna libero', async () => {
+    const only = await enter(0);
+    await say(only, { t: 'closeRoom' });
+    expect(only.inbox.at(-1)).toEqual({ t: 'out', message: 'La stanza è stata chiusa. Il codice non è più valido.' });
     expect(room).toBeUndefined();
     expect((await enter(0)).inbox).toEqual([{ t: 'error', message: expect.any(String) }]);
   });

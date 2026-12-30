@@ -12,6 +12,7 @@ import {
   dayVoteResult,
   dayVoters,
   deadPlayers,
+  expelTargetError,
   falseTrailAvailability,
   falseTrailTargetError,
   gossipTargetError,
@@ -26,6 +27,7 @@ import {
   nameOf,
   needsCoinDecision,
   needsIdentify,
+  nightSteps,
   owlTargetError,
   pairError,
   pairLeft,
@@ -238,6 +240,9 @@ export function validateAction(state: GameState, action: GameAction): string | n
       const ok = dayCandidates(state).some((p) => p.id === action.target);
       return ok ? manualMajorityError(state, action.target) : `${nameOf(state, action.target)} non è votabile in questo turno.`;
     }
+
+    case 'EXPEL':
+      return expelTargetError(state, action.target);
   }
 }
 
@@ -327,6 +332,72 @@ function setStep(state: GameState, step: NightStep): GameState {
   return { ...state, nightStep: step };
 }
 
+/** Chiamati tutti, si passa ai lupi. */
+function closeSuspects(state: GameState): GameState {
+  if (state.draft.suspectIndex < state.draft.suspectOrder.length) return state;
+  const parts = Object.entries(tallySuspicions(state))
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, v]) => `${nameOf(state, id)} ${v}`);
+  const s = addLog(
+    state,
+    'notte',
+    state.discovering
+      ? 'Sospetti raccolti: si contano a fine notte, quando i ruoli sono noti.'
+      : `Sospetti validi: ${parts.length ? parts.join(', ') : 'nessuno'}.`,
+    undefined,
+    state.discovering ? undefined : suspectVotes(state),
+  );
+  return setStep(s, stepAfter(s, 'sospetti'));
+}
+
+/**
+ * Chi narra toglie una persona dalla partita. Non è una morte di gioco: il legame di Cupido si scioglie senza vittime,
+ * niente fantasma, niente risurrezione, e per il medium non è uscita al voto. Le scelte già fatte su di lei decadono.
+ */
+function expel(state: GameState, id: string): GameState {
+  const { draft, day, morning } = state;
+  const drop = <T extends string | null | undefined>(x: T) => (x === id ? null : x);
+  const called = draft.suspectOrder.indexOf(id);
+  const { [id]: _, ...suspicions } = draft.suspicions;
+  const phase = state.phase === 'giorno' ? 'giorno' : 'notte';
+  let s: GameState = {
+    ...state,
+    players: state.players.map((p) => (p.id === id ? { ...p, alive: false, gone: true, death: p.death ?? { phase, n: state.night } } : p)),
+    ...(state.ghosts && { ghosts: state.ghosts.filter((x) => x !== id) }),
+    ...(state.lovers?.includes(id) && { lovers: null }),
+    doubleVote: drop(state.doubleVote),
+    shield: drop(state.shield),
+    owlToday: drop(state.owlToday),
+    morning: morning && { ...morning, scared: drop(morning.scared), penance: morning.penance?.id === id ? null : morning.penance },
+    draft: {
+      ...draft,
+      aliveAtStart: draft.aliveAtStart.filter((x) => x !== id),
+      suspectOrder: draft.suspectOrder.filter((x) => x !== id),
+      suspectIndex: draft.suspectIndex - Number(called >= 0 && called < draft.suspectIndex),
+      suspicions,
+      wolves: draft.wolves?.kind === 'uccidi' && draft.wolves.target === id ? null : draft.wolves,
+      falseTrail: drop(draft.falseTrail),
+      owl: drop(draft.owl),
+      revive: drop(draft.revive),
+      scare: drop(draft.scare),
+      puppet: draft.puppet?.id === id ? null : draft.puppet,
+    },
+  };
+  s = addLog(s, phase, `${nameOf(s, id)} lascia la partita: tolto da chi narra.`, { k: 'espulso', who: nameOf(s, id) });
+  const winner = checkWinner(s);
+  if (winner) return endGame(s, winner);
+  if (s.phase === 'notte') {
+    if (s.nightStep === 'sospetti') return closeSuspects(s);
+    // Era l'unico fantasma, e toccava a lui.
+    return nightSteps(s).includes(s.nightStep) ? s : setStep(s, stepAfter(s, s.nightStep));
+  }
+  if (day?.step !== 'voto' || !day.candidates) return s;
+  const candidates = day.candidates.filter((x) => x !== id);
+  if (candidates.length) return { ...s, day: { ...day, candidates } };
+  s = addLog(s, 'giorno', 'Nessuno è eliminato. Al ballottaggio non resta nessuno.', { k: 'salvi', tie: false });
+  return { ...s, day: { ...day, candidates, step: 'esito', eliminated: null, finalTie: false } };
+}
+
 export function gameReducer(state: GameState, action: GameAction): GameState {
   if (validateAction(state, action)) return state;
   switch (action.type) {
@@ -340,25 +411,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         suspicions: { ...state.draft.suspicions, [caller.id]: action.target },
         suspectIndex: state.draft.suspectIndex + 1,
       };
-      let s: GameState = { ...state, draft };
-      if (draft.suspectIndex >= draft.suspectOrder.length) {
-        const tally = tallySuspicions(s);
-        const parts = Object.entries(tally)
-          .sort((a, b) => b[1] - a[1])
-          .map(([id, v]) => `${nameOf(s, id)} ${v}`);
-        s = addLog(
-          s,
-          'notte',
-          s.discovering
-            ? 'Sospetti raccolti: si contano a fine notte, quando i ruoli sono noti.'
-            : `Sospetti validi: ${parts.length ? parts.join(', ') : 'nessuno'}.`,
-          undefined,
-          s.discovering ? undefined : suspectVotes(s),
-        );
-        s = setStep(s, stepAfter(s, 'sospetti'));
-      }
-      return s;
+      return closeSuspects({ ...state, draft });
     }
+
+    case 'EXPEL':
+      return expel(state, action.target);
 
     case 'IDENTIFY':
       return identify(state, action.role, action.ids);

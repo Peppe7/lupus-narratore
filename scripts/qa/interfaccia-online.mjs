@@ -173,7 +173,8 @@ async function open(universe) {
       localStorage.setItem('lupus.online.ultima', JSON.stringify({ code: 'ABCDE', at: Date.now() }));
     }, JSON.stringify(reply));
     await page.goto(`${base}/?s=ABCDE`);
-    await page.locator('.main .screen, .main .table, .room-tools').first().waitFor();
+    // Per chi non gestisce i comandi della stanza sono vuoti e nascosti: conta il primo elemento che si vede.
+    await page.locator('.main .screen, .main .table, .main .fallen, .room-tools').locator('visible=true').first().waitFor();
   };
   await page.goto(base);
   return page;
@@ -272,6 +273,7 @@ for (const u of universes) {
     await at('/', 'scelta');
     await page.evaluate(() => localStorage.removeItem('lupus.online.ultima'));
     await at('/online', 'ingresso');
+    await at('/superadmin', 'superadmin');
     await at('/?s=ABCDE', 'invito');
     for (const [where, reply] of Object.entries({
       'nome-usato': { t: 'error', message: 'Nella stanza c’è già qualcuno con questo nome. Se sei tu, riprenditi il posto.', back: true },
@@ -284,7 +286,7 @@ for (const u of universes) {
     }
   }]);
   jobs.push([u, async (page) => {
-    const show = (key) => page.show({ t: 'view', rev: 1, view: { ...sheets.get(key), me: { ...sheets.get(key).me, canRestart: true } } }, `${u}/${key}`);
+    const show = (key) => page.show({ t: 'view', rev: 1, view: sheets.get(key) }, `${u}/${key}`);
     const check = async (opener, name, options) => {
       for (const w of await modal(page, opener, options)) note(`${name}: ${w}`, page.where);
       await opener.click();
@@ -295,9 +297,7 @@ for (const u of universes) {
     const button = (name) => page.getByRole('button', { name }).first();
     await show('auto/sala-gestisce');
     await check(button('Ruoli e regole'), 'guida');
-    await check(button('Ferma o ricomincia la partita'), 'ricomincia');
-    await show('auto/sala-da-soli');
-    await check(button(/^Esci/), 'uscita');
+    await check(button('Chiudi stanza'), 'chiudi');
     await show('auto/sala-assenti');
     await check(page.locator('.actionbar .btn.primary'), 'assenti');
   }]);

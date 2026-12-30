@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { boardFacts, buildStory, chronicle, EXTRA_ROLES, gameReducer, reminders, ROLE_ORDER, roleInfo, storyText, toRecord, UNIVERSE_IDS, type ExtraRole, type GameState } from '../../logic';
 import { playChecked } from '../../logic/__tests__/invarianti';
 import { sayLines } from '../../online/narration';
-import { rulings } from '../screens/faq';
+import { rulings, rulingsFor } from '../screens/faq';
 import { matchGuide } from '../screens/matchGuide';
+import { ROLE_TEXT } from '../screens/shared';
 
 /** Tutte le stringhe dentro un valore, con il punto in cui stanno. */
 function texts(v: unknown, at: string): [string, string][] {
@@ -30,11 +31,13 @@ const wrong = (list: [string, string][]) => [...new Set(list.flatMap(([at, t]) =
 describe('testi dell’app', () => {
   it('schede, guida e risposte: niente refusi meccanici, in ogni cronaca e modalità', () => {
     const list = [
-      ...[true, false].flatMap((coins) => [
-        ...texts(matchGuide(coins), `guida ${coins}`),
-        ...UNIVERSE_IDS.flatMap((u) => ROLE_ORDER.flatMap((r) => texts(roleInfo(r, coins, u), `scheda ${r} ${u} ${coins}`))),
-      ]),
+      ...[true, false].flatMap((coins) => [true, false].flatMap((trail) => [
+        ...texts(matchGuide(coins, trail), `guida ${coins} ${trail}`),
+        ...UNIVERSE_IDS.flatMap((u) => ROLE_ORDER.flatMap((r) => texts(roleInfo(r, coins, u, trail), `scheda ${r} ${u} ${coins} ${trail}`))),
+        ...texts(rulingsFor(coins, trail), `risposte ${coins} ${trail}`),
+      ])),
       ...texts(rulings, 'risposte'),
+      ...texts(ROLE_TEXT, 'ruoli'),
     ].filter(([at]) => !/\.(id|role|key|coins|team|art)$/.test(at));
     expect(list.length).toBeGreaterThan(300);
     expect(wrong(list)).toEqual([]);
@@ -43,6 +46,22 @@ describe('testi dell’app', () => {
   it('in Classica guida e schede non parlano di monete', () => {
     const list = [...texts(matchGuide(false), 'guida'), ...ROLE_ORDER.flatMap((r) => texts(roleInfo(r, false), r)), ...texts(rulings.filter((r) => !('coins' in r && r.coins)), 'risposte')];
     expect(list.filter(([, t]) => /monet|braccia incrociate|doppio voto/i.test(t))).toEqual([]);
+  });
+
+  it('senza falsa traccia guida, schede e risposte non la nominano', () => {
+    for (const coins of [true, false]) {
+      const list = [...texts(matchGuide(coins, false), 'guida'), ...ROLE_ORDER.flatMap((r) => texts(roleInfo(r, coins, 'classico', false), r)), ...texts(rulingsFor(coins, false), 'risposte')];
+      expect(list.filter(([, t]) => /falsa traccia|false tracce|la traccia/i.test(t))).toEqual([]);
+    }
+  });
+
+  it('il regolamento è breve: pochi punti per fase, una frase per ruolo, e ogni ruolo ha la sua', () => {
+    for (const { title, brief } of matchGuide(true)) {
+      expect(brief.length, title).toBeLessThanOrEqual(5);
+      for (const line of brief) expect(line.length, line).toBeLessThan(130);
+    }
+    expect(Object.keys(ROLE_TEXT).sort()).toEqual([...ROLE_ORDER].sort());
+    for (const line of Object.values(ROLE_TEXT)) expect(line.length, line).toBeLessThan(60);
   });
 
   it('partite intere: promemoria, plancia, voce, cronaca e racconto senza errori di numero o segnaposti', () => {

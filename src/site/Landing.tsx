@@ -7,10 +7,9 @@ import { UniversePicker } from '../ui/art/universe';
 import { loadSettings, saveSettings } from '../ui/storage';
 import { universeOf } from '../logic';
 import { Guide } from '../ui/Guide';
-import { useOwner } from '../online/client/owner';
+import type { GuideTab } from '../ui/screens/Info';
 import { OfflineStatus } from '../ui/OfflineStatus';
 import { Forest } from './Forest';
-import { MaintenanceSwitch } from './Maintenance';
 
 function ModeIcon({ online }: { online?: boolean }) {
   return (
@@ -32,9 +31,8 @@ function ModeIcon({ online }: { online?: boolean }) {
 }
 
 export function Landing() {
-  const [guide, setGuide] = useState<'faq' | 'regole' | null>(null);
+  const [guide, setGuide] = useState<GuideTab | null>(null);
   const [book, setBook] = useState(() => universeOf(loadSettings().universe));
-  const owner = useOwner();
   const room = lastRoom();
   return (
     <Forest universe={book.id} after={guide && <Guide initial={guide} onClose={() => setGuide(null)} />}>
@@ -54,7 +52,7 @@ export function Landing() {
         </a>
       </nav>
       <div className="library">
-        <button onClick={() => setGuide('regole')}>
+        <button onClick={() => setGuide('regolamento')}>
           <span aria-hidden="true" className="mini-deck">
             {(['veggente', 'tenente', 'lupo'] as const).map(role => <RoleCard key={role} role={role} width={34} />)}
           </span>
@@ -63,12 +61,6 @@ export function Landing() {
         <button onClick={() => setGuide('faq')}><BookIcon size={28} /> FAQ</button>
       </div>
       <OfflineStatus />
-      {owner && (
-        <section className="owner-panel" aria-label="Solo per te">
-          <MaintenanceSwitch />
-          <p className="muted small">Puoi anche fermare o ricominciare le partite in corso con il tasto ↻.</p>
-        </section>
-      )}
     </Forest>
   );
 }

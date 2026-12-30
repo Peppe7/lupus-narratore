@@ -134,12 +134,14 @@ describe('telefono che non lascia salvare', () => {
     expect((await online()).deviceToken()).toBe(token);
   });
 
-  it('nessun permesso in più: senza memoria non si è chi ha creato l’app', async () => {
+  it('nessun permesso in più: senza memoria non si è il Superadmin, e non si chiede niente al server', async () => {
     phone('negata');
-    const { ownerKey, checkOwner } = await import('../../online/client/owner');
-    expect(ownerKey()).toBeNull();
-    await checkOwner();
-    expect(ownerKey()).toBeNull();
+    const { fetch } = globalThis;
+    const asked = vi.fn();
+    globalThis.fetch = asked;
+    await (await import('../../online/client/superadmin')).checkSuperadmin();
+    globalThis.fetch = fetch;
+    expect(asked).not.toHaveBeenCalled();
   });
 });
 
