@@ -704,13 +704,13 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
   };
   switch (action.type) {
     case 'SUSPECT':
-      return note(room, currentSuspectCaller(g)!.id, 'notte', g.night, 'cittadino', 'Sospetto', name(action.target), action.target);
+      return note(room, currentSuspectCaller(g)!.id, 'notte', g.night, 'cittadino', 'Hai indicato come sospetto', name(action.target), action.target);
     case 'WOLVES':
       for (const w of awakeWolves(g)) {
         const { choice, falseTrail } = action;
-        if (choice.kind === 'uccidi') note(room, w.id, 'notte', g.night, 'lupo', 'Vittima', name(choice.target), choice.target);
-        else note(room, w.id, 'notte', g.night, 'lupo', 'Vittima', 'nessuna, braccia incrociate');
-        if (falseTrail) note(room, w.id, 'notte', g.night, 'lupo', 'Falsa traccia', name(falseTrail), falseTrail);
+        if (choice.kind === 'uccidi') note(room, w.id, 'notte', g.night, 'lupo', 'Hai scelto come vittima', name(choice.target), choice.target);
+        else note(room, w.id, 'notte', g.night, 'lupo', 'Hai incrociato le braccia', 'nessuna vittima');
+        if (falseTrail) note(room, w.id, 'notte', g.night, 'lupo', 'Hai lasciato una falsa traccia su', name(falseTrail), falseTrail);
       }
       return;
     case 'PROTECT':
@@ -722,13 +722,13 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
       return;
     }
     case 'OWL':
-      return night('gufo', 'gufo', 'Al ballottaggio', name(action.target), action.target);
+      return night('gufo', 'gufo', 'Hai mandato al ballottaggio', name(action.target), action.target);
     case 'PUPPET':
-      return night('burattinaio', 'burattinaio', 'Penitenza', `${name(action.target)} → ${room.game!.draft.puppet!.what}`, action.target);
+      return night('burattinaio', 'burattinaio', 'Hai dato una penitenza a', `${name(action.target)} → ${room.game!.draft.puppet!.what}`, action.target);
     case 'GOSSIP':
-      return night('pettegola', 'pettegola', 'Hai indicato', name(action.target), action.target);
+      return night('pettegola', 'pettegola', 'Hai indicato per il confronto', name(action.target), action.target);
     case 'SCARE':
-      for (const p of ghostsOf(g)) note(room, p.id, 'notte', g.night, 'fantasma', 'Spaventato', name(action.target), action.target);
+      for (const p of ghostsOf(g)) note(room, p.id, 'notte', g.night, 'fantasma', 'Hai spaventato', name(action.target), action.target);
       return;
     case 'CUPID':
       if (!action.pair) return;
@@ -737,9 +737,9 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
       for (const id of action.pair) note(room, id, 'notte', g.night, 'cupido', 'Frecciato', 'Cupido ti ha legato a qualcuno: se muore, muori anche tu');
       return;
     case 'RIG':
-      return action.pair ? night('truccavoti', 'truccavoti', 'Voti da scambiare', listNames(action.pair.map(name))) : undefined;
+      return action.pair ? night('truccavoti', 'truccavoti', 'Hai scelto di scambiare i voti di', listNames(action.pair.map(name))) : undefined;
     case 'REVIVE':
-      return night('guaritrice', 'guaritrice', 'Riportato in vita', name(action.target));
+      return night('guaritrice', 'guaritrice', 'Hai riportato in vita', name(action.target));
     case 'COPY': {
       const { becomes } = room.game!.draft.copy!;
       const text = becomes === 'lupo' ? 'era un lupo: lo sei anche tu' : becomes ? 'era il veggente: lo sei anche tu' : 'non cambia niente';
@@ -1598,10 +1598,10 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
   const g = room.game;
   const p = playerOf(room, memberId);
   const ended = g?.phase === 'fine';
-  // Al tavolo i telefoni fanno da carte: ognuno vede solo la sua, anche da fuori e a partita finita.
+  // Al tavolo i telefoni fanno da carte: finché si gioca ognuno vede solo la sua, anche da fuori.
   const table = atTable(room);
   // Chi è fuori dorme come gli altri e scopre le carte solo alla fine. Mostrarle prima direbbe anche che la guaritrice non può più agire.
-  const seesAll = narrator || (!table && !!ended);
+  const seesAll = narrator || !!ended;
   const meWolf = !!g && !!p && isWolf(g, p);
 
   const members: MemberView[] = room.members.map((x) => ({

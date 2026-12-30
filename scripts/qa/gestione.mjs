@@ -188,6 +188,17 @@ const scenarios = {
     await page.reload();
     await row(waiting).waitFor();
     check('ricaricando si resta dentro, e la pagina non può leggere l’accesso', !(await page.evaluate(() => document.cookie)).includes('lupus_admin'));
+    // Una stanza chiusa dall'host non lascia righe nel pannello.
+    const brief = await table(['Gino', 'Ada', 'Ugo']);
+    await page.reload();
+    await row(brief.code).waitFor();
+    await step(brief.host, 'Gruppo');
+    await brief.host.press('Chiudi stanza');
+    await brief.host.press('Chiudi per tutti');
+    await brief.host.page.getByText('Sei fuori dalla stanza').waitFor();
+    await page.reload();
+    await row(waiting).waitFor();
+    check('chiusa dall’host, la stanza sparisce anche dal pannello', (await row(brief.code).count()) === 0);
     // Manutenzione: chiusa per gli altri, aperta per il Superadmin.
     page.on('dialog', (d) => void d.accept());
     const guest = await open('/');

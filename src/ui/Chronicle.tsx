@@ -1,4 +1,4 @@
-import { chronicle, type ChronicleMark, type ChronicleRow, type LogEntry, type UniverseId } from '../logic';
+import { chronicle, type ChronicleMark, type ChronicleRow, type ChronicleSection, type LogEntry, type UniverseId } from '../logic';
 import { CoinIcon, MoonIcon, RoleIcon, ScrollIcon, SkullIcon, SunIcon, ThumbIcon } from './art/icons';
 
 function Mark({ mark }: { mark: ChronicleMark }) {
@@ -58,33 +58,40 @@ function Row({ r }: { r: ChronicleRow }) {
   );
 }
 
-/** Cronaca segreta: una scheda per ogni notte e ogni giorno, prima le scelte e poi com'è finita. */
+/** Una notte o un giorno: prima le scelte, poi com'è finita. */
+export function ChronicleCard({ section: s }: { section: ChronicleSection }) {
+  return (
+    <section className={`cr-card cr-${s.kind}`}>
+      <h4>
+        {s.kind === 'notte' ? <MoonIcon size={18} /> : <SunIcon size={18} />}
+        {s.kind === 'notte' ? `Notte ${s.n}` : `Giorno ${s.n}`}
+      </h4>
+      {s.rows.length > 0 && (
+        <ul>
+          {s.rows.map((r, i) => (
+            <Row key={i} r={r} />
+          ))}
+        </ul>
+      )}
+      {s.outcome.length > 0 && (
+        <ul className="cr-outcome" aria-label="Com’è finita">
+          {s.outcome.map((r, i) => (
+            <Row key={i} r={r} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Cronaca segreta: una scheda per ogni notte e ogni giorno. */
 export function Chronicle({ log, universe }: { log: readonly LogEntry[]; universe?: UniverseId }) {
   const sections = chronicle(log, universe);
   if (!sections.length) return <p className="muted small">Ancora niente da raccontare.</p>;
   return (
     <div className="chronicle">
       {sections.map((s) => (
-        <section key={`${s.kind}${s.n}`} className={`cr-card cr-${s.kind}`}>
-          <h4>
-            {s.kind === 'notte' ? <MoonIcon size={18} /> : <SunIcon size={18} />}
-            {s.kind === 'notte' ? `Notte ${s.n}` : `Giorno ${s.n}`}
-          </h4>
-          {s.rows.length > 0 && (
-            <ul>
-              {s.rows.map((r, i) => (
-                <Row key={i} r={r} />
-              ))}
-            </ul>
-          )}
-          {s.outcome.length > 0 && (
-            <ul className="cr-outcome" aria-label="Com’è finita">
-              {s.outcome.map((r, i) => (
-                <Row key={i} r={r} />
-              ))}
-            </ul>
-          )}
-        </section>
+        <ChronicleCard key={`${s.kind}${s.n}`} section={s} />
       ))}
     </div>
   );

@@ -169,7 +169,7 @@ describe('nuovi ruoli online', () => {
     for (const p of t.g.players) {
       const v = t.view(p.id);
       expect(JSON.stringify(v)).not.toMatch(/rigged|swapped/);
-      if (p.id !== me) expect(JSON.stringify(v)).not.toContain('Voti da scambiare');
+      if (p.id !== me) expect(JSON.stringify(v)).not.toContain('Hai scelto di scambiare');
     }
     for (const p of alivePlayers(t.g)) t.as(p.id, { t: 'vote', target: p.id === pair[0] ? null : pair[0] });
     expect(t.g.day).toMatchObject({ eliminated: pair[1], swapped: pair });

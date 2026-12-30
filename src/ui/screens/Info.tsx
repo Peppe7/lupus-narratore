@@ -140,7 +140,6 @@ export function RulesScreen({ coins: activeCoins, trail = true, initial = 'regol
             </details>
           </section>)}
         </div>}
-        {!searching && <a className="btn ghost wide" href={`${import.meta.env.BASE_URL}regole-lupus.pdf`} download>Scarica le 9 regole per il gruppo (PDF)</a>}
       </>}
 
       {show('ruoli') && GROUPS.map(({ title, text, has }) => {

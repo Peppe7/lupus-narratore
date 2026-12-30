@@ -218,6 +218,25 @@ for (const u of universes) {
           await names.last().click();
           await look(page, `${where}+scelta2`, SIZES.slice(0, 1));
         }
+        // Finita la partita tutti hanno il resoconto, anche chi al tavolo vedeva solo la propria carta.
+        if (view.game?.phase === 'fine') {
+          if (!(await page.locator('.victory').count())) note('a fine partita non si vede chi ha vinto', where);
+          if (await page.getByRole('button', { name: /Racconto/ }).count()) note('a fine partita c’è ancora il racconto da condividere', where);
+          const shown = await page.locator('.cast-card').count();
+          if (shown !== view.game.players.length) note(`chi era chi: ${shown} carte su ${view.game.players.length}`, where);
+          await page.locator('.cast-card').first().click();
+          await look(page, `${where}+ruolo`, SIZES.slice(0, 1));
+          await page.getByRole('dialog').getByRole('button', { name: 'Chiudi' }).click();
+          for (const tab of (await page.locator('.recap .seg-btn').allInnerTexts()).slice(1)) {
+            await page.locator('.recap .seg-btn', { hasText: tab }).click();
+            await look(page, `${where}+${tab.replaceAll(' ', '-')}`);
+            const turns = page.locator('.moment');
+            if (await turns.count()) {
+              await turns.last().click();
+              await look(page, `${where}+ultimo`, SIZES.slice(0, 2));
+            }
+          }
+        }
         // La carta scoperta e gli appunti, una volta per ruolo o momento.
         if (/carta-|compito-(see|wolves|medium)|fuori-notte|vivo-dorme/.test(key) && (await page.locator('.mycard-toggle').count())) {
           await page.locator('.mycard-toggle').first().click();

@@ -3,8 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   CAST,
   FOE,
-  WIN,
-  hamsterWinner,
   EXTRA_ROLES,
   capital,
   cleanName as tidyName,
@@ -35,25 +33,22 @@ import {
   wakeTitle,
 } from '../../logic';
 import type { ExtraRole, NightStep, Role } from '../../logic';
-import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
+import { RoleIcon, MoonIcon, SunIcon, CoinIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { useScrollTop, useSettled, useWakeLock } from '../../ui/hooks';
 import { local, usePersistent, withDefaults } from '../../ui/safeStorage';
 import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
-import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, lobbyMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, setSoundsVolume, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { GameModePicker, EXTRA_TEXT, Option } from '../../ui/screens/shared';
 import { fmt } from '../../ui/screens/Timer';
-import { StorySheet } from '../../ui/screens/Story';
 import { Sheet } from '../../ui/Sheet';
 import { LOBBY_PAGES } from '../protocol';
 import type { Choice, ClientMsg, CoinPower as Power, LobbyPage, NarratorMode, PlayerPublic, RoomView, Task, TimerState } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
 import { NameList, namesOrCount } from '../../ui/NameList';
 import { Notes } from '../../ui/Notes';
-import { Chronicle } from '../../ui/Chronicle';
-import { NightRecap } from '../../ui/NightRecap';
+import { Recap, Winners } from '../../ui/Finale';
 import { Entry } from '../../ui/Entry';
 import { Guide } from '../../ui/Guide';
 import { saveFinished } from '../../ui/storage';
@@ -335,10 +330,10 @@ function Room({
       ? 'notte'
       : g.phase === 'notte'
         ? 'notte'
-        : g.phase === 'fine' && g.winner === 'lupi' && !(table && !view.me.narrator)
+        : g.phase === 'fine' && g.winner === 'lupi'
           ? 'sangue'
           : 'giorno';
-  const scene = !g ? view.stage : table ? g.id : `${g.id}|${g.night}|${g.phase}|${g.day?.step}|${g.day?.round}|${g.nightStep}`;
+  const scene = !g ? view.stage : table && g.phase !== 'fine' ? g.id : `${g.id}|${g.night}|${g.phase}|${g.day?.step}|${g.day?.round}|${g.nightStep}`;
 
   const banners = (
     <>
@@ -511,15 +506,16 @@ function RoomBar({
 }) {
   const g = view.game;
   const [guide, setGuide] = useState(false);
-  // Al tavolo il telefono di chi gioca è solo la sua carta: a che punto siamo lo dice chi narra.
-  const label = !g || isCard(view) ? `Stanza ${view.code}` : g.phase === 'fine' ? 'Fine' : g.phase === 'notte' ? `Notte ${g.night}` : `Giorno ${g.night}`;
+  // Al tavolo il telefono di chi gioca è solo la sua carta: a che punto siamo lo dice chi narra, fino alla fine.
+  const card = isCard(view) && g?.phase !== 'fine';
+  const label = !g || card ? `Stanza ${view.code}` : g.phase === 'fine' ? 'Fine' : g.phase === 'notte' ? `Notte ${g.night}` : `Giorno ${g.night}`;
   return (
     <header className="topbar">
       <span className="topbar-title">
-        {g && g.phase !== 'notte' && !isCard(view) ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+        {g && g.phase !== 'notte' && !card ? <SunIcon size={20} /> : <MoonIcon size={20} />}
         {label}
       </span>
-      {g && !isCard(view) && withCoins(view) && (
+      {g && !card && withCoins(view) && (
         <span className="coins-mini" aria-label={`Monete: ${g.coins}`}>
           {Array.from({ length: g.coins }, (_, i) => (
             <CoinIcon key={i} size={20} />
@@ -1131,8 +1127,8 @@ function GameScreen({
     if (taskKey && !g.paused) navigator.vibrate?.(g.phase === 'notte' ? 200 : 80);
   }, [taskKey, g.phase, g.paused]);
 
-  if (isCard(view)) return <TableCard view={view} send={send} offset={offset} />;
   if (g.phase === 'fine') return <Victory view={view} send={send} />;
+  if (isCard(view)) return <TableCard view={view} offset={offset} />;
 
   return (
     <div className={`screen play table phase-${g.phase}`}>
@@ -1178,30 +1174,18 @@ const Struck = () => (
   </p>
 );
 
-/** Narratore al Tavolo, per chi gioca: la carta e gli appunti, dall'inizio alla fine. */
-function TableCard({ view, send, offset }: { view: RoomView; send: Send; offset: number }) {
+/** Narratore al Tavolo, per chi gioca: la carta e gli appunti, finché la partita non finisce. */
+function TableCard({ view, offset }: { view: RoomView; offset: number }) {
   const { timer } = view.game!;
   return (
     <div className="screen table-card">
       {timer && <TableTimer timer={timer} offset={offset} />}
-      {view.me.ghost && view.game!.phase !== 'fine' && (
+      {view.me.ghost && (
         <p className="ghost-banner">
           Sei fuori, ma sei diventato un fantasma: di notte apri gli occhi quando chi narra chiama i fantasmi, e indica chi spaventare. Non parli e non voti.
         </p>
       )}
       <MyCard view={view} />
-      {view.game!.phase === 'fine' && (
-        <>
-          <p className="muted small" role="status">La partita è finita.{!view.me.manages && ' Per la prossima, aspetta che si torni in sala d’attesa.'}</p>
-          {view.me.manages && (
-            <div className="actionbar">
-              <button className="btn primary wide" onClick={() => send({ t: 'lobby' })}>
-                Torna in sala d’attesa
-              </button>
-            </div>
-          )}
-        </>
-      )}
     </div>
   );
 }
@@ -2189,139 +2173,43 @@ function TimerView({ timer, offset }: { timer: TimerState; offset: number }) {
   );
 }
 
-/* ---------- Carte scoperte, a partita finita ---------- */
-
-/** Chi è chi: il tavolo a carte scoperte, diviso per squadre. Tocca una carta per rileggere il ruolo. */
-function SeeAll({ view }: { view: RoomView }) {
-  const g = view.game!;
-  const [sel, setSel] = useState<string | null>(null);
-  const deaths = new Map(view.full?.players.map((p) => [p.id, p.death]));
-  const known = g.players.filter((p) => p.role);
-  const side = (p: PlayerPublic) => {
-    const team = p.wolf ? 'lupi' : ROLES[p.role!].team;
-    return team === 'lupi' || team === 'villaggio' ? team : 'solo';
-  };
-  const groups = [
-    { k: 'lupi', title: 'Dalla parte dei lupi' },
-    { k: 'villaggio', title: 'Il villaggio' },
-    { k: 'solo', title: 'Per conto suo' },
-  ].map((x) => ({ ...x, list: known.filter((p) => side(p) === x.k).sort((a, b) => +b.alive - +a.alive) }));
-  const picked = known.find((p) => p.id === sel);
-  const fate = (p: PlayerPublic) => {
-    if (p.alive) return 'in gioco';
-    const d = deaths.get(p.id);
-    return d ? `† ${d.phase === 'notte' ? 'notte' : 'giorno'} ${d.n}` : '† fuori';
-  };
-  return (
-    <section className="seeall card-panel">
-      <h3>Chi è chi</h3>
-      {groups.map(
-        (x) =>
-          x.list.length > 0 && (
-            <div key={x.k} className={`who who-${x.k}`}>
-              <h4>
-                {x.title}
-                <span>
-                  {x.list.filter((p) => p.alive).length} in gioco su {x.list.length}
-                </span>
-              </h4>
-              <ul>
-                {x.list.map((p) => {
-                  const f = fate(p);
-                  return (
-                    <li key={p.id}>
-                      <button
-                        className={`who-card${p.alive ? '' : ' out'}${sel === p.id ? ' sel' : ''}`}
-                        aria-expanded={sel === p.id}
-                        onClick={() => setSel(sel === p.id ? null : p.id)}
-                      >
-                        <span className="who-art">
-                          <RoleScene role={p.became ?? p.role!} width={92} />
-                        </span>
-                        <strong>
-                          {p.name}
-                          {p.id === myPid(view) && ' (tu)'}
-                        </strong>
-                        <span className="who-role">
-                          {onCard(view.config.universe, p.role!).name}
-                          {p.became && ` → ${p.became}`}
-                          {p.ghost && ' · fantasma'}
-                          {view.full?.lovers?.includes(p.id) && ' · frecciato'}
-                          {(g.fool === p.id || hamsterWinner(g)?.id === p.id) && ' · ha vinto'}
-                        </span>
-                        <span className="who-fate">{f}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {picked && side(picked) === x.k && (
-                <p className="who-power" role="status">
-                  <strong>
-                    {picked.name}, {onCard(view.config.universe, picked.role!).name}.
-                  </strong>{' '}
-                  {roleInfo(picked.became ?? picked.role!, withCoins(view), view.config.universe).power}
-                </p>
-              )}
-            </div>
-          ),
-      )}
-      <details>
-        <summary>Cronaca segreta</summary>
-        <Chronicle log={view.log} universe={view.config.universe} />
-      </details>
-    </section>
-  );
-}
-
 /* ---------- Vittoria ---------- */
 
+/** Chi ha vinto e il resoconto, per tutti: anche al tavolo, dove fino a qui ognuno vedeva solo la propria carta. */
 function Victory({ view, send }: { view: RoomView; send: Send }) {
   const g = view.game!;
-  const [story, setStory] = useState(false);
-  const gameId = view.full?.id;
+  const { full, me } = view;
+  const gameId = full?.id;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const record = useMemo(() => (view.full ? toRecord(view.full, new Date().toISOString()) : null), [gameId, g.winner]);
+  const record = useMemo(() => (full ? toRecord(full, new Date().toISOString()) : null), [gameId, g.winner]);
   // La partita finita va nello storico di questo dispositivo, lo stesso dell'assistente (non le prove con i giocatori finti).
-  const real = !!record && !GUEST && !view.members.some((m) => m.bot && !m.standIn);
+  // Al tavolo la tiene chi narra, che può ancora annullare l'ultima mossa.
+  const real = !!record && !isCard(view) && !GUEST && !view.members.some((m) => m.bot && !m.standIn);
   useEffect(() => {
     if (real) void saveFinished(record).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [real, record?.id]);
-  const cls = g.winner === 'lupi' ? 'v-wolves' : g.winner === 'criceto' || g.winner === 'scemo' ? 'v-hamster' : 'v-village';
+  const { choices = [] } = g;
   return (
     <div className="screen">
-      <SayBox lines={g.say} />
+      <Winners winner={g.winner!} lines={g.say} />
       {g.day?.drawn && <p className="callout">Parità risolta con un sorteggio tra i primi.</p>}
-      <section className={`victory ${cls}`}>
-        {g.winner === 'lupi' ? (
-          <HowlingWolf className="v-art" />
-        ) : g.winner === 'criceto' || g.winner === 'scemo' ? (
-          <div className="v-art v-art-role">
-            <RoleScene role={g.winner} width={150} />
-          </div>
-        ) : (
-          <Village className="v-art" />
-        )}
-        <h1>{WIN[g.winner!]}</h1>
-        {record && (
-          <button className="btn wide story-btn" onClick={() => setStory(true)}>
-            <ScrollIcon size={22} /> Racconto della partita
-          </button>
-        )}
-      </section>
-      {story && record && <StorySheet record={record} onClose={() => setStory(false)} />}
-      {record && <NightRecap record={record} />}
-      <SeeAll view={view} />
-      <div className="actionbar">
-        {view.me.manages ? (
+      {full && (
+        <Recap
+          g={full}
+          me={me.pid}
+          notes={isCard(view) && me.notes.length + choices.length > 0 && <Notes notes={me.notes} choices={choices} isOut={isOut(view)} />}
+        />
+      )}
+      {me.manages ? (
+        <div className="actionbar">
           <button className="btn primary wide" onClick={() => send({ t: 'lobby' })}>
             Nuova partita
           </button>
-        ) : (
-          <span className="muted small">Per la prossima partita, aspetta che si torni in sala d’attesa.</span>
-        )}
-      </div>
+        </div>
+      ) : (
+        <p className="muted small">Per la prossima partita, aspetta che si torni in sala d’attesa.</p>
+      )}
     </div>
   );
 }

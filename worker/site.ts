@@ -112,7 +112,7 @@ export class SiteDO extends DurableObject<Env> {
     this.interrupt(r.id, m?.id ?? '');
   }
 
-  /** La stanza non c'è più: chiusa da chi la gestiva, o scaduta. */
+  /** La stanza è scaduta senza che nessuno la chiudesse. Quelle chiuse da chi le gestisce si tolgono con `forgetRooms`. */
   async closed(id: string) {
     this.run(`UPDATE stanze SET stato = 'chiusa', collegati = 0, chiusa = ? WHERE id = ?`, Date.now(), id);
     this.interrupt(id, '');

@@ -44,6 +44,7 @@ async function open(secrets: Record<string, string | undefined> = { SUPERADMIN_U
     const map = new Map<string, unknown>();
     const db = new DatabaseSync(':memory:');
     return {
+      map,
       get: async (k: string) => structuredClone(map.get(k)),
       put: async (k: string, v: unknown) => void map.set(k, structuredClone(v)),
       setAlarm: async () => undefined,
@@ -60,6 +61,7 @@ async function open(secrets: Record<string, string | undefined> = { SUPERADMIN_U
   };
   const sockets = new Map<string, Socket[]>();
   const rooms = new Map<string, Room_>();
+  const saved = new Map<string, Map<string, unknown>>();
   const env: Record<string, unknown> = { ...secrets, ASSETS: { fetch: async () => new Response('app') } };
   const site = new worker.SiteDO({ storage: storage() }, env);
   env.SITE = { idFromName: (n: string) => n, get: () => site };
@@ -68,7 +70,9 @@ async function open(secrets: Record<string, string | undefined> = { SUPERADMIN_U
     get(code: string) {
       if (!rooms.has(code)) {
         sockets.set(code, []);
-        rooms.set(code, new worker.RoomDO({ storage: storage(), getWebSockets: () => sockets.get(code)!.filter((s) => s.readyState === 1) }, env));
+        const store = storage();
+        saved.set(code, store.map);
+        rooms.set(code, new worker.RoomDO({ storage: store, getWebSockets: () => sockets.get(code)!.filter((s) => s.readyState === 1) }, env));
       }
       return rooms.get(code)!;
     },
@@ -116,7 +120,17 @@ async function open(secrets: Record<string, string | undefined> = { SUPERADMIN_U
     await say(code, people[0], { t: 'start' });
     return { code, people };
   };
-  return { ask, admin, signIn, read, create, enter, say, playing, env, site, rooms, room: (code: string) => rooms.get(code)!, cookie: () => cookie, setCookie: (c: string) => void (cookie = c) };
+  /** Se ne vanno tutti, e dopo dodici ore la stanza scade da sola. */
+  const expire = async (code: string, people: Socket[]) => {
+    for (const s of people) s.close();
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 13 * 3_600_000);
+    await rooms.get(code)!.alarm();
+    await settled();
+    later.mockRestore();
+  };
+  /** Quante cose sono ancora salvate per una stanza. */
+  const kept = (code: string) => saved.get(code)!.size;
+  return { expire, kept, ask, admin, signIn, read, create, enter, say, playing, env, site, rooms, room: (code: string) => rooms.get(code)!, cookie: () => cookie, setCookie: (c: string) => void (cookie = c) };
 }
 /** Gli aggiornamenti del registro partono dopo la risposta. */
 const settled = () => new Promise((r) => setTimeout(r, 0));
@@ -237,10 +251,27 @@ describe('registro di stanze e partite', () => {
     games = await t.read<MatchPage>('partite');
     expect(games.counts).toEqual({ interrotta: 1, corso: 1 });
     expect((await t.read<MatchPage>('partite?stato=corso')).rows).toHaveLength(1);
-    await t.say(code, people[0], { t: 'closeRoom' });
+    await t.expire(code, people);
     rooms = await t.read<RoomPage>('stanze?stato=chiusa');
     expect(rooms.rows).toMatchObject([{ code, state: 'chiusa', online: 0, closed: expect.any(Number) }]);
     expect((await t.read<MatchPage>('partite')).counts).toEqual({ interrotta: 2 });
+  });
+
+  it('chiusa da chi la gestisce, della stanza e delle sue partite non resta niente', async () => {
+    const t = await open();
+    await t.signIn();
+    const { code, people } = await t.playing();
+    const other = await t.playing();
+    await t.say(code, people[1], { t: 'closeRoom' });
+    expect((await t.read<RoomPage>('stanze')).rows).toHaveLength(2);
+    await t.say(code, people[0], { t: 'closeRoom' });
+    for (const s of people) expect([last(s).t, s.readyState]).toEqual(['out', 3]);
+    expect(t.kept(code)).toBe(0);
+    expect((await t.read<RoomPage>('stanze')).rows.map((r) => r.code)).toEqual([other.code]);
+    expect((await t.read<MatchPage>('partite')).rows.map((r) => r.code)).toEqual([other.code]);
+    // Una connessione rimasta indietro non la fa ricomparire.
+    expect(last(await t.enter(code, 'Bea'))).toMatchObject({ t: 'error' });
+    expect((await t.read<RoomPage>('stanze')).rows).toHaveLength(1);
   });
 
   it('non contiene ruoli né scelte, e cambia solo quando serve', () => {
@@ -303,11 +334,11 @@ describe('eliminazione definitiva', () => {
     expect(other.people.every((s) => s.readyState === 1)).toBe(true);
   });
 
-  it('di una stanza chiusa il cui codice è stato riusato: quella nuova non si tocca', async () => {
+  it('di una stanza scaduta il cui codice è stato riusato: quella nuova non si tocca', async () => {
     const t = await open();
     await t.signIn();
     const { code, people } = await t.playing();
-    await t.say(code, people[0], { t: 'closeRoom' });
+    await t.expire(code, people);
     const [old] = (await t.read<RoomPage>('stanze')).rows;
     await new Promise((r) => setTimeout(r, 3));
     expect(await t.room(code).create(code)).toBe(true);

@@ -115,6 +115,13 @@ async function universe(u) {
     await put(g);
     if (o.parte === 'preparazione') continue;
     await look(page, key, u);
+    // Il resoconto finale: le carte di tutti, e una notte o un giorno alla volta.
+    if (key.startsWith('fine-')) {
+      await page.getByRole('button', { name: 'Notti e giorni' }).click();
+      await look(page, `${key}-notti`, u);
+      await page.locator('.moment').last().click();
+      await look(page, `${key}-ultimo`, u, { sizes: SOME });
+    }
     // La conferma ripete il nome scelto: si prova con il più lungo e con un altro.
     const names = page.locator('.main .screen:visible .grid .pbtn:enabled:not([aria-disabled=true])');
     if (!/^(notte|giorno-voto|mattina-monete)/.test(key) || !(await names.count())) continue;

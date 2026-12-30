@@ -142,7 +142,7 @@ const SCENARIOS = {
     check(this.name, JSON.stringify(await present(other)) === JSON.stringify(moved) && text === (await screen(v.page)), text.slice(0, 80));
     return v;
   },
-  async 'senza rete l’assistente si apre, riprende la partita e mostra regole, carte e PDF'() {
+  async 'senza rete l’assistente si apre, riprende la partita e mostra regole e carte'() {
     const v = await visitor({ worker: 'allow', game: at('notte: veggente') });
     await v.page.evaluate(() => navigator.serviceWorker.ready);
     await v.page.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -155,8 +155,6 @@ const SCENARIOS = {
     for (const tab of ['Guida', 'Storico', 'Opzioni']) await v.page.locator('.bottomnav button', { hasText: tab }).click().then(() => screen(v.page));
     const broken = await v.page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src));
     check('nessuna immagine e nessun file mancante senza rete', !broken.length && !lost.length, [...broken, ...lost].join(' '));
-    const pdf = await v.page.evaluate((u) => fetch(u).then((r) => [r.status, r.headers.get('content-type')]).catch((e) => [String(e)]), `${v.s.base}regole-lupus.pdf`);
-    check('il PDF delle regole si apre senza rete', pdf[0] === 200 && /pdf/.test(pdf[1]), pdf.join(' '));
     return v;
   },
   async 'l’app si aggiorna a partita in corso e riprende dallo stesso punto'() {

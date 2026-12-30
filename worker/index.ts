@@ -196,7 +196,7 @@ export class RoomDO extends DurableObject<Env> {
     }
     // Durante l'attesa la stanza può essere stata cancellata: non va salvata di nuovo.
     if (!this.room) return tell(ws, { t: 'error', message: NO_ROOM });
-    if (out.closeRoom) return this.erase('La stanza è stata chiusa. Il codice non è più valido.');
+    if (out.closeRoom) return this.erase('La stanza è stata chiusa. Il codice non è più valido.', true);
     if (msg.t === 'join') {
       // Chi entra o rientra riparte da una vista intera.
       this.sent.delete(ws);
@@ -234,8 +234,11 @@ export class RoomDO extends DurableObject<Env> {
     this.broadcast(att.memberId ? { [att.memberId]: out.error ?? null } : {}, out.error ? undefined : { ws, action: msg.t });
   }
 
-  /** Cancella la stanza: il codice torna libero. `message`: l'ha chiusa qualcuno, e chi c'è va salutato. */
-  private async erase(message?: string) {
+  /**
+   * Cancella la stanza: il codice torna libero. `message`: l'ha chiusa qualcuno, e chi c'è va salutato.
+   * `forget`: spariscono anche le sue righe dal registro. Restano solo quelle delle stanze scadute da sole.
+   */
+  private async erase(message?: string, forget = false) {
     const id = this.room && roomId(this.room);
     this.room = null;
     for (const ws of this.ctx.getWebSockets()) {
@@ -254,7 +257,7 @@ export class RoomDO extends DurableObject<Env> {
     await this.ctx.storage.deleteAll();
     this.later(async () => {
       this.reported = null;
-      if (id) await site(this.env).closed(id);
+      if (id) await (forget ? site(this.env).forgetRooms([id]) : site(this.env).closed(id));
     });
   }
 

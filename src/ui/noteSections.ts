@@ -9,8 +9,8 @@ export interface NoteSection {
 
 /** Il proprio voto sta sotto quello contato del tavolo, e con un nome che non si confonde. */
 const OWN_VOTE: Partial<Record<string, { label: string; under: string }>> = {
-  Voto: { label: 'Il tuo voto', under: 'Votazione' },
-  Ballottaggio: { label: 'Il tuo voto al ballottaggio', under: 'Ballottaggio' },
+  Voto: { label: 'Hai votato', under: 'Votazione' },
+  Ballottaggio: { label: 'Al ballottaggio hai votato', under: 'Ballottaggio' },
 };
 
 /** Mosse proprie e scelte del tavolo insieme: una sezione per ogni notte e ogni giorno, in ordine. */
