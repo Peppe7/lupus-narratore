@@ -22,6 +22,15 @@ export function NextButton({ g, dispatch, label }: { g: GameState; dispatch: Dis
   );
 }
 
+/** Una scelta senza nome («Nessuno», «Non stanotte»): si seleziona come le altre e parte solo con il pulsante di conferma. */
+export function Option({ on, onPick, children }: { on: boolean; onPick: () => void; children: ReactNode }) {
+  return (
+    <button className={`btn wide option${on ? ' sel' : ''}`} aria-pressed={on} onClick={onPick}>
+      {children}
+    </button>
+  );
+}
+
 /** Frase da dire ad alta voce. */
 export function Say({ children, small = false }: { children: ReactNode; small?: boolean }) {
   return (

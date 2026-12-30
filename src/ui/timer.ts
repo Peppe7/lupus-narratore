@@ -101,6 +101,11 @@ export function startTimer(key: string, minutes: number) {
   set({ key, totalMs, endAt: Date.now() + totalMs, remainingMs: totalMs, warned: false, rung: false });
 }
 
+/** Riprende il timer che la stanza ha ancora, quando questo telefono non lo ricorda più. */
+export function adoptTimer(key: string, totalMs: number, left: number, running: boolean) {
+  set({ key, totalMs, endAt: running && left > 0 ? Date.now() + left : null, remainingMs: left, warned: left <= WARN_MS, rung: left <= 0 });
+}
+
 export function pauseTimer() {
   stopBell();
   if (!state || state.endAt === null) return;
@@ -133,10 +138,15 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-/** Stato del timer per questa chiave (null se non è partito) e tempo rimasto, aggiornato 4 volte al secondo. */
-export function useTimer(key: string): { timer: TimerState | null; left: number } {
+/** Stato del timer per questa chiave (null se non è partito): cambia solo con i comandi e alla fine, non a ogni secondo. */
+export function useTimerState(key: string): TimerState | null {
   const t = useSyncExternalStore(subscribe, () => state);
-  const timer = t && t.key === key ? t : null;
+  return t && t.key === key ? t : null;
+}
+
+/** Il timer e il tempo rimasto, aggiornato 4 volte al secondo. */
+export function useTimer(key: string): { timer: TimerState | null; left: number } {
+  const timer = useTimerState(key);
   const [, tick] = useState(0);
   const running = timer?.endAt != null;
   useEffect(() => {

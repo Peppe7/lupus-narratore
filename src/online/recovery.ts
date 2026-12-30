@@ -27,7 +27,8 @@ function resume(room: Room, now: number) {
   const delta = Math.max(0, now - room.pausedAt);
   if (room.pending.openAt != null) room.pending.openAt += delta;
   if (room.pending.deadline) room.pending.deadline.at += delta;
-  if (room.timer) room.timer.endsAt += delta;
+  // Al tavolo la discussione continua anche a telefoni spenti: il tempo lo conta chi narra.
+  if (room.timer && !atTable(room)) room.timer.endsAt += delta;
   if (room.botMove) room.botMove.at += delta;
   if (room.scheduled) room.scheduled.at += delta;
   delete room.pausedAt;

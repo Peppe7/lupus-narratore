@@ -45,6 +45,11 @@ async function table(names, size) {
   for (const [i, n] of names.entries()) others.push(await new Player(base, code, n, { seed: i }).connect());
   return { code, host, others };
 }
+/** Passa a un'altra schermata della sala, e aspetta che un tocco non passi per il doppione di quello prima. */
+async function step(t, name) {
+  await t.page.locator('.lobby-steps button', { hasText: name }).click();
+  await sleep(500);
+}
 /** I comandi della stanza si aprono una volta e restano aperti. */
 async function manage(page, button) {
   const box = page.locator('.room-tools details').first();
@@ -61,12 +66,23 @@ const scenarios = {
     await guest.photo('sala-ospite');
     await host.photo('sala-host');
     // Senza falsa traccia: lo vedono tutti.
-    const trail = (t) => t.page.getByRole('button', { name: /ingannare il veggente/ });
+    const trail = (t) => t.page.getByRole('button', { name: 'Falsa traccia' });
+    await step(host, 'Ruoli');
+    await trail(guest).waitFor();
+    check('chi aspetta segue la schermata di chi gestisce', (await guest.page.locator('.lobby').getAttribute('data-page')) === 'ruoli');
     await trail(host).click();
-    await guest.page.waitForFunction(() => [...document.querySelectorAll('.extra-card')].some((b) => /ingannare/.test(b.textContent) && b.getAttribute('aria-pressed') === 'false'));
-    check('la falsa traccia la cambia solo chi gestisce', await trail(guest).isDisabled());
+    await guest.page.waitForFunction(() => [...document.querySelectorAll('.extra-card')].some((b) => /Falsa traccia/.test(b.textContent) && !b.classList.contains('on')));
+    await trail(guest).click();
+    await sleep(300);
+    check('la falsa traccia la cambia solo chi gestisce', others[0].view.config.falseTrail === false && (await trail(host).getAttribute('aria-pressed')) === 'false');
     await trail(host).scrollIntoViewIfNeeded();
     await host.photo('sala-falsa-traccia');
+    // Chi aspetta può guardare un'altra schermata da solo, e poi tornare a seguire.
+    await step(guest, 'Gioco');
+    check('guardare da soli non sposta gli altri', (await host.page.locator('.lobby').getAttribute('data-page')) === 'ruoli' && others[0].view.lobbyPage === 'ruoli');
+    await guest.press(/Torna a seguire/, false);
+    await trail(guest).waitFor();
+    await step(host, 'Gruppo');
     await host.press('Togli Ospite');
     await guest.page.getByText('Sei fuori dalla stanza').waitFor();
     check(this.name, others[0].view.members.length === 3 && !host.errors.length && !guest.errors.length);
@@ -75,6 +91,7 @@ const scenarios = {
   async 'automatico: l’host espelle, gioca un bot; poi termina e chiude'() {
     const { code, host, others } = await table(['Anna', 'Bea', 'Carlo', 'Dino']);
     const guest = await enter(code, 'Ospite');
+    await step(host, 'Avvio');
     await host.press('Distribuisci le carte');
     await guest.page.locator('.mycard').first().waitFor();
     check('chi gioca non trova comandi per uscire o chiudere', (await guest.page.getByRole('button', { name: /esci|termina|espelli|chiudi stanza/i }).count()) === 0 && (await guest.page.getByText('Gestisci stanza').count()) === 0);
@@ -93,6 +110,8 @@ const scenarios = {
     await host.press('Termina per tutti');
     await host.page.locator('.lobby').waitFor();
     check('in sala non restano sostituti', others[0].view.members.every((m) => !m.bot));
+    check('dopo una partita si riparte dall’ultima schermata', (await host.page.locator('.lobby').getAttribute('data-page')) === 'avvio');
+    await step(host, 'Gruppo');
     await host.press('Chiudi stanza');
     await host.press('Chiudi per tutti');
     await host.page.getByText('Sei fuori dalla stanza').waitFor();
@@ -101,9 +120,11 @@ const scenarios = {
   },
   async 'al tavolo: chi narra espelle e la partita continua senza la persona'() {
     const { code, host, others } = await table(['Anna', 'Bea', 'Carlo', 'Dino', 'Elia']);
+    await step(host, 'Narra');
     await host.press(/Narratore al Tavolo/, false);
     const guest = await enter(code, 'Ospite');
-    await host.page.locator('li', { hasText: 'Host' }).getByRole('button', { name: 'Narratore' }).click();
+    await host.page.locator('.chip', { hasText: 'Host' }).click();
+    await step(host, 'Avvio');
     await host.press('Distribuisci le carte');
     await host.page.locator('.at-table').waitFor();
     await guest.page.locator('.mycard').first().waitFor();
@@ -128,6 +149,7 @@ const scenarios = {
   },
   async 'pannello Superadmin: accesso, elenchi, eliminazioni, manutenzione'() {
     const { code, host, others } = await table(['Anna', 'Bea', 'Carlo']);
+    await step(host, 'Avvio');
     await host.press('Distribuisci le carte');
     await host.page.locator('.mycard').first().waitFor();
     const waiting = await createRoom(base);

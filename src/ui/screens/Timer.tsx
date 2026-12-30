@@ -1,17 +1,21 @@
+import type { GameState } from '../../logic';
 import { addMinute, pauseTimer, resetTimer, resumeTimer, ringBell, startTimer, useTimer } from '../timer';
 import { usePrefs } from './shared';
 
 const MIN = 1;
 const MAX = 20;
 
-function fmt(ms: number): string {
+/** La partita e il giorno a cui appartiene il timer. */
+export const timerKeyOf = (g: GameState) => `${g.id}-${g.night}`;
+
+export function fmt(ms: number): string {
   const s = Math.ceil(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 /** Timer della discussione con rintocco di campana alla fine (e uno più leggero all'ultimo minuto). */
 export function DiscussionTimer({ timerKey }: { timerKey: string }) {
-  const { timerMinutes, setTimerMinutes } = usePrefs();
+  const { timerMinutes, setTimerMinutes, phones } = usePrefs();
   const { timer, left } = useTimer(timerKey);
   const total = timer?.totalMs ?? timerMinutes * 60_000;
   const shown = timer ? left : total;
@@ -93,6 +97,7 @@ export function DiscussionTimer({ timerKey }: { timerKey: string }) {
           </button>
         </div>
       )}
+      {phones && <p className="muted small dtimer-note">Il tempo compare anche sui telefoni di chi gioca, in evidenza quando sta per scadere.</p>}
     </section>
   );
 }

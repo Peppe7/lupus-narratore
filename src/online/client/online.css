@@ -41,10 +41,6 @@
   font-size: .9rem;
   animation: dawn .2s backwards;
 }
-/* Due colonne qui spezzerebbero i nomi dei ruoli. */
-@media (max-width: 430px) {
-  .settings-online .extra-grid { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 560px) {
   .signal small { display: none; }
   .online .topbar:has(.signal) { gap: 4px; padding-inline: max(5px,var(--safe-left)) max(5px,var(--safe-right)); }
@@ -175,6 +171,162 @@
   display: grid;
   gap: 10px;
   margin-bottom: 16px;
+}
+/* La sala a schermate: i passi restano in vista, come la barra in basso. */
+.lobby-steps {
+  position: sticky;
+  z-index: 6;
+  top: calc(-1 * var(--main-top, 14px));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0 0 12px;
+  padding: 5px;
+  background: var(--bar-solid);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.lobby-steps button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: 600 .88rem var(--font-text);
+  cursor: pointer;
+}
+.lobby-steps .step-n {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: .72rem;
+}
+.lobby-steps button.on {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+/* Dov'è chi gestisce, per chi sta guardando altro. */
+.step-led {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4ccf8a;
+}
+@media (max-width: 520px) {
+  /* «Gruppo» è il nome più lungo: su uno schermo da 320 px prende un po' di posto agli altri. */
+  .lobby-steps { grid-template-columns: repeat(5, auto); }
+  .lobby-steps .step-n { display: none; }
+}
+/* Su due colonne anche un gruppo numeroso sta in poco spazio. */
+.lobby .members {
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+}
+.lobby .members li {
+  min-height: 48px;
+  padding: 3px 4px 3px 12px;
+}
+.lobby .members .badge { margin-right: 6px; }
+.lobby h2 { margin: 6px 0; font-size: 1.05rem; }
+.lobby h3 { margin: 4px 0; font-size: .95rem; }
+.settings-online p { margin: 0; }
+.settings-online :is(.game-mode, .uni-row, .chips, .wide-seg) { margin: 0; }
+.settings-online .game-mode { display: grid; gap: 8px; }
+.settings-online .extra-grid.tiles {
+  grid-template-columns: repeat(auto-fit, minmax(94px, 1fr));
+  gap: 7px;
+}
+.extra-card.tile {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 7px 4px;
+  border-radius: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+.extra-card.tile strong {
+  font-size: .8rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.extra-card.tile.on::after {
+  content: '✓';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 18px;
+  border-radius: 50%;
+  background: var(--xc);
+  color: #14100a;
+  font: bold 12px/18px var(--font-text);
+}
+.extra-card.role-lupetto, .extra-card.role-lupo { --xc: #efc580; }
+/* Le varianti sono due: stanno coricate, su una riga bassa. */
+.tiles.flat .tile {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+/* Sugli schermi più stretti la spunta coprirebbe il nome: tornano in piedi come le altre. */
+@media (max-width: 359px) {
+  .tiles.flat .tile { grid-template-columns: minmax(0, 1fr); }
+}
+/* Due righe sempre: la griglia sotto non si sposta mentre si tocca. */
+.role-about { min-height: 2.9em; }
+.too-many { color: var(--danger); font-weight: 700; }
+.lobby-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px 16px;
+  margin: 0 0 10px;
+}
+.lobby-summary dt { color: var(--muted); font-size: .8rem; }
+.lobby-summary dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.deal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deal-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel-2);
+  font-size: .88rem;
+}
+@media (max-width: 959px) {
+  /* La barra resta in fondo anche alle schermate corte: «Avanti» è sempre nello stesso punto. */
+  .online .main > .lobby {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .lobby > .settings-online,
+  .lobby .room-code { margin-top: 0; }
+  .lobby > .actionbar { margin-top: auto; }
+  .lobby[data-page='gruppo'] > .settings-online,
+  .lobby:not([data-page='gruppo']) > .lobby-side { display: none; }
 }
 .opt-row {
   display: flex;
@@ -698,6 +850,7 @@
     min-width: 0;
     padding: 20px 24px;
   }
+  .lobby > .lobby-steps,
   .lobby > .actionbar,
   .lobby > .notice,
   .lobby > .center {
@@ -1287,6 +1440,44 @@
 }
 
 /* Narratore al Tavolo: il telefono di chi gioca è la sua carta */
+.table-timer {
+  position: sticky;
+  z-index: 6;
+  top: calc(-1 * var(--main-top, 14px));
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: var(--bar-solid);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.table-timer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.table-timer strong {
+  font: 700 1.5rem var(--font-title);
+  font-variant-numeric: tabular-nums;
+}
+.table-timer:is(.ultimo, .fine) {
+  border: 2px solid var(--danger);
+}
+.table-timer:is(.ultimo, .fine) .table-timer-row {
+  color: var(--danger);
+  font-weight: 700;
+}
+.table-timer:is(.ultimo, .fine) strong {
+  font-size: 2.2rem;
+}
+.table-timer.ultimo strong {
+  animation: dt-beat 1s ease-in-out infinite;
+}
+.table-timer.ultimo .timer-bar span {
+  background: var(--danger);
+}
 .table-card .mycard-back {
   display: block;
   max-width: 330px;

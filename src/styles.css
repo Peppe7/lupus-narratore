@@ -545,6 +545,8 @@ h3 {
   padding: 10px;
   /* Piena: sotto i pulsanti le scritte che scorrono non devono trasparire. */
   background: var(--bar-solid);
+  /* Le conferme ripetono il nome scelto, che può essere lungo e senza spazi. */
+  overflow-wrap: anywhere;
   border: 1px solid var(--border);
   border-radius: 18px;
 }
@@ -2226,7 +2228,7 @@ h3 {
   font-weight: 600;
 }
 .count-chip.yes {
-  background: color-mix(in srgb, var(--ok) 20%, transparent);
+  background: color-mix(in srgb, var(--ok) 20%, var(--bar-solid));
   color: var(--ok);
 }
 .count-chip.no {
@@ -2501,6 +2503,9 @@ h3 {
 .dtimer-row {
   justify-content: center;
   margin-bottom: 0;
+}
+.dtimer-note {
+  margin: 10px 0 0;
 }
 .stepper {
   display: inline-flex;

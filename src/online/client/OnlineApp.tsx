@@ -8,10 +8,12 @@ import {
   EXTRA_ROLES,
   capital,
   cleanName as tidyName,
+  MAX_GHOSTS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   TEST_PLAYERS,
   ROLES,
+  ROLE_ORDER,
   inUniverse,
   listNames,
   majorityNeeded,
@@ -19,6 +21,8 @@ import {
   maxWolves,
   penanceLine,
   scaredLine,
+  compositionFor,
+  extraCards,
   suggestedComposition,
   suspectRolesText,
   testTable,
@@ -30,19 +34,21 @@ import {
   roleInfo,
   wakeTitle,
 } from '../../logic';
-import type { NightStep, Role } from '../../logic';
+import type { ExtraRole, NightStep, Role } from '../../logic';
 import { RoleIcon, MoonIcon, SunIcon, CoinIcon, ScrollIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
-import { useSettled, useWakeLock } from '../../ui/hooks';
+import { useScrollTop, useSettled, useWakeLock } from '../../ui/hooks';
 import { local, usePersistent, withDefaults } from '../../ui/safeStorage';
 import { loadSettings } from '../../ui/storage';
 import { UniversePicker, useUniverse, useWords } from '../../ui/art/universe';
 import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, lobbyMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, setSoundsVolume, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
-import { GameModePicker, EXTRA_TEXT, GhostSwitch, TrailSwitch } from '../../ui/screens/shared';
+import { GameModePicker, EXTRA_TEXT, Option } from '../../ui/screens/shared';
+import { fmt } from '../../ui/screens/Timer';
 import { StorySheet } from '../../ui/screens/Story';
 import { Sheet } from '../../ui/Sheet';
-import type { Choice, ClientMsg, NarratorMode, PlayerPublic, RoomView, Task, TimerState } from '../protocol';
+import { LOBBY_PAGES } from '../protocol';
+import type { Choice, ClientMsg, CoinPower as Power, LobbyPage, NarratorMode, PlayerPublic, RoomView, Task, TimerState } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
 import { NameList, namesOrCount } from '../../ui/NameList';
 import { Notes } from '../../ui/Notes';
@@ -261,8 +267,10 @@ function Room({
     if (view && !out) rememberRoom(code);
   }, [code, view, out]);
   const talking = useGameAudio(out ? null : view, audio, conn.offset);
-  // Con lo schermo spento il telefono si scollega e il turno scade. Al tavolo chi gioca lo usa solo come carta, se non ha acceso l'audio.
-  useWakeLock(!out && !!view?.game && view.game.phase !== 'fine' && (!isCard(view) || !audio.cardMuted));
+  // Con lo schermo spento il telefono si scollega e il turno scade. Al tavolo chi gioca lo usa solo come carta: resta acceso
+  // se ha l'audio, o mentre corre il tempo della discussione, che deve veder scadere.
+  const counting = !!view?.game?.timer && view.game.timer.left === undefined;
+  useWakeLock(!out && !!view?.game && view.game.phase !== 'fine' && (!isCard(view) || !audio.cardMuted || counting));
 
   if (out) {
     return (
@@ -338,7 +346,8 @@ function Room({
         <p className="notice toast" role="status">Riconnessione in corso. Attendi prima di scegliere.</p>
       ) : conn.feedback && <div className="receipt" role="status">{conn.feedback}</div>}
       {view.error && <p className="blocked-inline toast">{view.error}</p>}
-      {(!g || g.phase === 'fine') && <SessionActions view={view} send={send} />}
+      {/* In sala i comandi della stanza stanno con il gruppo. */}
+      {g?.phase === 'fine' && <SessionActions view={view} send={send} />}
       <Notice view={view} />
       <Claims view={view} send={send} />
     </>
@@ -350,6 +359,7 @@ function Room({
         view={view}
         send={send}
         offset={conn.offset}
+        online={status === 'online'}
         sky={sky}
         banners={banners}
         tools={<OnlineAudio audio={audio} setAudio={setAudio} voice={false} />}
@@ -621,26 +631,119 @@ const MODES: { mode: NarratorMode; label: string; text: string }[] = [
   {
     mode: 'tavolo',
     label: 'Narratore al Tavolo',
-    text: 'Siete insieme, senza carte vere: una persona chiama i ruoli a voce e registra tutto dal suo telefono. Sugli altri ci sono solo la propria carta e gli appunti, e ognuno può accendere musica ed effetti dall’altoparlante in alto. Indica dall’elenco chi narra.',
+    text: 'Siete insieme, senza carte vere: una persona chiama i ruoli a voce e registra tutto dal suo telefono. Sugli altri ci sono la propria carta, gli appunti e il tempo della discussione; ognuno può accendere musica ed effetti dall’altoparlante in alto.',
   },
 ];
 
+/** Le schermate della sala: brevi, una alla volta. Chi aspetta vede le stesse. */
+const PAGE_LABEL: Record<LobbyPage, string> = { gruppo: 'Gruppo', narratore: 'Narra', gioco: 'Gioco', ruoli: 'Ruoli', avvio: 'Avvio' };
+
 function Lobby({ view, send }: { view: RoomView; send: Send }) {
-  const { config, me } = view;
-  const u = useUniverse();
-  const w = useWords();
+  const { me } = view;
   // Se chi ha creato la stanza non c'è, la gestisce il primo collegato.
   const host = me.manages;
+  const boss = view.members.find((m) => m.host && m.online) ?? view.members.find((m) => !m.bot && m.online);
   const [asking, setAsking] = useState(false);
   const away = view.members.some((m) => !m.online && !m.bot);
-  const playing = view.members.filter((m) => !m.narrator).length;
-  const bots = view.members.filter((m) => m.bot).length;
+
+  // Gli altri seguono la schermata di chi gestisce, finché non ne aprono una da soli.
+  const led = view.lobbyPage ?? LOBBY_PAGES[0];
+  const [own, setOwn] = useState<LobbyPage | null>(null);
+  useEffect(() => setOwn(null), [host]);
+  const page = own ?? led;
+  const at = LOBBY_PAGES.indexOf(page);
+  const go = (to: LobbyPage) => {
+    // Chi gestisce la cambia subito sul suo telefono, senza aspettare la risposta della stanza.
+    setOwn(host || to !== led ? to : null);
+    if (host) send({ t: 'lobbyPage', page: to });
+  };
+  useScrollTop(page);
+  // «Distribuisci le carte» compare dov'era «Avanti»: un doppio tocco non deve far partire la partita.
+  const settled = useSettled(page);
+
+  return (
+    <div className="screen lobby" data-page={page}>
+      {asking && away && <AwaySheet view={view} send={send} onClose={() => setAsking(false)} />}
+      <nav className="lobby-steps" aria-label="Preparazione della partita">
+        {LOBBY_PAGES.map((p, i) => (
+          <button key={p} className={p === page ? 'on' : ''} aria-current={p === page ? 'step' : undefined} onClick={() => go(p)}>
+            <span className="step-n">{i + 1}</span>
+            {PAGE_LABEL[p]}
+            {!host && p === led && p !== page && <span className="step-led" role="img" aria-label={`${boss?.name ?? 'Chi gestisce'} è qui`} />}
+          </button>
+        ))}
+      </nav>
+      {host && !me.host && (
+        <p className="notice" role="status">
+          Chi ha creato la stanza è scollegato: finché non torna la gestisci tu.
+        </p>
+      )}
+      <LobbyGroup view={view} send={send} />
+      <section className="card-panel settings-online">
+        {page === 'narratore' && <LobbyNarrator view={view} send={send} />}
+        {page === 'gioco' && <LobbyGame view={view} send={send} />}
+        {page === 'ruoli' && <LobbyRoles view={view} send={send} />}
+        {page === 'avvio' && <LobbyTimes view={view} send={send} />}
+        {/* Sul telefono la prima schermata è solo il gruppo: il riepilogo le sta accanto dove c'è posto. */}
+        {(page === 'avvio' || page === 'gruppo') && <LobbySummary view={view} minutes={page !== 'avvio'} />}
+      </section>
+
+      <div className="actionbar">
+        {host ? (
+          <>
+            {at > 0 && (
+              <button className="btn ghost" onClick={() => go(LOBBY_PAGES[at - 1])}>
+                ← Indietro
+              </button>
+            )}
+            {page !== 'avvio' ? (
+              <button className="btn primary" onClick={() => settled() && go(LOBBY_PAGES[at + 1])}>
+                Avanti →
+              </button>
+            ) : (
+              <button
+                className="btn primary"
+                disabled={!!view.startBlock}
+                onClick={() => {
+                  if (!settled()) return;
+                  if (away) setAsking(true);
+                  else send({ t: 'start' });
+                }}
+              >
+                {view.startBlock ?? 'Distribuisci le carte'}
+              </button>
+            )}
+          </>
+        ) : page === led ? (
+          <span className="muted small">
+            {boss ? <strong>{boss.name}</strong> : 'Chi gestisce la stanza'} prepara la partita: qui segui le sue scelte in diretta.
+          </span>
+        ) : (
+          <button className="btn wide" onClick={() => setOwn(null)}>
+            Torna a seguire {boss?.name ?? 'chi gestisce'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** I numeri della partita che si sta preparando. */
+function planOf({ config, members }: RoomView) {
+  const playing = members.filter((m) => !m.narrator).length;
   const n = Math.max(MIN_PLAYERS, playing);
-  // Si prepara la partita mentre gli altri arrivano: se i conti non tornano lo dice il pulsante per iniziare.
-  const maxW = maxWolves(Math.max(n, TEST_PLAYERS), config.extras);
   const suggested = Math.min(suggestedComposition(n).lupo, maxWolves(n, config.extras));
   const wolves = config.wolves ?? suggested;
-  const fits = maxExtras(n, wolves);
+  // Si prepara la partita mentre gli altri arrivano: se i conti non tornano lo dice il pulsante per iniziare.
+  return { playing, n, suggested, wolves, maxW: maxWolves(Math.max(n, TEST_PLAYERS), config.extras), fits: maxExtras(n, wolves) };
+}
+
+/** Codice della stanza e chi c'è. Sugli schermi larghi resta sempre a sinistra. */
+function LobbyGroup({ view, send }: { view: RoomView; send: Send }) {
+  const { config, me } = view;
+  const host = me.manages;
+  const { playing } = planOf(view);
+  const bots = view.members.filter((m) => m.bot).length;
   const link = `${location.origin}/?s=${view.code}`;
   const [copied, setCopied] = useState(false);
   const [manualLink, setManualLink] = useState(false);
@@ -668,192 +771,288 @@ function Lobby({ view, send }: { view: RoomView; send: Send }) {
   };
 
   return (
-    <div className="screen lobby">
-      {asking && away && <AwaySheet view={view} send={send} onClose={() => setAsking(false)} />}
-      {host && !me.host && (
-        <p className="notice" role="status">
-          Chi ha creato la stanza è scollegato: finché non torna la gestisci tu.
-        </p>
-      )}
-      <div className="lobby-side">
-        <section className="room-code card-panel">
-          <span className="muted small">Codice della stanza</span>
-          <strong className="code">{view.code}</strong>
-          <button className="btn wide" onClick={share}>
-            {copied ? 'Link copiato ✓' : 'Invita amici'}
-          </button>
-          {manualLink && <input aria-label="Link di invito da copiare" readOnly value={link} onFocus={e => e.currentTarget.select()} />}
-        </section>
-        <NotSaved />
+    <div className="lobby-side">
+      <section className="room-code card-panel">
+        <span className="muted small">Codice della stanza</span>
+        <strong className="code">{view.code}</strong>
+        <button className="btn wide" onClick={share}>
+          {copied ? 'Link copiato ✓' : 'Invita amici'}
+        </button>
+        {manualLink && <input aria-label="Link di invito da copiare" readOnly value={link} onFocus={e => e.currentTarget.select()} />}
+      </section>
+      <NotSaved />
 
-        <h2>Chi narra?</h2>
-        <div className="seg wide-seg" role="group" aria-label="Narratore">
-          {MODES.map(({ mode, label }) => (
-            <button
-              key={mode}
-              className={`seg-btn${config.mode === mode ? ' sel' : ''}`}
-              aria-pressed={config.mode === mode}
-              disabled={!host}
-              onClick={() => send({ t: 'config', config: { mode } })}
-            >
-              {label}
+      <h2 className="seats-title">
+        Al tavolo{' '}
+        <span className="muted small">
+          {playing === 1 ? '1 giocatore' : `${playing} giocatori`}{playing >= MAX_PLAYERS && ', il massimo'}
+        </span>
+      </h2>
+      <ul className="members">
+        {view.members.map((m) => (
+          <li key={m.id} className={m.online ? '' : 'away'}>
+            <span className={`dot${m.online ? ' on' : ''}`} />
+            <span className="m-name">
+              {m.name}
+              {m.id === me.id && <span className="muted"> (tu)</span>}
+            </span>
+            {m.host && <span className="badge">host</span>}
+            {m.narrator && <span className="badge narr">narratore</span>}
+            {(host || me.narrator) && m.id !== me.id && (
+              <button className="btn ghost small" aria-label={`Togli ${m.name}`} onClick={() => send({ t: 'kick', id: m.id })}>
+                ✕
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!host && <p className="muted small">Se devi andare via, chiedi a chi gestisce la stanza di toglierti dal tavolo.</p>}
+
+      {host && (playing < testTable(config.extras) || bots > 0) && (
+        <section className="bots card-panel">
+          <p>
+            {bots > 0
+              ? `Partita di prova: ${bots === 1 ? '1 giocatore finto sceglie' : `${bots} giocatori finti scelgono`} a caso${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende ${bots === 1 ? 'il suo posto' : 'il posto di uno di loro'}.`
+              : config.mode === 'tavolo'
+                ? 'Vuoi provare senza altri telefoni? I posti liberi li occupano giocatori finti: nel loro turno chi narra tocca un pulsante e scelgono a caso.'
+                : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
+          </p>
+          <div className="row">
+            {playing < testTable(config.extras) && (
+              <button className="btn" onClick={() => send({ t: 'bots', fill: true })}>
+                Aggiungi giocatori di prova
+              </button>
+            )}
+            {bots > 0 && (
+              <button className="btn ghost" onClick={() => send({ t: 'bots', fill: false })}>
+                Togli i giocatori di prova
+              </button>
+            )}
+            <button className="btn ghost only-desktop" onClick={addGuest}>
+              Apri un altro giocatore in una nuova scheda
             </button>
-          ))}
-        </div>
-        <p className="muted small">{MODES.find((m) => m.mode === config.mode)?.text}</p>
+          </div>
+        </section>
+      )}
+      <SessionActions view={view} send={send} />
+    </div>
+  );
+}
 
-        <h2 className="seats-title">
-          Al tavolo{' '}
-          <span className="muted small">
-            {playing === 1 ? '1 giocatore' : `${playing} giocatori`}{playing >= MAX_PLAYERS && ', il massimo'}
-          </span>
-        </h2>
-        <ul className="members">
-          {view.members.map((m) => (
-            <li key={m.id} className={m.online ? '' : 'away'}>
-              <span className={`dot${m.online ? ' on' : ''}`} />
-              <span className="m-name">
+/** Se narra l'app o una persona, e quale. */
+function LobbyNarrator({ view, send }: { view: RoomView; send: Send }) {
+  const { config, me } = view;
+  const host = me.manages;
+  const people = view.members.filter((m) => !m.bot);
+  return (
+    <>
+      <h2>Chi narra?</h2>
+      <div className="seg wide-seg" role="group" aria-label="Narratore">
+        {MODES.map(({ mode, label }) => (
+          <button
+            key={mode}
+            className={`seg-btn${config.mode === mode ? ' sel' : ''}`}
+            aria-pressed={config.mode === mode}
+            disabled={!host}
+            onClick={() => send({ t: 'config', config: { mode } })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">{MODES.find((m) => m.mode === config.mode)?.text}</p>
+      {config.mode === 'tavolo' && (
+        <>
+          <h3>{people.some((m) => m.narrator) || !host ? 'Narra' : 'Tocca chi narra'}</h3>
+          <div className="chips" role="group" aria-label="Chi narra al tavolo">
+            {people.map((m) => (
+              <button key={m.id} className={`chip${m.narrator ? ' sel' : ''}`} aria-pressed={m.narrator} disabled={!host} onClick={() => send({ t: 'narrator', id: m.id })}>
                 {m.name}
-                {m.id === me.id && <span className="muted"> (tu)</span>}
-              </span>
-              {m.host && <span className="badge">host</span>}
-              {m.narrator && <span className="badge narr">narratore</span>}
-              {host && config.mode === 'tavolo' && !m.narrator && !m.bot && (
-                <button className="btn ghost small" onClick={() => send({ t: 'narrator', id: m.id })}>
-                  Narratore
-                </button>
-              )}
-              {(host || me.narrator) && m.id !== me.id && (
-                <button className="btn ghost small" aria-label={`Togli ${m.name}`} onClick={() => send({ t: 'kick', id: m.id })}>
-                  ✕
-                </button>
-              )}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Con o senza monete, e in quale universo. */
+function LobbyGame({ view, send }: { view: RoomView; send: Send }) {
+  const host = view.me.manages;
+  const u = useUniverse();
+  return (
+    <>
+      <GameModePicker coins={withCoins(view)} disabled={!host} onChange={(coins) => send({ t: 'config', config: { coins } })} />
+      <h2>Scegli la cronaca</h2>
+      <UniversePicker value={u.id} disabled={!host} onChange={(universe) => send({ t: 'config', config: { universe } })} />
+    </>
+  );
+}
+
+function Stepper({ label, value, min, max, disabled, less, more, onChange }: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  disabled: boolean;
+  less: string;
+  more: string;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <div className="opt-row">
+      <span>{label}</span>
+      <div className="stepper" role="group" aria-label={label}>
+        <button className="btn small" aria-label={less} disabled={disabled || value <= min} onClick={() => onChange(value - 1)}>
+          −
+        </button>
+        <strong className="wolf-num">{value}</strong>
+        <button className="btn small" aria-label={more} disabled={disabled || value >= max} onClick={() => onChange(value + 1)}>
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Lupi, ruoli in più e varianti: tessere piccole, e una riga sola che dice cosa fa l'ultima toccata. */
+function LobbyRoles({ view, send }: { view: RoomView; send: Send }) {
+  const { config, me } = view;
+  const host = me.manages;
+  const w = useWords();
+  const { playing, n, suggested, wolves, maxW, fits } = planOf(view);
+  const [about, setAbout] = useState<ExtraRole | 'traccia' | null>(null);
+  const chosen = extraCards(config.extras).length;
+  const trail = withTrail(view);
+  const tiles: { id: ExtraRole | 'traccia'; role: Role; name: string; on: boolean; text: string; toggle: () => void }[] = [
+    ...EXTRA_ROLES.map((r) => ({
+      id: r,
+      role: r,
+      name: w(CAST[r].name),
+      on: config.extras.includes(r),
+      text: EXTRA_TEXT[r],
+      toggle: () => send({ t: 'config', config: { extras: toggleExtra(config.extras, r) } }),
+    })),
+    {
+      id: 'fantasma',
+      role: 'fantasma',
+      name: 'Fantasmi',
+      on: config.extras.includes('fantasma'),
+      text: `I primi ${MAX_GHOSTS} che escono ogni notte tolgono il voto a una persona. Non occupano una carta`,
+      toggle: () => send({ t: 'config', config: { extras: toggleExtra(config.extras, 'fantasma') } }),
+    },
+    {
+      id: 'traccia',
+      role: 'lupo',
+      name: 'Falsa traccia',
+      on: trail,
+      text: w('Una volta a partita i lupi fanno sembrare un lupo, agli occhi del veggente, la persona che vogliono. Se siete in pochi, toglila'),
+      toggle: () => send({ t: 'config', config: { falseTrail: !trail } }),
+    },
+  ];
+  const told = tiles.find((t) => t.id === about);
+  const grid = (list: typeof tiles, label: string) => (
+    <div className={`extra-grid tiles${list.length < 3 ? ' flat' : ''}`} role="group" aria-label={label}>
+      {list.map((t) => (
+        <button
+          key={t.id}
+          className={`extra-card tile role-${t.role}${t.on ? ' on' : ''}`}
+          aria-pressed={t.on}
+          title={t.text}
+          onClick={() => {
+            // Chi aspetta non cambia niente, ma toccando legge cosa fa il ruolo.
+            setAbout(t.id);
+            if (host) t.toggle();
+          }}
+        >
+          <RoleScene role={t.role} width={36} />
+          <strong>{t.name}</strong>
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <>
+      <Stepper label={`Lupi · ${suggested === 1 ? 'suggerito 1' : `suggeriti ${suggested}`}`} value={wolves} min={1} max={maxW} disabled={!host} less="Un lupo in meno" more="Un lupo in più" onChange={(x) => send({ t: 'config', config: { wolves: x } })} />
+      <h2 className="seats-title">
+        Ruoli in più
+        <span className={`muted small${playing >= MIN_PLAYERS && chosen > fits ? ' too-many' : ''}`}>
+          {playing >= MIN_PLAYERS ? `${chosen} su ${fits} possibili in ${n}` : `${chosen} scelti`}
+        </span>
+      </h2>
+      <p className="role-about small" role="status">
+        {told ? (
+          <>
+            <strong>{told.name}</strong> · {told.text}.
+          </>
+        ) : (
+          <span className="muted">
+            Tocca un ruolo {host ? 'per aggiungerlo o toglierlo' : ''} e leggi qui cosa fa. Veggente e tenente ci sono sempre.
+          </span>
+        )}
+      </p>
+      {grid(tiles.slice(0, -2), 'Ruoli in più')}
+      <h2>Varianti</h2>
+      {grid(tiles.slice(-2), 'Varianti')}
+    </>
+  );
+}
+
+function LobbyTimes({ view, send }: { view: RoomView; send: Send }) {
+  const { config, me } = view;
+  return (
+    <>
+      <Stepper label="Minuti di discussione" value={config.minutes} min={1} max={20} disabled={!me.manages} less="Un minuto in meno" more="Un minuto in più" onChange={(minutes) => send({ t: 'config', config: { minutes } })} />
+      {config.mode !== 'tavolo' && <TimeSettings view={view} send={send} />}
+    </>
+  );
+}
+
+/** Tutto quello che si è scelto, in poche righe: si controlla prima di distribuire le carte. */
+function LobbySummary({ view, minutes }: { view: RoomView; minutes: boolean }) {
+  const { config } = view;
+  const u = useUniverse();
+  const w = useWords();
+  const { playing, wolves } = planOf(view);
+  const narrator = view.members.find((m) => m.narrator);
+  const deal = compositionFor(playing, wolves, config.extras);
+  const ready = playing >= MIN_PLAYERS && deal.cittadino >= 0;
+  const rows: [string, ReactNode][] = [
+    ['Narra', config.mode === 'tavolo' ? narrator?.name ?? 'da scegliere' : 'l’app'],
+    ['Modalità', withCoins(view) ? 'Party, con monete' : 'Classica, senza monete'],
+    ['Cronaca', u.name],
+    ['Giocatori', playing],
+    ...(minutes ? [['Discussione', config.minutes === 1 ? '1 minuto' : `${config.minutes} minuti`] as [string, ReactNode]] : []),
+    ['Fantasmi', config.extras.includes('fantasma') ? 'sì' : 'no'],
+    [w('Falsa traccia dei lupi'), withTrail(view) ? 'sì' : 'no'],
+  ];
+  return (
+    <section className="lobby-summary" aria-label="Riepilogo della partita">
+      <h2>La partita</h2>
+      <dl>
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <h3>Carte da distribuire</h3>
+      {ready ? (
+        <ul className="deal-chips">
+          {ROLE_ORDER.filter((r) => deal[r] > 0).map((r) => (
+            <li key={r}>
+              <RoleIcon role={r} size={18} />
+              {w(deal[r] > 1 ? ROLES[r].plural : CAST[r].name)}
+              {deal[r] > 1 && <strong> ×{deal[r]}</strong>}
             </li>
           ))}
         </ul>
-
-        {host && (playing < testTable(config.extras) || bots > 0) && (
-          <section className="bots card-panel">
-            <p>
-              {bots > 0
-                ? `Partita di prova: ${bots === 1 ? '1 giocatore finto sceglie' : `${bots} giocatori finti scelgono`} a caso${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende ${bots === 1 ? 'il suo posto' : 'il posto di uno di loro'}.`
-                : config.mode === 'tavolo'
-                  ? 'Vuoi provare senza altri telefoni? I posti liberi li occupano giocatori finti: nel loro turno chi narra tocca un pulsante e scelgono a caso.'
-                  : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
-            </p>
-            <div className="row">
-              {playing < testTable(config.extras) && (
-                <button className="btn" onClick={() => send({ t: 'bots', fill: true })}>
-                  Aggiungi giocatori di prova
-                </button>
-              )}
-              {bots > 0 && (
-                <button className="btn ghost" onClick={() => send({ t: 'bots', fill: false })}>
-                  Togli i giocatori di prova
-                </button>
-              )}
-              <button className="btn ghost only-desktop" onClick={addGuest}>
-                Apri un altro giocatore in una nuova scheda
-              </button>
-            </div>
-          </section>
-        )}
-      </div>
-
-      <section className="card-panel settings-online">
-        <GameModePicker coins={withCoins(view)} disabled={!host} onChange={(coins) => send({ t: 'config', config: { coins } })} />
-        <h2>Scegli la cronaca</h2>
-        <UniversePicker value={u.id} disabled={!host} onChange={(universe) => send({ t: 'config', config: { universe } })} />
-        <div className="opt-row">
-          <span>Lupi</span>
-          <div className="stepper">
-            <button
-              className="btn small"
-              disabled={!host || wolves <= 1}
-              onClick={() => send({ t: 'config', config: { wolves: wolves - 1 } })}
-            >
-              −
-            </button>
-            <strong className="wolf-num">{wolves}</strong>
-            <button
-              className="btn small"
-              disabled={!host || wolves >= maxW}
-              onClick={() => send({ t: 'config', config: { wolves: wolves + 1 } })}
-            >
-              +
-            </button>
-          </div>
-        </div>
-        <p className="muted small">{suggested === 1 ? 'Suggerito 1' : `Suggeriti ${suggested}`}. Veggente e tenente ci sono sempre; finiti i ruoli, gli altri sono {w('cittadini')}.</p>
-        <h2>Ruoli in più</h2>
-        <p className="muted small">
-          Ognuno prende il posto di {onCard(u.id, 'cittadino').the}
-          {playing >= MIN_PLAYERS ? `: con ${n} giocatori e ${wolves === 1 ? '1 lupo' : `${wolves} lupi`} al massimo ${fits}.` : '. Quanti ce ne stanno dipende da quanti siete.'}
-        </p>
-
-        <div className="extra-grid">
-          {EXTRA_ROLES.map((r) => {
-            const on = config.extras.includes(r);
-            return (
-              <button
-                key={r}
-                className={`extra-card role-${r}${on ? ' on' : ''}`}
-                aria-pressed={on}
-                disabled={!host}
-                onClick={() =>
-                  send({
-                    t: 'config',
-                    config: {
-                      extras: toggleExtra(config.extras, r),
-                    },
-                  })
-                }
-              >
-                <RoleScene role={r} width={40} />
-                <span>
-                  <strong>{w(CAST[r].name)}</strong>
-                  <span className="extra-state">{on ? '✓ In partita' : EXTRA_TEXT[r]}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <GhostSwitch extras={config.extras} disabled={!host} onChange={(extras) => send({ t: 'config', config: { extras } })} />
-        <TrailSwitch on={withTrail(view)} disabled={!host} onChange={(falseTrail) => send({ t: 'config', config: { falseTrail } })} />
-
-        <div className="opt-row">
-          <span>Minuti di discussione</span>
-          <div className="stepper">
-            <button
-              className="btn small"
-              disabled={!host || config.minutes <= 1}
-              onClick={() => send({ t: 'config', config: { minutes: config.minutes - 1 } })}
-            >
-              −
-            </button>
-            <strong className="wolf-num">{config.minutes}</strong>
-            <button
-              className="btn small"
-              disabled={!host || config.minutes >= 20}
-              onClick={() => send({ t: 'config', config: { minutes: config.minutes + 1 } })}
-            >
-              +
-            </button>
-          </div>
-        </div>
-        {config.mode !== 'tavolo' && <TimeSettings view={view} send={send} />}
-      </section>
-
-      <div className="actionbar">
-        {host ? (
-          <button className="btn primary" disabled={!!view.startBlock} onClick={() => (away ? setAsking(true) : send({ t: 'start' }))}>
-            {view.startBlock ?? 'Distribuisci le carte'}
-          </button>
-        ) : (
-          <span className="muted small">Aspetta che chi gestisce la stanza distribuisca le carte. Se devi andare via, chiedigli di toglierti dal tavolo.</span>
-        )}
-      </div>
-    </div>
+      ) : (
+        <p className="muted small">{playing < MIN_PLAYERS ? `Si vedono da ${MIN_PLAYERS} giocatori in su.` : 'I ruoli scelti sono più dei posti: togline qualcuno.'}</p>
+      )}
+    </section>
   );
 }
 
@@ -932,7 +1131,7 @@ function GameScreen({
     if (taskKey && !g.paused) navigator.vibrate?.(g.phase === 'notte' ? 200 : 80);
   }, [taskKey, g.phase, g.paused]);
 
-  if (isCard(view)) return <TableCard view={view} send={send} />;
+  if (isCard(view)) return <TableCard view={view} send={send} offset={offset} />;
   if (g.phase === 'fine') return <Victory view={view} send={send} />;
 
   return (
@@ -980,9 +1179,11 @@ const Struck = () => (
 );
 
 /** Narratore al Tavolo, per chi gioca: la carta e gli appunti, dall'inizio alla fine. */
-function TableCard({ view, send }: { view: RoomView; send: Send }) {
+function TableCard({ view, send, offset }: { view: RoomView; send: Send; offset: number }) {
+  const { timer } = view.game!;
   return (
     <div className="screen table-card">
+      {timer && <TableTimer timer={timer} offset={offset} />}
       {view.me.ghost && view.game!.phase !== 'fine' && (
         <p className="ghost-banner">
           Sei fuori, ma sei diventato un fantasma: di notte apri gli occhi quando chi narra chiama i fantasmi, e indica chi spaventare. Non parli e non voti.
@@ -1181,6 +1382,21 @@ function Grid({
   );
 }
 
+/** Una scelta ancora da confermare: undefined = niente, null = nessuno. */
+type Chosen = string | null | undefined;
+
+/** Fa partire la scelta: finché non lo si tocca resta su questo telefono. `mine`: quella già arrivata, se si può cambiare. */
+function ConfirmBar<T extends string | null>({ sel, mine, say, onConfirm }: { sel: T | undefined; mine?: T; say: (x: T) => string; onConfirm: (x: T) => void }) {
+  const sent = sel !== undefined && sel === mine;
+  return (
+    <div className="actionbar">
+      <button className="btn primary" disabled={sel === undefined || sent} onClick={() => sel !== undefined && onConfirm(sel)}>
+        {sel === undefined ? 'Scegli, poi conferma' : sent ? `${capital(say(sel))} ✓` : `Conferma: ${say(sel)}`}
+      </button>
+    </div>
+  );
+}
+
 const nameIn = (view: RoomView, id: string | null | undefined) => view.game!.players.find((p) => p.id === id)?.name ?? '—';
 
 /* ---------- Compiti della notte ---------- */
@@ -1366,17 +1582,19 @@ function PastChoices({ view }: { view: RoomView }) {
 }
 
 function SuspectTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'suspect' }>; send: Send }) {
+  const [sel, setSel] = useState<Chosen>(undefined);
   if (task.done) return <Sleeping view={view} />;
   return (
     <Wake role="cittadino" title="Indica un sospettato">
       <p className="muted small">
         Lo fanno tutti, ma per le monete contano solo {suspectRolesText((r) => view.config.extras.filter((x) => x === r).length, view.config.universe)}. Nessuno vede chi hai indicato.
       </p>
-      <Grid view={view} choices={task.choices} selected={[]} onPick={(id) => send({ t: 'suspect', target: id })} />
-      <button className="btn ghost wide" onClick={() => send({ t: 'suspect', target: null })}>
+      <Grid view={view} choices={task.choices} selected={[sel]} onPick={setSel} />
+      <Option on={sel === null} onPick={() => setSel(null)}>
         Nessuno
-      </button>
+      </Option>
       <PastChoices view={view} />
+      <ConfirmBar sel={sel} say={(id) => (id ? nameIn(view, id) : 'nessuno')} onConfirm={(target) => send({ t: 'suspect', target })} />
     </Wake>
   );
 }
@@ -1547,19 +1765,19 @@ function PickOne({
   onConfirm: (id: string) => void;
   onNone?: () => void;
 }) {
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = useState<Chosen>(undefined);
   return (
     <Wake role={role} title={title}>
       <p>{text}</p>
       <Grid view={view} choices={choices} selected={[sel]} tags={tags} onPick={setSel} />
+      {onNone && (
+        <Option on={sel === null} onPick={() => setSel(null)}>
+          Nessuno
+        </Option>
+      )}
       <div className="actionbar">
-        {onNone && (
-          <button className="btn ghost" onClick={onNone}>
-            Nessuno
-          </button>
-        )}
-        <button className="btn primary" disabled={!sel} onClick={() => sel && onConfirm(sel)}>
-          {sel ? `${verb} ${nameIn(view, sel)}` : 'Scegli un nome'}
+        <button className="btn primary" disabled={sel === undefined} onClick={() => (sel ? onConfirm(sel) : onNone?.())}>
+          {sel ? `${verb} ${nameIn(view, sel)}` : sel === null ? 'Conferma: nessuno' : 'Scegli un nome'}
         </button>
       </div>
     </Wake>
@@ -1600,8 +1818,13 @@ function ScareTask({ view, task, send }: { view: RoomView; task: Extract<Task, {
 /** Cupido e il truccavoti scelgono due nomi, una volta sola in tutta la partita. */
 function PairTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'pair' }>; send: Send }) {
   const [sel, setSel] = useState<string[]>([]);
+  /** «Non stanotte» scelto, ma non ancora confermato. */
+  const [skip, setSkip] = useState(false);
   const cupid = task.role === 'cupido';
-  const pick = (id: string) => setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id].slice(-2));
+  const pick = (id: string) => {
+    setSkip(false);
+    setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id].slice(-2));
+  };
   const [a, b] = sel;
   return (
     <Wake role={task.role} title={`Tocca a te, ${roleCall(task.role)}`}>
@@ -1612,12 +1835,18 @@ function PairTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
         Puoi farlo una volta sola in tutta la partita.
       </p>
       <Grid view={view} choices={task.choices} selected={sel} onPick={pick} />
+      <Option
+        on={skip}
+        onPick={() => {
+          setSkip(true);
+          setSel([]);
+        }}
+      >
+        Non stanotte
+      </Option>
       <div className="actionbar">
-        <button className="btn ghost" onClick={() => send({ t: 'pair', pair: null })}>
-          Non stanotte
-        </button>
-        <button className="btn primary" disabled={!b} onClick={() => a && b && send({ t: 'pair', pair: [a, b] })}>
-          {b ? `${cupid ? 'Lego' : 'Scambio'} ${listNames(sel.map((id) => nameIn(view, id)))}` : a ? 'Scegli un altro nome' : 'Scegli due nomi'}
+        <button className="btn primary" disabled={!skip && !b} onClick={() => (skip || (a && b)) && send({ t: 'pair', pair: skip ? null : [a, b] })}>
+          {skip ? 'Conferma: non stanotte' : b ? `${cupid ? 'Lego' : 'Scambio'} ${listNames(sel.map((id) => nameIn(view, id)))}` : a ? 'Scegli un altro nome' : 'Scegli due nomi'}
         </button>
       </div>
     </Wake>
@@ -1717,17 +1946,10 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
           {task.ready ? 'Sei pronto a votare ✓' : 'Sono pronto a votare'}
         </button>
       )}
-      {task?.k === 'vote' && <VoteTask view={view} task={task} send={send} />}
-      {task?.k === 'coinPower' && <CoinPower task={task} send={send} />}
-      {task?.k === 'coinTarget' && (
-        <>
-          <h3>{task.runoff && 'Ballottaggio · '}{task.power === 'doppioVoto' ? 'A chi il doppio voto?' : 'A chi lo scudo per stanotte?'}</h3>
-          <Grid view={view} choices={task.choices} selected={[task.mine]} onPick={(id) => send({ t: 'coinTarget', target: id })} />
-          <p className="muted small">
-            Hanno scelto {task.votes} di {task.voters}. Servono {majorityNeeded(task.voters)} voti per la stessa persona, altrimenti {task.runoff ? 'si rimanda' : 'si va al ballottaggio'}.
-          </p>
-        </>
-      )}
+      {/* A ogni scrutinio si riparte senza una scelta. */}
+      {task?.k === 'vote' && <VoteTask key={g.turn} view={view} task={task} send={send} />}
+      {task?.k === 'coinPower' && <CoinPower key={g.turn} task={task} send={send} />}
+      {task?.k === 'coinTarget' && <CoinTarget key={g.turn} view={view} task={task} send={send} />}
       <Outcome view={view} />
       {g.waiting && <p className="muted small center">{g.waiting}</p>}
     </>
@@ -1735,10 +1957,11 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
 }
 
 function CoinPower({ task, send }: { task: Extract<Task, { k: 'coinPower' }>; send: Send }) {
-  const opts: ['doppioVoto' | 'scudo' | 'rimanda', string][] = [
-    ['doppioVoto', 'Doppio voto a qualcuno oggi'],
-    ['scudo', 'Scudo a qualcuno per stanotte'],
-    ['rimanda', 'Rimandiamo a domani'],
+  const [sel, setSel] = useState((task.mine ?? undefined) as Power | undefined);
+  const opts: [Power, string, string][] = [
+    ['doppioVoto', 'Doppio voto a qualcuno oggi', 'doppio voto'],
+    ['scudo', 'Scudo a qualcuno per stanotte', 'scudo'],
+    ['rimanda', 'Rimandiamo a domani', 'rimandiamo'],
   ];
   return (
     <section className="card-panel">
@@ -1746,18 +1969,35 @@ function CoinPower({ task, send }: { task: Extract<Task, { k: 'coinPower' }>; se
         <CoinIcon size={22} /> {task.runoff ? 'Ballottaggio · Come usiamo le monete?' : 'Il villaggio ha 2 monete. Come le usiamo?'}
       </h3>
       {opts.filter(([k]) => !task.runoff || task.runoff.includes(k)).map(([k, label]) => (
-        <button key={k} className={`btn wide option${task.mine === k ? ' sel' : ''}`} onClick={() => send({ t: 'coinPower', power: k })}>
+        <Option key={k} on={sel === k} onPick={() => setSel(k)}>
           {label}
-        </button>
+        </Option>
       ))}
       <p className="muted small">
         Hanno votato {task.votes} di {task.voters}. Servono {majorityNeeded(task.voters)} voti per la stessa scelta, altrimenti {task.runoff ? 'si rimanda' : 'si va al ballottaggio'}.
       </p>
+      <ConfirmBar sel={sel} mine={(task.mine ?? undefined) as Power | undefined} say={(k) => opts.find(([x]) => x === k)![2]} onConfirm={(power) => send({ t: 'coinPower', power })} />
+    </section>
+  );
+}
+
+function CoinTarget({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'coinTarget' }>; send: Send }) {
+  const [sel, setSel] = useState<string | undefined>(task.mine ?? undefined);
+  return (
+    <section>
+      <h3>{task.runoff && 'Ballottaggio · '}{task.power === 'doppioVoto' ? 'A chi il doppio voto?' : 'A chi lo scudo per stanotte?'}</h3>
+      <Grid view={view} choices={task.choices} selected={[sel]} onPick={setSel} />
+      <p className="muted small">
+        Hanno scelto {task.votes} di {task.voters}. Servono {majorityNeeded(task.voters)} voti per la stessa persona, altrimenti {task.runoff ? 'si rimanda' : 'si va al ballottaggio'}.
+      </p>
+      <ConfirmBar sel={sel} mine={task.mine ?? undefined} say={(id) => nameIn(view, id)} onConfirm={(target) => send({ t: 'coinTarget', target })} />
     </section>
   );
 }
 
 function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'vote' }>; send: Send }) {
+  const [sel, setSel] = useState<Chosen>(task.mine);
+  const say = (id: string | null) => (id ? `voto a ${nameIn(view, id)}` : 'mi astengo');
   return (
     <section>
       <h3>
@@ -1781,14 +2021,19 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
             ? 'Per salvare il candidato, astieniti.'
             : 'Senza maggioranza non esce nessuno.'}</>}
       </p>
-      <Grid view={view} choices={task.choices} selected={[task.mine]} onPick={(id) => send({ t: 'vote', target: id })} />
-      <button className={`btn ghost wide${task.mine === null ? ' sel' : ''}`} onClick={() => send({ t: 'vote', target: null })}>
+      <Grid view={view} choices={task.choices} selected={[sel]} onPick={setSel} />
+      <Option on={sel === null} onPick={() => setSel(null)}>
         Mi astengo
-      </button>
+      </Option>
       <p className="muted small">
-        {task.mine === undefined ? 'Non hai ancora votato.' : 'Puoi cambiare idea finché non votano tutti.'}
+        {task.mine === undefined
+          ? 'Non hai ancora votato: il voto parte solo quando lo confermi.'
+          : sel === task.mine
+            ? 'Puoi cambiare idea finché non votano tutti.'
+            : `Per ora vale ${task.mine ? `il voto a ${nameIn(view, task.mine)}` : 'la tua astensione'}: per cambiare, conferma.`}
       </p>
       <PastChoices view={view} />
+      <ConfirmBar sel={sel} mine={task.mine} say={say} onConfirm={(target) => send({ t: 'vote', target })} />
     </section>
   );
 }
@@ -1881,14 +2126,50 @@ function Fallen({ view }: { view: RoomView }) {
   );
 }
 
-function TimerView({ timer, offset }: { timer: TimerState; offset: number }) {
+/** Quanto manca (ms), aggiornato due volte al secondo mentre il tempo scorre. */
+function useTimeLeft(timer: TimerState, offset: number): number {
   const [, force] = useState(0);
-  const rang = useRef(false);
+  const running = timer.left === undefined;
   useEffect(() => {
+    if (!running) return;
     const id = window.setInterval(() => force((x) => x + 1), 500);
     return () => window.clearInterval(id);
-  }, []);
-  const left = Math.max(0, Math.min(timer.total, timer.endsAt - (Date.now() + offset)));
+  }, [running]);
+  return timer.left ?? Math.max(0, Math.min(timer.total, timer.endsAt - (Date.now() + offset)));
+}
+
+/** Da qui il tempo sta per scadere: lo stesso avviso che ha chi narra. */
+const LAST_MS = 60_000;
+
+/** Narratore al Tavolo, sui telefoni di chi gioca: il timer che tiene chi narra. */
+function TableTimer({ timer, offset }: { timer: TimerState; offset: number }) {
+  const left = useTimeLeft(timer, offset);
+  const running = timer.left === undefined;
+  const now = left === 0 ? 'fine' : running && left <= LAST_MS ? 'ultimo' : '';
+  // Un cenno quando il tempo sta per scadere e uno alla fine; non a chi riapre la carta a cose già fatte.
+  const before = useRef(now);
+  useEffect(() => {
+    if (now === before.current) return;
+    before.current = now;
+    if (now) navigator.vibrate?.(now === 'fine' ? [400, 200, 400] : 200);
+    if (now === 'fine') void playSound('campana');
+  }, [now]);
+  return (
+    <section className={`table-timer${now && ` ${now}`}`} aria-label="Tempo della discussione">
+      <div className="table-timer-row">
+        <span role="status">{now === 'fine' ? 'Tempo scaduto' : now ? 'Il tempo sta per scadere' : running ? 'Discussione' : 'Discussione in pausa'}</span>
+        <strong role="timer" aria-live="off">{fmt(left)}</strong>
+      </div>
+      <div className="timer-bar">
+        <span style={{ width: `${(left / timer.total) * 100}%` }} />
+      </div>
+    </section>
+  );
+}
+
+function TimerView({ timer, offset }: { timer: TimerState; offset: number }) {
+  const rang = useRef(false);
+  const left = useTimeLeft(timer, offset);
   if (left === 0 && !rang.current) {
     rang.current = true;
     void playSound('campana');

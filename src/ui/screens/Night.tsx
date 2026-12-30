@@ -70,8 +70,8 @@ import { RoleScene } from '../art/RoleCard';
 import { SleepingVillage } from '../art/Scene';
 import { useUniverse, useWords } from '../art/universe';
 import { Blocked, Board, PlayerGrid, Remind, useBlocked } from '../components';
-import { useScrollTop } from '../hooks';
-import { ActionBar, NextButton, Say, Todo, usePrefs, type Dispatch } from './shared';
+import { useScrollTop, useSettled } from '../hooks';
+import { ActionBar, NextButton, Option, Say, Todo, usePrefs, type Dispatch } from './shared';
 
 const STEPS: { step: NightStep; label: string; icon: ReactNode }[] = [
   { step: 'intro', label: 'Si dorme', icon: <MoonIcon size={18} /> },
@@ -188,7 +188,8 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
     case 'intro':
       return <Intro g={g} dispatch={dispatch} />;
     case 'sospetti':
-      return <Suspects g={g} dispatch={dispatch} />;
+      // A ogni chiamato si riparte senza una scelta.
+      return <Suspects key={g.draft.suspectIndex} g={g} dispatch={dispatch} />;
     case 'lupi':
       return <Wolves g={g} dispatch={dispatch} />;
     case 'tenente':
@@ -240,6 +241,9 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       return <Round g={g} dispatch={dispatch} />;
   }
 }
+
+/** Una scelta ancora da confermare: undefined = niente, null = nessuno. */
+type Chosen = string | null | undefined;
 
 interface StepProps {
   g: GameState;
@@ -358,6 +362,7 @@ function Suspects({ g, dispatch }: StepProps) {
   const { flavor } = usePrefs();
   const caller = currentSuspectCaller(g)!;
   const [blocked, setBlocked] = useBlocked();
+  const [target, setTarget] = useState<Chosen>(undefined);
   const others = alivePlayers(g).filter((p) => p.id !== caller.id);
   const counts = SUSPECT_ROLES.includes(caller.role);
   const i = g.draft.suspectIndex;
@@ -382,7 +387,7 @@ function Suspects({ g, dispatch }: StepProps) {
       </div>
       <Say>{tableLines(g, flavor).join(' ')}</Say>
       <Todo>
-        {caller.name} apre gli occhi e punta il dito su qualcuno: tocca quel nome. Se non indica nessuno, tocca «Nessuno».
+        {caller.name} apre gli occhi e punta il dito su qualcuno: tocca quel nome e conferma. Se non indica nessuno, scegli «Nessuno».
         {caller.hidden ? (
           <span className="count-chip no">Carte coperte: se il suo voto conta lo calcola l’app a fine notte</span>
         ) : (
@@ -394,14 +399,20 @@ function Suspects({ g, dispatch }: StepProps) {
       <PlayerGrid
         g={g}
         players={others}
-        onPick={(id) => dispatch({ type: 'SUSPECT', target: id })}
+        selected={target ? [target] : []}
+        onPick={setTarget}
         onBlocked={setBlocked}
       />
-      <button className="btn ghost wide" onClick={() => dispatch({ type: 'SUSPECT', target: null })}>
+      <Option on={target === null} onPick={() => setTarget(null)}>
         Nessuno
-      </button>
+      </Option>
       <Blocked msg={blocked} />
       <Below g={g} picking />
+      <ActionBar>
+        <button className="btn primary" disabled={target === undefined} onClick={() => target !== undefined && dispatch({ type: 'SUSPECT', target })}>
+          {target ? `Conferma: ${nameOf(g, target)}` : target === null ? 'Conferma: nessuno' : 'Scegli un nome'}
+        </button>
+      </ActionBar>
     </Stage>
   );
 }
@@ -416,13 +427,15 @@ function Wolves({ g, dispatch }: StepProps) {
   const subs: WolfSub[] = ['vittima', ...(ft.ok ? (['traccia'] as const) : []), 'conferma'];
   const [idx, setIdx] = useState(0);
   const [choice, setChoice] = useState<WolfChoice | null>(null);
-  const [trail, setTrail] = useState<string | null>(null);
+  const [trail, setTrail] = useState<Chosen>(undefined);
   const sub = subs[idx];
   const { say } = usePrefs();
   useEffect(() => {
     if (sub === 'traccia') say([ASK_TRAIL]);
   }, [sub, say]);
-  const next = () => setIdx((i) => Math.min(i + 1, subs.length - 1));
+  // Un doppio tocco su «Avanti» non deve arrivare fino alla conferma, che compare nello stesso punto.
+  const settled = useSettled(sub);
+  const next = () => settled() && setIdx((i) => Math.min(i + 1, subs.length - 1));
   const back = () => setIdx((i) => Math.max(i - 1, 0));
   const wolves = awakeWolves(g);
   const alive = alivePlayers(g);
@@ -445,29 +458,25 @@ function Wolves({ g, dispatch }: StepProps) {
     return (
       <Stage g={g} accent="lupo" art={art} who={who} sub="vittima">
         <Call g={g}>{wakeCall('lupo')}</Call>
-        <Todo>Quando i lupi si mettono d’accordo, tocca il nome della vittima. I lupi non compaiono: non possono sbranarsi tra loro.</Todo>
+        <Todo>Quando i lupi si mettono d’accordo, tocca il nome della vittima e vai avanti. I lupi non compaiono: non possono sbranarsi tra loro.</Todo>
         <PlayerGrid
           g={g}
           players={alive.filter((p) => !victimError(g, p.id))}
           selected={choice?.kind === 'uccidi' ? [choice.target] : []}
-          onPick={(id) => {
-            setChoice({ kind: 'uccidi', target: id });
-            next();
-          }}
+          onPick={(id) => setChoice({ kind: 'uccidi', target: id })}
         />
         {!bra.ok && coinsOn(g) && <p className="hint">{bra.reason}</p>}
         {bra.ok && (
-          <button
-            className={`btn wide option${choice?.kind === 'braccia' ? ' sel' : ''}`}
-            onClick={() => {
-              setChoice({ kind: 'braccia' });
-              next();
-            }}
-          >
+          <Option on={choice?.kind === 'braccia'} onPick={() => setChoice({ kind: 'braccia' })}>
             <BracciaIcon size={22} /> Oppure: braccia incrociate (nessun morso)
-          </button>
+          </Option>
         )}
         <Below g={g} picking />
+        <ActionBar>
+          <button className="btn primary" disabled={!choice} onClick={next}>
+            {choice ? `${choice.kind === 'uccidi' ? `Vittima: ${nameOf(g, choice.target)}` : 'Braccia incrociate'} · Avanti` : 'Scegli la vittima'}
+          </button>
+        </ActionBar>
       </Stage>
     );
   }
@@ -477,30 +486,24 @@ function Wolves({ g, dispatch }: StepProps) {
       <Stage g={g} accent="lupo" art={art} who={who} sub="traccia">
         <Say>{ASK_TRAIL}</Say>
         <Todo>
-          Stanotte quella persona sembrerà un lupo. Sul veggente stesso la traccia si consuma senza effetto. Non rivelarlo al branco. Se non la vogliono, tocca «No».
+          Stanotte quella persona sembrerà un lupo. Sul veggente stesso la traccia si consuma senza effetto. Non rivelarlo al branco. Se non la vogliono, scegli «Nessuna traccia».
         </Todo>
         <PlayerGrid
           g={g}
           players={alive.filter((p) => !falseTrailTargetError(g, p.id))}
           note={(p) => (choice?.kind === 'uccidi' && choice.target === p.id ? 'vittima di stanotte' : null)}
           selected={trail ? [trail] : []}
-          onPick={(id) => {
-            setTrail(id);
-            next();
-          }}
+          onPick={setTrail}
         />
-        <div className="row">
+        <Option on={trail === null} onPick={() => setTrail(null)}>
+          Nessuna traccia
+        </Option>
+        <ActionBar>
           {backBtn}
-          <button
-            className="btn ghost"
-            onClick={() => {
-              setTrail(null);
-              next();
-            }}
-          >
-            No
+          <button className="btn primary" disabled={trail === undefined} onClick={next}>
+            {trail ? `Traccia su ${nameOf(g, trail)} · Avanti` : trail === null ? 'Nessuna traccia · Avanti' : 'Scegli una risposta'}
           </button>
-        </div>
+        </ActionBar>
       </Stage>
     );
   }
@@ -528,7 +531,7 @@ function Wolves({ g, dispatch }: StepProps) {
         <button
           className="btn primary"
           disabled={!choice}
-          onClick={() => choice && dispatch({ type: 'WOLVES', choice, falseTrail: trail })}
+          onClick={() => choice && settled() && dispatch({ type: 'WOLVES', choice, falseTrail: trail ?? null })}
         >
           Confermo
         </button>
@@ -723,7 +726,7 @@ function Medium({ g, dispatch }: StepProps) {
 
 function Revive({ g, dispatch }: StepProps) {
   const [blocked, setBlocked] = useBlocked();
-  const [target, setTarget] = useState<string | null>(null);
+  const [target, setTarget] = useState<Chosen>(undefined);
   const alive = roleAlive(g, 'guaritrice');
   const left = revivesLeft(g);
   const dead = deadPlayers(g);
@@ -743,15 +746,18 @@ function Revive({ g, dispatch }: StepProps) {
       <Call g={g}>{wakeCall('guaritrice')}</Call>
       {can ? (
         <>
-          <Todo>Indica tra chi è già fuori la persona da riportare in vita: tocca il nome e conferma, oppure «Nessuno».</Todo>
+          <Todo>Indica tra chi è già fuori la persona da riportare in vita: tocca il nome, oppure «Nessuno», e conferma.</Todo>
           <PlayerGrid
             g={g}
             players={dead}
             selected={target ? [target] : []}
             reason={(id) => reviveTargetError(g, id)}
             onBlocked={setBlocked}
-            onPick={(id) => setTarget(target === id ? null : id)}
+            onPick={(id) => setTarget(target === id ? undefined : id)}
           />
+          <Option on={target === null} onPick={() => setTarget(null)}>
+            Nessuno
+          </Option>
           <Blocked msg={blocked} />
         </>
       ) : (
@@ -763,14 +769,9 @@ function Revive({ g, dispatch }: StepProps) {
       <Below g={g} picking={can} />
       <ActionBar>
         {can ? (
-          <>
-            <button className="btn ghost" onClick={() => dispatch({ type: 'REVIVE', target: null })}>
-              Nessuno
-            </button>
-            <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'REVIVE', target })}>
-              {target ? `Riporta in vita ${nameOf(g, target)}` : 'Scegli un nome'}
-            </button>
-          </>
+          <button className="btn primary" disabled={target === undefined} onClick={() => target !== undefined && dispatch({ type: 'REVIVE', target })}>
+            {target ? `Riporta in vita ${nameOf(g, target)}` : target === null ? 'Conferma: nessuno' : 'Scegli un nome'}
+          </button>
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Avanti" />
         )}
@@ -849,7 +850,7 @@ function Mythoman({ g, dispatch }: StepProps) {
 
 function Owl({ g, dispatch }: StepProps) {
   const [blocked, setBlocked] = useBlocked();
-  const [target, setTarget] = useState<string | null>(null);
+  const [target, setTarget] = useState<Chosen>(undefined);
   const alive = roleAlive(g, 'gufo');
   return (
     <Stage g={g} accent="gufo" art={<RoleScene role="gufo" width={92} dim={!alive} />} who={wakeTitle('gufo')}>
@@ -857,7 +858,7 @@ function Owl({ g, dispatch }: StepProps) {
       {alive ? (
         <>
           <Todo>
-            Il gufo può mandare una persona al ballottaggio. Tocca il nome e conferma, oppure «Nessuno».
+            Il gufo può mandare una persona al ballottaggio. Tocca il nome, oppure «Nessuno», e conferma.
           </Todo>
           <PlayerGrid
             g={g}
@@ -867,6 +868,9 @@ function Owl({ g, dispatch }: StepProps) {
             onBlocked={setBlocked}
             onPick={setTarget}
           />
+          <Option on={target === null} onPick={() => setTarget(null)}>
+            Nessuno
+          </Option>
           <Blocked msg={blocked} />
         </>
       ) : (
@@ -875,14 +879,9 @@ function Owl({ g, dispatch }: StepProps) {
       <Below g={g} picking={alive} />
       <ActionBar>
         {alive ? (
-          <>
-            <button className="btn ghost" onClick={() => dispatch({ type: 'OWL', target: null })}>
-              Nessuno
-            </button>
-            <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'OWL', target })}>
-              {target ? `${nameOf(g, target)} · Buonanotte ${roleCall('gufo')}` : 'Scegli un nome'}
-            </button>
-          </>
+          <button className="btn primary" disabled={target === undefined} onClick={() => target !== undefined && dispatch({ type: 'OWL', target })}>
+            {target === undefined ? 'Scegli un nome' : `${target ? nameOf(g, target) : 'Nessuno'} · Buonanotte ${roleCall('gufo')}`}
+          </button>
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Avanti" />
         )}
@@ -994,10 +993,13 @@ function PickPair({ g, dispatch, role }: StepProps & { role: PairRole }) {
   const { phones } = usePrefs();
   const [blocked, setBlocked] = useBlocked();
   const [sel, setSel] = useState<string[]>([]);
+  /** «Non stanotte» scelto, ma non ancora confermato. */
+  const [skip, setSkip] = useState(false);
   const alive = roleAlive(g, role);
   const can = alive && pairLeft(g, role);
   const send = (pair: [string, string] | null) => dispatch({ type: role === 'cupido' ? 'CUPID' : 'RIG', pair });
   const pick = (id: string) => {
+    setSkip(false);
     if (sel.includes(id)) setSel(sel.filter((x) => x !== id));
     else if (sel.length < 2) setSel([...sel, id]);
     else setBlocked('Sono già due: togli prima un nome.');
@@ -1022,13 +1024,13 @@ function PickPair({ g, dispatch, role }: StepProps & { role: PairRole }) {
           <Todo>
             {role === 'cupido' ? (
               <>
-                Se vuole legare due persone, tocca i due nomi e conferma, altrimenti «Non stanotte».{' '}
+                Se vuole legare due persone, tocca i due nomi, altrimenti «Non stanotte», e conferma.{' '}
                 {phones
                   ? 'I due lo leggono aprendo la loro carta sul telefono: domattina di’ a tutti di guardarla, così non si capisce chi sono.'
                   : 'Poi, mentre tutti dormono, fai il giro del tavolo e tocca sulla spalla solo i due frecciati: non devono sapere con chi sono legati.'}
               </>
             ) : (
-              'Se vuole scambiare i voti di due persone, tocca i due nomi e conferma, altrimenti «Non stanotte». Vale solo se finiscono insieme al ballottaggio.'
+              'Se vuole scambiare i voti di due persone, tocca i due nomi, altrimenti «Non stanotte», e conferma. Vale solo se finiscono insieme al ballottaggio.'
             )}
             <span className="count-chip yes">{sel.length}/2 scelti</span>
           </Todo>
@@ -1040,6 +1042,15 @@ function PickPair({ g, dispatch, role }: StepProps & { role: PairRole }) {
             onBlocked={setBlocked}
             onPick={pick}
           />
+          <Option
+            on={skip}
+            onPick={() => {
+              setSkip(true);
+              setSel([]);
+            }}
+          >
+            Non stanotte
+          </Option>
           <Blocked msg={blocked} />
         </>
       ) : (
@@ -1048,14 +1059,9 @@ function PickPair({ g, dispatch, role }: StepProps & { role: PairRole }) {
       <Below g={g} picking={can} />
       <ActionBar>
         {can ? (
-          <>
-            <button className="btn ghost" onClick={() => send(null)}>
-              Non stanotte
-            </button>
-            <button className="btn primary" disabled={!a || !b} onClick={() => a && b && send([a, b])}>
-              {b ? `${role === 'cupido' ? 'Lega' : 'Scambia'} ${names}` : 'Scegli due nomi'}
-            </button>
-          </>
+          <button className="btn primary" disabled={!skip && !b} onClick={() => (skip ? send(null) : a && b && send([a, b]))}>
+            {skip ? 'Conferma: non stanotte' : b ? `${role === 'cupido' ? 'Lega' : 'Scambia'} ${names}` : 'Scegli due nomi'}
+          </button>
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Avanti" />
         )}

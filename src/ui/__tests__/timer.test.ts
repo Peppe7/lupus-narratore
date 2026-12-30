@@ -49,6 +49,23 @@ describe('campana della discussione', () => {
     expect(playSound).toHaveBeenCalledTimes(4);
   });
 
+  it('ripreso dalla stanza continua da dov’era, senza ripetere l’avviso dell’ultimo minuto', () => {
+    timer.adoptTimer('a', 180_000, 40_000, true);
+    vi.advanceTimersByTime(39_000);
+    expect(playSound).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10_000);
+    expect(playSound).toHaveBeenCalledTimes(3);
+    playSound.mockClear();
+    // Già scaduto, o fermo: non suona niente.
+    timer.adoptTimer('a', 180_000, 0, false);
+    timer.adoptTimer('a', 180_000, 90_000, false);
+    vi.advanceTimersByTime(200_000);
+    expect(playSound).not.toHaveBeenCalled();
+    timer.resumeTimer();
+    vi.advanceTimersByTime(31_000);
+    expect(playSound).toHaveBeenCalledTimes(1);
+  });
+
   it('abbandonata la partita, o cominciatane una nuova, non suona più niente e non resta niente da riprendere', () => {
     const saved = new Map<string, string>();
     vi.stubGlobal('sessionStorage', {

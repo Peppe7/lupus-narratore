@@ -196,10 +196,13 @@ Oltre all’app del narratore c’è una versione **online**: ognuno gioca dal p
 Discord. Gira su **Cloudflare** (piano gratuito): un piccolo server tiene la partita e manda a ogni telefono solo
 quello che quella persona può sapere.
 
-- **Sala d’attesa**: chi crea la stanza riceve un codice e un link da incollare su Discord.
+- **Sala d’attesa**: chi crea la stanza riceve un codice e un link da incollare su Discord. La partita si prepara in cinque
+  schermate (Gruppo, Narra, Gioco, Ruoli, Avvio): chi aspetta segue in diretta quella aperta da chi gestisce (`lobbyPage`),
+  può guardarne un’altra e poi tornare a seguire. Dopo una partita la sala riparte da «Avvio».
 - **Due modi di gioco**, a scelta di chi crea la stanza:
   - *Narratore Automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti, ognuno dal proprio telefono;
   - *Narratore al Tavolo*: siete insieme, senza carte vere. Vedi [sotto](#narratore-al-tavolo).
+- In tutte le modalità, assistente compreso, toccare un nome lo seleziona soltanto: la mossa parte con il pulsante di conferma.
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
 - Chi è fuori dal gioco dorme tutte le notti e non vede le carte degli altri, anche se non può più tornare in vita. Chi diventa
   fantasma sceglie ancora ogni notte, senza vedere i ruoli. Con il Narratore Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
@@ -226,7 +229,9 @@ carta, da scoprire e coprire, e i propri [appunti](#gli-appunti), anche quando �
 - Musica e versi escono dal telefono di chi narra. Quelli di chi gioca partono muti, così non suonano tutti insieme: ognuno può
   accendere il suo dall’altoparlante in alto e regolarne i volumi con ♪, e la scelta resta su quel telefono.
   Con l’audio acceso lo schermo non si spegne.
-- Non ci sono voce registrata, tempi, pause né subentri: se chi narra si scollega, la partita aspetta il suo rientro.
+- Il timer della discussione lo tiene il telefono di chi narra e la stanza lo ripete su quelli di chi gioca (messaggio `tableTimer`):
+  l’ultimo minuto è in evidenza, con una vibrazione dove il telefono la consente. Allo scadere la partita non va avanti da sola.
+- Non ci sono voce registrata, tempi per le mosse, pause né subentri: se chi narra si scollega, la partita aspetta il suo rientro.
 - Per provarla da un telefono solo si aggiungono i giocatori di prova dalla sala, come con il Narratore Automatico. Qui le mosse sono
   tutte di chi narra: al turno di un bot (sospetti, notte, monete, voto) compare un pulsante che fa scegliere a caso l’app
   (`src/logic/bots.ts`). Le persone vere si registrano come sempre, e le prove con i bot non finiscono nello storico.

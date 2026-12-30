@@ -35,15 +35,16 @@ import { RoleScene } from '../art/RoleCard';
 import { HowlingWolf, Village } from '../art/Scene';
 import { Blocked, Board, Phrase, PlayerGrid, Remind, useBlocked } from '../components';
 import { NameList, namesOrCount } from '../NameList';
+import { useSettled } from '../hooks';
 import { playSound } from '../sounds';
 import { loadVotes, saveVotes } from '../storage';
 import { pauseTimer, stopBell } from '../timer';
 import { Night } from './Night';
 import { Sheet } from '../Sheet';
-import { ActionBar, NextButton, usePrefs, type Dispatch } from './shared';
+import { ActionBar, NextButton, Option, usePrefs, type Dispatch } from './shared';
 import { StorySheet } from './Story';
 import { NightRecap } from '../NightRecap';
-import { DiscussionTimer } from './Timer';
+import { DiscussionTimer, timerKeyOf } from './Timer';
 
 
 interface Props {
@@ -271,8 +272,16 @@ function CoinDecisionNote({ g, d }: { g: GameState; d: CoinDecision }) {
 function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
   const [power, setPower] = useState<'doppioVoto' | 'scudo' | null>(null);
   const [target, setTarget] = useState<string | null>(null);
+  /** Monete da rimandare: il motivo scelto, ancora da confermare. */
+  const [defer, setDefer] = useState<'scelta' | 'potere' | 'destinatario' | null>(null);
   const [blocked, setBlocked] = useBlocked();
   const { bots } = usePrefs();
+  const choose = (p: typeof power, t: string | null = null, d: typeof defer = null) => {
+    setPower(p);
+    setTarget(t);
+    setDefer(d);
+  };
+  const none = power ? 'destinatario' : 'potere';
   const needed = majorityNeeded(alivePlayers(g).length);
   return (
     <section className="sub coins-choice card-panel">
@@ -281,10 +290,10 @@ function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
       </h3>
       <p>Servono almeno <strong>{needed} voti</strong> prima sul potere, poi sul destinatario. Senza maggioranza assoluta, fate un ballottaggio tra i primi due, inclusi i pari merito.</p>
       <div className="seg wide-seg">
-        <button className={`seg-btn${power === 'doppioVoto' ? ' sel' : ''}`} onClick={() => { setPower('doppioVoto'); setTarget(null); }}>
+        <button className={`seg-btn${power === 'doppioVoto' ? ' sel' : ''}`} onClick={() => choose('doppioVoto')}>
           Doppio voto
         </button>
-        <button className={`seg-btn${power === 'scudo' ? ' sel' : ''}`} onClick={() => { setPower('scudo'); setTarget(null); }}>
+        <button className={`seg-btn${power === 'scudo' ? ' sel' : ''}`} onClick={() => choose('scudo')}>
           Scudo
         </button>
       </div>
@@ -303,32 +312,42 @@ function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
           selected={target ? [target] : []}
           reason={(id) => coinTargetError(g, power, id)}
           onBlocked={setBlocked}
-          onPick={setTarget}
+          onPick={(id) => choose(power, id)}
           showRoles={false}
         />
       )}
       <Blocked msg={blocked} />
+      {!power && (
+        <Option on={defer === 'scelta'} onPick={() => choose(null, null, 'scelta')}>
+          La maggioranza vuole rimandare
+        </Option>
+      )}
+      <Option on={defer === none} onPick={() => choose(power, null, none)}>
+        Nessuna maggioranza sul {none} dopo il ballottaggio
+      </Option>
       <div className="row">
-        {power ? (
-          <button className="btn ghost" onClick={() => { setPower(null); setTarget(null); }}>Indietro</button>
-        ) : (
-          <button className="btn ghost" onClick={() => dispatch({ type: 'COINS', decision: { kind: 'rimanda', reason: 'scelta' } })}>
-            La maggioranza vuole rimandare
-          </button>
-        )}
         {power && (
-          <button
-            className="btn primary"
-            disabled={!target}
-            onClick={() => target && dispatch({ type: 'COINS', decision: { kind: power, target } })}
-          >
-            Usa le monete
+          <button className="btn ghost" onClick={() => choose(null)}>
+            Indietro
           </button>
         )}
+        <button
+          className="btn primary"
+          disabled={!defer && !target}
+          onClick={() => {
+            if (defer) dispatch({ type: 'COINS', decision: { kind: 'rimanda', reason: defer } });
+            else if (power && target) dispatch({ type: 'COINS', decision: { kind: power, target } });
+          }}
+        >
+          {defer
+            ? 'Conferma: monete rimandate'
+            : power && target
+              ? `Conferma: ${power === 'scudo' ? 'scudo' : 'doppio voto'} a ${nameOf(g, target)}`
+              : power
+                ? 'Scegli il destinatario'
+                : 'Scegli come usarle'}
+        </button>
       </div>
-      <button className="btn ghost wide" onClick={() => dispatch({ type: 'COINS', decision: { kind: 'rimanda', reason: power ? 'destinatario' : 'potere' } })}>
-        Nessuna maggioranza sul {power ? 'destinatario' : 'potere'} dopo il ballottaggio
-      </button>
       {!!bots?.size && !power && (
         <button
           className="btn ghost wide"
@@ -399,7 +418,7 @@ function Day({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
           step={`Giorno ${g.night} · Discussione`}
           say={`Il villaggio discute: chi sono ${CAST.lupo.the}? Poi si vota.`}
         />
-        <DiscussionTimer timerKey={`${g.id}-${g.night}`} />
+        <DiscussionTimer timerKey={timerKeyOf(g)} />
         <Board g={g} />
         <Remind items={rem} />
         <ActionBar>
@@ -466,15 +485,20 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
   const owl = day.round === 1 && g.owlToday && g.players.find((p) => p.id === g.owlToday)?.alive ? g.owlToday : null;
 
   const done = i >= voters.length;
+  // Il nome toccato vale solo per chi sta votando, e solo dopo la conferma. Tornando indietro si ritrova il voto già dato.
+  const [touched, setTouched] = useState<{ i: number; target: string | null } | null>(null);
+  const pick = done ? undefined : touched?.i === i ? touched.target : votes[voters[i].id];
+  // Un doppio tocco sull'ultimo voto non deve confermare anche lo scrutinio.
+  const settled = useSettled(String(i));
   const tally = useMemo(() => tallyDayVotes(g, votes), [g, votes]);
   const { winner, runoff, swapped, draw } = dayVoteResult(g, tally);
   const manual = elim ? dayVoteResult(g, null, elim) : null;
   const needed = dayMajority(g);
 
   const votesOf = (p: Player) => (tally[p.id] ? `voti: ${tally[p.id]}` : null);
-  const cast = (target: string | null) => {
-    const v = voters[i];
-    setVotes({ ...votes, [v.id]: target });
+  const cast = () => {
+    if (pick === undefined || !settled()) return;
+    setVotes({ ...votes, [voters[i].id]: pick });
     setI(i + 1);
   };
 
@@ -526,7 +550,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
               <button className="btn ghost" onClick={() => setI(i - 1)}>
                 ← Correggi
               </button>
-              <button className="btn primary" onClick={() => dispatch({ type: 'DAY_VOTES', votes })}>
+              <button className="btn primary" onClick={() => settled() && dispatch({ type: 'DAY_VOTES', votes })}>
                 Conferma
               </button>
             </ActionBar>
@@ -555,20 +579,23 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
               showRoles={false}
               turn={voters[i].id}
               note={votesOf}
-              selected={votes[voters[i].id] ? [votes[voters[i].id]!] : []}
+              selected={pick ? [pick] : []}
               reason={(id) => (id === voters[i].id ? `${voters[i].name} non può votare se stesso.` : null)}
               onBlocked={setBlocked}
-              onPick={cast}
+              onPick={(target) => setTouched({ i, target })}
             />
-            <div className="row">
+            <Option on={pick === null} onPick={() => setTouched({ i, target: null })}>
+              Astenuto
+            </Option>
+            <Blocked msg={blocked} />
+            <ActionBar>
               <button className="btn ghost" disabled={i === 0} onClick={() => setI(i - 1)}>
                 ← Indietro
               </button>
-              <button className="btn ghost" onClick={() => cast(null)}>
-                Astenuto
+              <button className="btn primary" disabled={pick === undefined} onClick={cast}>
+                {pick ? `Conferma: voto a ${nameOf(g, pick)}` : pick === null ? 'Conferma: astenuto' : 'Scegli un nome'}
               </button>
-            </div>
-            <Blocked msg={blocked} />
+            </ActionBar>
           </>
         )
       ) : (

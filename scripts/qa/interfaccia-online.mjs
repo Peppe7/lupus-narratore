@@ -59,11 +59,15 @@ function moments(universe, mode) {
     if (seed === 1) {
       add(`${mode}/sala-gestisce`, online.viewFor(room, ids[0], now));
       add(`${mode}/sala-ospite`, online.viewFor(room, ids[7], now));
+      for (const lobbyPage of ['narratore', 'gioco', 'ruoli', 'avvio']) {
+        add(`${mode}/sala-gestisce-${lobbyPage}`, online.viewFor({ ...room, lobbyPage }, ids[0], now));
+        add(`${mode}/sala-ospite-${lobbyPage}`, online.viewFor({ ...room, lobbyPage }, ids[7], now));
+      }
       const alone = { ...room, members: room.members.slice(0, 1), narratorId: null };
       add(`${mode}/sala-da-soli`, online.viewFor(alone, ids[0], now));
       let away = room;
       for (const id of ids.slice(3)) away = online.setOnline(away, id, false, now);
-      add(`${mode}/sala-assenti`, online.viewFor(away, ids[0], now));
+      add(`${mode}/sala-assenti`, online.viewFor({ ...away, lobbyPage: 'avvio' }, ids[0], now));
       const claim = online.handle(room, null, { t: 'join', name: NAMES[5], token: 'un-altro-telefono', back: true }, now, rand).room;
       add(`${mode}/sala-rientro`, online.viewFor(claim, ids[0], now));
     }
@@ -85,7 +89,12 @@ function moments(universe, mode) {
         const v = online.viewFor(shown, id, at);
         const t = v.task;
         const who = v.me.ghost ? 'fantasma' : v.me.alive ? 'vivo' : 'fuori';
-        if (mode === 'tavolo') add(`${mode}/carta-${v.me.role}${g.phase === 'fine' ? '-fine' : ''}`, v);
+        if (mode === 'tavolo') {
+          add(`${mode}/carta-${v.me.role}${g.phase === 'fine' ? '-fine' : ''}`, v);
+          if (g.phase === 'giorno' && g.day.step === 'discussione')
+            for (const [name, left, running] of [['corre', 170_000, true], ['ultimo', 40_000, true], ['pausa', 90_000, false], ['scaduto', 0, false]])
+              add(`${mode}/tempo-${name}`, online.viewFor(online.handle(shown, ids[0], { t: 'tableTimer', timer: { left, total: 180_000, running } }, at, rand).room, id, at));
+        }
         else if (t) add(`${mode}/compito-${t.k}${t.result ? '-risposta' : ''}${t.acked || t.done || (t.k === 'vote' ? t.mine !== undefined : t.mine) ? '-fatto' : ''}${t.runoff ? '-ballottaggio' : ''}${t.round === 2 ? '-ballottaggio' : ''}`, v);
         else add(`${mode}/${who}-${g.phase === 'notte' ? (seed === 1 && g.night === 1 ? 'dorme-prima' : 'dorme') : moment}`, v);
         if (t?.k === 'wolves' && !seen.has(`${mode}/chat`)) {
@@ -201,6 +210,14 @@ for (const u of universes) {
         const where = `${u}/${key}`;
         await page.show({ t: 'view', rev: 1, view }, where);
         await look(page, where);
+        // La conferma ripete il nome scelto: si prova con il più lungo (e con un secondo, dove se ne scelgono due).
+        const names = page.locator('.main .grid .pbtn:enabled:not([aria-disabled=true])');
+        if ((await page.locator('.main .actionbar').count()) && (await names.count())) {
+          await names.filter({ hasText: 'WWWW' }).or(names).first().click();
+          await look(page, `${where}+scelta`, SIZES.slice(0, 1));
+          await names.last().click();
+          await look(page, `${where}+scelta2`, SIZES.slice(0, 1));
+        }
         // La carta scoperta e gli appunti, una volta per ruolo o momento.
         if (/carta-|compito-(see|wolves|medium)|fuori-notte|vivo-dorme/.test(key) && (await page.locator('.mycard-toggle').count())) {
           await page.locator('.mycard-toggle').first().click();
@@ -299,6 +316,8 @@ for (const u of universes) {
     await check(button('Ruoli e regole'), 'guida');
     await check(button('Chiudi stanza'), 'chiudi');
     await show('auto/sala-assenti');
+    // Appena aperta la schermata, «Distribuisci le carte» ignora i tocchi per un attimo.
+    await page.waitForTimeout(500);
     await check(page.locator('.actionbar .btn.primary'), 'assenti');
   }]);
 }

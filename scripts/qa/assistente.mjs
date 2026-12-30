@@ -149,7 +149,11 @@ const SCENARIOS = {
   },
   async 'i voti segnati a metà restano ricaricando, non passano a un’altra partita'() {
     const t = await open(morning('voto'));
+    const first = await t.page.locator('.progress').first().innerText();
     await t.page.locator('.grid .pbtn').nth(1).click();
+    check('toccare un nome non basta: il voto va confermato', (await t.page.locator('.progress').first().innerText()) === first);
+    await t.pass(1);
+    await t.page.locator('.actionbar .btn.primary').click();
     await t.page.reload();
     check('dopo la ricarica tocca al secondo', /2 di 7/.test(await t.page.locator('.progress').first().innerText()));
     await abandon(t);

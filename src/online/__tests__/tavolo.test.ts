@@ -229,6 +229,60 @@ describe('Narratore al Tavolo', () => {
     expect(t.g.draft.suspectIndex).toBe(1);
   });
 
+  it('il timer di chi narra arriva a tutti: parte, si ferma, si allunga e sparisce', () => {
+    const t = table();
+    const set = (left: number, running = true, total = 180_000): ClientMsg => ({ t: 'tableTimer', timer: { left, total, running } });
+    const shown = () => {
+      const views = t.ids.map((id) => t.view(id).game!.timer);
+      for (const v of views) expect(v).toEqual(views[0]);
+      return views[0];
+    };
+    // Di notte non c'è niente da contare.
+    t.ok(t.narr, set(180_000));
+    expect(shown()).toBeNull();
+    while (t.g.phase !== 'giorno' || t.g.day?.step !== 'discussione') t.move(anyMove(t.g, t.rand));
+    t.ok(t.narr, set(180_000));
+    expect(shown()).toEqual({ endsAt: t.now + 180_000, total: 180_000 });
+    for (const id of [t.host, t.ids[5]]) {
+      expect(t.send(id, set(1000))).toMatch(/chi narra/);
+      expect(t.send(id, { t: 'tableTimer', timer: null })).toMatch(/chi narra/);
+    }
+    t.now += 100_000;
+    t.ok(t.narr, set(80_000, false));
+    expect(shown()).toEqual({ endsAt: t.now + 80_000, total: 180_000, left: 80_000 });
+    t.ok(t.narr, set(140_000, true, 240_000));
+    expect(shown()).toEqual({ endsAt: t.now + 140_000, total: 240_000 });
+    // Valori impossibili: si resta su quelli di prima.
+    const before = t.room;
+    for (const [left, total] of [[NaN, 60_000], [1000, 0], [1000, Infinity], [1000, 1e12]] as const)
+      expect(t.send(t.narr, set(left, true, total))).toBe('Durata non valida.');
+    expect(t.room).toEqual(before);
+    t.ok(t.narr, set(-5, false));
+    expect(shown()).toMatchObject({ left: 0 });
+    // Il timer non fa avanzare la partita da solo.
+    expect(nextWake(t.room)).toBeNull();
+    t.ok(t.narr, { t: 'tableTimer', timer: null });
+    expect(shown()).toBeNull();
+    // Al voto sparisce, anche se il telefono di chi narra lo manda in ritardo.
+    t.ok(t.narr, set(60_000));
+    t.move({ type: 'NEXT' });
+    expect(t.g.day!.step).toBe('voto');
+    expect(shown()).toBeNull();
+    t.ok(t.narr, set(50_000));
+    expect(shown()).toBeNull();
+  });
+
+  it('il timer del tavolo continua anche se tutti i telefoni si spengono', () => {
+    const t = table();
+    while (t.g.phase !== 'giorno' || t.g.day?.step !== 'discussione') t.move(anyMove(t.g, t.rand));
+    t.ok(t.narr, { t: 'tableTimer', timer: { left: 180_000, total: 180_000, running: true } });
+    const end = t.now + 180_000;
+    for (const id of t.ids) t.room = setOnline(t.room, id, false, t.now, t.rand);
+    t.now += 60_000;
+    t.ok(t.narr, { t: 'join', name: 'Nome 1', token: 'token-1-xxxx' });
+    expect(t.view(t.narr).game!.timer).toEqual({ endsAt: end, total: 180_000 });
+  });
+
   it('chi gioca e si scollega non passa il posto a un bot', () => {
     const t = table();
     const out = t.ids[4];

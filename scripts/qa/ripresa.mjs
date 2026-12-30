@@ -167,6 +167,8 @@ const SCENARIOS = {
     await v.page.reload();
     await screen(v.page);
     await v.page.locator('.grid .pbtn').nth(1).click();
+    await v.page.waitForTimeout(500);
+    await v.page.locator('.actionbar .btn.primary').click();
     const before = [await saved(v.page), await screen(v.page)];
     v.s.version = 2;
     await v.page.evaluate(async () => void (await navigator.serviceWorker.getRegistration()).update());
