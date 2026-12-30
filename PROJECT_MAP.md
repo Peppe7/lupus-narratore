@@ -1,0 +1,21 @@
+# Lupus • dove intervenire
+
+| Richiesta | Primo file da consultare |
+|---|---|
+| Home del sito, stile | src/site/Landing.tsx · src/site/landing.css |
+| Percorsi e modalità | src/links.ts · src/site/main.tsx |
+| Navigazione narratore locale | src/App.tsx |
+| Preparazione, notte, partita locale | src/ui/screens/Setup.tsx · src/ui/screens/Night.tsx · src/ui/screens/Game.tsx |
+| Stile comune, atmosfera | src/styles.css · src/atmosphere.css |
+| Riepilogo notte | src/ui/NightRecap.tsx · src/ui/night-recap.css |
+| Salvataggi, storico | src/ui/storage.ts · src/ui/screens/History.tsx |
+| Ruoli, regole, azioni | src/logic/roles.ts · src/logic/rules.ts · src/logic/reducer.ts |
+| Preparazione e universi | src/logic/setup.ts · src/logic/universes.ts |
+| Lobby, partita online, carta personale | src/online/client/OnlineApp.tsx (Lobby, GameScreen, MyCard) |
+| Comandi stanza e stile | src/online/client/RoomControls.tsx · src/online/client/room-controls.css |
+| Messaggi e stato stanza | src/online/protocol.ts · src/online/room.ts |
+| Voce online | src/online/client/voice.ts · src/online/voice-text.ts |
+| Superadmin | src/site/Superadmin.tsx · worker/superadmin.ts |
+| Backend Cloudflare | worker/index.ts · wrangler.jsonc |
+
+Per approfondire scegli una guida in docs/claude/ fra locale.md, motore.md e online.md.
