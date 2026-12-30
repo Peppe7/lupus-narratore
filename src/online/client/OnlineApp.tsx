@@ -41,7 +41,7 @@ import { HowlingWolf, Village } from '../../ui/art/Scene';
 import { gameMusic, lobbyMusic, DAY_LEVEL, LOBBY_LEVEL, enableSounds, keepInBackground, onAudioBack, playSound, setAudioSession, setSoundsVolume, startMusic, stopMusic, unlockAudio } from '../../ui/sounds';
 import { GameModePicker, EXTRA_TEXT, GhostSwitch } from '../../ui/screens/shared';
 import { StorySheet } from '../../ui/screens/Story';
-import { hasNarrator, type Choice, type ClientMsg, type NarratorMode, type PlayerPublic, type RoomView, type Task } from '../protocol';
+import type { Choice, ClientMsg, NarratorMode, PlayerPublic, RoomView, Task, TimerState } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
 import { NameList, namesOrCount } from '../../ui/NameList';
 import { Notes } from '../../ui/Notes';
@@ -432,7 +432,7 @@ function Room({
         <>
           {g.phase !== 'fine' && <RoomControls view={view} send={send} offset={conn.offset} onLeave={leave} />}
           {g.restarted && g.night === 1 && g.phase === 'notte' && (
-            <p className="restart-note" role="status">La partita è ricominciata: {view.me.narrator ? 'le carte sono cambiate' : 'hai una carta nuova'}.</p>
+            <p className="restart-note" role="status">La partita è ricominciata: hai una carta nuova.</p>
           )}
           {!g.paused && <GameScreen key={g.id} view={view} send={send} offset={conn.offset} talking={talking} onLeave={leave} />}
         </>
@@ -643,7 +643,7 @@ function useGameAudio(view: RoomView | null, prefs: PhoneAudio, offset: number):
   const phase = g?.phase;
   const step = g?.nightStep;
   const sayKey = g ? `${g.id}|${g.night}|${g.phase}|${g.nightStep}|${g.day?.step}|${g.day?.round}|${g.say.join(' ')}` : '';
-  const auto = !g?.paused && (g?.autoNarrating ?? view?.config.mode === 'auto');
+  const auto = !g?.paused && view?.config.mode === 'auto';
   // L'audio è ripartito dopo una pausa del telefono: si ripete la frase di adesso, che nessuno ha sentito.
   const [back, setBack] = useState(0);
   const [voice, setVoice] = useState<{ key: string; talking: boolean } | null>(null);
@@ -714,14 +714,9 @@ function useGameAudio(view: RoomView | null, prefs: PhoneAudio, offset: number):
 
 const MODES: { mode: NarratorMode; label: string; text: string }[] = [
   {
-    mode: 'remoto',
-    label: 'Narratore Remoto',
-    text: 'Siete lontani: una persona conduce in chiamata, ognuno sceglie dal proprio telefono. Indica dall’elenco chi narra: vede tutte le carte e non gioca.',
-  },
-  {
     mode: 'auto',
     label: 'Narratore Automatico',
-    text: 'L’app chiama i ruoli da sola, con voce, suoni e tempi. Giocano tutti.',
+    text: 'L’app chiama i ruoli da sola, con voce, suoni e tempi. Giocano tutti, ognuno dal proprio telefono. Se siete lontani, restate in chiamata per discutere.',
   },
   {
     mode: 'tavolo',
@@ -824,7 +819,7 @@ function Lobby({ view, send, onLeave }: { view: RoomView; send: Send; onLeave: (
               </span>
               {m.host && <span className="badge">host</span>}
               {m.narrator && <span className="badge narr">narratore</span>}
-              {host && hasNarrator(config.mode) && !m.narrator && !m.bot && (
+              {host && config.mode === 'tavolo' && !m.narrator && !m.bot && (
                 <button className="btn ghost small" onClick={() => send({ t: 'narrator', id: m.id })}>
                   Narratore
                 </button>
@@ -1045,8 +1040,7 @@ function GameScreen({
   const g = view.game!;
   const { me, task } = view;
   const play = usePlay(view, send);
-  const narrator = me.narrator;
-  const ghost = !narrator && me.alive === false && g.phase !== 'fine';
+  const ghost = me.alive === false && g.phase !== 'fine';
 
   // Vibra quando tocca a te.
   const taskKey = task && !talking ? `${task.k}|${g.night}|${g.phase}|${g.nightStep}|${g.day?.round}` : '';
@@ -1056,7 +1050,6 @@ function GameScreen({
 
   if (isCard(view)) return <TableCard view={view} send={send} onLeave={onLeave} />;
   if (g.phase === 'fine') return <Victory view={view} send={send} onLeave={onLeave} />;
-  if (narrator) return <NarratorPanel view={view} send={play} offset={offset} />;
 
   return (
     <div className={`screen play table phase-${g.phase}`}>
@@ -2007,16 +2000,15 @@ function Fallen({ view }: { view: RoomView }) {
   );
 }
 
-function TimerView({ timer, offset }: { timer: NonNullable<RoomView['game']>['timer']; offset: number }) {
+function TimerView({ timer, offset }: { timer: TimerState; offset: number }) {
   const [, force] = useState(0);
   const rang = useRef(false);
   useEffect(() => {
     const id = window.setInterval(() => force((x) => x + 1), 500);
     return () => window.clearInterval(id);
   }, []);
-  if (!timer) return null;
-  const left = timer.endsAt ? Math.max(0, Math.min(timer.total, timer.endsAt - (Date.now() + offset))) : timer.left;
-  if (timer.endsAt && left === 0 && !rang.current) {
+  const left = Math.max(0, Math.min(timer.total, timer.endsAt - (Date.now() + offset)));
+  if (left === 0 && !rang.current) {
     rang.current = true;
     void playSound('campana');
   }
@@ -2031,21 +2023,17 @@ function TimerView({ timer, offset }: { timer: NonNullable<RoomView['game']>['ti
       <strong>
         {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}
       </strong>
-      {!timer.endsAt && left > 0 && <span className="muted small"> in pausa</span>}
     </div>
   );
 }
 
-/* ---------- Carte scoperte: chi narra e, alla fine, tutti ---------- */
-
-const AWAKE_ROLE: Partial<Record<NightStep, Role>> = { lupi: 'lupo' };
+/* ---------- Carte scoperte, a partita finita ---------- */
 
 /** Chi è chi: il tavolo a carte scoperte, diviso per squadre. Tocca una carta per rileggere il ruolo. */
 function SeeAll({ view }: { view: RoomView }) {
   const g = view.game!;
   const [sel, setSel] = useState<string | null>(null);
   const deaths = new Map(view.full?.players.map((p) => [p.id, p.death]));
-  const awake = g.phase === 'notte' ? (AWAKE_ROLE[g.nightStep] ?? g.nightStep) : null;
   const known = g.players.filter((p) => p.role);
   const side = (p: PlayerPublic) => {
     const team = p.wolf ? 'lupi' : ROLES[p.role!].team;
@@ -2058,8 +2046,6 @@ function SeeAll({ view }: { view: RoomView }) {
   ].map((x) => ({ ...x, list: known.filter((p) => side(p) === x.k).sort((a, b) => +b.alive - +a.alive) }));
   const picked = known.find((p) => p.id === sel);
   const fate = (p: PlayerPublic) => {
-    const called = p.alive && (p.role === awake || (awake === 'lupo' && p.wolf));
-    if (called || (awake === 'fantasma' && p.ghost)) return 'sveglia adesso';
     if (p.alive) return 'in gioco';
     const d = deaths.get(p.id);
     return d ? `† ${d.phase === 'notte' ? 'notte' : 'giorno'} ${d.n}` : '† fuori';
@@ -2083,7 +2069,7 @@ function SeeAll({ view }: { view: RoomView }) {
                   return (
                     <li key={p.id}>
                       <button
-                        className={`who-card${p.alive ? '' : ' out'}${f === 'sveglia adesso' ? ' awake' : ''}${sel === p.id ? ' sel' : ''}`}
+                        className={`who-card${p.alive ? '' : ' out'}${sel === p.id ? ' sel' : ''}`}
                         aria-expanded={sel === p.id}
                         onClick={() => setSel(sel === p.id ? null : p.id)}
                       >
@@ -2124,87 +2110,6 @@ function SeeAll({ view }: { view: RoomView }) {
       </details>
     </section>
   );
-}
-
-function NarratorPanel({ view, send, offset }: { view: RoomView; send: Send; offset: number }) {
-  const g = view.game!;
-  const day = g.day;
-  /** Vista da cui è partito l'avanzamento: finché il server non risponde il pulsante resta spento. */
-  const [asked, setAsked] = useState<RoomView | null>(null);
-  const step =
-    g.phase === 'notte'
-      ? `Notte ${g.night} · ${g.awake}`
-      : g.phase === 'mattina'
-        ? `Mattina del giorno ${g.night}`
-        : `Giorno ${g.night} · ${day?.step === 'discussione' ? 'Discussione' : day?.step === 'voto' ? 'Votazione' : 'Esito'}`;
-  return (
-    <div className="screen narrator table">
-      <Fallen view={view} />
-      <div className="t-main">
-        <p className="narr-banner">Sei il narratore: leggi ad alta voce su Discord e vai avanti quando è il momento.</p>
-        {g.phase === 'notte' && <NightTrail view={view} />}
-        <SayBox lines={g.say} step={step} />
-        {day?.decisive && day.step !== 'esito' && <p className="callout">Ballottaggio decisivo. Esce il più votato, con sorteggio in caso di parità.</p>}
-        {day?.drawn && <p className="callout">Parità risolta con un sorteggio tra i primi.</p>}
-        {g.waiting && <p className="waiting">{g.waiting}</p>}
-        {g.phase === 'notte' && !g.canNext && g.nextBlock && <p className="muted small">In attesa: {g.nextBlock}</p>}
-        {day?.step === 'discussione' && (
-          <>
-            <TimerView timer={g.timer} offset={offset} />
-            {!g.shortDiscussion && <div className="row">
-              <button
-                className="btn"
-                onClick={() =>
-                  send({
-                    t: 'timer',
-                    action: g.timer?.endsAt ? 'pause' : 'start',
-                  })
-                }
-              >
-                {g.timer?.endsAt ? 'Pausa' : 'Avvia timer'}
-              </button>
-              <button className="btn ghost" onClick={() => send({ t: 'timer', action: 'add' })}>
-                +1 min
-              </button>
-              <button className="btn ghost" onClick={() => send({ t: 'timer', action: 'reset' })}>
-                Azzera
-              </button>
-            </div>}
-          </>
-        )}
-        <Outcome view={view} />
-        {view.reminders.length > 0 && (
-          <details className="remind" open>
-            <summary>
-              Ricorda <span className="remind-count">{view.reminders.length}</span>
-            </summary>
-            <ul>
-              {view.reminders.map((t, i) => (
-                <li key={i}>{t}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
-      <aside className="t-players">
-        <SeeAll view={view} />
-      </aside>
-      <div className="actionbar">
-        <button className="btn primary wide" disabled={!g.canNext || asked === view} onClick={() => send({ t: 'next' }) && setAsked(view)}>
-          {g.canNext ? nextLabel(view) : 'Aspetta i giocatori…'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function nextLabel(view: RoomView): string {
-  const g = view.game!;
-  if (g.phase === 'notte') return g.nightStep === 'giro' ? 'Arriva il mattino' : 'Avanti';
-  if (g.phase === 'mattina') return 'Inizia la discussione';
-  if (g.day?.step === 'discussione') return 'Passa al voto';
-  if (g.day?.step === 'esito') return `Inizia la notte ${g.night + 1}`;
-  return 'Avanti';
 }
 
 /* ---------- Vittoria ---------- */

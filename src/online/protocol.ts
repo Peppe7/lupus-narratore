@@ -3,15 +3,12 @@ import type { ExtraRole, GameAction, GameState, LogEntry, MythoRole, NightStep, 
 
 /**
  * Come si conduce la partita:
- * - `remoto`: una persona narra a distanza, ognuno sceglie dal proprio telefono;
- * - `auto`: narra l'app;
+ * - `auto`: narra l'app e ognuno sceglie dal proprio telefono;
  * - `tavolo`: una persona narra dal vivo e registra tutto lei, come con l'assistente; i telefoni degli altri fanno da carte.
  */
-export type NarratorMode = 'remoto' | 'auto' | 'tavolo';
-/** Una persona conduce, e quindi non gioca. */
-export const hasNarrator = (mode: NarratorMode) => mode !== 'auto';
-/** Riconosce la modalità anche da stanze e telefoni di quando «remoto» si chiamava «umano». */
-export const narratorMode = (mode: unknown): NarratorMode => (mode === 'auto' || mode === 'tavolo' ? mode : 'remoto');
+export type NarratorMode = 'auto' | 'tavolo';
+/** Le stanze e i telefoni di prima possono ancora chiedere il Narratore Remoto, che non c'è più: narra l'app. */
+export const narratorMode = (mode: unknown): NarratorMode => (mode === 'tavolo' ? mode : 'auto');
 export type CoinPower = 'doppioVoto' | 'scudo' | 'rimanda';
 
 export interface RoomConfig {
@@ -20,7 +17,7 @@ export interface RoomConfig {
   wolves: number | null;
   extras: ExtraRole[];
   universe: UniverseId;
-  /** Minuti di discussione (con il narratore automatico il voto parte alla fine). */
+  /** Minuti di discussione: alla fine si vota. */
   minutes: number;
   /** Monete del villaggio, con i sospetti di ogni notte (se manca: sì, come nelle stanze di prima). */
   coins?: boolean;
@@ -93,8 +90,8 @@ export type ClientMsg = { turn?: string } & (
   | { t: 'vote'; target: string | null }
   /** Senza `ready` (app di prima) si passa da sì a no e viceversa. */
   | { t: 'readyToVote'; ready?: boolean }
-  | { t: 'next' }
-  | { t: 'timer'; action: 'start' | 'pause' | 'reset' | 'add' }
+  /** Un minuto di discussione in più. */
+  | { t: 'timer'; action: 'add' }
   /** Narratore al Tavolo: la mossa che chi narra registra. `seq` è quello della vista: un doppio tocco non vale due volte. */
   | { t: 'table'; action: GameAction | { type: 'UNDO' }; seq: number }
   | { t: 'pause'; paused: boolean }
@@ -199,10 +196,8 @@ export type Task =
   | { k: 'discuss'; ready: boolean; readyCount: number; needed: number };
 
 export interface TimerState {
-  /** Fine del conto alla rovescia (ms, orologio del server) quando è in corso. */
-  endsAt: number | null;
-  /** Millisecondi rimasti quando è in pausa o fermo. */
-  left: number;
+  /** Fine del conto alla rovescia (ms, orologio del server). */
+  endsAt: number;
   total: number;
 }
 
@@ -210,7 +205,6 @@ export interface PublicGame {
   paused: boolean;
   /** Orario della propria scadenza, mai quello di un altro ruolo notturno. */
   deadline: number | null;
-  autoNarrating: boolean;
   shortDiscussion: boolean;
   endPoll: { expires: number; yes: number; required: number; mine?: boolean } | null;
   /** Cambia a ogni distribuzione delle carte. */
@@ -245,9 +239,6 @@ export interface PublicGame {
   /** Lo scemo del villaggio, quando ha vinto. */
   fool: string | null;
   timer: TimerState | null;
-  /** Il narratore (o il server) può andare avanti adesso? */
-  canNext: boolean;
-  nextBlock: string | null;
   /** Pronti al voto: quanti lo hanno chiesto. */
   waiting: string | null;
   /** Le scelte del tavolo finora, per gli appunti: le stesse per tutti. Mancano se il server è di una versione precedente. */
@@ -315,12 +306,11 @@ export interface RoomView {
   startBlock: string | null;
   game: PublicGame | null;
   task: Task | null;
-  /** Stato completo: solo per narratore e morti. */
+  /** Stato completo: solo per chi narra e, a partita finita, per tutti. */
   full: GameState | null;
   /** Narratore al Tavolo, solo per chi narra: numero dell'ultima mossa e quante se ne possono annullare. */
   table: { seq: number; undo: number } | null;
-  reminders: string[];
-  /** Registro segreto (narratore e morti). */
+  /** Registro segreto: solo per chi narra e, a partita finita, per tutti. */
   log: LogEntry[];
   /** Chi chiede di rientrare da un altro dispositivo: lo vede solo chi gestisce la stanza. */
   claims: { id: string; name: string }[];

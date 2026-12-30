@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EXTRA_ROLES, playersWithRole, UNIVERSE_IDS } from '../../logic';
+import { dayVoters, EXTRA_ROLES, playersWithRole, randomMove, randomVote, UNIVERSE_IDS } from '../../logic';
 import type { ClientMsg, NarratorMode, RoomView, ServerMsg } from '../protocol';
 import { applyPatch, diff, type Patch } from '../patch';
 import { handle, newRoom, nextWake, tick, turnOf, viewFor, type Room } from '../room';
@@ -52,7 +52,7 @@ describe('differenze fra due viste', () => {
   });
 
   it('per partite intere, in tutte le modalità e gli universi, ogni telefono ricostruisce la sua vista esatta', () => {
-    const modes: NarratorMode[] = ['auto', 'remoto'];
+    const modes: NarratorMode[] = ['auto', 'tavolo'];
     for (const [i, universe] of UNIVERSE_IDS.entries())
       for (const mode of modes) {
         const rand = seeded(17 * (i + 1) + mode.length);
@@ -61,7 +61,7 @@ describe('differenze fra due viste', () => {
         const send = (msg: ClientMsg) => (room = handle(room, room.members[0]?.id ?? null, msg, now, rand).room);
         send({ t: 'join', name: 'Anna', token: 'token-anna-xx' });
         send({ t: 'config', config: { mode, universe, extras: [...EXTRA_ROLES, 'fantasma'] } });
-        if (mode === 'remoto') send({ t: 'narrator', id: room.members[0].id });
+        if (mode === 'tavolo') send({ t: 'narrator', id: room.members[0].id });
         send({ t: 'bots', fill: true });
         // Dopo la prima vista intera arrivano soltanto differenze.
         const sent = new Map<string, RoomView>();
@@ -82,8 +82,13 @@ describe('differenze fra due viste', () => {
         const over = () => room.game?.phase === 'fine';
         for (let k = 0; k < 400 && !over(); k++) {
           const wake = nextWake(room);
-          if (mode === 'remoto' && viewFor(room, room.members[0].id, now).game!.canNext) send({ t: 'next' });
-          else if (wake != null) {
+          if (mode === 'tavolo') {
+            const g = room.game!;
+            const seq = room.seq ?? 0;
+            const votes = () => Object.fromEntries(dayVoters(g).map((p) => [p.id, randomVote(g, p.id, rand)]));
+            send({ t: 'table', action: g.day?.step === 'voto' ? { type: 'DAY_VOTES', votes: votes() } : randomMove(g, rand) ?? { type: 'NEXT' }, seq });
+            expect(room.seq).toBe(seq + 1);
+          } else if (wake != null) {
             now = Math.max(now, wake);
             room = tick(room, now, rand);
           } else throw new Error('Partita ferma');
@@ -172,13 +177,16 @@ describe('server della stanza', () => {
     vi.unstubAllGlobals();
   });
 
+  /** Votano in `n`; il primo della lista è un cittadino già fuori, che guarda soltanto. */
   async function voting(n: number) {
     const all: Socket[] = [];
     for (let i = 0; i <= n; i++) all.push(await enter(i));
-    await say(all[0], { t: 'config', config: { mode: 'remoto' } });
-    await say(all[0], { t: 'narrator', id: all[0].view!.me.id });
     await say(all[0], { t: 'start' });
-    room!.game = { ...room!.game!, phase: 'giorno', day: { step: 'voto', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } };
+    const out = room!.seat[all[0].view!.me.id];
+    const { role } = room!.game!.players.find((p) => p.id === out)!;
+    const citizen = room!.game!.players.find((p) => p.role === 'cittadino')!.id;
+    const players = room!.game!.players.map((p) => (p.id === out ? { ...p, role: 'cittadino' as const, alive: false } : p.id === citizen ? { ...p, role } : p));
+    room!.game = { ...room!.game!, players, phase: 'giorno', day: { step: 'voto', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } };
     // Il server si riaddormenta e riparte da quello che ha salvato.
     const again = server as unknown as { room: Room | null };
     again.room = null;

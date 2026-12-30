@@ -55,9 +55,11 @@ function table(players = 10, extras: ExtraRole[] = ['lupetto'], seed = 5) {
       return t.room.game!;
     },
   };
-  for (let i = 0; i <= players; i++) t.ok(null, { t: 'join', name: `Nome ${i}`, token: `token-${i}-xxxx` });
+  for (let i = 0; i <= players; i++) {
+    t.ok(null, { t: 'join', name: `Nome ${i}`, token: `token-${i}-xxxx` });
+    if (!i) t.ok(t.ids[0], { t: 'config', config: { mode: 'tavolo', extras } });
+  }
   [t.host, t.narr] = t.ids;
-  t.ok(t.host, { t: 'config', config: { mode: 'tavolo', extras } });
   t.ok(t.host, { t: 'narrator', id: t.narr });
   t.ok(t.host, { t: 'start' });
   return t;
@@ -111,7 +113,7 @@ describe('Narratore al Tavolo', () => {
       for (const p of t.g.players) {
         const v = t.view(t.member(p.id));
         expect(v.me.role).toBe(p.role);
-        expect(v).toMatchObject({ task: null, full: null, table: null, log: [], reminders: [], me: { seesAll: false, narrator: false } });
+        expect(v).toMatchObject({ task: null, full: null, table: null, log: [], me: { seesAll: false, narrator: false } });
         expect(v.game!.waiting).toBeNull();
         expect(v.game!.players.filter((x) => x.role || x.wolf || x.became).map((x) => x.id)).toEqual([p.id]);
         expect(v.me.notes).toEqual(t.room.notes[p.id] ?? []);
@@ -148,7 +150,8 @@ describe('Narratore al Tavolo', () => {
       { t: 'coinTarget', target },
       { t: 'vote', target },
       { t: 'readyToVote' },
-      { t: 'next' },
+      // Le app di prima.
+      { t: 'next' } as unknown as ClientMsg,
       { t: 'timer', action: 'add' },
       { t: 'pause', paused: true },
       { t: 'table', action: { type: 'NEXT' }, seq: 0 },
@@ -160,13 +163,13 @@ describe('Narratore al Tavolo', () => {
       expect(t.g).toEqual(before);
       t.move(anyMove(t.g, t.rand));
     }
-    // Nelle altre modalità la mossa del tavolo non esiste.
-    const remote = table();
-    remote.ok(remote.narr, { t: 'restart', to: 'sala' });
-    remote.ok(remote.host, { t: 'config', config: { mode: 'remoto' } });
-    remote.ok(remote.host, { t: 'start' });
-    expect(remote.send(remote.narr, { t: 'table', action: { type: 'NEXT' }, seq: 0 })).toBeTruthy();
-    expect(remote.g.nightStep).toBe('intro');
+    // Con il narratore automatico la mossa del tavolo non esiste.
+    const auto = table();
+    auto.ok(auto.narr, { t: 'restart', to: 'sala' });
+    auto.ok(auto.host, { t: 'config', config: { mode: 'auto' } });
+    auto.ok(auto.host, { t: 'start' });
+    expect(auto.send(auto.narr, { t: 'table', action: { type: 'NEXT' }, seq: 0 })).toBeTruthy();
+    expect(auto.g.nightStep).toBe('intro');
   });
 
   it('un doppio tocco vale una volta sola, una mossa sbagliata non cambia niente', () => {
@@ -220,7 +223,6 @@ describe('Narratore al Tavolo', () => {
     t.ok(t.narr, { t: 'join', name: 'Nome 1', token: 'token-1-xxxx' });
     t.ok(t.narr, { t: 'leave' });
     expect(t.room.notice!.text).toBe('Nome 1 ha lasciato la partita: si riprende quando rientra.');
-    expect(t.view(t.host).game!.autoNarrating).toBe(false);
     // Anche se si scollegano tutti: al rientro si riparte da lì.
     for (const id of t.ids) t.room = setOnline(t.room, id, false, t.now, t.rand);
     t.ok(t.narr, { t: 'join', name: 'Nome 1', token: 'token-1-xxxx' });
@@ -337,17 +339,6 @@ describe('Narratore al Tavolo', () => {
 });
 
 describe('nomi di prima', () => {
-  it('«umano» diventa «remoto», nelle stanze salvate e dai telefoni non aggiornati', () => {
-    const old = { ...newRoom('VECCHIA'), config: { ...newRoom('VECCHIA').config, mode: 'umano' } } as unknown as Room;
-    expect(upgradeRoom(old).config.mode).toBe('remoto');
-    const now = newRoom('NUOVA');
-    expect(upgradeRoom({ ...now, config: { ...now.config, mode: 'tavolo' } }).config.mode).toBe('tavolo');
-    const t = table();
-    t.ok(t.narr, { t: 'restart', to: 'sala' });
-    t.ok(t.host, { t: 'config', config: { mode: 'umano' } as unknown as Partial<Room['config']> });
-    expect(t.room.config.mode).toBe('remoto');
-  });
-
   it('un universo che non c’è più diventa quello classico', () => {
     const now = newRoom('GRECIA');
     const old = { ...now, config: { ...now.config, universe: 'grecia' } } as unknown as Room;

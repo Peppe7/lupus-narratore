@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { alivePlayers, dayMajority, EXTRA_ROLES, playersWithRole, type ExtraRole, type GameState, type Role } from '../../logic';
-import type { Choice, ClientMsg, NarratorMode, RoomView } from '../protocol';
+import type { Choice, ClientMsg, RoomView } from '../protocol';
 import { handle, isOldDuplicate, newRoom, nextWake, setOnline, sync, tick, turnOf, viewFor, type Room } from '../room';
 
 /** Una stanza di persone vere: ognuna manda le scelte con il momento che ha davanti, come fa l'app. */
-function table(mode: NarratorMode, { players = 8, extras = [] as ExtraRole[], seed = 5 } = {}) {
+function table({ players = 8, extras = [] as ExtraRole[], seed = 5 } = {}) {
   let s = seed;
   const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
   const t = {
@@ -41,16 +41,15 @@ function table(mode: NarratorMode, { players = 8, extras = [] as ExtraRole[], se
     who: (role: Role, n = 0) => playersWithRole(t.g, role)[n].id,
     alive: () => alivePlayers(t.g).map((p) => p.id),
   };
-  const ids = Array.from({ length: players + (mode === 'auto' ? 0 : 1) }, (_, i) => t.send(null, { t: 'join', name: `Nome ${i}`, token: `token-${i}-xxxx` }).memberId!);
-  t.send(ids[0], { t: 'config', config: { mode, extras } });
-  if (mode !== 'auto') t.send(ids[0], { t: 'narrator', id: ids[0] });
+  const ids = Array.from({ length: players }, (_, i) => t.send(null, { t: 'join', name: `Nome ${i}`, token: `token-${i}-xxxx` }).memberId!);
+  t.send(ids[0], { t: 'config', config: { mode: 'auto', extras } });
   expect(t.send(ids[0], { t: 'start' }).error).toBeUndefined();
-  return { ...t, t, ids, narrator: ids[0] };
+  return { t, ids };
 }
 
 describe('voti doppi e in ritardo', () => {
   it('ogni scrutinio ha un nome suo, uguale per tutti e senza segreti', () => {
-    const { t, ids } = table('remoto', { extras: ['gufo'] });
+    const { t, ids } = table({ extras: ['gufo'] });
     t.vote();
     const turns = new Set(ids.map((id) => viewFor(t.room, id, t.now).game!.turn));
     expect(turns).toEqual(new Set([turnOf(t.room)]));
@@ -66,36 +65,34 @@ describe('voti doppi e in ritardo', () => {
   });
 
   it('l’ultimo voto, toccato due o tre volte, non vale anche al ballottaggio', () => {
-    for (const mode of ['remoto', 'auto'] as const) {
-      const { t } = table(mode);
-      t.vote();
-      const voters = t.alive();
-      const [a, b] = voters;
-      // Parità: metà vota a, metà b. L'ultimo a votare chiude lo scrutinio.
-      const target = (i: number) => (i === 0 ? b : i === 1 ? a : i % 2 ? a : b);
-      const msgs = voters.map((pid, i) => ({ pid, msg: t.now_({ t: 'vote', target: target(i) }) }));
-      for (const { pid, msg } of msgs) expect(t.as(pid, msg).error).toBeUndefined();
-      expect(t.g.day).toMatchObject({ step: 'voto', round: 2 });
-      const last = msgs.at(-1)!;
-      for (let i = 0; i < 2; i++) {
-        const again = t.as(last.pid, last.msg);
-        expect(again).toMatchObject({ ignored: true });
-        expect(again.error).toBeUndefined();
-      }
-      // Anche i doppioni di tutti gli altri, arrivati in ritardo.
-      for (const { pid, msg } of msgs) expect(t.as(pid, msg).ignored).toBe(true);
-      expect(t.room.pending.votes).toEqual({});
-      t.now = Math.max(t.now, t.room.pending.openAt ?? 0);
-      expect(t.view(last.pid).task).toMatchObject({ k: 'vote', mine: undefined, votes: 0, round: 2 });
-      // Al ballottaggio si vota davvero, e ognuno conta una volta.
-      for (const [i, pid] of voters.entries()) expect(t.as(pid, t.now_({ t: 'vote', target: pid === a ? b : a })).error, `${i}`).toBeUndefined();
-      expect(t.g.day).toMatchObject({ step: 'esito', eliminated: a });
-      expect(t.g.day!.lastTally).toEqual({ [a]: voters.length - 1, [b]: 1 });
+    const { t } = table();
+    t.vote();
+    const voters = t.alive();
+    const [a, b] = voters;
+    // Parità: metà vota a, metà b. L'ultimo a votare chiude lo scrutinio.
+    const target = (i: number) => (i === 0 ? b : i === 1 ? a : i % 2 ? a : b);
+    const msgs = voters.map((pid, i) => ({ pid, msg: t.now_({ t: 'vote', target: target(i) }) }));
+    for (const { pid, msg } of msgs) expect(t.as(pid, msg).error).toBeUndefined();
+    expect(t.g.day).toMatchObject({ step: 'voto', round: 2 });
+    const last = msgs.at(-1)!;
+    for (let i = 0; i < 2; i++) {
+      const again = t.as(last.pid, last.msg);
+      expect(again).toMatchObject({ ignored: true });
+      expect(again.error).toBeUndefined();
     }
+    // Anche i doppioni di tutti gli altri, arrivati in ritardo.
+    for (const { pid, msg } of msgs) expect(t.as(pid, msg).ignored).toBe(true);
+    expect(t.room.pending.votes).toEqual({});
+    t.now = Math.max(t.now, t.room.pending.openAt ?? 0);
+    expect(t.view(last.pid).task).toMatchObject({ k: 'vote', mine: undefined, votes: 0, round: 2 });
+    // Al ballottaggio si vota davvero, e ognuno conta una volta.
+    for (const [i, pid] of voters.entries()) expect(t.as(pid, t.now_({ t: 'vote', target: pid === a ? b : a })).error, `${i}`).toBeUndefined();
+    expect(t.g.day).toMatchObject({ step: 'esito', eliminated: a });
+    expect(t.g.day!.lastTally).toEqual({ [a]: voters.length - 1, [b]: 1 });
   });
 
   it('un’astensione ripetuta non diventa un’astensione al ballottaggio', () => {
-    const { t } = table('remoto');
+    const { t } = table();
     t.vote();
     const voters = t.alive();
     const [a, b] = voters;
@@ -107,7 +104,7 @@ describe('voti doppi e in ritardo', () => {
   });
 
   it('finché lo scrutinio è aperto si può cambiare idea, e vale l’ultima scelta', () => {
-    const { t } = table('remoto');
+    const { t } = table();
     t.vote();
     const [me, a, b] = t.alive();
     for (const target of [a, b, null, b]) expect(t.as(me, t.now_({ t: 'vote', target })).error).toBeUndefined();
@@ -119,7 +116,7 @@ describe('voti doppi e in ritardo', () => {
   });
 
   it('doppio voto e truccavoti contano una volta per scrutinio, anche con i messaggi ripetuti', () => {
-    const { t } = table('remoto', { players: 10, extras: ['truccavoti'] });
+    const { t } = table({ players: 10, extras: ['truccavoti'] });
     const [a, b, c] = t.alive();
     t.set({ doubleVote: c, rigged: [a, b] } as Partial<GameState>);
     t.vote();
@@ -138,7 +135,7 @@ describe('voti doppi e in ritardo', () => {
   });
 
   it('chi si ricollega durante lo scrutinio ritrova il suo voto, e quello partito prima della caduta non rientra al ballottaggio', () => {
-    const { t } = table('auto');
+    const { t } = table();
     t.vote();
     const voters = t.alive();
     const [a, b] = voters;
@@ -156,7 +153,7 @@ describe('voti doppi e in ritardo', () => {
   });
 
   it('trenta persone votano insieme e ogni messaggio arriva tre volte: i conti tornano', () => {
-    const { t } = table('remoto', { players: 30 });
+    const { t } = table({ players: 30 });
     t.vote();
     const voters = t.alive();
     expect(voters).toHaveLength(30);
@@ -174,138 +171,70 @@ describe('voti doppi e in ritardo', () => {
   });
 
   it('le app di prima, senza il nome dello scrutinio, votano come sempre; il doppione appena comincia il ballottaggio si riconosce', () => {
-    for (const mode of ['remoto', 'auto'] as const) {
-      const { t } = table(mode);
-      t.vote();
-      const voters = t.alive();
-      const [a, b] = voters;
-      const msg = (i: number): ClientMsg => ({ t: 'vote', target: i === 0 ? b : i === 1 ? a : i % 2 ? a : b });
-      for (const [i, pid] of voters.entries()) {
-        expect(isOldDuplicate(t.room, msg(i), t.now)).toBe(false);
-        expect(t.as(pid, msg(i)).error).toBeUndefined();
-      }
-      expect(t.g.day!.round).toBe(2);
-      expect(isOldDuplicate(t.room, msg(voters.length - 1), t.now + 300)).toBe(true);
-      // Chi dice lo scrutinio non passa da qui, e dopo il primo secondo si vota.
-      expect(isOldDuplicate(t.room, t.now_(msg(2)), t.now + 300)).toBe(false);
-      expect(isOldDuplicate(t.room, msg(2), t.now + 1000)).toBe(false);
+    const { t } = table();
+    t.vote();
+    const voters = t.alive();
+    const [a, b] = voters;
+    const msg = (i: number): ClientMsg => ({ t: 'vote', target: i === 0 ? b : i === 1 ? a : i % 2 ? a : b });
+    for (const [i, pid] of voters.entries()) {
+      expect(isOldDuplicate(t.room, msg(i), t.now)).toBe(false);
+      expect(t.as(pid, msg(i)).error).toBeUndefined();
     }
+    expect(t.g.day!.round).toBe(2);
+    expect(isOldDuplicate(t.room, msg(voters.length - 1), t.now + 300)).toBe(true);
+    // Chi dice lo scrutinio non passa da qui, e dopo il primo secondo si vota.
+    expect(isOldDuplicate(t.room, t.now_(msg(2)), t.now + 300)).toBe(false);
+    expect(isOldDuplicate(t.room, msg(2), t.now + 1000)).toBe(false);
   });
 });
 
 describe('monete: scelte doppie', () => {
-  function coins(mode: NarratorMode) {
-    const x = table(mode, { players: 9 });
+  function coins() {
+    const x = table({ players: 9 });
     x.t.set({ phase: 'mattina', coins: 2, morning: { ...x.t.g.morning, dead: null, coinDecision: null } } as unknown as Partial<GameState>);
     return x;
   }
   it('potere, suo ballottaggio, destinatario e suo ballottaggio sono quattro momenti diversi', () => {
-    for (const mode of ['remoto', 'auto'] as const) {
-      const { t } = coins(mode);
-      const voters = t.alive();
-      if (t.view(voters[2]).task?.k !== 'coinPower') throw new Error('Le monete non sono in gioco');
-      const seen = [turnOf(t.room)];
-      const all = (msg: (i: number) => ClientMsg) => {
-        const sent = voters.map((pid, i) => ({ pid, msg: t.now_(msg(i)) }));
-        for (const x of sent) expect(t.as(x.pid, x.msg).error).toBeUndefined();
-        seen.push(turnOf(t.room));
-        // Il doppione dell'ultimo, e di tutti gli altri.
-        for (const x of [sent.at(-1)!, ...sent]) expect(t.as(x.pid, x.msg).ignored).toBe(true);
-        t.now = Math.max(t.now, t.room.pending.openAt ?? 0);
-      };
-      all((i) => ({ t: 'coinPower', power: (['doppioVoto', 'scudo', 'rimanda'] as const)[i % 3] }));
-      expect(t.view(voters[0]).task).toMatchObject({ k: 'coinPower', mine: null, votes: 0 });
-      expect(t.room.pending.coinPowerRunoff).toBeTruthy();
-      const power = t.room.pending.coinPowerRunoff!.find((p) => p !== 'rimanda')!;
-      all(() => ({ t: 'coinPower', power }));
-      expect(t.view(voters[0]).task).toMatchObject({ k: 'coinTarget', mine: null, votes: 0, runoff: false });
-      const free = (pid: string) => (t.view(pid).task as { choices: { id: string; reason: string | null }[] }).choices.filter((c) => !c.reason);
-      const [a, b, c] = free(voters[0]).map((x) => x.id);
-      all((i) => ({ t: 'coinTarget', target: [a, b, c][i % 3] }));
-      expect(t.view(voters[0]).task).toMatchObject({ k: 'coinTarget', mine: null, votes: 0, runoff: true });
-      const winner = t.room.pending.coinTargetRunoff![0];
-      all(() => ({ t: 'coinTarget', target: winner }));
-      expect(t.g.coins).toBe(0);
-      expect(new Set(seen).size).toBe(seen.length);
-    }
+    const { t } = coins();
+    const voters = t.alive();
+    if (t.view(voters[2]).task?.k !== 'coinPower') throw new Error('Le monete non sono in gioco');
+    const seen = [turnOf(t.room)];
+    const all = (msg: (i: number) => ClientMsg) => {
+      const sent = voters.map((pid, i) => ({ pid, msg: t.now_(msg(i)) }));
+      for (const x of sent) expect(t.as(x.pid, x.msg).error).toBeUndefined();
+      seen.push(turnOf(t.room));
+      // Il doppione dell'ultimo, e di tutti gli altri.
+      for (const x of [sent.at(-1)!, ...sent]) expect(t.as(x.pid, x.msg).ignored).toBe(true);
+      t.now = Math.max(t.now, t.room.pending.openAt ?? 0);
+    };
+    all((i) => ({ t: 'coinPower', power: (['doppioVoto', 'scudo', 'rimanda'] as const)[i % 3] }));
+    expect(t.view(voters[0]).task).toMatchObject({ k: 'coinPower', mine: null, votes: 0 });
+    expect(t.room.pending.coinPowerRunoff).toBeTruthy();
+    const power = t.room.pending.coinPowerRunoff!.find((p) => p !== 'rimanda')!;
+    all(() => ({ t: 'coinPower', power }));
+    expect(t.view(voters[0]).task).toMatchObject({ k: 'coinTarget', mine: null, votes: 0, runoff: false });
+    const free = (pid: string) => (t.view(pid).task as { choices: { id: string; reason: string | null }[] }).choices.filter((c) => !c.reason);
+    const [a, b, c] = free(voters[0]).map((x) => x.id);
+    all((i) => ({ t: 'coinTarget', target: [a, b, c][i % 3] }));
+    expect(t.view(voters[0]).task).toMatchObject({ k: 'coinTarget', mine: null, votes: 0, runoff: true });
+    const winner = t.room.pending.coinTargetRunoff![0];
+    all(() => ({ t: 'coinTarget', target: winner }));
+    expect(t.g.coins).toBe(0);
+    expect(new Set(seen).size).toBe(seen.length);
   });
 });
 
-describe('avanzamenti doppi del narratore', () => {
-  const day = (t: ReturnType<typeof table>['t']) => {
-    t.set({ phase: 'mattina', morning: { ...t.g.morning, dead: null } } as unknown as Partial<GameState>);
-    expect(viewFor(t.room, t.room.members[0].id, t.now).game!.canNext).toBe(true);
-  };
-
-  it('due, tre, dieci tocchi sulla stessa schermata fanno un passo solo: la discussione non si salta', () => {
-    const { t, narrator } = table('remoto');
-    day(t);
-    const tap = t.now_({ t: 'next' });
-    expect(t.send(narrator, tap).ignored).toBe(false);
-    for (let i = 0; i < 9; i++) expect(t.send(narrator, tap)).toMatchObject({ ignored: true });
-    expect(t.g).toMatchObject({ phase: 'giorno', day: { step: 'discussione' } });
-    const second = t.now_({ t: 'next' });
-    t.send(narrator, second);
-    t.send(narrator, second);
-    t.send(narrator, tap);
-    expect(t.g.day!.step).toBe('voto');
-  });
-
-  it('le app di prima, senza il nome del momento, vanno avanti come sempre; il doppione nel primo secondo si riconosce', () => {
-    const { t, narrator } = table('remoto');
-    t.now += 5000;
-    day(t);
-    t.now += 5000;
-    expect(isOldDuplicate(t.room, { t: 'next' }, t.now)).toBe(false);
-    expect(t.send(narrator, { t: 'next' }).ignored).toBe(false);
-    expect(t.g.day!.step).toBe('discussione');
-    expect(isOldDuplicate(t.room, { t: 'next' }, t.now + 300)).toBe(true);
-    expect(isOldDuplicate(t.room, t.now_({ t: 'next' }), t.now + 300)).toBe(false);
-    expect(isOldDuplicate(t.room, { t: 'next' }, t.now + 1000)).toBe(false);
-  });
-
-  it('due schede, una ricarica o un messaggio in ritardo non mandano avanti due volte', () => {
-    const { t, narrator } = table('remoto');
-    day(t);
-    const token = t.room.members[0].token;
-    const [one, two] = [t.now_({ t: 'next' }), t.now_({ t: 'next' })];
-    t.send(narrator, one);
-    expect(t.send(narrator, two).ignored).toBe(true);
-    t.online(narrator, false);
-    expect(t.send(null, { t: 'join', name: 'Nome 0', token }).memberId).toBe(narrator);
-    expect(t.send(narrator, two).ignored).toBe(true);
-    // In pausa non si avanza; alla ripresa vale ancora solo la schermata di adesso.
-    t.send(narrator, { t: 'pause', paused: true });
-    expect(t.send(narrator, t.now_({ t: 'next' })).error).toBeTruthy();
-    t.send(narrator, { t: 'pause', paused: false });
-    expect(t.send(narrator, two).ignored).toBe(true);
-    expect(t.g.day!.step).toBe('discussione');
-  });
-
-  it('se intanto è subentrato il narratore automatico, il tocco di prima non conta', () => {
-    const { t, narrator, ids } = table('remoto');
-    day(t);
-    const tap = t.now_({ t: 'next' });
-    t.online(narrator, false);
-    for (let i = 0; i < 60 && t.g.phase === 'mattina'; i++) t.tick();
-    expect(t.g).toMatchObject({ phase: 'giorno', day: { step: 'discussione' } });
-    t.send(null, { t: 'join', name: 'Nome 0', token: t.room.members[0].token });
-    expect(t.send(narrator, tap).ignored).toBe(true);
-    // Chi non narra non va avanti, con qualunque momento.
-    expect(t.send(ids[2], t.now_({ t: 'next' })).error).toBeTruthy();
-    expect(t.g.day!.step).toBe('discussione');
-  });
-
+describe('altre mosse doppie', () => {
   it('«Distribuisci le carte» toccato due volte non cambia la partita e non dà errore', () => {
-    const { t, narrator, ids } = table('remoto');
+    const { t, ids } = table();
     const id = t.g.id;
-    expect(t.send(narrator, { t: 'start' })).toMatchObject({ ignored: true });
+    expect(t.send(ids[0], { t: 'start' })).toMatchObject({ ignored: true });
     expect(t.g.id).toBe(id);
     expect(t.send(ids[1], { t: 'start' }).error).toBeTruthy();
   });
 
   it('«Sono pronto» dice sì o no: ripetuto non si annulla da solo', () => {
-    const { t } = table('remoto');
+    const { t } = table();
     t.set({ phase: 'giorno', day: { step: 'discussione', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } });
     const [me] = t.alive();
     for (let i = 0; i < 3; i++) t.as(me, t.now_({ t: 'readyToVote', ready: true }));
@@ -321,8 +250,10 @@ describe('avanzamenti doppi del narratore', () => {
   });
 
   it('una scelta della notte in ritardo non vale per la notte seguente', () => {
-    const { t } = table('remoto');
+    const { t } = table();
     t.set({ nightStep: 'tenente' });
+    // Il turno è già durato abbastanza: la scelta vale subito.
+    t.now += t.room.pending.floor!;
     const me = t.who('tenente');
     const target = t.alive().find((id) => id !== me)!;
     const msg = t.now_({ t: 'protect', target });
@@ -372,11 +303,12 @@ describe('ogni scelta ripetuta', () => {
     }
   }
 
-  for (const mode of ['remoto', 'auto'] as const)
-    it(`${mode}: partite intere con ogni messaggio arrivato due volte, senza errori e senza effetti in più`, () => {
+  // Chi sceglie subito aspetta la durata minima del turno; a turno finito la scelta vale appena arriva.
+  for (const pace of ['subito', 'a turno finito'] as const)
+    it(`${pace}: partite intere con ogni messaggio arrivato due volte, senza errori e senza effetti in più`, () => {
       const seen = new Set<string>();
       for (const seed of [3, 4]) {
-        const { t, ids, narrator } = table(mode, { players: 18, seed, extras: [...EXTRA_ROLES.slice(0, 12), 'fantasma'] });
+        const { t, ids } = table({ players: 18, seed, extras: [...EXTRA_ROLES.slice(0, 12), 'fantasma'] });
         let s = seed;
         const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
         const over = () => t.g.phase === 'fine';
@@ -384,7 +316,7 @@ describe('ogni scelta ripetuta', () => {
           let moved = false;
           for (const id of ids) {
             if (over()) break;
-            t.now = Math.max(t.now, t.room.pending.openAt ?? 0);
+            t.now = Math.max(t.now, t.room.pending.openAt! + (pace === 'subito' ? 0 : t.room.pending.floor!));
             const pick = choice(viewFor(t.room, id, t.now), rand);
             if (!pick) continue;
             const msg = t.now_(pick);
@@ -399,7 +331,6 @@ describe('ogni scelta ripetuta', () => {
             seen.add(msg.t);
           }
           if (moved || over()) continue;
-          if (mode === 'remoto' && !t.send(narrator, t.now_({ t: 'next' })).error) continue;
           t.tick();
         }
         expect(t.g.phase).toBe('fine');

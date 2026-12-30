@@ -13,7 +13,6 @@ import {
   becameOf,
   bracciaAvailability,
   calledPlayers,
-  capital,
   cleanName,
   coinDeferral,
   coinTargetError,
@@ -44,14 +43,12 @@ import {
   needsCoinDecision,
   nightSteps,
   normalizeExtras,
-  onCard,
   owlTargetError,
   pairLeft,
   pairTargetError,
   playerById,
   protectTargetError,
   puppetTargetError,
-  reminders,
   renameRoles,
   reviveTargetError,
   revivesLeft,
@@ -73,7 +70,7 @@ import { tableNotes } from './choices';
 import { calledRole, sayLines } from './narration';
 import { clipId, speechPlan } from './voice-text';
 import DURATIONS from './durations.json';
-import { atTable, autoNarrating, control, manage, narratorFallbackAt, NOT_AT_TABLE, onPresence, pollPassed, pollStatus, recoveryWake, scheduleDeadline, shortDiscussion } from './recovery';
+import { atTable, control, manage, NOT_AT_TABLE, onPresence, pollPassed, pollStatus, recoveryWake, scheduleDeadline, shortDiscussion } from './recovery';
 import type { GameAction, GameState, Player, Role } from '../logic';
 import type {
   Choice,
@@ -92,7 +89,7 @@ import type {
   WolfMsg,
   WolfPick,
 } from './protocol';
-import { hasNarrator, narratorMode, ROOM_HOURS } from './protocol';
+import { narratorMode, ROOM_HOURS } from './protocol';
 
 export interface Member {
   id: string;
@@ -144,7 +141,6 @@ export interface Pending {
 export interface Room {
   pausedAt?: number;
   emptyPause?: boolean;
-  narratorAway?: boolean;
   quietCycles?: number;
   endPoll?: { expires: number; votes: Record<string, boolean> };
   code: string;
@@ -169,7 +165,7 @@ export interface Room {
   /** Le scelte del tavolo, uguali negli appunti di tutti. Mancano nelle partite cominciate prima che ci fossero. */
   choices?: TableNote[];
   timer: TimerState | null;
-  /** Prossimo passo automatico (narratore automatico). */
+  /** Prossimo passo automatico. */
   scheduled: { at: number; key: string } | null;
   /** Prossima mossa dei giocatori di prova. */
   botMove?: { at: number; key: string } | null;
@@ -197,7 +193,7 @@ export function newRoom(code: string, universe: Room['config']['universe'] = 'cl
     hostId: null,
     narratorId: null,
     members: [],
-    config: { mode: 'remoto', wolves: null, extras: [], universe, minutes: 3 },
+    config: { mode: 'auto', wolves: null, extras: [], universe, minutes: 3 },
     stage: 'lobby',
     game: null,
     seat: {},
@@ -209,14 +205,30 @@ export function newRoom(code: string, universe: Room['config']['universe'] = 'cl
 }
 
 /** Aggiorna una stanza salvata da una versione precedente del server. */
-export function upgradeRoom(saved: Room): Room {
+export function upgradeRoom(saved: Room, now = Date.now()): Room {
   let room = renameRoles(saved);
-  const mode = narratorMode(room.config.mode);
   const universe = universeOf(room.config.universe).id;
-  if (mode !== room.config.mode || universe !== room.config.universe) room = { ...room, config: { ...room.config, mode, universe } };
+  if (universe !== room.config.universe) room = { ...room, config: { ...room.config, universe } };
+  if (narratorMode(room.config.mode) !== room.config.mode) room = withoutRemote(room, now);
   if (room.game?.version !== 1) return room;
   // Il lupetto resta anche se questo tavolo ricomincia o torna in sala.
   return { ...room, game: upgradeGame(room.game), config: { ...room.config, extras: withLupetto(room.config.extras) } };
+}
+
+/** Il Narratore Remoto non c'è più. La partita in corso non si perde: da dov'era va avanti l'app, e chi narrava resta a guardare. */
+function withoutRemote(saved: Room, now: number): Room {
+  const room = clone(saved);
+  room.config.mode = 'auto';
+  if (room.stage === 'lobby') balanceBots(room);
+  else if (isRunning(room)) {
+    // Il timer lo faceva partire chi narrava. In pausa il tempo non corre: alla ripresa si recupera da lì.
+    const { day } = room.game!;
+    room.timer = room.game!.phase === 'giorno' && day?.step === 'discussione'
+      ? room.timer?.endsAt ? room.timer : startTimer(shortDiscussion(room) ? 1 : room.config.minutes, room.pausedAt ?? now)
+      : null;
+    room.notice = { text: 'Il Narratore Remoto non c’è più: da qui la partita la porta avanti l’app.', at: now };
+  }
+  return room;
 }
 
 function emptyPending(key: string): Pending {
@@ -248,11 +260,11 @@ export function turnOf(room: Room): string {
 }
 
 /**
- * Voto o «avanti» di un'app di prima, che non dice a quale momento appartiene. Nel primo secondo di un ballottaggio, o
- * di un passo nuovo, nessuno ha avuto il tempo di leggere: è il doppione del tocco che ha appena chiuso quello di prima.
+ * Voto di un'app di prima, che non dice a quale scrutinio appartiene. Nel primo secondo di un ballottaggio nessuno ha
+ * avuto il tempo di leggere: è il doppione del tocco che ha appena chiuso quello di prima.
  */
 export const isOldDuplicate = (room: Room, msg: ClientMsg, now: number): boolean =>
-  (msg.t === 'next' || (msg.t === 'vote' && room.game?.day?.round === 2)) && msg.turn === undefined && now < (room.pending.since ?? 0) + 1000;
+  msg.t === 'vote' && room.game?.day?.round === 2 && msg.turn === undefined && now < (room.pending.since ?? 0) + 1000;
 
 /** La stessa scelta arrivata di nuovo nello stesso turno (doppio tocco, messaggio rimandato): è già stata presa, non è un errore. */
 function alreadyTaken(g: GameState, pend: Pending, memberId: string, msg: ClientMsg): boolean {
@@ -266,7 +278,7 @@ function alreadyTaken(g: GameState, pend: Pending, memberId: string, msg: Client
 /* ---------------- Chi è chi ---------------- */
 
 export function isNarrator(room: Room, memberId: string): boolean {
-  return hasNarrator(room.config.mode) && room.narratorId === memberId;
+  return atTable(room) && room.narratorId === memberId;
 }
 
 /** Membri che giocano (chi narra no). */
@@ -281,7 +293,7 @@ function playerOf(room: Room, memberId: string): Player | undefined {
 
 export function startBlock(room: Room): string | null {
   const n = playingMembers(room).length;
-  if (hasNarrator(room.config.mode) && !room.narratorId) return 'Scegli chi fa il narratore.';
+  if (atTable(room) && !room.narratorId) return 'Scegli chi fa il narratore.';
   if (n < MIN_PLAYERS) return `Servono almeno ${MIN_PLAYERS} giocatori (ora ${n}).`;
   if (n > MAX_PLAYERS) return `Si gioca al massimo in ${MAX_PLAYERS} (ora ${n}).`;
   const extras = extrasError(n, room.config.extras);
@@ -409,7 +421,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
       return out.error ? fail(out.error) : out;
     }
     case 'lobby':
-      if (!(manage(room, memberId) || (atTable(room) && isNarrator(room, memberId))) || (room.game && room.game.phase !== 'fine')) return fail('Solo chi gestisce la stanza può farlo, a partita finita.');
+      if (!(manage(room, memberId) || isNarrator(room, memberId)) || (room.game && room.game.phase !== 'fine')) return fail('Solo chi gestisce la stanza può farlo, a partita finita.');
       backToLobby(room);
       return { room };
     case 'restart': {
@@ -454,13 +466,9 @@ function leave(room: Room, me: Member, now: number, rand: Rand): Room {
   const seated = playerOf(room, me.id);
   onPresence(room, me.id, false, now);
   me.left = true;
-  const narrator = isNarrator(room, me.id);
   let then = '';
-  if (atTable(room)) then = narrator ? ': si riprende quando rientra' : '';
-  else if (narrator) {
-    narratorGone(room, now);
-    then = ': continua il narratore automatico';
-  } else if (seated) {
+  if (atTable(room)) then = isNarrator(room, me.id) ? ': si riprende quando rientra' : '';
+  else if (seated) {
     me.substitute = true;
     if (seated.alive) then = ': un bot gioca al suo posto';
   }
@@ -472,21 +480,12 @@ function leave(room: Room, me: Member, now: number, rand: Rand): Room {
   return sync(room, now, rand);
 }
 
-/** Chi narra non c'è: da qui va avanti il narratore automatico, fino al suo rientro. */
-function narratorGone(room: Room, now: number) {
-  const g = room.game!;
-  room.narratorAway = true;
-  if (g.phase === 'giorno' && g.day?.step === 'discussione' && !room.timer?.endsAt)
-    room.timer = timerAction(room.timer, 'start', room.config.minutes, now);
-}
-
 function backToLobby(room: Room) {
   room.hostId = room.members.find((m) => manage(room, m.id))?.id ?? room.hostId;
   for (const m of room.members.filter((x) => x.left)) removeMember(room, m.id);
   delete room.claims;
   delete room.pausedAt;
   delete room.emptyPause;
-  delete room.narratorAway;
   delete room.endPoll;
   delete room.quietCycles;
   for (const m of room.members) delete m.substitute;
@@ -572,7 +571,7 @@ function join(room: Room, rawName: string, token: string, back: boolean, now: nu
     return { room, memberId: same.id };
   }
   if (room.stage !== 'lobby') return { room, error: 'La partita è già cominciata. Se stavi giocando, torna indietro e scrivi lo stesso nome di prima.' };
-  if (room.members.length >= (hasNarrator(room.config.mode) ? MAX_MEMBERS : MAX_PLAYERS))
+  if (room.members.length >= (atTable(room) ? MAX_MEMBERS : MAX_PLAYERS))
     return { room, error: `La stanza è piena: si gioca al massimo in ${MAX_PLAYERS}.` };
   if (same) return { room, error: `C’è già qualcuno che si chiama ${name}.` };
   const member: Member = { id: freeId(room), name, token, online: true };
@@ -800,10 +799,9 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   if (room.stage !== 'gioco' || !g) return fail('La partita non è cominciata.');
   // La scelta era per un altro momento: un doppio tocco o un messaggio in ritardo. Chi l'ha mandata riceve quello di adesso.
   if (msg.turn !== undefined && msg.turn !== turnOf(room)) return { room: room0 };
-  const narrator = isNarrator(room, memberId);
 
   if (atTable(room) || msg.t === 'table') {
-    if (!atTable(room) || !narrator || msg.t !== 'table') return fail(NOT_AT_TABLE);
+    if (!isNarrator(room, memberId) || msg.t !== 'table') return fail(NOT_AT_TABLE);
     // Un doppio tocco, o una mossa partita prima di vedere l'ultima: vale quello che c'è già.
     if (msg.seq !== (room.seq ?? 0)) return { room: room0 };
     const past = room.past ?? [];
@@ -822,22 +820,16 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     return { room: sync(room, now, rand) };
   }
 
-  if (msg.t === 'next') {
-    if (!narrator) return fail('Solo il narratore va avanti.');
-    if (g.phase === 'giorno' && g.day?.step === 'discussione') room.timer = null;
-    const err = apply(room, { type: 'NEXT' });
-    if (err) return fail(err);
-    return { room: sync(room, now, rand) };
-  }
   if (msg.t === 'timer') {
-    if (!narrator && !(manage(room, memberId) && msg.action === 'add')) return fail('Solo il narratore gestisce il timer.');
-    if (g.phase !== 'giorno' || g.day?.step !== 'discussione' || shortDiscussion(room)) return fail('Timer non disponibile.');
-    room.timer = timerAction(room.timer, msg.action, room.config.minutes, now);
+    if (!manage(room, memberId)) return fail('Solo chi gestisce la stanza può farlo.');
+    if (msg.action !== 'add' || !room.timer || shortDiscussion(room)) return fail('Timer non disponibile.');
+    room.timer.endsAt += 60_000;
+    room.timer.total += 60_000;
     return { room: sync(room, now, rand) };
   }
 
   const p = playerOf(room, memberId);
-  if (!p) return fail(narrator ? 'Il narratore non gioca.' : 'Non sei in questa partita.');
+  if (!p) return fail('Non sei in questa partita.');
   if (!p.alive && !(msg.t === 'scare' && hauntsNow(g, p))) return fail('Sei fuori dal gioco: puoi solo guardare.');
   room.pending = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
   const pend = room.pending;
@@ -846,7 +838,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   if (alreadyTaken(g, pend, memberId, msg)) return { room: room0 };
 
   // Chi sceglie in un attimo rivelerebbe che il suo ruolo è vivo: la scelta si controlla subito e vale poco dopo.
-  if (autoNarrating(room) && HELD.includes(msg.t) && now < floorAt(pend) && (msg.t !== 'scare' || scareAgreed(pend, g, p.id, msg.target))) {
+  if (HELD.includes(msg.t) && now < floorAt(pend) && (msg.t !== 'scare' || scareAgreed(pend, g, p.id, msg.target))) {
     if (pend.held) return fail('Hai già scelto.');
     const trial = play(clone(room), room0, memberId, msg, floorAt(pend), rand);
     if (trial.error) return trial;
@@ -1006,23 +998,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
   return { room: sync(room, now, rand) };
 }
 
-function timerAction(t: TimerState | null, action: 'start' | 'pause' | 'reset' | 'add', minutes: number, now: number): TimerState {
-  const total = minutes * 60_000;
-  const cur = t ?? { endsAt: null, left: total, total };
-  const left = cur.endsAt ? Math.max(0, cur.endsAt - now) : cur.left;
-  switch (action) {
-    case 'start':
-      return { ...cur, endsAt: now + (left > 0 ? left : total), left: left > 0 ? left : total };
-    case 'pause':
-      return { ...cur, endsAt: null, left };
-    case 'reset':
-      return { endsAt: null, left: total, total };
-    case 'add':
-      return cur.endsAt
-        ? { ...cur, endsAt: cur.endsAt + 60_000, total: cur.total + 60_000 }
-        : { ...cur, left: left + 60_000, total: cur.total + 60_000 };
-  }
-}
+const startTimer = (minutes: number, now: number): TimerState => ({ endsAt: now + minutes * 60_000, total: minutes * 60_000 });
 
 /* ---------------- Avanzamento automatico ---------------- */
 
@@ -1054,16 +1030,10 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     if (atTable(room)) return room;
     const key = stepKey(g);
     if (room.pending.key !== key) {
-      room.pending = { ...emptyPending(key), since: now };
-      if (autoNarrating(room)) {
-        room.pending.openAt = now + speechMs(sayLines(g), g.players.map((p) => p.name));
-        room.pending.floor = between(rand, 10000, 14000);
-      }
-      if (g.phase === 'giorno' && g.day?.step === 'discussione') {
-        // Il tempo comincia quando il narratore ha finito di parlare.
-        const short = shortDiscussion(room);
-        room.timer = timerAction(null, autoNarrating(room) || short ? 'start' : 'reset', short ? 1 : room.config.minutes, room.pending.openAt ?? now);
-      } else if (!(g.phase === 'giorno' && g.day?.step === 'voto')) room.timer = null;
+      const openAt = now + speechMs(sayLines(g), g.players.map((p) => p.name));
+      room.pending = { ...emptyPending(key), since: now, openAt, floor: between(rand, 10000, 14000) };
+      // Il tempo della discussione comincia quando il narratore ha finito di parlare.
+      room.timer = g.phase === 'giorno' && g.day?.step === 'discussione' ? startTimer(shortDiscussion(room) ? 1 : room.config.minutes, openAt) : null;
     }
     const pend = room.pending;
     const alive = alivePlayers(g);
@@ -1119,9 +1089,8 @@ export function sync(room: Room, now: number, rand: Rand): Room {
       if (!apply(room, { type: 'DAY_VOTES', votes: pend.votes })) continue;
     }
 
-    // Discussione: con il narratore automatico si vota quando la maggioranza è pronta.
+    // Discussione: si vota quando la maggioranza è pronta.
     if (
-      autoNarrating(room) &&
       g.phase === 'giorno' &&
       g.day?.step === 'discussione' &&
       alive.filter((p) => pend.readyToVote[p.id]).length > alive.length / 2
@@ -1219,7 +1188,7 @@ function autoDelay(room: Room, g: GameState): { ms: number; variant: string; flo
   if (g.phase === 'giorno') {
     if (g.day?.step === 'discussione') {
       const t = room.timer;
-      return t?.endsAt ? { ms: Math.max(0, t.endsAt - Date.now()), variant: `t${t.endsAt}` } : null;
+      return t && { ms: Math.max(0, t.endsAt - Date.now()), variant: `t${t.endsAt}` };
     }
     if (g.day?.step === 'esito') return { ms: 7000, variant: '' };
   }
@@ -1227,10 +1196,6 @@ function autoDelay(room: Room, g: GameState): { ms: number; variant: string; flo
 }
 
 function schedule(room: Room, g: GameState, now: number) {
-  if (!autoNarrating(room) && !shortDiscussion(room) && !room.pending.held) {
-    room.scheduled = null;
-    return;
-  }
   const d = autoDelay(room, g);
   if (!d) {
     room.scheduled = null;
@@ -1239,7 +1204,7 @@ function schedule(room: Room, g: GameState, now: number) {
   const key = `${stepKey(g)}#${d.variant}`;
   if (room.scheduled?.key === key) return;
   // Il timer della discussione usa l'ora esatta di fine, non un ritardo da adesso.
-  const at = g.phase === 'giorno' && g.day?.step === 'discussione' && room.timer?.endsAt ? room.timer.endsAt : Math.max(Math.max(now, room.pending.openAt ?? 0) + d.ms, d.floor ? floorAt(room.pending) : 0);
+  const at = g.phase === 'giorno' && g.day?.step === 'discussione' && room.timer ? room.timer.endsAt : Math.max(Math.max(now, room.pending.openAt ?? 0) + d.ms, d.floor ? floorAt(room.pending) : 0);
   room.scheduled = { at, key };
 }
 
@@ -1327,7 +1292,7 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       return task.mine === undefined ? { t: 'vote', target: any(task.choices) } : null;
     case 'discuss':
       // Pronti solo quando lo sono tutte le persone vere ancora vive.
-      return autoNarrating(room) && !task.ready && humans(alivePlayers(g)).every((x) => pend.readyToVote[x.id])
+      return !task.ready && humans(alivePlayers(g)).every((x) => pend.readyToVote[x.id])
         ? { t: 'readyToVote', ready: true }
         : null;
   }
@@ -1408,11 +1373,6 @@ export function tick(room0: Room, now: number, rand: Rand): Room {
   const b = room0.botMove;
   if (room0.endPoll && room0.endPoll.expires <= now) return sync(clone(room0), now, rand);
   if (!g || g.phase === 'fine' || room0.pausedAt != null) return room0;
-  if ((narratorFallbackAt(room0) ?? Infinity) <= now) {
-    const recovery = clone(room0);
-    narratorGone(recovery, now);
-    return sync(recovery, now, rand);
-  }
   if (room0.pending.deadline && room0.pending.deadline.at <= now) return expire(clone(room0), now, rand);
   if (b && b.at <= now && b.key === stepKey(g)) return moveBots(room0, now, rand);
   if (!s || s.at > now || !s.key.startsWith(`${stepKey(g)}#`)) return room0;
@@ -1581,36 +1541,13 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
 }
 
 /** Avanzamento visibile a tutti (solo dove non rivela ruoli). */
-function waitingText(room: Room, g: GameState, seesAll: boolean): string | null {
+function waitingText(room: Room, g: GameState): string | null {
   if (atTable(room)) return null;
   const pend = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
   const alive = alivePlayers(g);
   if (g.phase === 'notte' && g.nightStep === 'sospetti') {
     const done = g.draft.suspectOrder.filter((id) => id in pend.suspects).length;
     return `Sospetti: ${done} di ${g.draft.suspectOrder.length}`;
-  }
-  if (seesAll && g.phase === 'notte' && g.nightStep === 'lupi') {
-    const pack = awakeWolves(g);
-    const pick = pend.wolf.pick;
-    const what = !pick ? 'non ancora d’accordo sulla vittima' : pick.kind === 'braccia' ? 'braccia incrociate' : `vittima: ${nameOf(g, pick.target)}`;
-    return `Lupi pronti: ${pack.filter((w) => pend.wolfReady[w.id]).length} di ${pack.length} · ${what}`;
-  }
-  if (seesAll && g.phase === 'notte' && (g.nightStep === 'lupetto' || g.nightStep === 'veggente')) {
-    const who = g.players.find((p) => p.role === g.nightStep);
-    if (who?.alive) {
-      if (g.nightStep === 'lupetto') {
-        const sig = lupettoSignal(g);
-        if (sig === 'si' || sig === 'no') return pend.acks[who.id] ? `Il lupetto ha visto il suo ${sig === 'si' ? 'SÌ' : 'NO'}.` : 'Il lupetto sta guardando il telefono…';
-      } else if (!g.draft.seer) return 'Il veggente sta scegliendo…';
-      else return pend.acks[who.id] ? 'Il veggente ha visto la risposta.' : 'Il veggente sta guardando la risposta…';
-    }
-  }
-  const role = g.phase === 'notte' ? calledRole(g.nightStep) : null;
-  // Solo se c'è davvero una scelta da fare: altrimenti il ruolo è chiamato per copertura.
-  if (seesAll && role && role !== 'medium' && validateAction(g, { type: 'NEXT' })) {
-    const ghosts = role === 'fantasma' ? ghostsOf(g) : [];
-    if (ghosts.length > 1) return `I fantasmi si mettono d’accordo: hanno proposto ${Object.keys(pend.scares ?? {}).length} di ${ghosts.length}`;
-    if (ghosts.length || roleAlive(g, role)) return `${capital(onCard(g.settings.universe, role).the)} sta scegliendo…`;
   }
   if (g.phase === 'mattina' && needsCoinDecision(g)) {
     const n = pend.coinWinner ? Object.keys(pend.coinTarget).length : Object.keys(pend.coinPower).length;
@@ -1621,8 +1558,7 @@ function waitingText(room: Room, g: GameState, seesAll: boolean): string | null 
     const r = alive.filter((p) => pend.readyToVote[p.id]).length;
     const need = Math.floor(alive.length / 2) + 1;
     // Un solo numero per tutti: quanti pronti servono davvero, non quanti sono al tavolo.
-    if (autoNarrating(room)) return `Si vota quando sono pronti in ${need} (la maggioranza dei ${alive.length} in gioco): ora ${r}.`;
-    return r ? `Pronti a votare: ${r} di ${alive.length}. Decide il narratore quando si vota.` : null;
+    return `Si vota quando sono pronti in ${need} (la maggioranza dei ${alive.length} in gioco): ora ${r}.`;
   }
   return null;
 }
@@ -1671,13 +1607,11 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       }
       return pub;
     });
-    const nextErr = validateAction(g, { type: 'NEXT' });
     game = {
       paused: room.pausedAt != null,
       endPoll: pollStatus(room, memberId),
-      autoNarrating: autoNarrating(room),
       shortDiscussion: shortDiscussion(room),
-      deadline: task || narrator || g.phase !== 'notte' ? room.pending.deadline?.at ?? null : null,
+      deadline: task || g.phase !== 'notte' ? room.pending.deadline?.at ?? null : null,
       id: g.id,
       turn: turnOf(room),
       restarted: !!room.restarted,
@@ -1704,9 +1638,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       winner: g.winner,
       fool: g.fool ?? null,
       timer: room.timer,
-      canNext: narrator && !nextErr,
-      nextBlock: narrator ? nextErr : null,
-      waiting: waitingText(room, g, seesAll),
+      waiting: waitingText(room, g),
       choices: room.choices ?? [],
     };
   }
@@ -1740,7 +1672,6 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     task,
     full: seesAll && g ? g : null,
     table: table && narrator && g ? { seq: room.seq ?? 0, undo: room.past?.length ?? 0 } : null,
-    reminders: narrator && g && !ended ? reminders(g) : [],
     log: seesAll && g ? g.log : [],
     claims: manage(room, m.id) ? (room.claims ?? []).map((c) => ({ id: c.id, name: room.members.find((x) => x.id === c.id)?.name ?? '' })) : [],
     notice: room.notice ?? null,

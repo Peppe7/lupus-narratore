@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { alivePlayers, nightSteps, playersWithRole, scaredToday, type ExtraRole, type GameState, type Role } from '../../logic';
-import type { ClientMsg, NarratorMode } from '../protocol';
+import type { ClientMsg } from '../protocol';
 import { handle, newRoom, nextWake, sync, tick, viewFor, type Room } from '../room';
 
-/** Dodici persone vere, più chi narra se serve. */
-function table(mode: NarratorMode, extras: ExtraRole[], seed = 7) {
+/** Dodici persone vere. */
+function table(extras: ExtraRole[], seed = 7) {
   let s = seed;
   const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
   const t = {
@@ -18,11 +18,15 @@ function table(mode: NarratorMode, extras: ExtraRole[], seed = 7) {
     get g() {
       return t.room.game!;
     },
-    /** Porta la partita a un momento preciso. */
+    /** Porta la partita a un momento preciso, quando il narratore automatico ha finito di parlare. */
     set(patch: Partial<GameState>) {
       t.room = sync({ ...structuredClone(t.room), game: { ...t.g, ...patch } }, t.now, rand);
-      // Il narratore automatico ha finito di parlare.
       t.now = Math.max(t.now, t.room.pending.openAt ?? 0);
+    },
+    /** Come `set`, ma il turno è già durato abbastanza: la scelta vale appena fatta. */
+    turn(patch: Partial<GameState>) {
+      t.set(patch);
+      t.now += t.room.pending.floor!;
     },
     wait() {
       t.now = Math.max(t.now, nextWake(t.room)!);
@@ -33,9 +37,8 @@ function table(mode: NarratorMode, extras: ExtraRole[], seed = 7) {
     view: (pid: string) => viewFor(t.room, t.seat(pid), t.now),
     as: (pid: string, msg: ClientMsg) => t.send(t.seat(pid), msg),
   };
-  const ids = Array.from({ length: mode === 'auto' ? 12 : 13 }, (_, i) => t.send(null, { t: 'join', name: `Nome ${i}`, token: `token-${i}-xxxx` }).memberId!);
-  t.send(ids[0], { t: 'config', config: { mode, extras } });
-  if (mode !== 'auto') t.send(ids[0], { t: 'narrator', id: ids[0] });
+  const ids = Array.from({ length: 12 }, (_, i) => t.send(null, { t: 'join', name: `Nome ${i}`, token: `token-${i}-xxxx` }).memberId!);
+  t.send(ids[0], { t: 'config', config: { mode: 'auto', extras } });
   expect(t.send(ids[0], { t: 'start' }).error).toBeUndefined();
   return t;
 }
@@ -43,14 +46,14 @@ const dead = (g: GameState, ids: string[]) => g.players.map((p) => (ids.includes
 
 describe('nuovi ruoli online', () => {
   it('chi è diventato fantasma sceglie da fuori, senza vedere i ruoli degli altri', () => {
-    const t = table('remoto', ['fantasma']);
+    const t = table(['fantasma']);
     const ghost = t.who('cittadino').id;
     const other = t.who('cittadino', 1).id;
     // All'inizio nessuno lo è: né la carta né il passo della notte.
     expect(playersWithRole(t.g, 'fantasma')).toEqual([]);
     expect(t.view(ghost).game!.steps).not.toContain('fantasma');
     expect(t.view(ghost).me).toMatchObject({ role: 'cittadino', ghost: false });
-    t.set({ players: dead(t.g, [ghost, other]), ghosts: [ghost], nightStep: 'fantasma' });
+    t.turn({ players: dead(t.g, [ghost, other]), ghosts: [ghost], nightStep: 'fantasma' });
     const v = t.view(ghost);
     expect(v).toMatchObject({ task: { k: 'scare', ghosts: [{ id: ghost }] }, full: null, log: [], me: { alive: false, role: 'cittadino', ghost: true, seesAll: false } });
     expect(v.game!.steps).toContain('fantasma');
@@ -68,7 +71,7 @@ describe('nuovi ruoli online', () => {
   });
 
   it('più fantasmi devono essere d’accordo; allo scadere vale la proposta più votata', () => {
-    const t = table('auto', ['fantasma']);
+    const t = table(['fantasma']);
     // Anche di fazioni diverse: un lupo uscito resta un lupo.
     const ghosts = [t.who('lupo', 1).id, t.who('cittadino').id, t.who('cittadino', 1).id];
     const [a, b] = [t.who('lupo').id, t.who('veggente').id];
@@ -90,9 +93,9 @@ describe('nuovi ruoli online', () => {
   });
 
   it('una partita cominciata quando il fantasma era una carta va avanti, e la carta resta segreta', () => {
-    const t = table('remoto', ['gufo']);
+    const t = table(['gufo']);
     const old = t.who('gufo').id;
-    t.set({
+    t.turn({
       settings: { ...t.g.settings, extras: ['fantasma'] },
       players: dead(t.g, [old]).map((p) => (p.id === old ? { ...p, role: 'fantasma' as const } : p)),
       nightStep: 'fantasma',
@@ -105,7 +108,7 @@ describe('nuovi ruoli online', () => {
   });
 
   it('chi è spaventato non vota: gli altri non lo aspettano', () => {
-    const t = table('remoto', ['fantasma']);
+    const t = table(['fantasma']);
     const target = t.who('veggente').id;
     t.set({
       phase: 'giorno',
@@ -122,10 +125,10 @@ describe('nuovi ruoli online', () => {
   });
 
   it('Cupido sceglie due nomi, o aspetta; i frecciati lo vedono sul loro telefono', () => {
-    const t = table('remoto', ['cupido']);
+    const t = table(['cupido']);
     const cupid = t.who('cupido').id;
     const pair = [t.who('cittadino').id, t.who('lupo').id] as [string, string];
-    t.set({ nightStep: 'cupido' });
+    t.turn({ nightStep: 'cupido' });
     expect(t.view(cupid).task).toMatchObject({ k: 'pair', role: 'cupido' });
     expect(t.view(pair[0]).task).toBeNull();
     for (const bad of [[pair[0]], [pair[0], pair[0]], [cupid, pair[0]], ['nessuno', pair[0]], 'p1', undefined])
@@ -140,11 +143,11 @@ describe('nuovi ruoli online', () => {
     // Una volta sola: la notte dopo Cupido non ha più niente da scegliere.
     t.set({ nightStep: 'cupido' });
     expect(t.view(cupid).task).toBeNull();
-    expect(t.view(t.room.seat[t.room.narratorId!] ?? cupid).game!.waiting).toBeNull();
+    expect(t.view(cupid).game!.waiting).toBeNull();
   });
 
   it('se il tempo scade Cupido e truccavoti non spendono il potere, burattinaio e pettegola scelgono a caso', () => {
-    const t = table('auto', ['burattinaio', 'pettegola', 'cupido', 'truccavoti']);
+    const t = table(['burattinaio', 'pettegola', 'cupido', 'truccavoti']);
     for (const step of ['burattinaio', 'pettegola', 'cupido', 'truccavoti'] as const) {
       t.set({ nightStep: step });
       for (let i = 0; i < 5 && t.g.nightStep === step; i++) t.wait();
@@ -156,10 +159,10 @@ describe('nuovi ruoli online', () => {
   });
 
   it('nessun telefono svela il trucco prima del ballottaggio', () => {
-    const t = table('remoto', ['truccavoti']);
+    const t = table(['truccavoti']);
     const pair = [t.who('cittadino').id, t.who('lupo').id] as [string, string];
     const me = t.who('truccavoti').id;
-    t.set({ nightStep: 'truccavoti' });
+    t.turn({ nightStep: 'truccavoti' });
     expect(t.as(me, { t: 'pair', pair }).error).toBeUndefined();
     expect(t.g.rigged).toEqual(pair);
     t.set({ phase: 'giorno', day: { step: 'voto', round: 2, candidates: pair, lastTally: null, eliminated: null, finalTie: false } });
@@ -175,9 +178,9 @@ describe('nuovi ruoli online', () => {
 });
 
 describe('chi esce al voto', () => {
-  it.each(['remoto', 'auto'] as const)('nessun giocatore vivo vede che ruolo aveva (narratore %s)', (mode) => {
+  it('nessun giocatore vivo vede che ruolo aveva', () => {
     for (const role of ['scemo', 'criceto', 'veggente', 'cittadino'] as const) {
-      const t = table(mode, ['scemo', 'criceto']);
+      const t = table(['scemo', 'criceto']);
       const x = t.who(role).id;
       const day = { step: 'esito' as const, round: 1 as const, candidates: null, lastTally: null, eliminated: x, finalTie: false };
       t.set({ phase: 'giorno', day, lastVoted: x, players: t.g.players.map((p) => (p.id === x ? { ...p, alive: false, death: { phase: 'giorno' as const, n: 1, vote: true } } : p)) });
@@ -193,7 +196,7 @@ describe('chi esce al voto', () => {
 
 describe('chi è fuori', () => {
   it('dorme tutta la notte e scopre le carte solo alla fine, anche senza guaritrice', () => {
-    const t = table('auto', ['fantasma', 'indemoniato']);
+    const t = table(['fantasma', 'indemoniato']);
     const [a, wolf] = [t.who('cittadino').id, t.who('lupo', 1).id];
     for (const nightStep of nightSteps(t.g)) {
       t.set({ players: dead(t.g, [a, wolf]), nightStep });
@@ -213,10 +216,10 @@ describe('chi è fuori', () => {
 
 describe('chi torna in vita', () => {
   it('il mitomane risorto conserva il branco e non ricopia', () => {
-    const t = table('remoto', ['mitomane', 'guaritrice']);
+    const t = table(['mitomane', 'guaritrice']);
     const m = t.who('mitomane').id;
     t.set({ players: dead(t.g, [m]), night: 3, mythoman: 'lupo', nightStep: 'giro', draft: { ...t.g.draft, wolves: { kind: 'uccidi', target: t.who('cittadino').id }, revive: m } });
-    expect(t.send(t.room.hostId, { t: 'next' }).error).toBeUndefined();
+    t.wait();
     expect(t.g.morning?.revived).toBe(m);
     expect(t.view(m).me.notes.at(-1)).toMatchObject({ label: 'Di nuovo in vita' });
     t.set({ phase: 'notte', night: 4, nightStep: 'mitomane', draft: { ...t.g.draft, copy: null } });
@@ -228,8 +231,8 @@ describe('chi torna in vita', () => {
 });
 
 describe('regole della partita completa online', () => {
-  it.each(['remoto', 'auto'] as const)('il lupo morto vede anche i nuovi lupi ma non agisce (%s)', (mode) => {
-    const t = table(mode, ['lupetto', 'mitomane']);
+  it('il lupo morto vede anche i nuovi lupi ma non agisce', () => {
+    const t = table(['lupetto', 'mitomane']);
     const wolf = t.who('lupo').id;
     t.set({ players: dead(t.g, [wolf]), night: 3, nightStep: 'lupi', lupettoTransformedNight: 2, mythoman: 'lupo' });
     const v = t.view(wolf);
@@ -239,7 +242,7 @@ describe('regole della partita completa online', () => {
   });
 
   it('lo spaventato sceglie potere e destinatario delle monete', () => {
-    const t = table('remoto', ['fantasma']);
+    const t = table(['fantasma']);
     const scared = t.who('veggente').id;
     t.set({ phase: 'mattina', coins: 2, morning: { scared, coinDecision: null } as GameState['morning'] });
     expect(t.view(scared).task?.k).toBe('coinPower');
@@ -249,7 +252,7 @@ describe('regole della partita completa online', () => {
   });
 
   it('al ballottaggio decisivo anche due astensioni totali producono un esito', () => {
-    const t = table('remoto', []);
+    const t = table([]);
     t.set({ phase: 'giorno', day: { step: 'voto', decisive: true, round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } });
     for (const round of [1, 2]) {
       expect(t.g.day?.round).toBe(round);

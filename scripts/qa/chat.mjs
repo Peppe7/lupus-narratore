@@ -15,15 +15,12 @@ const check = (what, ok, info = '') => {
 
 const code = await createRoom(base);
 const people = [];
-for (let i = 0; i < 9; i++) people.push(await new Player(base, code, i ? `Persona ${i}` : 'Narra').connect());
-const [narrator] = people;
-narrator.send({ t: 'config', config: { mode: 'remoto', wolves: 2, coins: false } });
-narrator.send({ t: 'narrator', id: narrator.view.me.id });
-await narrator.until((v) => v.members.some((m) => m.narrator), 5000, 'narratore');
-narrator.send({ t: 'start' });
-await narrator.until((v) => v.game, 5000, 'inizio');
-narrator.send({ t: 'next', turn: narrator.view.game.turn });
-await narrator.until((v) => v.game.nightStep === 'lupi', 20_000, 'lupi');
+for (let i = 0; i < 9; i++) people.push(await new Player(base, code, `Persona ${i}`).connect());
+const [host] = people;
+host.send({ t: 'config', config: { mode: 'auto', wolves: 2, coins: false, relaxed: true } });
+await host.until((v) => v.config.relaxed, 5000, 'impostazioni');
+host.send({ t: 'start' });
+await host.until((v) => v.game?.nightStep === 'lupi', 40_000, 'lupi');
 const isWolf = (p) => p.view.task?.k === 'wolves';
 for (let i = 0; i < 100 && people.filter(isWolf).length < 2; i++) await sleep(200);
 const [mine, other] = people.filter(isWolf);

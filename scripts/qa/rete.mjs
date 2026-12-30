@@ -1,4 +1,6 @@
-// Prove di rete con WebSocket veri contro `wrangler dev`: partite intere, scrutini simultanei e misure.
+// Prove di rete con WebSocket veri: partite automatiche intere, scrutini simultanei e misure. Con i tempi veri una partita
+// dura decine di minuti: conviene il server con l'orologio accelerato.
+//   npx wrangler dev scripts/qa/veloce.mjs --port 8787
 //   node scripts/qa/rete.mjs --base http://127.0.0.1:8787 --giocatori 30 --partite 1 [--extra tutti] [--seme 1] [--bot 0] [--usciti 0] [--viste intere] [--json file]
 // --bot: posti riempiti dalla stanza (si ferma da sola al numero adatto ai ruoli). --usciti: persone che lasciano appena date
 // le carte, e al loro posto gioca un bot: è il modo vero per averne quanti si vuole, fino a 30.
@@ -40,21 +42,19 @@ async function game(index) {
     all.push(p);
     return p.connect();
   };
-  const narrator = await add('Chi narra', 999);
-  const players = [];
+  const label = (i) => `Giocatore ${String(i + 1).padStart(2, '0')}`;
+  const host = await add(label(0), 0);
   // Ingresso simultaneo, a gruppi per stare nel limite di richieste.
-  await Promise.all(Array.from({ length: n - Number(o.bot) }, async (_, i) => { players[i] = await add(`Giocatore ${String(i + 1).padStart(2, '0')}`, i); }));
-  narrator.send({ t: 'config', config: { mode: 'remoto', extras, coins: !o.classica, universe: o.universo, ...(o.lupi && { wolves: Number(o.lupi) }) } });
-  await narrator.until((v) => v.config.mode === 'remoto' && v.config.extras.length === extras.length, 15000, 'impostazioni');
-  narrator.send({ t: 'narrator', id: narrator.view.me.id });
-  await narrator.until((v) => v.me.narrator, 15000, 'narratore');
+  const players = [host, ...(await Promise.all(Array.from({ length: n - Number(o.bot) - 1 }, (_, i) => add(label(i + 1), i + 1))))];
+  host.send({ t: 'config', config: { mode: 'auto', extras, coins: !o.classica, universe: o.universo, ...(o.lupi && { wolves: Number(o.lupi) }) } });
+  await host.until((v) => v.config.mode === 'auto' && v.config.extras.length === extras.length, 15000, 'impostazioni');
   if (Number(o.bot)) {
-    narrator.send({ t: 'bots', fill: true });
-    await narrator.until((v) => v.members.some((m) => m.bot), 15000, 'bot');
+    host.send({ t: 'bots', fill: true });
+    await host.until((v) => v.members.some((m) => m.bot), 15000, 'bot');
   }
-  await narrator.until((v) => !v.startBlock, 15000, 'partita pronta');
-  const seats = narrator.view.members.length - 1;
-  const m = { carte: [], voto: [], ballottaggio: [], notte: [], transizioni: [] };
+  await host.until((v) => !v.startBlock, 15000, 'partita pronta');
+  const seats = host.view.members.length;
+  const m = { carte: [], voto: [], ballottaggio: [] };
   const volume = { voto: [], ballottaggio: [], carte: [] };
   const total = () => all.reduce((s, p) => ({ messages: s.messages + p.stats.messages, chars: s.chars + p.stats.chars }), { messages: 0, chars: 0 });
   /** Tempo e traffico da un comando finché tutti sono nel momento nuovo. */
@@ -73,15 +73,17 @@ async function game(index) {
     return ms;
   };
   const t0 = Date.now();
-  await measure('carte', () => narrator.send({ t: 'start' }), (v) => !!v.game);
-  const left = players.splice(0, gone);
+  await measure('carte', () => host.send({ t: 'start' }), (v) => !!v.game);
+  const left = players.splice(1, gone);
   for (const p of left) p.send({ t: 'leave' });
-  if (gone) await narrator.until((v) => v.members.filter((x) => x.substitute).length === gone, 20000, 'bot al posto di chi è uscito');
+  if (gone) await host.until((v) => v.members.filter((x) => x.substitute).length === gone, 20000, 'bot al posto di chi è uscito');
   for (const p of left) all.splice(all.indexOf(p), 1);
-  let guard = 0;
-  while (narrator.view.game.phase !== 'fine') {
-    if (++guard > 40000) throw new Error('Partita ferma: ' + momentOf(narrator.view.game));
-    const g = narrator.view.game;
+  let turn = '';
+  let since = 0;
+  while (host.view.game.phase !== 'fine') {
+    const g = host.view.game;
+    if (g.turn !== turn) [turn, since] = [g.turn, Date.now()];
+    else if (Date.now() - since > 200_000) throw new Error('Partita ferma: ' + momentOf(g));
     const at = momentOf(g);
     const moved = (v) => momentOf(v.game) !== at;
     // Scrutinio: tutti votano nello stesso istante.
@@ -93,16 +95,7 @@ async function game(index) {
       continue;
     }
     for (const p of players) p.act();
-    if (narrator.view.game.canNext && !(g.phase === 'mattina' && players.some((p) => p.move()))) {
-      const turn = narrator.view.game.turn;
-      if (g.phase === 'notte' && g.nightStep === 'giro') await measure('notte', () => narrator.send({ t: 'next', turn }), moved);
-      else {
-        narrator.send({ t: 'next', turn });
-        await narrator.until(moved, 30000, 'avanti');
-      }
-      continue;
-    }
-    await Promise.race([narrator.until((v, p) => moved(v) || v.game.canNext || p !== narrator, 60_000, 'scelte dei giocatori'), sleep(40)]);
+    await sleep(20);
   }
   await Promise.all(all.map((p) => p.until((v) => v.game?.phase === 'fine', 20000, 'fine per tutti')));
   // Coerenza: tutti hanno lo stesso stato pubblico finale.
@@ -118,8 +111,8 @@ async function game(index) {
   const reconnect = { ms: Math.round(performance.now() - r0), chars: again.stats.chars - before };
   const t = total();
   const out = {
-    stanza: code, seme: seed, giocatori: seats, bot: bots && narrator.view.members.filter((x) => x.bot || x.substitute || x.left).length, extra: extras.length, universo: o.universo, modalita: o.classica ? 'classica' : 'party',
-    notti: narrator.view.game.night, vincitore: narrator.view.game.winner, durata_s: Math.round((Date.now() - t0) / 1000),
+    stanza: code, seme: seed, giocatori: seats, bot: bots && host.view.members.filter((x) => x.bot || x.substitute || x.left).length, extra: extras.length, universo: o.universo, modalita: o.classica ? 'classica' : 'party',
+    notti: host.view.game.night, vincitore: host.view.game.winner, durata_s: Math.round((Date.now() - t0) / 1000),
     messaggi: t.messages, caratteri: t.chars, viste: all.reduce((s, p) => s + p.stats.views, 0), parziali: all.reduce((s, p) => s + p.stats.patches, 0),
     risincronizzazioni: all.reduce((s, p) => s + p.stats.resyncs, 0), stati_finali_diversi: finals.size,
     segreti_a_chi_non_deve: [...new Set([...all, ...left].flatMap((p) => [...p.leaks]))],

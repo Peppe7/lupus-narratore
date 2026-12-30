@@ -3,7 +3,7 @@ import { awakeWolves, type GameState } from '../../logic';
 import type { ClientMsg } from '../protocol';
 import { handle, newRoom, sync, tick, viewFor, type Room } from '../room';
 
-/** Una stanza di dieci persone vere, ferma al turno dei lupi della prima notte. */
+/** Una stanza di undici persone vere, ferma al turno dei lupi della prima notte. */
 function pack() {
   let s = 11;
   const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -15,13 +15,12 @@ function pack() {
     return out;
   };
   const ids = Array.from({ length: 11 }, (_, i) => send(null, { t: 'join', name: `Nome ${i}`, token: `token-${i}-xxxx` }).memberId!);
-  send(ids[0], { t: 'config', config: { mode: 'remoto', wolves: 3, coins: false } });
-  send(ids[0], { t: 'narrator', id: ids[0] });
+  send(ids[0], { t: 'config', config: { mode: 'auto', wolves: 3, coins: false } });
   expect(send(ids[0], { t: 'start' }).error).toBeUndefined();
-  send(ids[0], { t: 'next' });
-  expect(room.game!.nightStep).toBe('lupi');
-  now = Math.max(now, room.pending.openAt ?? 0);
+  now = room.scheduled!.at;
   room = tick(room, now, rand);
+  expect(room.game!.nightStep).toBe('lupi');
+  now = room.pending.openAt!;
   const wolves = awakeWolves(room.game!).map((p) => ids.find((id) => room.seat[id] === p.id)!);
   return {
     ids, wolves, send,
@@ -57,7 +56,7 @@ describe('chat del branco', () => {
     expect(t.chat(t.wolves[0])!.map((m) => m.n)).toEqual([undefined, undefined, 3]);
   });
 
-  it('la leggono solo i lupi svegli: né gli altri giocatori né il narratore ne ricevono una parola', () => {
+  it('la leggono solo i lupi svegli: gli altri non ne ricevono una parola', () => {
     const t = pack();
     expect(t.wolves).toHaveLength(3);
     t.send(t.wolves[0], { t: 'wolfChat', text: 'SEGRETISSIMO' });

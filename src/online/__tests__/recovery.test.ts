@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClientMsg } from '../protocol';
 import { handle, newRoom, nextWake, setOnline, sync, tick, viewFor } from '../room';
 
-function table(manual = false, relaxed = false) {
+function table(relaxed = false) {
   const rand = () => 0.38;
   const t = { room: newRoom('TEST'), now: 100_000 };
   const send = (id: string | null, msg: ClientMsg) => {
@@ -16,7 +16,7 @@ function table(manual = false, relaxed = false) {
     return out.memberId!;
   };
   const enter = (i: number) => ok(null, { t: 'join', name: 'Nome ' + i, token: 'token-rec-' + i });
-  const ids = Array.from({ length: manual ? 11 : 10 }, (_, i) => enter(i));
+  const ids = Array.from({ length: 10 }, (_, i) => enter(i));
   const host = ids[0];
   const advance = () => {
     const at = nextWake(t.room);
@@ -27,8 +27,7 @@ function table(manual = false, relaxed = false) {
   const disconnect = (id: string) => { t.room = setOnline(t.room, id, false, t.now, rand); };
   const view = (id: string) => viewFor(t.room, id, t.now);
   const resync = () => { t.room = sync(t.room, t.now, rand); };
-  ok(host, { t: 'config', config: { mode: manual ? 'remoto' : 'auto', relaxed, antiStall: true, extras: ['lupetto'] } });
-  if (manual) ok(host, { t: 'narrator', id: host });
+  ok(host, { t: 'config', config: { mode: 'auto', relaxed, antiStall: true, extras: ['lupetto'] } });
   ok(host, { t: 'start' });
   return { t, ids, host, send, ok, advance, enter, disconnect, view, resync };
 }
@@ -79,7 +78,7 @@ describe('Recupero della partita', () => {
   });
 
   it('pausa e tempo doppio, anche quando si scollega chi ha creato la stanza', () => {
-    const { t, host, ids, ok, advance, send, view, disconnect, enter } = table(false, true);
+    const { t, host, ids, ok, advance, send, view, disconnect, enter } = table(true);
     advance();
     const due = t.room.pending.openAt! + 60_000;
     expect(nextWake(t.room)).toBe(due);
@@ -119,22 +118,6 @@ describe('Recupero della partita', () => {
     expect(enter(1)).toBe(id);
     expect(view(id).me.role).toBe(role);
     expect(view(host).members[1].substitute).toBeFalsy();
-  });
-
-  it('narratore umano assente e rientro senza cedere il suo posto', () => {
-    const { t, ids, host, advance, disconnect, view, enter } = table(true);
-    disconnect(host);
-    expect(nextWake(t.room)).toBe(t.now + 60_000);
-    advance();
-    expect(view(ids[1]).game?.autoNarrating).toBe(true);
-    advance();
-    expect(t.room.game?.nightStep).toBe('sospetti');
-    expect(view(ids[1]).full).toBeNull();
-    enter(0);
-    expect(view(host).me.narrator).toBe(true);
-    expect(view(host).game?.autoNarrating).toBe(false);
-    advance();
-    expect(t.room.game?.nightStep).toBe('lupi');
   });
 
   it('prolungamento e discussione breve, voto e scadenza senza forzare eliminazioni', () => {
@@ -201,17 +184,5 @@ describe('Recupero della partita', () => {
     expect(nextWake(t.room)).toBe(t.now + 45_000);
     advance();
     expect(t.room.game?.morning?.coinDecision).toMatchObject({ kind: 'rimanda', reason: 'destinatario' });
-  });
-
-  it('un narratore umano rimane al comando dopo una scelta obbligatoria scaduta', () => {
-    const { t, host, ok, advance } = table(true);
-    ok(host, { t: 'next' });
-    advance();
-    advance();
-    advance();
-    expect(t.room.game?.nightStep).toBe('lupetto');
-    expect(nextWake(t.room)).toBeNull();
-    ok(host, { t: 'next' });
-    expect(t.room.game?.nightStep).toBe('veggente');
   });
 });

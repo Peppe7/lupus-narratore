@@ -363,24 +363,13 @@
   color: #8fd3ff;
 }
 
-.ghost-banner,
-.narr-banner {
+.ghost-banner {
   padding: 10px 12px;
   border-radius: 12px;
   margin: 0 0 12px;
   font-size: 0.9rem;
-}
-.ghost-banner {
   background: color-mix(in srgb, #c8d2ff 12%, var(--panel));
   border: 1px dashed rgba(200, 210, 255, 0.4);
-}
-.narr-banner {
-  background: color-mix(in srgb, #b9a4ff 14%, var(--panel));
-  border: 1px solid rgba(185, 164, 255, 0.45);
-}
-.waiting {
-  text-align: center;
-  font-weight: 700;
 }
 .seeall {
   margin-top: 16px;
@@ -527,12 +516,6 @@
 .theme-giorno .main > .screen .t-main {
   background: none;
   padding: 0;
-}
-@media (min-width: 960px) {
-  /* Al computer la barra dei pulsanti sta in fondo alla stessa colonna. */
-  .theme-giorno .main > .narrator .t-main {
-    padding-bottom: 96px;
-  }
 }
 
 /* ---------------- Telefono e computer ---------------- */
@@ -735,10 +718,6 @@
     gap: 0 24px;
     align-items: start;
   }
-  .online .main > .narrator {
-    max-width: 1140px;
-    grid-template-columns: minmax(0, 1fr) 360px;
-  }
   .t-card,
   .t-players {
     position: sticky;
@@ -756,17 +735,6 @@
   }
   .t-main .phrase-say {
     font-size: 1.7rem;
-  }
-  .narrator .t-main {
-    grid-area: 1 / 1;
-    padding-bottom: 96px;
-  }
-  .narrator .t-players {
-    grid-area: 1 / 2;
-  }
-  .narrator > .actionbar {
-    grid-area: 1 / 1;
-    align-self: end;
   }
 
   .mycard-back {
@@ -1132,10 +1100,6 @@
 .who-card.sel {
   border-color: var(--side);
   box-shadow: 0 0 0 2px var(--side);
-}
-.who-card.awake {
-  border-color: #e8c36a;
-  box-shadow: 0 0 18px rgba(232, 195, 106, 0.55);
 }
 .who-power {
   margin: 10px 0 0;

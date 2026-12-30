@@ -83,24 +83,21 @@ describe('stanza senza monete', () => {
   });
 
   it('ai lupi non si offrono le braccia incrociate e nessuno ha sospetti da indicare', () => {
-    for (const mode of ['remoto', 'auto'] as const) {
-      const t = lobby(mode);
-      t.config({ coins: false });
-      t.send(t.ids[0], { t: 'start' });
-      if (mode === 'remoto') expect(t.send(t.ids[0], { t: 'next' }).error).toBeUndefined();
-      else t.run((r) => r.game!.nightStep === 'lupi');
-      t.now = Math.max(t.now, t.room.pending.openAt ?? 0);
-      expect(t.room.game!.nightStep).toBe('lupi');
-      const wolves = t.room.game!.players.filter((p) => p.role === 'lupo').map((p) => p.id);
-      const pack = Object.keys(t.room.seat).filter((m) => wolves.includes(t.room.seat[m]));
-      expect(t.view(pack[0]).task).toMatchObject({ k: 'wolves', braccia: { ok: false } });
-      expect(t.send(pack[0], { t: 'suspect', target: null }).error).toBeTruthy();
-      // Un messaggio forzato si ferma alla conferma del branco, con il motivo.
-      for (const m of pack) t.send(m, { t: 'wolfPick', pick: { kind: 'braccia' } });
-      for (const m of pack) t.send(m, { t: 'wolfReady', ready: true });
-      expect(t.room.game!.nightStep).toBe('lupi');
-      expect(t.room.pending.wolfError).toMatch(/senza monete/);
-    }
+    const t = lobby('auto');
+    t.config({ coins: false });
+    t.send(t.ids[0], { t: 'start' });
+    t.run((r) => r.game!.nightStep === 'lupi');
+    t.now = Math.max(t.now, t.room.pending.openAt ?? 0);
+    expect(t.room.game!.nightStep).toBe('lupi');
+    const wolves = t.room.game!.players.filter((p) => p.role === 'lupo').map((p) => p.id);
+    const pack = Object.keys(t.room.seat).filter((m) => wolves.includes(t.room.seat[m]));
+    expect(t.view(pack[0]).task).toMatchObject({ k: 'wolves', braccia: { ok: false } });
+    expect(t.send(pack[0], { t: 'suspect', target: null }).error).toBeTruthy();
+    // Un messaggio forzato si ferma alla conferma del branco, con il motivo.
+    for (const m of pack) t.send(m, { t: 'wolfPick', pick: { kind: 'braccia' } });
+    for (const m of pack) t.send(m, { t: 'wolfReady', ready: true });
+    expect(t.room.game!.nightStep).toBe('lupi');
+    expect(t.room.pending.wolfError).toMatch(/senza monete/);
   });
 
   it('Narratore al Tavolo: chi narra passa dalla notte ai lupi', () => {

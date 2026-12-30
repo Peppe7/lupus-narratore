@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awakeWolves, chronicle, isWolf, type ExtraRole, type GameState } from '../../logic';
+import { awakeWolves, chronicle, isWolf, type ExtraRole, type GameAction, type GameState } from '../../logic';
 import { sayLines } from '../narration';
 import type { ClientMsg, Task } from '../protocol';
 import { isOwnerKey } from '../owner';
@@ -47,26 +47,28 @@ class Table {
   untilLeft(step: string) {
     if (this.g.phase === 'notte' && this.g.nightStep === step) this.advance();
   }
+  /** Narratore al Tavolo: la mossa che registra chi narra. */
+  move(narrator: string, action: GameAction) {
+    this.ok(narrator, { t: 'table', action, seq: viewFor(this.room, narrator, this.now).table!.seq });
+  }
   withRole(role: string) {
     return this.g.players.filter((p) => p.role === role);
   }
 }
 
-function setup(mode: 'remoto' | 'auto', players = 10, extras: ExtraRole[] = ['lupetto']): Table {
+function setup(mode: 'auto' | 'tavolo', players = 10, extras: ExtraRole[] = ['lupetto']): Table {
   const t = new Table();
-  const n = mode === 'remoto' ? players + 1 : players;
+  const n = mode === 'tavolo' ? players + 1 : players;
   for (let i = 0; i < n; i++) t.ok(null, { t: 'join', name: NAMES[i] ?? `Nome ${i}`, token: `token-${i}-xxxx` });
   t.ok(t.ids[0], { t: 'config', config: { mode, extras } });
-  if (mode === 'remoto') t.ok(t.ids[0], { t: 'narrator', id: t.ids[0] });
+  if (mode === 'tavolo') t.ok(t.ids[0], { t: 'narrator', id: t.ids[0] });
   t.ok(t.ids[0], { t: 'start' });
   return t;
 }
 
 /** Una notte in cui i lupi uccidono `victim` e tutti gli altri fanno scelte innocue. */
-function playNight(t: Table, victim: string, auto: boolean) {
-  const narr = t.room.narratorId!;
-  if (auto) t.untilLeft('intro');
-  else t.ok(narr, { t: 'next' });
+function playNight(t: Table, victim: string) {
+  t.untilLeft('intro');
   expect(t.g.nightStep).toBe('sospetti');
   for (const pid of t.g.draft.suspectOrder) t.ok(t.member(pid), { t: 'suspect', target: null });
   expect(t.g.nightStep).toBe('lupi');
@@ -78,15 +80,13 @@ function playNight(t: Table, victim: string, auto: boolean) {
   if (ten.alive) {
     const target = t.g.players.find((p) => p.alive && p.id !== t.g.lastProtected && p.id !== victim)!.id;
     t.ok(t.member(ten.id), { t: 'protect', target });
-    if (auto) t.untilLeft('tenente');
-  } else if (auto) t.untilLeft('tenente');
-  else t.ok(narr, { t: 'next' });
+  }
+  t.untilLeft('tenente');
   const lup = t.withRole('lupetto')[0];
   if (lup) {
     expect(t.g.nightStep).toBe('lupetto');
     if (lup.alive && t.g.lupettoTransformedNight === null) t.ok(t.member(lup.id), { t: 'ack' });
-    if (auto) t.untilLeft('lupetto');
-    else t.ok(narr, { t: 'next' });
+    t.untilLeft('lupetto');
   }
   expect(t.g.nightStep).toBe('veggente');
   const seer = t.withRole('veggente')[0];
@@ -95,11 +95,9 @@ function playNight(t: Table, victim: string, auto: boolean) {
     t.ok(t.member(seer.id), { t: 'see', targets: [target] });
     t.ok(t.member(seer.id), { t: 'ack' });
   }
-  if (auto) t.untilLeft('veggente');
-  else t.ok(narr, { t: 'next' });
+  t.untilLeft('veggente');
   expect(t.g.nightStep).toBe('giro');
-  if (auto) t.untilLeft('giro');
-  else t.ok(narr, { t: 'next' });
+  t.untilLeft('giro');
 }
 
 describe('stanza online', () => {
@@ -115,9 +113,8 @@ describe('stanza online', () => {
     expect(t.room.members).toHaveLength(1);
   });
 
-  it('ognuno vede solo il proprio ruolo; i lupi vedono il branco; il narratore vede tutto', () => {
-    const t = setup('remoto');
-    const narr = t.room.narratorId!;
+  it('ognuno vede solo il proprio ruolo; i lupi vedono il branco; al tavolo chi narra vede tutto', () => {
+    const t = setup('auto');
     expect(t.g.players).toHaveLength(10);
     const wolf = t.withRole('lupo')[0];
     const citizen = t.withRole('cittadino')[0];
@@ -127,16 +124,18 @@ describe('stanza online', () => {
     expect(vc.full).toBeNull();
     const vw = viewFor(t.room, t.member(wolf.id), t.now);
     expect(vw.game!.players.filter((p) => p.wolf).length).toBe(2);
-    const vn = viewFor(t.room, narr, t.now);
+    // Con il narratore automatico nessuno conduce, nemmeno chi gestisce la stanza.
+    expect(t.ids.map((id) => viewFor(t.room, id, t.now)).filter((v) => v.me.narrator || v.me.seesAll || v.full)).toEqual([]);
+    const live = setup('tavolo');
+    expect(live.g.players).toHaveLength(10);
+    const vn = viewFor(live.room, live.room.narratorId!, live.now);
     expect(vn.me.narrator).toBe(true);
     expect(vn.game!.players.every((p) => p.role)).toBe(true);
-    expect(vn.game!.canNext).toBe(true);
-    expect(vc.game!.canNext).toBe(false);
   });
 
   it('monete: 4 su 9 non bastano, serve la maggioranza anche sul destinatario', () => {
     const t = setup('auto');
-    playNight(t, t.withRole('cittadino')[0].id, true);
+    playNight(t, t.withRole('cittadino')[0].id);
     t.g.coins = 2;
     t.room = sync(t.room, t.now, t.rand);
     const alive = t.g.players.filter((p) => p.alive);
@@ -156,7 +155,7 @@ describe('stanza online', () => {
 
   it.each(['scelta', 'potere', 'destinatario'] as const)('monete: distingue il motivo del rinvio (%s)', (reason) => {
     const t = setup('auto');
-    playNight(t, t.withRole('cittadino')[0].id, true);
+    playNight(t, t.withRole('cittadino')[0].id);
     t.g.coins = 2;
     t.room = sync(t.room, t.now, t.rand);
     const alive = t.g.players.filter((p) => p.alive);
@@ -205,7 +204,7 @@ describe('stanza online', () => {
     t.room = upgradeRoom(old);
     expect(t.g).toMatchObject({ version: 2, settings: { extras: ['lupetto'] } });
     expect(t.room.config.extras).toEqual(['lupetto']);
-    playNight(t, t.withRole('cittadino')[0].id, true);
+    playNight(t, t.withRole('cittadino')[0].id);
     expect(t.g.phase).toBe('mattina');
     // Una partita nuova non cambia.
     const fresh = setup('auto', 10, []).room;
@@ -217,7 +216,7 @@ describe('stanza online', () => {
     expect(t.room.narratorId).toBeNull();
     for (let night = 0; night < 10 && t.g.phase !== 'fine'; night++) {
       const victim = t.g.players.find((p) => p.alive && !isWolf(t.g, p) && p.role !== 'lupetto')!;
-      playNight(t, victim.id, true);
+      playNight(t, victim.id);
       if (ended(t)) break;
       expect(t.g.phase).toBe('mattina');
       t.advance();
@@ -239,22 +238,25 @@ describe('stanza online', () => {
     expect(t.g.winner).toBe('villaggio');
   });
 
-  it('partita con il narratore umano: va avanti solo lui', () => {
-    const t = setup('remoto');
-    const narr = t.room.narratorId!;
-    const someone = t.member(t.g.players[0].id);
-    expect(t.send(someone, { t: 'next' })).toMatch(/Solo il narratore/);
+  it('dopo una notte chi è morto non scopre le carte, e la discussione dura quanto si è scelto', () => {
+    const t = setup('auto');
     const victim = t.g.players.find((p) => p.alive && p.role === 'cittadino')!;
-    playNight(t, victim.id, false);
+    playNight(t, victim.id);
     expect(t.g.phase).toBe('mattina');
     expect(t.g.players.find((p) => p.id === victim.id)!.alive).toBe(false);
     // Il morto non scopre le carte degli altri.
     expect(viewFor(t.room, t.member(victim.id), t.now)).toMatchObject({ full: null, log: [], me: { seesAll: false } });
-    t.ok(narr, { t: 'next' });
-    t.ok(narr, { t: 'timer', action: 'start' });
-    expect(t.room.timer?.endsAt).toBe(t.now + 3 * 60_000);
-    t.ok(narr, { t: 'next' });
+    t.advance();
+    expect(t.g.day?.step).toBe('discussione');
+    const { openAt } = t.room.pending;
+    expect(t.room.timer).toEqual({ endsAt: openAt! + 3 * 60_000, total: 3 * 60_000 });
+    expect(t.send(t.ids[1], { t: 'timer', action: 'add' })).toMatch(/gestisce la stanza/);
+    t.ok(t.ids[0], { t: 'timer', action: 'add' });
+    expect(t.room.timer).toEqual({ endsAt: openAt! + 4 * 60_000, total: 4 * 60_000 });
+    t.advance();
+    expect(t.now).toBe(openAt! + 4 * 60_000);
     expect(t.g.day?.step).toBe('voto');
+    expect(t.send(t.ids[0], { t: 'timer', action: 'add' })).toMatch(/non disponibile/);
   });
 
   it('lupi: si decide solo quando tutto il branco è pronto; cambiare scelta azzera i pronti', () => {
@@ -297,8 +299,9 @@ describe('stanza online', () => {
     expect(open - t.now).toBe(speechMs(sayLines(t.g), NAMES));
     expect(open - t.now).toBeGreaterThan(3000);
     expect(t.room.scheduled!.at).toBeGreaterThan(open);
-    const h = setup('remoto');
-    expect(viewFor(h.room, h.ids[0], h.now).game!.openAt).toBeNull();
+    // Al tavolo parla chi narra: non c'è niente da aspettare.
+    const h = setup('tavolo');
+    expect(viewFor(h.room, h.ids[1], h.now).game!.openAt).toBeNull();
   });
 
   it('il turno di un ruolo dura uguale se è vivo, veloce o fuori; il timer parte a voce finita', () => {
@@ -385,21 +388,23 @@ describe('appunti e riavvio', () => {
     // La nuova partita va avanti da sola.
     t.untilLeft('intro');
     expect(t.g.nightStep).toBe('sospetti');
+    // Anche in pausa.
+    t.ok(host, { t: 'pause', paused: true });
     t.ok(boss, { t: 'restart', to: 'sala' });
-    expect(t.room.stage).toBe('lobby');
+    expect([t.room.stage, t.room.pausedAt]).toEqual(['lobby', undefined]);
     expect(viewFor(t.room, host, t.now).notice?.text).toBe('Bea ha fermato la partita.');
     t.ok(host, { t: 'start' });
     expect(viewFor(t.room, host, t.now).game!.restarted).toBe(false);
   });
 
-  it('chi ha creato l’app ferma la partita anche con il narratore umano, pure in pausa', () => {
-    const t = setup('remoto');
+  it('chi ha creato l’app ferma la partita anche con il Narratore al Tavolo', () => {
+    const t = setup('tavolo');
     const [narr, boss, other] = t.ids;
     expect(t.send(boss, { t: 'restart', to: 'sala' })).toMatch(/Non puoi/);
     t.room = setOwner(t.room, boss);
     expect([narr, boss, other].map((id) => viewFor(t.room, id, t.now).me.canRestart)).toEqual([false, true, false]);
     const first = t.g.id;
-    t.ok(narr, { t: 'next' });
+    t.move(narr, { type: 'NEXT' });
     t.now += 1000;
     t.ok(boss, { t: 'restart', to: 'carte' });
     expect(t.g.id).not.toBe(first);
@@ -407,11 +412,10 @@ describe('appunti e riavvio', () => {
     const view = viewFor(t.room, narr, t.now);
     expect([view.me.narrator, view.game!.restarted]).toEqual([true, true]);
     // A condurre resta chi narra.
-    t.ok(narr, { t: 'next' });
+    t.move(narr, { type: 'NEXT' });
     expect(t.g.nightStep).toBe('sospetti');
-    t.ok(narr, { t: 'pause', paused: true });
     t.ok(boss, { t: 'restart', to: 'sala' });
-    expect([t.room.stage, t.room.game, t.room.narratorId, t.room.pausedAt]).toEqual(['lobby', null, narr, undefined]);
+    expect([t.room.stage, t.room.game, t.room.narratorId]).toEqual(['lobby', null, narr]);
     // Chi narra può anche essersene andato: per ripartire si sceglie di nuovo dalla sala.
     t.ok(narr, { t: 'start' });
     t.ok(narr, { t: 'leave' });
@@ -422,20 +426,19 @@ describe('appunti e riavvio', () => {
     expect(t.room.stage).toBe('lobby');
   });
 
-  it('il narratore umano termina la partita da solo, ma non dà nuove carte', () => {
-    const t = setup('remoto');
+  it('chi narra al tavolo termina la partita da solo, ma non dà nuove carte', () => {
+    const t = setup('tavolo');
     const [host, narr, other] = t.ids;
     // Chi narra può non essere chi gestisce la stanza.
-    t.ok(host, { t: 'pause', paused: true });
     t.ok(host, { t: 'restart', to: 'sala' });
-    expect([t.room.stage, t.room.game, t.room.pausedAt]).toEqual(['lobby', null, undefined]);
+    expect([t.room.stage, t.room.game]).toEqual(['lobby', null]);
     t.ok(host, { t: 'narrator', id: narr });
     t.ok(host, { t: 'start' });
     const going = t.g.id;
     expect(t.send(narr, { t: 'restart', to: 'carte' })).toMatch(/Non puoi ricominciare/);
     for (const id of [host, other]) expect(t.send(id, { t: 'restart', to: 'sala' })).toMatch(/Non puoi fermare/);
     expect(t.g.id).toBe(going);
-    t.ok(narr, { t: 'next' });
+    t.move(narr, { type: 'NEXT' });
     t.ok(narr, { t: 'restart', to: 'sala' });
     expect([t.room.stage, t.room.game, t.room.narratorId]).toEqual(['lobby', null, narr]);
     expect(viewFor(t.room, other, t.now).notice?.text).toMatch(/ ha fermato la partita\.$/);
@@ -454,7 +457,7 @@ describe('appunti e riavvio', () => {
     const t = setup('auto');
     const wolf = t.withRole('lupo')[0];
     const victim = t.withRole('cittadino')[0];
-    playNight(t, victim.id, true);
+    playNight(t, victim.id);
     t.advance();
     for (const p of t.g.players.filter((x) => x.alive)) if (t.g.day?.step === 'discussione') t.ok(t.member(p.id), { t: 'readyToVote' });
     for (const p of t.g.players.filter((x) => x.alive)) t.ok(t.member(p.id), { t: 'vote', target: p.id === wolf.id ? null : wolf.id });
@@ -513,7 +516,7 @@ it('mantiene lo stesso inizio musica per tutti e lo cambia al mattino', () => {
   t.advance();
   expect(since(1)).toBe(start);
   const victim = t.withRole('cittadino')[0];
-  playNight(t, victim.id, true);
+  playNight(t, victim.id);
   expect(t.g.phase).toBe('mattina');
   const morning = since(0);
   expect(morning).toBeGreaterThan(start);

@@ -32,7 +32,7 @@ function open(mode: NarratorMode, players = 8, seed = 4) {
     get g() {
       return t.room.game!;
     },
-    /** Il prossimo passo da solo, come farebbe il server. Falso se si aspetta chi narra. */
+    /** Il prossimo passo da solo, come farebbe il server. Falso se si aspetta qualcuno. */
     step() {
       const wake = nextWake(t.room);
       if (wake == null) return false;
@@ -123,13 +123,13 @@ describe('le scelte del tavolo negli appunti', () => {
     expect(t.choices().at(-1)).toBe('2 Monete: tenute per domani, nessuna maggioranza sul potere');
   });
 
-  it.each(['auto', 'remoto'] as const)('%s: gli stessi appunti, ma mai chi ha votato chi', (mode) => {
-    const t = open(mode, 9);
+  it('con il narratore automatico gli stessi appunti, ma mai chi ha votato chi', () => {
+    const t = open('auto', 9);
     // Giocano tutti da soli: conta cosa resta scritto.
     for (const m of t.room.members) if (t.room.seat[m.id]) m.bot = true;
     for (let i = 0; i < 1500 && t.g.phase !== 'fine'; i++) {
       const before = t.room.choices ?? [];
-      if (!t.step()) t.send(t.ids[0], { t: 'next' });
+      expect(t.step()).toBe(true);
       const now = t.room.choices ?? [];
       // Si aggiunge soltanto, e mai di notte.
       expect(now.slice(0, before.length)).toEqual(before);

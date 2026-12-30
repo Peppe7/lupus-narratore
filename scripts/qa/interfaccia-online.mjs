@@ -1,4 +1,4 @@
-// Ogni schermata del gioco online nei tre universi e nelle tre modalità: ogni compito di ogni ruolo, chi dorme, chi è fuori, chi narra.
+// Ogni schermata del gioco online nei tre universi e nelle due modalità: ogni compito di ogni ruolo, chi dorme, chi è fuori, chi narra.
 // Le viste le prepara la stanza vera (room.ts) con 30 giocatori dai nomi difficili; la pagina le riceve da una connessione finta,
 // così si vede ogni momento senza aspettarne i tempi. La rete vera la provano rete.mjs, tavoli.mjs e schermate.mjs.
 //   npm run build:online && node scripts/qa/interfaccia-online.mjs [--universo pirati] [--modo auto] [--solo compito] [--misure 390x844] [--foto cartella]
@@ -48,8 +48,12 @@ function moments(universe, mode) {
       return out;
     };
     const seats = mode === 'auto' ? 30 : 31;
-    const ids = NAMES.slice(0, seats).map((name, i) => send(null, { t: 'join', name, token: `prova-interfaccia-${i}` }).memberId);
-    send(ids[0], { t: 'config', config: { mode, coins: seed !== 4, wolves: 5, extras: [...logic.EXTRA_ROLES, 'fantasma'], minutes: 3 } });
+    const enter = (i) => send(null, { t: 'join', name: NAMES[i], token: `prova-interfaccia-${i}` }).memberId;
+    const ids = [enter(0)];
+    // Il trentunesimo entra solo se una persona narra.
+    send(ids[0], { t: 'config', config: { mode } });
+    while (ids.length < seats) ids.push(enter(ids.length));
+    send(ids[0], { t: 'config', config: { coins: seed !== 4, wolves: 5, extras: [...logic.EXTRA_ROLES, 'fantasma'], minutes: 3 } });
     if (mode !== 'auto') send(ids[0], { t: 'narrator', id: ids[0] });
     room = ids.reduce((r, id) => online.setOnline(r, id, true, now), room);
     if (seed === 1) {
@@ -74,7 +78,9 @@ function moments(universe, mode) {
       const shown = auto(room, false);
       const at = Math.max(now, (g.phase !== 'fine' && online.viewFor(shown, ids[0], now).game.openAt) || 0) + 200;
       const moment = g.phase === 'notte' ? `notte-${g.nightStep}` : g.phase === 'giorno' ? `giorno-${g.day.step}${g.day.round > 1 ? '-ballottaggio' : ''}` : g.phase === 'fine' ? `fine-${g.winner}` : g.phase;
-      if (mode !== 'auto') add(`${mode}/narra/${moment}`, online.viewFor(shown, ids[0], at));
+      if (mode === 'tavolo') add(`${mode}/narra/${moment}`, online.viewFor(shown, ids[0], at));
+      // Chi narrava una partita cominciata con il Narratore Remoto, che non c'è più: resta a guardare, senza un posto.
+      else add(`${mode}/guarda/${moment}`, online.viewFor({ ...shown, members: [...shown.members, { id: 'guarda', name: NAMES[30], token: 'prova-guarda', online: true }] }, 'guarda', at));
       for (const id of players()) {
         const v = online.viewFor(shown, id, at);
         const t = v.task;
@@ -103,11 +109,11 @@ function moments(universe, mode) {
       if (wake != null) {
         now = Math.max(now, wake);
         room = online.tick(room, now, rand);
-      } else if (mode === 'tavolo') {
+      } else {
         const move = logic.randomMove(g, rand) ?? (g.phase === 'giorno' && g.day.step === 'voto' ? { type: 'DAY_VOTES', votes: Object.fromEntries(logic.dayVoters(g).map((p) => [p.id, logic.randomVote(g, p.id, rand)])) } : { type: 'NEXT' });
         now += 5000;
         if (send(ids[0], { t: 'table', action: move, seq: online.viewFor(room, ids[0], now).table.seq }).error) send(ids[0], { t: 'table', action: { type: 'NEXT' }, seq: online.viewFor(room, ids[0], now).table.seq });
-      } else if (send(ids[0], { t: 'next' }).error) break;
+      }
     }
   }
   return seen;
@@ -173,7 +179,7 @@ async function open(universe) {
   return page;
 }
 if (process.env.ELENCO) {
-  for (const mode of ['remoto', 'auto', 'tavolo']) console.log(mode, [...moments('classico', mode).keys()].join(' '));
+  for (const mode of ['auto', 'tavolo']) console.log(mode, [...moments('classico', mode).keys()].join(' '));
   process.exit(0);
 }
 const started = Date.now();
@@ -182,10 +188,10 @@ const universes = o.universo ? [o.universo] : logic.UNIVERSE_IDS;
 let total = 0;
 for (const u of universes) {
   // Si preparano prima di aprire le pagine: questo processo fa anche da server, e il calcolo lo tiene occupato.
-  let remote, table;
-  for (const mode of o.modo ? [o.modo] : ['remoto', 'auto', 'tavolo']) {
+  let auto, table;
+  for (const mode of o.modo ? [o.modo] : ['auto', 'tavolo']) {
     const found = moments(u, mode);
-    if (mode === 'remoto') remote = found;
+    if (mode === 'auto') auto = found;
     if (mode === 'tavolo') table = found;
     for (const [key, view] of found) {
       if (o.solo && !key.includes(o.solo)) continue;
@@ -252,8 +258,8 @@ for (const u of universes) {
       await keep({ music: false, sounds: false, voice: false, muted: true });
     }]);
   }
-  if (o.solo ? o.solo !== 'ingresso' : !remote) continue;
-  const sheets = remote ?? moments(u, 'remoto');
+  if (o.solo ? o.solo !== 'ingresso' : !auto) continue;
+  const sheets = auto ?? moments(u, 'auto');
   // Pagine senza stanza, risposte del server, finestre.
   jobs.push([u, async (page) => {
     const at = async (path, where) => {
@@ -287,12 +293,12 @@ for (const u of universes) {
       await page.keyboard.press('Escape');
     };
     const button = (name) => page.getByRole('button', { name }).first();
-    await show('remoto/sala-gestisce');
+    await show('auto/sala-gestisce');
     await check(button('Ruoli e regole'), 'guida');
     await check(button('Ferma o ricomincia la partita'), 'ricomincia');
-    await show('remoto/sala-da-soli');
+    await show('auto/sala-da-soli');
     await check(button(/^Esci/), 'uscita');
-    await show('remoto/sala-assenti');
+    await show('auto/sala-assenti');
     await check(page.locator('.actionbar .btn.primary'), 'assenti');
   }]);
 }

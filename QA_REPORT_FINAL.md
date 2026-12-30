@@ -293,7 +293,7 @@ esistente sostituito (una sola registrazione nuova).
 - [ ] Confermare le tre decisioni di game design (§8).
 - [ ] iPhone con Safari: musica, voce, blocco e sblocco dello schermo, silenzioso, app installata, senza rete.
 - [ ] Un Android fisico: le stesse prove.
-- [ ] Una partita vera con 8–10 persone sul Narratore Automatico, una sul Narratore Remoto.
+- [ ] Una partita vera con 8–10 persone sul Narratore Automatico, una con il Narratore al Tavolo.
 - [ ] Ascoltare la frase «Ballottaggio: i nomi sono sullo schermo.»
 - [ ] Rivedere le modifiche e unirle a `main`. **Attenzione: ogni push su `main` pubblica da solo** su GitHub Pages e, se i segreti
       sono presenti, su Cloudflare.

@@ -12,10 +12,10 @@ export function matchGuide(coins: boolean): Chapter[] {
     {
       title: 'Preparazione', role: 'cittadino',
       steps: [
-        ['Scegliete chi narra', `Giocate in ${MIN_PLAYERS}–${MAX_PLAYERS}, oltre a chi narra. Al tavolo, affidate il telefono a chi guida la partita. Online condividete il codice della stanza, scegliete un narratore o l’app e usate una chiamata per parlare.`],
+        ['Scegliete chi narra', `Giocate in ${MIN_PLAYERS}–${MAX_PLAYERS}, oltre a chi narra. Al tavolo, affidate il telefono a chi guida la partita. Online condividete il codice della stanza e scegliete se narra l’app o una persona al tavolo. Se siete lontani narra l’app, e per parlare usate una chiamata.`],
         ['Componete il mazzo', 'Inserite un veggente, un tenente e almeno un lupo. L’app suggerisce un lupo fino a 7 giocatori, due da 8, tre da 14 e poi uno in più ogni sei, se c’è posto. Completate il mazzo con i cittadini.'],
         ['Scegliete le varianti', `Ogni ruolo facoltativo sostituisce un cittadino. Per inserire tutti i ${EXTRA_ROLES.length} ruoli facoltativi con un solo lupo servono ${EXTRA_ROLES.length + 3} giocatori. I fantasmi non sono carte: se li attivate, lo diventano i primi ${MAX_GHOSTS} che escono dal gioco.`],
-        ['Guardate la vostra carta', 'Tenetela segreta. Chi narra può segnare subito le assegnazioni oppure scoprire i ruoli alla prima chiamata notturna. Online ciascuno legge la propria carta sul telefono. In Remoto e Automatico i lupi vedono il branco aggiornato anche da morti.'],
+        ['Guardate la vostra carta', 'Tenetela segreta. Chi narra può segnare subito le assegnazioni oppure scoprire i ruoli alla prima chiamata notturna. Online ciascuno legge la propria carta sul telefono. Con il Narratore Automatico i lupi vedono il branco aggiornato anche da morti.'],
       ],
       example: 'Giocano in sette. Marco è il lupo, Anna è il veggente e Sara è il tenente. Luca, Eva, Nico e Lia sono cittadini. Solo chi narra conosce tutte le carte.',
     },

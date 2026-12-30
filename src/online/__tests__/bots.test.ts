@@ -28,6 +28,7 @@ describe('giocatori di prova', () => {
     join('Carlo');
     expect(playingMembers(t.room)).toHaveLength(10);
     expect(bots(t.room)).toBe(7);
+    send(a, { t: 'config', config: { mode: 'tavolo' } });
     send(a, { t: 'narrator', id: a });
     expect(playingMembers(t.room)).toHaveLength(10);
     const bot = t.room.members.find((m) => m.bot)!;
@@ -56,17 +57,16 @@ describe('giocatori di prova', () => {
     ['lupetto', 'medium', 'guaritrice', 'indemoniato', 'mitomane'],
     ['burattinaio', 'pettegola', 'fantasma', 'guaritrice', 'cupido', 'scemo', 'truccavoti'],
   ];
-  for (const [mode, extras] of (['auto', 'remoto'] as const).flatMap((m) => SETS.map((x) => [m, x] as const))) {
-    it(`due persone e i bot arrivano alla fine (narratore ${mode}, ${extras.join(' ')})`, { timeout: 30_000 }, () => {
+  for (const extras of SETS) {
+    it(`due persone e i bot arrivano alla fine (${extras.join(' ')})`, { timeout: 30_000 }, () => {
       const used = new Set<string>();
       for (let seed = 1; seed <= 40; seed++) {
         const { t, send, join } = table(seed);
         const a = join('Anna');
         const b = join('Bea');
         // Con cinque ruoli in più servono 13 giocatori: devono restare 4 cittadini.
-        const more = extras.length > 2 ? ['Ciro', 'Dora', 'Elio', 'Fina', 'Gino', 'Ines', 'Lello', 'Mina', 'Nino', 'Olga', 'Pia', 'Rino'].slice(0, mode === 'remoto' ? 12 : 11).map(join) : [];
-        send(a, { t: 'config', config: { mode, extras } });
-        if (mode === 'remoto') send(a, { t: 'narrator', id: a });
+        const more = extras.length > 2 ? ['Ciro', 'Dora', 'Elio', 'Fina', 'Gino', 'Ines', 'Lello', 'Mina', 'Nino', 'Olga', 'Pia'].map(join) : [];
+        send(a, { t: 'config', config: { mode: 'auto', extras } });
         send(a, { t: 'bots', fill: true });
         expect(send(a, { t: 'start' }).error).toBeUndefined();
         let guard = 0;
@@ -76,11 +76,10 @@ describe('giocatori di prova', () => {
             const v = viewFor(t.room, id, t.now);
             const k = v.task;
             // Chi è fuori non vede i ruoli degli altri fino alla fine.
-            if (!v.me.narrator && !v.me.wolf && v.me.alive === false && v.game!.phase !== 'fine')
+            if (!v.me.wolf && v.me.alive === false && v.game!.phase !== 'fine')
               expect(v.game!.players.some((x) => x.id !== v.me.pid && x.role)).toBe(false);
             const pick = (c: { id: string; reason: string | null }[]) => c.find((x) => !x.reason)!.id;
-            if (v.game!.canNext) send(id, { t: 'next' });
-            else if (k?.k === 'suspect' && !k.done) send(id, { t: 'suspect', target: null });
+            if (k?.k === 'suspect' && !k.done) send(id, { t: 'suspect', target: null });
             else if (k?.k === 'wolves') {
               if (!k.picks[v.me.pid!]) send(id, { t: 'wolfPick', pick: { kind: 'uccidi', target: pick(k.victims) } });
               else if (k.draft.pick && !k.ready[v.me.pid!]) send(id, { t: 'wolfReady', ready: true });

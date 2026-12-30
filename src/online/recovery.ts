@@ -1,5 +1,5 @@
 import { validateAction } from '../logic';
-import { hasNarrator, type ClientMsg } from './protocol';
+import type { ClientMsg } from './protocol';
 import type { Room } from './room';
 
 const GRACE = 60_000;
@@ -12,9 +12,7 @@ export function manage(room: Room, id: string): boolean {
   return id === (host ?? room.members.find((m) => !m.bot && m.online))?.id;
 }
 
-export const autoNarrating = (room: Room) => !hasNarrator(room.config.mode) || !!room.narratorAway;
-
-/** Si gioca dal vivo: fa tutto chi narra, a mano, e i telefoni degli altri mostrano solo carta e appunti. */
+/** Si gioca dal vivo: fa tutto chi narra, a mano, e i telefoni degli altri mostrano solo carta e appunti. Altrimenti narra l'app. */
 export const atTable = (room: Room) => room.config.mode === 'tavolo';
 
 export function shortDiscussion(room: Room): boolean {
@@ -29,7 +27,7 @@ function resume(room: Room, now: number) {
   const delta = Math.max(0, now - room.pausedAt);
   if (room.pending.openAt != null) room.pending.openAt += delta;
   if (room.pending.deadline) room.pending.deadline.at += delta;
-  if (room.timer?.endsAt != null) room.timer.endsAt += delta;
+  if (room.timer) room.timer.endsAt += delta;
   if (room.botMove) room.botMove.at += delta;
   if (room.scheduled) room.scheduled.at += delta;
   delete room.pausedAt;
@@ -45,7 +43,6 @@ export function onPresence(room: Room, id: string, online: boolean, now: number)
     delete m.substitute;
     delete m.left;
     if (room.emptyPause) resume(room, now);
-    if (id === room.narratorId) delete room.narratorAway;
   } else {
     m.offlineSince ??= now;
     if (room.game && room.game.phase !== 'fine' && room.pausedAt == null && !room.members.some((x) => x.online && !x.bot)) {
@@ -115,18 +112,9 @@ export function scheduleDeadline(room: Room, now: number) {
   p.deadline = { kind, at: Math.max(now, p.openAt ?? 0) + seconds * (room.config.relaxed ? 2000 : 1000) };
 }
 
-export function narratorFallbackAt(room: Room): number | undefined {
-  // Al tavolo il telefono di chi narra può anche spegnersi: la partita lo aspetta.
-  if (autoNarrating(room) || atTable(room)) return;
-  const since = room.members.find((m) => m.id === room.narratorId && !m.online)?.offlineSince;
-  if (since != null) return since + GRACE;
-}
-
 export function recoveryWake(room: Room): number | null {
   if (!room.game || room.game.phase === 'fine') return null;
-  const timers = room.pausedAt != null ? [] : [
-    room.scheduled?.at, room.botMove?.at, room.pending.deadline?.at, narratorFallbackAt(room),
-  ];
+  const timers = room.pausedAt != null ? [] : [room.scheduled?.at, room.botMove?.at, room.pending.deadline?.at];
   const at = [...timers, room.endPoll?.expires].filter((x): x is number => x != null);
   return at.length ? Math.min(...at) : null;
 }

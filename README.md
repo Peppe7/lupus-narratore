@@ -194,14 +194,12 @@ Discord. Gira su **Cloudflare** (piano gratuito): un piccolo server tiene la par
 quello che quella persona può sapere.
 
 - **Sala d’attesa**: chi crea la stanza riceve un codice e un link da incollare su Discord.
-- **Tre modi di gioco**, a scelta di chi crea la stanza:
-  - *Narratore Remoto*: siete lontani e una persona conduce; vede tutto, legge le frasi e decide quando andare avanti,
-    mentre ognuno sceglie dal proprio telefono;
-  - *Narratore Automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti;
+- **Due modi di gioco**, a scelta di chi crea la stanza:
+  - *Narratore Automatico*: l’app chiama i ruoli da sola, con voce, suoni e tempi; giocano tutti, ognuno dal proprio telefono;
   - *Narratore al Tavolo*: siete insieme, senza carte vere. Vedi [sotto](#narratore-al-tavolo).
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
 - Chi è fuori dal gioco dorme tutte le notti e non vede le carte degli altri, anche se non può più tornare in vita. Chi diventa
-  fantasma sceglie ancora ogni notte, senza vedere i ruoli. In Remoto e Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
+  fantasma sceglie ancora ogni notte, senza vedere i ruoli. Con il Narratore Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
 - Chi è stato colpito dalle frecce di Cupido lo legge sul proprio telefono, senza sapere con chi è legato.
 - La falsa traccia sul veggente o sul mitomane già veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
   Una traccia riesce se altera almeno una visione. Altrimenti conta come sprecata.
@@ -226,7 +224,7 @@ carta, da scoprire e coprire, e i propri [appunti](#gli-appunti), anche quando �
   accendere il suo dall’altoparlante in alto e regolarne i volumi con ♪, e la scelta resta su quel telefono.
   Con l’audio acceso lo schermo non si spegne.
 - Non ci sono voce registrata, tempi, pause né subentri: se chi narra si scollega o esce, la partita aspetta il suo rientro.
-- Per provarla da un telefono solo si aggiungono i giocatori di prova dalla sala, come nelle altre modalità. Qui le mosse sono
+- Per provarla da un telefono solo si aggiungono i giocatori di prova dalla sala, come con il Narratore Automatico. Qui le mosse sono
   tutte di chi narra: al turno di un bot (sospetti, notte, monete, voto) compare un pulsante che fa scegliere a caso l’app
   (`src/logic/bots.ts`). Le persone vere si registrano come sempre, e le prove con i bot non finiscono nello storico.
 
@@ -237,7 +235,7 @@ chi è uscito nella notte o è tornato in gioco, gli annunci del mattino, le mon
 
 - Le scelte del tavolo sono le stesse per tutti e dicono solo ciò che è già stato annunciato: mai un ruolo, una mossa della notte o
   la causa di una morte. Le prepara il server (`src/online/choices.ts`) quando la partita va avanti, e un annullamento le riporta indietro.
-- Con il Narratore al Tavolo, dove ci si indica davanti a tutti, resta scritto anche chi ha votato chi. In Remoto e Automatico ci sono
+- Con il Narratore al Tavolo, dove ci si indica davanti a tutti, resta scritto anche chi ha votato chi. Con l’Automatico ci sono
   i voti contati e il proprio: chi ha votato chi si scopre a fine partita, nella cronaca.
 - Una partita cominciata prima di questa versione li segna da quel momento in poi.
 
@@ -266,26 +264,28 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
   i singoli voti. Dopo eventuali scambi esce il più votato, con sorteggio tra i primi in parità, anche a zero voti.
   La regola vale in tutte le modalità e non riguarda le monete.
 
+Il Narratore Remoto, una persona che conduceva a distanza, non c’è più. Le stanze di prima passano al Narratore Automatico quando il
+server le rilegge (`upgradeRoom` in `src/online/room.ts`): le partite in corso vanno avanti da dov’erano e chi narrava resta a guardare.
+
 ### Tempi e recupero online
 
-Valgono per Narratore Remoto e Narratore Automatico.
+Valgono per il Narratore Automatico.
 
 I sospetti e le azioni notturne durano al massimo 30 secondi, il turno del branco 90 e ciascuno
 scrutinio 45. La sala consente di raddoppiare questi tempi. Chi non risponde si astiene.
 Per le azioni obbligatorie il server sorteggia un bersaglio valido senza spendere poteri facoltativi.
 Per il branco sceglie tra le vittime proposte, oppure fra tutti i bersagli validi se mancano proposte.
 Con l’opzione antistallo, dopo due cicli senza eliminazioni e un’altra notte senza vittime, si vota entro
-un minuto anche con il Narratore Remoto. Questa opzione cambia solo il tempo della discussione.
+un minuto. Questa opzione cambia solo il tempo della discussione.
 
 Chi gestisce la stanza può mettere in pausa, prolungare la discussione ordinaria e proporre di tornare
-in sala senza salvare. Per interrompere serve il sì di oltre metà delle persone, inclusi narratore e
-chi è fuori dal gioco, esclusi i bot. Chi narra può invece terminare la partita da solo, con **Termina partita**. Chi ha creato l’app può fermare o ricominciare da solo qualsiasi partita, con ↻,
+in sala senza salvare. Per interrompere serve il sì di oltre metà delle persone, inclusi chi narra al tavolo e
+chi è fuori dal gioco, esclusi i bot. Chi narra al tavolo può invece terminare la partita da solo, con **Termina partita**. Chi ha creato l’app può fermare o ricominciare da solo qualsiasi partita, con ↻,
 dopo aver attivato il suo codice sul dispositivo. Se chi gestisce si scollega subentra temporaneamente la prima persona connessa.
 Dopo un minuto di assenza si può affidare un posto a un bot fino al rientro.
 Chi esce di sua volontà lascia subito il posto a un bot e può rientrare dallo stesso dispositivo; da un altro
 dispositivo, a partita iniziata, serve la conferma di chi gestisce. La stanza si cancella appena
-sono usciti tutti; se invece si scollegano senza uscire, dopo dodici ore. Per il narratore assente
-il subentro è automatico. Se si scollegano tutti, la partita si ferma fino al primo rientro.
+sono usciti tutti; se invece si scollegano senza uscire, dopo dodici ore. Se si scollegano tutti, la partita si ferma fino al primo rientro.
 
 ### Manutenzione
 
@@ -314,7 +314,7 @@ progetto: va installato a parte (se non si trova da solo, il suo percorso va in 
 | Script | Cosa prova |
 | --- | --- |
 | `motore.mjs` | migliaia di partite a caso, con le regole ricontrollate a ogni mossa |
-| `rete.mjs`, `tavoli.mjs` | partite fino a 30 persone con WebSocket veri; doppioni, cadute, rientri, pause, sostituti |
+| `rete.mjs`, `tavoli.mjs` | partite fino a 30 persone con WebSocket veri; doppioni, cadute, rientri, pause, sostituti. Conviene il server accelerato: `npx wrangler dev scripts/qa/veloce.mjs` |
 | `automatica.mjs` | una partita con i tempi veri del Narratore Automatico; `--riavvii 60` spegne e riaccende il server mentre si gioca |
 | `interfaccia.mjs`, `interfaccia-online.mjs` | ogni schermata nei tre universi: sbordi, pulsanti coperti, contrasto, finestre da tastiera |
 | `schermate.mjs`, `uscita.mjs`, `chat.mjs`, `assistente.mjs` | nomi lunghi, uscita senza rete, chat dei lupi, doppi tocchi e timer |

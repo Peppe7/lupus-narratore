@@ -59,7 +59,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     ],
     special: [
       'Il lupetto trasformato si sveglia con i lupi dalla notte successiva alla trasformazione.',
-      'Online, in modalità Remoto o Automatico, i lupi morti vedono ancora il branco aggiornato. Non partecipano alla caccia.',
+      'Online, con il Narratore Automatico, i lupi morti vedono ancora il branco aggiornato. Non partecipano alla caccia.',
     ],
   },
   veggente: {

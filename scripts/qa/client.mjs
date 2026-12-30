@@ -15,6 +15,9 @@ export function localBase(url) {
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Quanto corre l'orologio di gioco: con `veloce.mjs` più di quello vero. */
+export const speedOf = (base) => fetch(`${localBase(base)}/api/velocita`).then((r) => (r.ok ? r.json() : 1));
+
 export function seeded(seed) {
   let s = seed >>> 0;
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -31,11 +34,10 @@ export async function createRoom(base) {
 }
 
 /** Prima della fine chi gioca vede solo la propria carta e, se è un lupo, il branco. */
-export function leaksIn({ me, game, task, full, log, reminders, table, claims, config }) {
+export function leaksIn({ me, game, task, full, log, table, claims, config }) {
   if (!game || me.narrator || (game.phase === 'fine' && !table)) return [];
   const out = [];
-  if (me.seesAll || full || log.length || reminders.length) out.push('vista di chi narra');
-  if (game.nextBlock || game.canNext) out.push('comandi di chi narra');
+  if (me.seesAll || full || log.length) out.push('vista di chi narra');
   if (claims.length && !me.manages) out.push('richieste di rientro');
   for (const p of game.players) {
     if (p.id === me.pid || p.role === undefined) continue;
@@ -196,7 +198,11 @@ export class Player {
       case 'gossip': return { t: 'gossip', target: pick(task.choices) };
       case 'scare': {
         const lead = task.ghosts[0].id;
-        if (me.pid === lead) return task.picks[lead] ? null : { t: 'scare', target: pick(task.choices) };
+        if (me.pid === lead) {
+          // La scelta appena fatta può non comparire subito: non se ne sorteggia un'altra.
+          if (this.scared?.turn !== game.turn) this.scared = { turn: game.turn, target: pick(task.choices) };
+          return task.picks[lead] ? null : { t: 'scare', target: this.scared.target };
+        }
         const want = task.picks[lead];
         return want && task.picks[me.pid] !== want ? { t: 'scare', target: want } : null;
       }

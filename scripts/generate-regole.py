@@ -28,7 +28,7 @@ RULES = [
     ('Fantasma e voto finale',
      'Se all’alba restano tre giocatori o meno, lo spavento è sospeso. Tutti i vivi possono votare, anche al ballottaggio.'),
     ('Lupi morti online',
-     'Con Narratore Remoto o Automatico, un Lupo morto vede sulla sua carta tutti i Lupi, anche quelli che si '
+     'Con il Narratore Automatico, un Lupo morto vede sulla sua carta tutti i Lupi, anche quelli che si '
      'trasformano dopo la sua morte. Non partecipa alla caccia.'),
     ('Gufo e Truccavoti',
      'Se la persona indicata dal Gufo non ottiene la maggioranza, va al ballottaggio anche se un altro l’ha raggiunta. '

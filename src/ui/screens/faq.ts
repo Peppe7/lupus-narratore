@@ -26,7 +26,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['cittadino', 'guaritrice', 'fantasma'],
     question: 'Chi è fuori può restare sveglio di notte o guardare le carte degli altri?',
-    answer: 'No. Dorme tutte le notti e scopre i ruoli solo a fine partita, al tavolo e online, anche se nessuno può più riportarlo in vita. Solo chi è diventato fantasma apre gli occhi quando viene chiamato. Online, in modalità Remoto o Automatico, i lupi morti continuano a vedere i nomi di tutto il branco, inclusi i nuovi lupi.',
+    answer: 'No. Dorme tutte le notti e scopre i ruoli solo a fine partita, al tavolo e online, anche se nessuno può più riportarlo in vita. Solo chi è diventato fantasma apre gli occhi quando viene chiamato. Online, con il Narratore Automatico, i lupi morti continuano a vedere i nomi di tutto il branco, inclusi i nuovi lupi.',
   },
   {
     roles: ['tenente', 'lupetto', 'lupo'],

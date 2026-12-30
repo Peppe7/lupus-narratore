@@ -1,21 +1,29 @@
 // Situazioni di rete vere contro `wrangler dev`: doppioni, cadute, schede doppie, rientri, pause, scadenze, sostituti,
-// interruzioni e partite di seguito. Ogni situazione ha la sua stanza e vanno tutte insieme.
+// interruzioni e partite di seguito. Ogni situazione ha la sua stanza e vanno tutte insieme. Con i tempi veri le partite intere
+// durano decine di minuti: conviene il server con l'orologio accelerato.
+//   npx wrangler dev scripts/qa/veloce.mjs --port 8787
 //   node scripts/qa/tavoli.mjs --base http://127.0.0.1:8787 [--solo testo] [--seme 1]
 import { parseArgs } from 'node:util';
-import { Player, createRoom, localBase, momentOf, sleep } from './client.mjs';
+import { Player, createRoom, localBase, momentOf, sleep, speedOf } from './client.mjs';
 
 const { values: o } = parseArgs({ options: { base: { type: 'string', default: 'http://127.0.0.1:8787' }, solo: { type: 'string', default: '' }, seme: { type: 'string', default: '1' } } });
 const base = localBase(o.base);
+const speed = await speedOf(base);
+/** Aspetta tanto tempo di gioco. */
+const later = (ms) => sleep(ms / speed);
+/** Due misure dell'orologio di gioco prese a distanza di un messaggio. */
+const near = (a, b, ms) => Math.abs(a - b) < Math.max(ms, 500 * speed);
 let failed = 0;
 
-async function table(n, { mode = 'remoto', extras = [], config = {}, seed = Number(o.seme) } = {}) {
+async function table(n, { extras = [], config = {}, seed = Number(o.seme) } = {}) {
   const code = await createRoom(base);
-  const host = await new Player(base, code, 'Chi narra', { seed }).connect();
-  const players = await Promise.all(Array.from({ length: n }, (_, i) => new Player(base, code, `Gioca ${String(i + 1).padStart(2, '0')}`, { seed: seed * 100 + i }).connect()));
-  host.send({ t: 'config', config: { mode, extras, ...config } });
-  if (mode !== 'auto') host.send({ t: 'narrator', id: host.view.me.id });
-  const all = [host, ...players];
-  await host.until((v) => v.config.mode === mode && v.config.extras.length === extras.length && !v.startBlock && (mode === 'auto' || v.me.narrator), 15000, 'sala pronta');
+  const add = (i) => new Player(base, code, `Gioca ${String(i + 1).padStart(2, '0')}`, { seed: seed * 100 + i }).connect();
+  const host = await add(0);
+  const players = [host, ...(await Promise.all(Array.from({ length: n - 1 }, (_, i) => add(i + 1))))];
+  host.send({ t: 'config', config: { mode: 'auto', extras, ...config } });
+  // Le schede aperte in più si aggiungono qui, non a chi gioca.
+  const all = [...players];
+  await host.until((v) => v.config.mode === 'auto' && v.config.extras.length === extras.length && !v.startBlock, 15000, 'sala pronta');
   const t = {
     code, host, players, all, checks: [],
     check(what, ok, info = '') { t.checks.push([what, ok, info]); },
@@ -24,20 +32,19 @@ async function table(n, { mode = 'remoto', extras = [], config = {}, seed = Numb
       await Promise.all(all.map((p) => p.until((v) => !!v.game && v.game.phase !== 'fine', 15000, 'carte')));
     },
     /** Porta avanti la partita (scelte a caso) fino al momento cercato. */
-    async play(done, { act = (p) => p.act(), who = () => players } = {}) {
-      for (let i = 0; i < 6000; i++) {
-        const v = host.view;
-        if (done(v.game)) return Promise.all(all.filter((p) => !p.closed).map((p) => p.until((x) => done(x.game), 15000, 'stesso momento')));
-        if (v.game.phase === 'fine') throw new Error('la partita è finita prima');
-        for (const p of who()) act(p);
-        const waiting = v.game.phase === 'mattina' && who().some((p) => p.move());
-        if (v.game.canNext && !waiting) {
-          const at = momentOf(v.game);
-          host.send({ t: 'next', turn: v.game.turn });
-          await host.until((x) => momentOf(x.game) !== at, 15000, 'avanti');
-        } else await sleep(20);
+    async play(done, act = (p) => p.act()) {
+      let turn = '';
+      let since = 0;
+      for (;;) {
+        const g = host.view.game;
+        if (done(g)) return Promise.all(all.filter((p) => !p.closed).map((p) => p.until((x) => done(x.game), 15000, 'stesso momento')));
+        if (over(g)) throw new Error('la partita è finita prima');
+        if (g.turn !== turn) [turn, since] = [g.turn, Date.now()];
+        else if (Date.now() - since > 200_000) throw new Error('partita ferma');
+        // Chi è già arrivato al momento cercato aspetta gli altri.
+        for (const p of players) if (p.view && !done(p.view.game)) act(p);
+        await sleep(20);
       }
-      throw new Error('partita ferma');
     },
     same() {
       const pub = (p) => JSON.stringify([p.view.game.id, momentOf(p.view.game), p.view.game.turn, p.view.game.coins, p.view.game.players.map((x) => [x.id, x.alive, !!x.voted])]);
@@ -49,8 +56,8 @@ async function table(n, { mode = 'remoto', extras = [], config = {}, seed = Numb
 const voting = (g) => g.phase === 'giorno' && g.day.step === 'voto';
 const talking = (g) => g.phase === 'giorno' && g.day.step === 'discussione';
 const over = (g) => g.phase === 'fine';
-/** Chi vota davvero adesso, e per chi può votare. */
-const canVote = (t) => t.players.filter((p) => p.view.task?.k === 'vote');
+/** Chi vota davvero adesso (chi gestisce la stanza resta a guardare), e per chi può votare. */
+const canVote = (t) => t.players.slice(1).filter((p) => p.view.task?.k === 'vote');
 const target = (p) => p.view.task.choices.find((c) => !c.reason).id;
 
 const SCENARIOS = {
@@ -71,7 +78,7 @@ const SCENARIOS = {
       setTimeout(() => old.push([p, full]), 60);
     };
     await t.start();
-    await t.play(over, { act });
+    await t.play(over, act);
     const { log, players } = t.host.view.full;
     const name = Object.fromEntries(players.map((p) => [p.id, p.name]));
     const wrong = [];
@@ -137,7 +144,7 @@ const SCENARIOS = {
     void other.connect({ back: true }).catch(() => undefined);
     const v = await t.host.until((x) => x.claims.length === 1, 15000, 'richiesta di rientro');
     t.check('prima della conferma non arriva niente', !other.view);
-    t.check('la richiesta la vede solo chi gestisce', t.players.filter((x) => x !== p).every((x) => !x.view.claims.length));
+    t.check('la richiesta la vede solo chi gestisce', t.players.slice(1).filter((x) => x !== p).every((x) => !x.view.claims.length));
     t.host.send({ t: 'admit', id: v.claims[0].id, yes: true });
     await other.until((x) => !!x?.game, 10000, 'rientro');
     t.check(this.name, other.view.me.pid === pid && other.view.me.role === role);
@@ -164,7 +171,7 @@ const SCENARIOS = {
     t.host.send({ t: 'pause', paused: false });
     await b.until((v) => !v.game.paused && v.task?.k === 'vote', 5000, 'ripresa');
     const after = t.host.view.game.deadline - t.host.view.serverNow;
-    t.check(this.name, Math.abs(after - left) < 1500 && /Hanno votato 1 di/.test(t.host.view.game.waiting), `${left} → ${after}`);
+    t.check(this.name, near(after, left, 1500) && /Hanno votato 1 di/.test(t.host.view.game.waiting), `${left} → ${after}`);
     await t.play(over);
     return t;
   },
@@ -182,7 +189,7 @@ const SCENARIOS = {
     await sleep(300);
     const g = t.host.view.game;
     const left = g.deadline - t.host.view.serverNow;
-    t.check(this.name, momentOf(g) === before[0] && g.turn === before[1] && !g.paused && Math.abs(left - before[2]) < 2500 && /Hanno votato 1 di/.test(g.waiting), JSON.stringify([before, momentOf(g), left]));
+    t.check(this.name, momentOf(g) === before[0] && g.turn === before[1] && !g.paused && near(left, before[2], 2500) && /Hanno votato 1 di/.test(g.waiting), JSON.stringify([before, momentOf(g), left]));
     await t.play(over);
     return t;
   },
@@ -194,60 +201,43 @@ const SCENARIOS = {
     a.send({ t: 'vote', target: target(a), turn: a.view.game.turn });
     const { turn } = t.host.view.game;
     await t.host.until((v) => v.game.turn !== turn, 60_000, 'scadenza');
-    const tally = t.host.view.full.log.filter((e) => /^Votazione:/.test(e.text)).at(-1);
-    t.check(this.name, tally.votes.flatMap((v) => v.by).length === 7 - t.host.view.game.players.filter((p) => !p.alive).length || tally.votes.some((v) => v.target === null), JSON.stringify(tally.votes));
+    const { lastTally } = t.host.view.game.day;
+    t.check(this.name, JSON.stringify(Object.values(lastTally)) === '[1]', JSON.stringify(lastTally));
     await sleep(300);
     t.check('dopo la scadenza tutti vedono lo stesso momento', t.same());
     return t;
   },
   async 'assente da un minuto: gioca un bot, e chi rientra riprende il suo posto'() {
-    const t = await table(7);
+    const t = await table(7, { config: { minutes: 20 } });
     await t.start();
     await t.play(talking);
-    const p = t.players.find((x) => x.view.me.alive);
+    const p = t.players.slice(1).find((x) => x.view.me.alive);
     const { id, role } = p.view.me;
     p.close();
     await t.host.until((v) => v.members.find((m) => m.id === id).online === false, 10000, 'uscita');
     t.host.send({ t: 'substitute', id });
-    await sleep(400);
+    await later(400);
     t.check('prima di un minuto il bot non subentra', !t.host.view.members.find((m) => m.id === id).substitute);
-    await sleep(60_500);
+    await later(60_500);
     t.host.send({ t: 'substitute', id });
     await t.host.until((v) => v.members.find((m) => m.id === id).substitute, 5000, 'sostituto');
-    t.host.send({ t: 'next', turn: t.host.view.game.turn });
+    for (const x of t.players) if (x !== p) x.act();
     await t.host.until((v) => voting(v.game), 5000, 'voto');
     // Il bot aspetta qualche secondo prima di votare: chi rientra in quel momento sceglie da sé.
-    await sleep(1000);
+    await later(1000);
     await p.connect();
     t.check('al rientro la carta è la stessa', p.view.me.role === role && !p.view.members.find((m) => m.id === id).substitute);
-    await sleep(5500);
+    await later(5500);
     t.check(this.name, p.view.task?.k === 'vote' && p.view.task.mine === undefined, JSON.stringify(p.view.task));
     return t;
   },
-  async 'caduto chi narra, dopo un minuto continua l’app; al rientro torna a lui il comando'() {
-    const t = await table(6);
-    await t.start();
-    await t.play((g) => g.phase === 'mattina');
-    const p = t.players[0];
-    t.host.close();
-    await p.until((v) => v.members.some((m) => m.name === 'Chi narra' && !m.online), 10000, 'uscita');
-    const at = momentOf(p.view.game);
-    t.check('subito non cambia niente', !p.view.game.autoNarrating);
-    await p.until((v) => v.game.autoNarrating, 70_000, 'narratore automatico');
-    await p.until((v) => momentOf(v.game) !== at, 40_000, 'avanti da sola');
-    t.check('nessuno vede la partita al posto di chi narra', t.players.every((x) => !x.view.me.narrator && !x.view.full));
-    await t.host.connect();
-    await p.until((v) => !v.game.autoNarrating, 5000, 'rientro');
-    t.check(this.name, t.host.view.me.narrator && !!t.host.view.full);
-    return t;
-  },
   async 'caduto l’host, la stanza passa a un altro e poi torna sua'() {
-    const t = await table(5, { mode: 'auto' });
+    const t = await table(6);
     t.host.close();
     // Tocca al primo entrato fra i collegati: entrando insieme può essere chiunque.
-    const p = await Promise.any(t.players.map((x) => x.until((v) => v.me.manages, 10000, 'gestione').then(() => x)));
+    const p = await Promise.any(t.players.slice(1).map((x) => x.until((v) => v.me.manages, 10000, 'gestione').then(() => x)));
     await sleep(300);
-    t.check('la gestisce una persona sola', t.players.filter((x) => x.view.me.manages).length === 1);
+    t.check('la gestisce una persona sola', t.players.slice(1).filter((x) => x.view.me.manages).length === 1);
     p.send({ t: 'closeRoom' });
     await sleep(400);
     t.check('chi la gestisce per ora non può chiuderla', p.errors.some((e) => /Solo l’host/.test(e)) && !p.closed);
@@ -264,8 +254,8 @@ const SCENARIOS = {
       await t.start();
       const g = t.host.view.game;
       ids.add(g.id);
-      roles.add(JSON.stringify(t.host.view.full.players.map((p) => p.role)));
-      const clean = t.all.every((p) => !p.view.me.notes.length && p.view.game.night === 1 && p.view.game.nightStep === 'intro' && !p.view.game.day && !p.view.game.winner && !p.view.game.timer && !p.view.game.endPoll && !p.view.game.paused && !p.view.game.coins && p.view.game.players.every((x) => x.alive && !x.ghost)) && !t.host.view.full.log.some((e) => e.n > 1) && !t.host.view.full.lovers && !t.host.view.full.ghosts?.length;
+      roles.add(JSON.stringify(t.players.map((p) => p.view.me.role)));
+      const clean = t.all.every((p) => !p.view.me.notes.length && p.view.game.night === 1 && p.view.game.nightStep === 'intro' && !p.view.game.day && !p.view.game.winner && !p.view.game.timer && !p.view.game.endPoll && !p.view.game.paused && !p.view.game.coins && !p.view.game.choices.length && !p.view.me.struck && !p.view.me.ghost && p.view.game.players.every((x) => x.alive && !x.ghost));
       t.check(`partita ${i + 1}: niente della precedente`, clean);
       if (i < 2) {
         // Le carte le dà il server a caso: se due lupi innamorati escono subito la partita finisce prima, e se ne fa un'altra.
@@ -300,13 +290,15 @@ const SCENARIOS = {
     const flicker = (async () => {
       // Le carte sono a caso: se la partita finisce presto si continua a rientrare anche dopo.
       for (let i = 0; on || times <= 20; i++) {
-        const p = t.players[i % t.players.length];
+        const p = t.players[1 + (i % (t.players.length - 1))];
         p.close();
         await sleep(i % 3 ? 5 : 80);
         await p.connect();
         // Il voto del momento può essersi perso con la connessione: si rimanda, come fa chi tocca di nuovo.
         p.sent.clear();
         times++;
+        // Il server ammette 300 ingressi al minuto da un indirizzo, e servono anche alle altre stanze.
+        await sleep(500);
       }
     })();
     try {
@@ -320,7 +312,7 @@ const SCENARIOS = {
     return t;
   },
   async 'la chat del branco arriva a tutti i lupi, in ordine, e a nessun altro'() {
-    const t = await table(12, { config: { wolves: 3 } });
+    const t = await table(12, { config: { wolves: 3, relaxed: true } });
     await t.start();
     await t.play((g) => g.nightStep === 'lupi');
     const pack = t.players.filter((p) => p.view.me.wolf);

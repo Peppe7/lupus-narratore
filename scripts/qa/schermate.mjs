@@ -101,20 +101,19 @@ await Promise.all(others.slice(1).map((p) => p.connect()));
 
 // 2. Ballottaggio fra tutti: ognuno vota la persona accanto e si finisce tutti alla pari.
 await page.setViewportSize({ width: 390, height: 844 });
-await press('Remoto');
 await press('Classica');
-await host.until((v) => v.config.mode === 'remoto' && v.config.coins === false);
+host.send({ t: 'config', config: { minutes: 20, relaxed: true } });
+await host.until((v) => v.config.coins === false);
 // La stessa persona della pagina, da una seconda scheda: fa le mosse al suo posto.
 const twin = await new Player(base, code, longName(1), { seed: 99, token }).connect();
-twin.send({ t: 'narrator', id: host.view.me.id });
 await ready();
 await page.click('.actionbar .btn.primary');
 await host.until((v) => !!v.game, 20000, 'inizio');
-const table = [twin, ...others.slice(1)];
+const table = [twin, ...others];
+// Il narratore automatico ha i suoi tempi: una notte senza ruoli in più dura circa un minuto e mezzo.
 const go = async (pred) => {
-  for (let i = 0; i < 400 && !pred(host.view.game); i++) {
+  for (let i = 0; i < 6000 && !pred(host.view.game); i++) {
     for (const p of table) p.act();
-    if (host.view.game.canNext) host.send({ t: 'next', turn: host.view.game.turn });
     await sleep(40);
   }
   if (!pred(host.view.game)) throw new Error('Momento non raggiunto: ' + momentOf(host.view.game));
@@ -138,7 +137,7 @@ const names = async (step) => {
   }
 };
 await names('discussione');
-host.send({ t: 'next', turn: host.view.game.turn });
+for (const p of table) p.act();
 await host.until(day('voto') && ((v) => v.game.day?.step === 'voto'), 8000, 'voto');
 await Promise.all(table.map((p) => p.until((v) => v.game.day?.step === 'voto')));
 const living = host.view.game.players.filter((p) => p.alive).map((p) => p.id);
@@ -147,6 +146,8 @@ for (const p of table) {
   if (task?.k === 'vote') p.send({ t: 'vote', target: living[(living.indexOf(me.pid) + 1) % living.length], turn: p.view.game.turn });
 }
 await host.until((v) => v.game.day?.round === 2, 8000, 'ballottaggio');
+// Si vota quando la voce ha finito.
+await page.locator('.t-main .grid .pbtn').first().waitFor({ timeout: 60_000 });
 await sleep(200);
 for (const [w, h] of SIZES) {
   await page.setViewportSize({ width: w, height: h });
