@@ -12,7 +12,7 @@ import {
   nameOf,
   mediumAnswer,
   mythoMustCopy,
-  pairLeft,
+  cupidLeft,
   playerById,
   playersWithRole,
   revivesLeft,
@@ -41,6 +41,14 @@ function deadRoleLine(state: GameState, role: Role, label: string): string | nul
   const ps = playersWithRole(state, role);
   if (ps.length && ps.every((p) => !p.alive)) return `${label} è ${isFeminine(state.settings.universe, role) ? 'morta' : 'morto'}: chiama comunque, aspetta qualche secondo, poi chiudi.`;
   return null;
+}
+
+/** Cosa fa il nome di stanotte: ne serve un altro, della notte prima. */
+export function rigLine(state: GameState): string {
+  const last = playerById(state, state.lastRig);
+  return last
+    ? `La notte scorsa ha indicato ${last.name}${last.alive ? '' : ' (ora è fuori)'}: domani quella persona e il nome di stanotte si scambiano i voti, se sono in gioco entrambi.`
+    : 'Stanotte indica soltanto: lo scambio parte con il nome della notte prossima.';
 }
 
 export function bracciaLine(state: GameState): string | null {
@@ -182,7 +190,7 @@ export function reminders(state: GameState): string[] {
         push(deadRoleLine(state, 'cupido', 'Cupido'));
         if (roleAlive(state, 'cupido')) {
           push(
-            pairLeft(state, 'cupido')
+            cupidLeft(state)
               ? 'Può legare due persone, una volta sola in tutta la partita, oppure aspettare un’altra notte.'
               : 'Le frecce sono già partite: chiama comunque, aspetta qualche secondo, poi chiudi.',
           );
@@ -190,13 +198,6 @@ export function reminders(state: GameState): string[] {
         break;
       case 'truccavoti':
         push(deadRoleLine(state, 'truccavoti', 'Il truccavoti'));
-        if (roleAlive(state, 'truccavoti')) {
-          push(
-            pairLeft(state, 'truccavoti')
-              ? 'Può scegliere due persone, una volta sola in tutta la partita. I voti si scambiano se finiscono insieme al ballottaggio.'
-              : 'Ha già scelto: chiama comunque, aspetta qualche secondo, poi chiudi.',
-          );
-        }
         break;
       case 'guaritrice':
         push(deadRoleLine(state, 'guaritrice', 'La guaritrice'));
@@ -234,7 +235,7 @@ export function reminders(state: GameState): string[] {
     if (scared) push(scaredLine(nameOf(state, scared)));
     const swapped = state.day?.step === 'voto' && swappedPair(state);
     if (swapped)
-      push(`Truccavoti: i voti di ${nameOf(state, swapped[0])} e ${nameOf(state, swapped[1])} si scambiano. Segna quelli veri, li inverte l’app, e non dirlo prima dell’esito.`);
+      push(`Truccavoti: i voti di ${nameOf(state, swapped[0])} e ${nameOf(state, swapped[1])} si scambiano. Segna quelli veri, li inverte l’app. Annuncialo solo dopo il voto e solo se te lo dice l’app: se l’esito non cambia, il trucco resta segreto.`);
     if (state.doubleVote) push(`${nameOf(state, state.doubleVote)} ha il doppio voto: vale 2 (contato in automatico).`);
     if (state.owlToday && state.day?.round === 1 && state.players.find((p) => p.id === state.owlToday)?.alive)
       push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}. Va al ballottaggio se non riceve la maggioranza assoluta, anche se tutti si astengono.`);

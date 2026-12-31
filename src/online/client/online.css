@@ -1184,6 +1184,38 @@
 .my-notes h4 {
   color: inherit;
 }
+/* Ogni fase si apre e si chiude: la freccia dice da che parte. */
+.my-notes details {
+  padding-block: 0;
+}
+.my-notes summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0;
+  list-style: none;
+  cursor: pointer;
+}
+.my-notes summary::-webkit-details-marker {
+  display: none;
+}
+.my-notes summary h4 {
+  margin: 0;
+}
+.my-notes summary::after {
+  content: '▾';
+  font-size: 1.2rem;
+  line-height: 1;
+  transition: transform 0.25s ease;
+}
+.my-notes [open] > summary::after {
+  transform: rotate(180deg);
+}
+.my-notes details > ul {
+  padding-bottom: 10px;
+}
 .my-notes.compact {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px;

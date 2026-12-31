@@ -251,6 +251,15 @@ export function gossipTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
+export function rigTargetError(state: GameState, id: string): string | null {
+  const p = playerById(state, id);
+  if (!p) return 'Giocatore sconosciuto.';
+  if (!p.alive) return `${p.name} è già morto.`;
+  if (p.role === 'truccavoti') return 'Il truccavoti deve indicare un’altra persona.';
+  if (state.lastRig === id) return `Il truccavoti ha già indicato ${p.name} la notte scorsa: serve un altro nome.`;
+  return null;
+}
+
 export function scareTargetError(state: GameState, id: string): string | null {
   const p = playerById(state, id);
   if (!p) return 'Giocatore sconosciuto.';
@@ -259,22 +268,21 @@ export function scareTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
-/** Cupido e il truccavoti agiscono una volta sola in tutta la partita. */
-export type PairRole = 'cupido' | 'truccavoti';
-export const pairLeft = (state: GameState, role: PairRole): boolean => !state.used[role];
+/** Cupido agisce una volta sola in tutta la partita. */
+export const cupidLeft = (state: GameState): boolean => !state.used.cupido;
 
-export function pairTargetError(state: GameState, role: PairRole, id: string): string | null {
+export function cupidTargetError(state: GameState, id: string): string | null {
   const p = playerById(state, id);
   if (!p) return 'Giocatore sconosciuto.';
   if (!p.alive) return `${p.name} è già morto.`;
   // I due non devono sapere con chi sono legati: Cupido saprebbe di sé.
-  if (role === 'cupido' && p.role === 'cupido') return 'Cupido non può legare se stesso.';
+  if (p.role === 'cupido') return 'Cupido non può legare se stesso.';
   return null;
 }
 
-export function pairError(state: GameState, role: PairRole, pair: Pair): string | null {
+export function cupidPairError(state: GameState, pair: Pair): string | null {
   if (pair.length !== 2 || pair[0] === pair[1]) return 'Servono due persone diverse.';
-  return pairTargetError(state, role, pair[0]) ?? pairTargetError(state, role, pair[1]);
+  return cupidTargetError(state, pair[0]) ?? cupidTargetError(state, pair[1]);
 }
 
 /** Legato da Cupido a qualcuno, e il legame è ancora vivo. */
@@ -298,10 +306,10 @@ export function dayVoters(state: GameState): Player[] {
   return alivePlayers(state).filter((p) => p.id !== scared);
 }
 
-/** I due che si scambiano i voti: solo al ballottaggio, e solo se ci sono entrambi. */
+/** I due che si scambiano i voti in questo scrutinio: solo se si possono votare entrambi. */
 export function swappedPair(state: GameState): Pair | null {
-  const c = state.day?.round === 2 ? state.day.candidates : null;
-  return c && state.rigged?.every((id) => c.includes(id)) ? state.rigged : null;
+  const ids = dayCandidates(state).map((p) => p.id);
+  return state.rigged?.every((id) => ids.includes(id)) ? state.rigged : null;
 }
 
 /** Motivo per cui un giocatore non può ricevere un potere delle monete (null = valido). */
@@ -423,10 +431,27 @@ export function manualMajorityError(state: GameState, target: string): string | 
 /**
  * Nel voto rapido il narratore comunica la maggioranza già verificata al tavolo.
  * `tally` e `confirmed` sono i voti veri: lo scambio del truccavoti si applica qui.
+ * `swapped`: la coppia, solo se senza lo scambio sarebbe finita in un altro modo. Altrimenti il trucco non si vede, e non si svela.
  */
 export function dayVoteResult(state: GameState, tally: Record<string, number> | null, confirmed: string | null = null) {
-  const swapped = swappedPair(state);
-  const other = (id: string) => (swapped?.includes(id) ? swapped.find((x) => x !== id)! : id);
+  const pair = swappedPair(state);
+  const real = countDay(state, tally, confirmed, pair);
+  const same = !pair || outcomeKey(real) === outcomeKey(countDay(state, tally, confirmed, null));
+  return { ...real, swapped: same ? null : pair };
+}
+
+interface DayCount {
+  winner: string | null;
+  tie: boolean;
+  runoff: string[];
+  /** Ballottaggio decisivo in parità: fra chi si sorteggia. */
+  draw?: string[];
+}
+
+const outcomeKey = ({ winner, runoff, draw = [] }: DayCount) => JSON.stringify([winner, [...runoff].sort(), [...draw].sort()]);
+
+function countDay(state: GameState, tally: Record<string, number> | null, confirmed: string | null, pair: Pair | null): DayCount {
+  const other = (id: string) => (pair?.includes(id) ? pair.find((x) => x !== id)! : id);
   const { top, winner, runoff } = tally
     ? ballot(
         Object.entries(tally).map(([id, n]): [string, number] => [other(id), n]),
@@ -438,20 +463,20 @@ export function dayVoteResult(state: GameState, tally: Record<string, number> | 
     if (state.day.decisive && !winner && tally) {
       // Tutti a zero sono pari. L'estrazione avviene solo alla conferma.
       const leaders = top.length ? top : dayCandidates(state).map((p) => p.id);
-      if (leaders.length === 1) return { winner: leaders[0], tie: false, runoff: [], swapped };
-      return { winner: null, tie: true, runoff: [], swapped, draw: leaders };
+      if (leaders.length === 1) return { winner: leaders[0], tie: false, runoff: [] };
+      return { winner: null, tie: true, runoff: [], draw: leaders };
     }
-    return { winner, tie, runoff: [], swapped };
+    return { winner, tie, runoff: [] };
   }
   const owl = state.owlToday;
   if (owl && playerById(state, owl)?.alive && !top.includes(owl)) {
     // Anche se tutti si astengono, si vota per confermare o salvare l'indicato.
-    return { winner: null, tie, runoff: [...top, owl], swapped };
+    return { winner: null, tie, runoff: [...top, owl] };
   }
   // Nel giorno decisivo chi va da solo al ballottaggio esce di sicuro: può succedere all'indicato del gufo, non per un voto isolato.
   if (state.day?.decisive && !winner && (!runoff.length || (runoff.length === 1 && runoff[0] !== owl)))
-    return { winner: null, tie, runoff: dayCandidates(state).map((p) => p.id), swapped };
-  return { winner, tie, runoff, swapped };
+    return { winner: null, tie, runoff: dayCandidates(state).map((p) => p.id) };
+  return { winner, tie, runoff };
 }
 
 export const coinDeferral = {

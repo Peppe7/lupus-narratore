@@ -11,6 +11,7 @@ import {
   coinsOn,
   currentSuspectCaller,
   inUniverse,
+  swapLines,
   victoryLines,
   wakeCall,
   type GameState,
@@ -192,9 +193,10 @@ export function sayLines(g: GameState, flavor = true): string[] {
   const day = g.day!;
   if (day.step === 'discussione') return [rotatingLine(g, 'discussione', DISCUSS, flavor)];
   if (day.step === 'voto') {
-    if (day.round === 1 || day.candidates?.length === 1) return [rotatingLine(g, 'voto', VOTE, flavor)];
+    // Se il primo turno era truccato si dice prima del ballottaggio: i finalisti non tornano con i voti visti.
+    if (day.round === 1 || day.candidates?.length === 1) return [...swapLines(g), rotatingLine(g, 'voto', VOTE, flavor)];
     const names = dayCandidates(g).map((p) => p.name);
-    return [names.length > SPOKEN_NAMES ? CROWDED_RUNOFF : `Ballottaggio tra ${listNames(names)}.`];
+    return [...swapLines(g), names.length > SPOKEN_NAMES ? CROWDED_RUNOFF : `Ballottaggio tra ${listNames(names)}.`];
   }
   return dayOutcomeLines(g, flavor);
 }

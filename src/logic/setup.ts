@@ -198,6 +198,7 @@ export function makeDraft(players: Player[], seed: number): [NightDraft, number]
       mythoSeer: null,
       puppet: null,
       gossip: null,
+      rig: null,
       scare: null,
     },
     nextSeed,

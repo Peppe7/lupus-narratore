@@ -166,34 +166,49 @@ describe('nuovi ruoli online', () => {
     expect(t.view(cupid).game!.waiting).toBeNull();
   });
 
-  it('se il tempo scade Cupido e truccavoti non spendono il potere, burattinaio e pettegola scelgono a caso', () => {
+  it('se il tempo scade Cupido non spende il potere, burattinaio, pettegola e truccavoti scelgono a caso', () => {
     const t = table(['burattinaio', 'pettegola', 'cupido', 'truccavoti']);
     for (const step of ['burattinaio', 'pettegola', 'cupido', 'truccavoti'] as const) {
       t.set({ nightStep: step });
       for (let i = 0; i < 5 && t.g.nightStep === step; i++) t.wait();
       expect(t.g.nightStep).not.toBe(step);
     }
-    expect(t.g.draft).toMatchObject({ puppet: { id: expect.any(String), what: expect.any(String) }, gossip: expect.any(String) });
+    expect(t.g.draft).toMatchObject({ puppet: { id: expect.any(String), what: expect.any(String) }, gossip: expect.any(String), rig: expect.any(String) });
     expect(t.g.used).not.toMatchObject({ cupido: true });
-    expect(t.g.used).not.toMatchObject({ truccavoti: true });
   });
 
-  it('nessun telefono svela il trucco prima del ballottaggio', () => {
+  it('il truccavoti sceglie un nome a notte, e nessun telefono svela il trucco prima dell’esito', () => {
     const t = table(['truccavoti']);
-    const pair = [t.who('cittadino').id, t.who('lupo').id] as [string, string];
+    const [a, b] = [t.who('cittadino').id, t.who('lupo').id];
     const me = t.who('truccavoti').id;
-    t.turn({ nightStep: 'truccavoti' });
-    expect(t.as(me, { t: 'pair', pair }).error).toBeUndefined();
-    expect(t.g.rigged).toEqual(pair);
-    t.set({ phase: 'giorno', day: { step: 'voto', round: 2, candidates: pair, lastTally: null, eliminated: null, finalTie: false } });
+    t.turn({ nightStep: 'truccavoti', lastRig: a });
+    expect(t.view(me).task).toMatchObject({ k: 'rig', last: a });
+    expect(t.as(me, { t: 'pair', pair: [a, b] }).error).toBeTruthy();
+    expect(t.as(b, { t: 'rig', target: a }).error).toBeTruthy();
+    expect(t.as(me, { t: 'rig', target: a }).error).toMatch(/serve un altro nome/);
+    expect(t.as(me, { t: 'rig', target: b }).error).toBeUndefined();
+    expect(t.g.draft.rig).toBe(b);
+    t.set({ phase: 'giorno', rigged: [a, b], day: { step: 'voto', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } });
     for (const p of t.g.players) {
       const v = t.view(p.id);
-      expect(JSON.stringify(v)).not.toMatch(/rigged|swapped/);
-      if (p.id !== me) expect(JSON.stringify(v)).not.toContain('Hai scelto di scambiare');
+      expect(JSON.stringify(v)).not.toMatch(/rigged|swapped|lastRig/);
+      if (p.id !== me) expect(JSON.stringify(v)).not.toContain('Hai indicato per lo scambio');
     }
-    for (const p of alivePlayers(t.g)) t.as(p.id, { t: 'vote', target: p.id === pair[0] ? null : pair[0] });
-    expect(t.g.day).toMatchObject({ eliminated: pair[1], swapped: pair });
-    expect(t.view(me).game!.day!.swapped).toEqual(pair);
+    for (const p of alivePlayers(t.g)) t.as(p.id, { t: 'vote', target: p.id === a ? null : a });
+    expect(t.g.day).toMatchObject({ eliminated: b, swapped: [a, b] });
+    expect(t.view(me).game!.day!.swapped).toEqual([a, b]);
+  });
+
+  it('se il trucco cambia i finalisti, si dice prima del ballottaggio', () => {
+    const t = table(['truccavoti']);
+    const [a, b, c] = [t.who('cittadino').id, t.who('lupo').id, t.who('veggente').id];
+    t.set({ phase: 'giorno', rigged: [a, b], day: { step: 'voto', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } });
+    alivePlayers(t.g).forEach((p, i) => t.as(p.id, { t: 'vote', target: p.id === a ? c : p.id === c ? a : i % 2 ? a : c }));
+    expect(t.g.day).toMatchObject({ round: 2, swapped: [a, b] });
+    const { say, choices } = t.view(c).game!;
+    expect(say[0]).toMatch(/^Attenzione, voti truccati!/);
+    expect(say).toHaveLength(2);
+    expect(choices!.map((n) => n.label)).toEqual(expect.arrayContaining(['Voti truccati', 'Vanno al ballottaggio']));
   });
 });
 

@@ -290,6 +290,7 @@ describe('ogni scelta ripetuta', () => {
       case 'owl': return { t: 'owl', target: any(task.choices) };
       case 'puppet': return { t: 'puppet', target: any(task.choices)! };
       case 'gossip': return { t: 'gossip', target: any(task.choices)! };
+      case 'rig': return { t: 'rig', target: any(task.choices)! };
       case 'scare': {
         const lead = task.picks[task.ghosts[0].id];
         if (me.pid === task.ghosts[0].id) return lead ? null : { t: 'scare', target: any(task.choices)! };

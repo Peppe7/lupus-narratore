@@ -91,6 +91,8 @@ function moments(universe, mode) {
         const who = v.me.ghost ? 'fantasma' : v.me.alive ? 'vivo' : 'fuori';
         if (mode === 'tavolo') {
           add(`${mode}/carta-${v.me.role}${g.phase === 'fine' ? '-fine' : ''}`, v);
+          // Chi è uscito, dopo qualche giorno: gli appunti hanno più fasi.
+          if (who !== 'vivo' && g.phase !== 'fine' && g.night > 2) add(`${mode}/carta-${who}`, v);
           if (g.phase === 'giorno' && g.day.step === 'discussione')
             for (const [name, left, running] of [['corre', 170_000, true], ['ultimo', 40_000, true], ['pausa', 90_000, false], ['scaduto', 0, false]])
               add(`${mode}/tempo-${name}`, online.viewFor(online.handle(shown, ids[0], { t: 'tableTimer', timer: { left, total: 180_000, running } }, at, rand).room, id, at));
@@ -210,6 +212,15 @@ for (const u of universes) {
         const where = `${u}/${key}`;
         await page.show({ t: 'view', rev: 1, view }, where);
         await look(page, where);
+        // L'addio copre tutto finché non si chiude, e dopo resta la carta giusta.
+        const bye = page.locator('.farewell .btn');
+        if (await bye.count()) {
+          const ghost = !!view.me.ghost;
+          if ((await page.locator('.farewell .torn').count()) === Number(ghost)) note('la carta strappata è solo per chi non diventa un fantasma', where);
+          await bye.click();
+          await look(page, `${where}+fuori`);
+          if ((await page.locator('.mycard-flip .torn').count()) === Number(ghost)) note('la carta strappata è solo per chi non diventa un fantasma', where);
+        }
         // La conferma ripete il nome scelto: si prova con il più lungo (e con un secondo, dove se ne scelgono due).
         const names = page.locator('.main .grid .pbtn:enabled:not([aria-disabled=true])');
         if ((await page.locator('.main .actionbar').count()) && (await names.count())) {
@@ -246,6 +257,17 @@ for (const u of universes) {
           if ((await page.locator('.mycard-body').count()) || !(await page.locator('.mycard-flip .card-back').count())) note('la carta non si copre con un altro tocco', where);
           await page.locator('.mycard-toggle').click();
           await look(page, `${where}+appunti`, SIZES.slice(0, 1));
+          // Ogni fase si apre e si chiude con un tocco; all'inizio è aperta solo l'ultima.
+          const folds = page.locator('.my-notes details');
+          const n = await folds.count();
+          if (n) {
+            const opened = () => folds.evaluateAll((all) => all.map((d) => d.open));
+            if ((await opened()).some((open, i) => open !== (i === n - 1))) note('negli appunti non è aperta solo l’ultima fase', where);
+            await folds.first().locator('summary').click();
+            if ((await opened())[0] === (n === 1)) note('una fase degli appunti non risponde al tocco', where);
+            await folds.first().locator('summary').click();
+            if ((await opened())[0] !== (n === 1)) note('una fase degli appunti non si richiude', where);
+          }
         }
         if (await page.evaluate(() => [...document.querySelectorAll('.main details:not([open])')].filter((d) => d.checkVisibility()).map((d) => (d.open = true)).length)) await look(page, `${where}+aperti`, SIZES.slice(0, 2));
       }]);

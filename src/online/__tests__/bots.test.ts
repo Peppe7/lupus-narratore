@@ -87,6 +87,7 @@ describe('giocatori di prova', () => {
             else if (k?.k === 'owl') send(id, { t: 'owl', target: null });
             else if (k?.k === 'puppet') send(id, { t: 'puppet', target: pick(k.choices) });
             else if (k?.k === 'gossip') send(id, { t: 'gossip', target: pick(k.choices) });
+            else if (k?.k === 'rig') send(id, { t: 'rig', target: pick(k.choices) });
             else if (k?.k === 'scare') {
               if (!k.picks[v.me.pid!]) send(id, { t: 'scare', target: Object.values(k.picks)[0] ?? pick(k.choices) });
             } else if (k?.k === 'pair') {

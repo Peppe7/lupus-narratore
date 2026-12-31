@@ -1,5 +1,5 @@
 import { RoleCard } from '../../ui/art/RoleCard';
-import type { NightStep } from '../../logic';
+import type { NightStep, Role } from '../../logic';
 import { calledRole } from '../narration';
 import './cards.css';
 
@@ -10,12 +10,29 @@ export const CardBack = ({ className = '' }: { className?: string }) => (
   </span>
 );
 
-/** La carta di chi è uscito: il dorso strappato in due. Coperta, perché il ruolo resta segreto fino alla fine. */
+/** La carta di chi è uscito e non è diventato un fantasma: il dorso strappato in due. Coperta, perché il ruolo resta segreto fino alla fine. */
 export const TornCard = () => (
   <span className="torn" aria-hidden="true">
     <CardBack />
     <CardBack />
   </span>
+);
+
+/** Una carta con le sue due facce: dentro `.turning` il dorso si gira e scopre il ruolo. */
+const Turning = ({ role }: { role: Role }) => (
+  <div className="nc-turn">
+    <div className="nc-face">
+      <RoleCard role={role} width={190} />
+    </div>
+    <CardBack />
+  </div>
+);
+
+/** La carta nuova di chi esce e diventa un fantasma. */
+export const GhostCard = () => (
+  <div className="ghost-card turning" aria-hidden="true">
+    <Turning role="fantasma" />
+  </div>
 );
 
 /**
@@ -28,16 +45,7 @@ export function NightCard({ step, turning = false }: { step: NightStep; turning?
     <div key={step} className={`night-card${turning ? ' turning' : ''}`} aria-hidden="true">
       <div className="orbit" />
       <div className="nc-float">
-        {role ? (
-          <div className="nc-turn">
-            <div className="nc-face">
-              <RoleCard role={role} width={190} />
-            </div>
-            <CardBack />
-          </div>
-        ) : (
-          <CardBack />
-        )}
+        {role ? <Turning role={role} /> : <CardBack />}
       </div>
     </div>
   );

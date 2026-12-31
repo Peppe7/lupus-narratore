@@ -76,7 +76,7 @@ export const EXTRA_TEXT: Record<ExtraCard, string> = {
   pettegola: 'Svela se due persone sono alleate',
   cupido: 'Lega due persone: muoiono insieme',
   scemo: 'Se esce al voto, vince con il villaggio',
-  truccavoti: 'Scambia i voti di due al ballottaggio',
+  truccavoti: 'Un nome a notte: gli ultimi due si scambiano i voti',
   criceto: 'Se resta vivo, vince con i lupi',
   medium: 'Sa se chi esce al voto era un lupo',
   guaritrice: 'Riporta in vita, 2 volte a partita',

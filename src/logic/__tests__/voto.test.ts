@@ -50,6 +50,22 @@ describe('gufo e ballottaggio decisivo: chi va al ballottaggio', () => {
     expect(outcome(act(dead, { type: 'DAY_VOTES', votes: Object.fromEntries(ALL.filter((id) => id !== B).map((id, i) => [id, i ? null : A])) }))).toEqual({ runoff: ALL.filter((id) => id !== B) });
   });
 
+  it('lo scambio vale già al primo turno, prima del gufo e della regola decisiva', () => {
+    const first = (over: Parameters<typeof vote>[0], votes: Record<string, number>) => {
+      const s = cast(vote(over), votes);
+      return { ...outcome(s), swapped: s.day!.swapped ?? null };
+    };
+    expect(first({ rigged: [A, C] }, { [A]: 5 })).toEqual({ out: C, swapped: [A, C] });
+    expect(first({ rigged: [A, C] }, { [A]: 3, [B]: 2 })).toEqual({ runoff: [B, C], swapped: [A, C] });
+    // L'indicato del gufo prende la maggioranza dell'altro: esce subito, senza ballottaggio.
+    expect(first({ rigged: [A, B], owl: B }, { [A]: 5 })).toEqual({ out: B, swapped: [A, B] });
+    expect(first({ rigged: [A, C], owl: B }, { [A]: 5 })).toEqual({ runoff: [B, C], swapped: [A, C] });
+    // Dove l'esito non cambia non c'è niente da svelare.
+    expect(first({ rigged: [A, C] }, { [A]: 3, [C]: 2 })).toEqual({ runoff: [A, C], swapped: null });
+    expect(first({ rigged: [A, C] }, { [B]: 5 })).toEqual({ out: B, swapped: null });
+    expect(first({ rigged: [A, C], decisive: true }, { [A]: 1 })).toEqual({ runoff: ALL, swapped: null });
+  });
+
   it('al secondo turno esce il più votato dopo lo scambio; a pari voti si sorteggia fra i primi', () => {
     const second = (over: Parameters<typeof vote>[0]) => vote({ decisive: true, round: 2, candidates: [A, B], ...over });
     expect(outcome(cast(second({}), { [A]: 2, [B]: 1 }))).toEqual({ out: A });

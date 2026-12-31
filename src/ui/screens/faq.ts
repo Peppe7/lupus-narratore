@@ -179,8 +179,8 @@ export const rulings: Ruling[] = [
   },
   {
     roles: ['guaritrice', 'truccavoti'],
-    question: 'Il trucco sopravvive alla morte di un bersaglio?',
-    answer: 'Sì. Se torna in vita, lo scambio ancora inutilizzato scatta al primo ballottaggio in cui entrambi sono candidati.',
+    question: 'Una delle due persone indicate dal truccavoti è fuori. Lo scambio vale?',
+    answer: 'No: servono due persone vive, e quel giorno i voti restano dove sono. Vale solo se la guaritrice riporta in vita chi era uscito prima dell’alba. Il nome dell’ultima notte resta buono per la coppia successiva.',
   },
   {
     roles: ['guaritrice', 'cupido'],
@@ -214,8 +214,8 @@ export const rulings: Ruling[] = [
   },
   {
     roles: ['gufo', 'truccavoti', 'scemo'],
-    question: 'Lo scambio al ballottaggio può far vincere lo scemo del villaggio?',
-    answer: 'Sì. Il gufo indica Marco. Al ballottaggio Marco riceve 8 voti e lo scemo 2. Il truccavoti li scambia ed esce lo scemo. Se poi vince il villaggio, vince anche lui.',
+    question: 'Lo scambio dei voti può far vincere lo scemo del villaggio?',
+    answer: 'Sì, al primo turno come al ballottaggio. Il truccavoti ha abbinato Marco e lo scemo, e il gufo indica Marco. Al ballottaggio Marco riceve 8 voti e lo scemo 2. I voti si scambiano ed esce lo scemo. Se poi vince il villaggio, vince anche lui.',
   },
   {
     roles: ['criceto', 'lupo', 'cittadino'],

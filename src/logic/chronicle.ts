@@ -72,6 +72,7 @@ const RULES: Rule[] = [
   [/^La pettegola (.+)\.$/, (m) => row('pettegola', 'Pettegola', m[1])],
   [/^(?:Il fantasma|I fantasmi) (.+)\.$/, (m) => row('fantasma', 'Fantasma', m[1].replace('spaventano', 'spaventa'))],
   [/^Cupido (lega .+|non scocca .+)\.$/, (m) => row('cupido', 'Cupido', m[1])],
+  [/^Il truccavoti (abbina .+)\.$/, (m) => end('truccavoti', 'Truccavoti', m[1])],
   [/^Il truccavoti (.+)\.$/, (m) => row('truccavoti', 'Truccavoti', m[1])],
   [/^(.+) lascia la partita: tolto da chi narra\.$/, (m) => end('fine', m[1], 'lascia la partita: tolto da chi narra', 'svolta')],
   [/^(.+) oggi deve (.+)\.$/, (m) => end('burattinaio', m[1], `oggi deve ${m[2]}`)],

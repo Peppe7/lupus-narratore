@@ -121,7 +121,7 @@ function anyMove(g: GameState, rand: Rand, truth: Role[], kind = Math.floor(rand
     case 8: return { type: 'GOSSIP', target: id() };
     case 9: return { type: 'SCARE', target: id() };
     case 10: return { type: 'CUPID', pair: two() };
-    case 11: return { type: 'RIG', pair: two() };
+    case 11: return { type: 'RIG', target: id() };
     case 12: return { type: 'COINS', decision: rand() < 0.3 ? { kind: 'rimanda', reason: 'scelta' } : { kind: rand() < 0.5 ? 'doppioVoto' : 'scudo', target: id() } };
     case 13: return { type: 'DAY_ELIMINATE', target: maybe() };
     case 14: return { type: 'DAY_VOTES', votes: Object.fromEntries(g.players.map((p) => [p.id, maybe()])) };
@@ -178,8 +178,8 @@ export function stateProblem(g: GameState): string | null {
   const refs = [
     ...g.draft.aliveAtStart, ...g.draft.suspectOrder, ...Object.keys(g.draft.suspicions), ...Object.values(g.draft.suspicions),
     g.draft.wolves?.kind === 'uccidi' ? g.draft.wolves.target : null, g.draft.falseTrail, g.draft.protect, g.draft.owl, g.draft.revive, g.draft.copy?.target,
-    ...(g.draft.seer?.targets ?? []), ...(g.draft.mythoSeer?.targets ?? []), g.draft.puppet?.id, g.draft.gossip, g.draft.scare,
-    ...(g.ghosts ?? []), ...(g.lovers ?? []), ...(g.rigged ?? []), g.lastProtected, g.lastVoted, g.lastGossip, g.doubleVote, g.owlToday, g.shield, g.fool,
+    ...(g.draft.seer?.targets ?? []), ...(g.draft.mythoSeer?.targets ?? []), g.draft.puppet?.id, g.draft.gossip, g.draft.rig, g.draft.scare,
+    ...(g.ghosts ?? []), ...(g.lovers ?? []), ...(g.rigged ?? []), g.lastProtected, g.lastVoted, g.lastGossip, g.lastRig, g.doubleVote, g.owlToday, g.shield, g.fool,
     g.morning?.dead, g.morning?.seerDead, g.morning?.revived, g.morning?.heartbroken, g.morning?.scared, g.morning?.owl, g.morning?.victim?.id,
     ...(g.day?.candidates ?? []), g.day?.eliminated, g.day?.heartbroken,
   ];
@@ -260,7 +260,7 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
     if (q.id !== p.id || q.name !== p.name) return `identità cambiata: ${p.id}`;
     if (q.role !== p.role && !(a.discovering && p.hidden)) return `carta cambiata: ${p.id}`;
   }
-  for (const k of ['braccia', 'falsaTraccia', 'cupido', 'truccavoti'] as const) if (a.used[k] && !b.used[k]) return `potere ricaricato: ${k}`;
+  for (const k of ['braccia', 'falsaTraccia', 'cupido'] as const) if (a.used[k] && !b.used[k]) return `potere ricaricato: ${k}`;
   if (a.lupettoTransformedNight !== null && b.lupettoTransformedNight !== a.lupettoTransformedNight) return 'il lupetto è tornato indietro';
   if (a.mythoman !== undefined && b.mythoman !== a.mythoman) return 'il mitomane ha imitato di nuovo';
   const alive = (g: GameState) => g.players.filter((p) => p.alive).map((p) => p.id);
@@ -287,6 +287,9 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
       if (b.ghosts.slice(stay.length).some((id) => !died.includes(id))) return 'fantasmi: è subentrato chi era già fuori';
     }
     if (b.shield) return 'scudo oltre la notte';
+    const names = [a.lastRig, a.draft.rig];
+    const pair = names.every((id) => id && playerById(b, id)!.alive) ? names.join() : undefined;
+    if (b.rigged?.join() !== pair || (b.lastRig ?? null) !== (a.draft.rig ?? null)) return 'coppia del truccavoti sbagliata';
     const gained = b.coins - a.coins;
     if (gained > 1 || (a.draft.wolves?.kind === 'braccia' ? b.coins !== 0 : gained < 0)) return `monete da ${a.coins} a ${b.coins}`;
   } else if (action.type === 'DAY_VOTES' || action.type === 'DAY_ELIMINATE') {
@@ -294,8 +297,8 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
     const lover = out && a.lovers?.includes(out) ? a.lovers.find((id) => id !== out)! : null;
     if ([...died].sort().join() !== [out, lover].filter(Boolean).sort().join()) return `al voto escono ${died}, non ${out}`;
     if (born.length) return 'qualcuno è risorto al voto';
-    const swapped = a.day!.round === 2 && !!a.rigged?.every((id) => a.day!.candidates!.includes(id));
-    if (swapped !== !!b.day!.swapped || (swapped ? b.rigged !== null : b.rigged !== a.rigged)) return 'scambio dei voti fuori posto';
+    const swapped = !!a.rigged?.every((id) => playerById(a, id)!.alive && (!a.day!.candidates || a.day!.candidates.includes(id)));
+    if (b.rigged !== a.rigged || (b.day!.swapped && !swapped)) return 'scambio dei voti fuori posto';
     if (action.type === 'DAY_VOTES') {
       const count = recount(a, action.votes);
       const max = Math.max(0, ...count.values());
@@ -303,6 +306,8 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
       const weight = voters.length + Number(voters.some((p) => p.id === a.doubleVote));
       if ([...count.values()].reduce((x, y) => x + y, 0) > weight) return 'più voti che votanti';
       const real = (id: string) => count.get(swapped && a.rigged!.includes(id) ? a.rigged!.find((x) => x !== id)! : id) ?? 0;
+      // Se esce uno dei due con i voti dell'altro, si deve dire.
+      if (swapped && out && a.rigged!.includes(out) && !a.day!.decisive && !b.day!.swapped) return 'scambio taciuto';
       if (out) {
         if (real(out) !== max) return 'esce chi non era in testa';
         if (!(a.day!.decisive && a.day!.round === 2) && real(out) * 2 <= weight) return 'eliminazione senza maggioranza';
@@ -312,8 +317,8 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
     if (a.day!.round === 2 && b.day!.step === 'voto') return 'terzo turno di voto';
   } else if (died.length || born.length) return 'morti o risorti nel momento sbagliato';
   if (a.phase === 'giorno' && b.phase === 'notte') {
-    if (b.doubleVote || b.owlToday || b.morning || b.day) return 'effetti del giorno rimasti nella notte';
-    if (b.draft.wolves || b.draft.protect || b.draft.seer || b.draft.revive || b.draft.scare || b.draft.owl || Object.keys(b.draft.suspicions).length) return 'scelte della notte prima';
+    if (b.doubleVote || b.owlToday || b.rigged || b.morning || b.day) return 'effetti del giorno rimasti nella notte';
+    if (b.draft.wolves || b.draft.protect || b.draft.seer || b.draft.revive || b.draft.scare || b.draft.owl || b.draft.rig || Object.keys(b.draft.suspicions).length) return 'scelte della notte prima';
     if (b.draft.aliveAtStart.join() !== alive(b).join()) return 'vivi di inizio notte sbagliati';
   }
   return null;
@@ -332,7 +337,7 @@ function actorProblem(g: GameState, action: GameAction, truth: Role[]): string |
     case 'PUPPET': return alive('burattinaio') ? null : 'agisce un burattinaio morto';
     case 'GOSSIP': return alive('pettegola') ? null : 'agisce una pettegola morta';
     case 'CUPID': return alive('cupido') && !g.used.cupido ? null : 'Cupido non può';
-    case 'RIG': return alive('truccavoti') && !g.used.truccavoti ? null : 'il truccavoti non può';
+    case 'RIG': return alive('truccavoti') && action.target !== g.lastRig ? null : 'il truccavoti non può';
     case 'SCARE': return g.ghosts?.length && playerById(g, action.target)?.alive ? null : 'spavento senza fantasmi';
     default: return null;
   }

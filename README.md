@@ -19,7 +19,7 @@ in segreto e nell’app si annota chi ha quale ruolo.
   (confronta le fazioni di due persone), **guaritrice** (riporta in vita,
   2 volte a partita; chi torna conserva il ruolo che aveva alla morte), **Cupido** (lega due destini), **scemo del villaggio** (se esce al voto, vince con il villaggio), **criceto mannaro**
   (se è vivo, vince con i lupi),
-  **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
+  **indemoniato**, **truccavoti** (un nome a notte: il giorno dopo gli ultimi due si scambiano i voti) e **mitomane**.
 - **Fantasmi** a scelta, senza carta: nessuno lo è all’inizio, lo diventano i primi tre che escono, tranne chi sta con i lupi, e ogni notte
   tolgono il voto a una persona. Chi lo è non si annuncia. Conservano ruolo e fazione; se uno torna in vita, il suo posto va a chi esce dopo.
 - **Falsa traccia** a scelta: senza, i lupi non possono ingannare il veggente. Utile a bilanciare quando si è in pochi o con pochi ruoli.
@@ -259,7 +259,7 @@ scoperte, e «Notti e giorni», che si sfoglia una notte o un giorno alla volta.
   vivo o fuori ed effetti in corso (vittima, protetto, risposta del veggente, frecciato, ballottaggio, voti…), più monete e poteri
   rimasti. Per registrare una mossa tocca lì il nome. Effetti e poteri vengono da `src/logic/board.ts`.
 - Di notte, mentre un ruolo sceglie, chi è chiamato sparisce dalla plancia se non può indicare se stesso (i lupi, per esempio);
-  tenente e truccavoti restano, perché possono scegliersi.
+  il tenente resta, perché può scegliersi.
 - Chi gioca, oltre alla carta e agli appunti, ha solo la scheda del proprio ruolo.
 - Ogni mossa parte dal telefono di chi narra come messaggio `table`: il server la applica con le regole dell’assistente
   e la scrive negli appunti di chi l’ha fatta. Le mosse che arrivano dagli altri telefoni sono rifiutate.
@@ -300,7 +300,7 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
 
 - Il lupetto e il mitomane conservano il ruolo che avevano alla morte. Il mitomane non imita di nuovo.
 - Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato salta i due voti di eliminazione ma vota sulle monete.
-- Il gufo può imporre il ballottaggio anche contro chi ha la maggioranza. Il truccavoti scambia i totali pesati solo se entrambi i prescelti sono finalisti.
+- Il gufo può imporre il ballottaggio anche contro chi ha la maggioranza. Il truccavoti indica una persona a notte: dalla seconda, i due ultimi nomi si scambiano i totali pesati del giorno dopo, in ogni scrutinio in cui si possono votare entrambi. Lo scambio si annuncia solo se ha cambiato l’esito.
 - Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
 - Al terzo giorno consecutivo senza morti né risurrezioni il primo turno resta a maggioranza assoluta. Le trasformazioni
   non interrompono il conto, altrimenti si scoprirebbero. Se nessuno o una sola persona riceve voti passano tutti i vivi;

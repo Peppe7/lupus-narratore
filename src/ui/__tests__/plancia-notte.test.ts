@@ -20,7 +20,7 @@ const CHOOSE: NightStep[] = [
 ];
 const STEPS = [...new Set([...nightSteps(start), ...CHOOSE])];
 /** Chi può indicare anche se stesso resta sulla plancia. */
-const SELF: NightStep[] = ['tenente', 'truccavoti'];
+const SELF: NightStep[] = ['tenente'];
 
 describe('plancia di notte', () => {
   // Un cittadino è già fuori ed è un fantasma, così anche lui e la guaritrice hanno qualcosa da fare.

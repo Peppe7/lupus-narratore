@@ -204,7 +204,8 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
         {roleInGame(g, 'guaritrice') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
         {roleInGame(g, 'pettegola') && <li>{lastGossip}: {g.lastGossip ? nameOf(g, g.lastGossip) : 'nessuna'}</li>}
         {roleInGame(g, 'cupido') && <li>Legati da Cupido: {g.lovers ? listNames(g.lovers.map((id) => nameOf(g, id))) : g.used.cupido ? 'nessuno, legame finito' : 'nessuno'}</li>}
-        {roleInGame(g, 'truccavoti') && <li>Scelti dal truccavoti: {g.rigged ? listNames(g.rigged.map((id) => nameOf(g, id))) : g.used.truccavoti ? 'nessuno, trucco finito' : 'nessuno'}</li>}
+        {roleInGame(g, 'truccavoti') && <li>Ultimo indicato dal truccavoti: {g.lastRig ? nameOf(g, g.lastRig) : 'nessuno'}</li>}
+        {roleInGame(g, 'truccavoti') && <li>Oggi si scambiano i voti: {g.rigged ? listNames(g.rigged.map((id) => nameOf(g, id))) : 'nessuno'}</li>}
         {g.fool && <li>Scemo del villaggio: ha vinto</li>}
       </ul>
       <h2>Cronaca</h2>

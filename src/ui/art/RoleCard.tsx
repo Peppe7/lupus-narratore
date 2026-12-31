@@ -360,6 +360,7 @@ function teamLabel(role: Role): string {
   if (role === 'lupetto' || role === 'mitomane') return 'villaggio, poi forse lupo';
   if (role === 'criceto') return 'lupi, se resta vivo';
   if (role === 'scemo') return 'villaggio, se esce al voto';
+  if (role === 'fantasma') return 'con la squadra di prima';
   const team = ROLES[role].team;
   return team === 'lupi' ? 'squadra dei lupi' : 'squadra del villaggio';
 }

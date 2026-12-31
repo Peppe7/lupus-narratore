@@ -11,6 +11,7 @@ import {
   buildStory,
   computeStats,
   createGame,
+  cupidLeft,
   dayMajority,
   dayOutcomeLines,
   dayVoters,
@@ -24,11 +25,11 @@ import {
   nameOf,
   nightSteps,
   normalizeExtras,
-  pairLeft,
   parseBackup,
   randomMove,
   randomVote,
   reminders,
+  rigLine,
   seerAnswer,
   storyText,
   testTable,
@@ -62,7 +63,7 @@ type Plan = Partial<{
   gossip: string;
   scare: string;
   cupid: Pair;
-  rig: Pair;
+  rig: string;
   revive: string;
   owl: string;
   copy: string;
@@ -90,7 +91,7 @@ function night(state: GameState, plan: Plan = {}): GameState {
         fantasma: () => free((target) => ({ type: 'SCARE', target }), plan.scare),
         guaritrice: () => ({ type: 'REVIVE', target: plan.revive ?? null }),
         cupido: () => ({ type: 'CUPID', pair: plan.cupid ?? null }),
-        truccavoti: () => ({ type: 'RIG', pair: plan.rig ?? null }),
+        truccavoti: () => free((target) => ({ type: 'RIG', target }), plan.rig),
         mitomane: () => mythoMustCopy(s)
           ? free((target) => ({ type: 'COPY', target }), plan.copy)
           : free((target) => ({ type: 'SEE', targets: [target] })),
@@ -453,35 +454,20 @@ describe('chi risorge conserva il ruolo alla morte', () => {
     const { g, id } = table(['cupido', 'guaritrice']);
     const s = back(night(g, { cupid: [id('lupo'), id('cittadino', 4)], kill: id('cittadino') }), id('cupido'), id('cittadino', 1));
     expect(alive(s, id('cupido'))).toBe(true);
-    expect(pairLeft(s, 'cupido')).toBe(false);
+    expect(cupidLeft(s)).toBe(false);
   });
 });
 
 describe('truccavoti', () => {
-  /** Arriva al ballottaggio fra due persone, con `n` voti ciascuna. */
-  const runoff = (s: GameState, a: string, b: string) => {
-    const [x, y, ...rest] = dayVoters(s).filter((p) => p.id !== a && p.id !== b);
-    const votes: Record<string, string> = { [x.id]: a, [y.id]: b };
-    expect(rest.length).toBeGreaterThan(0);
-    return cast(s, votes);
-  };
+  /** Il giorno in cui i due si scambiano i voti. */
+  const rigged = (g: GameState, a: string, b: string, kill: string) => toVote(night({ ...g, lastRig: a }, { kill, rig: b }));
 
-  it('la risurrezione conserva la coppia del truccavoti', () => {
-    const { g, id } = table(['truccavoti', 'guaritrice']);
-    const a = id('tenente'), b = id('veggente');
-    let s = out(night(g, { kill: id('cittadino'), rig: [a,b] }), a);
-    s = night(act(s, { type: 'NEXT' }), { revive: a });
-    expect(against(runoff(toVote(s), a, b), a).day!.eliminated).toBe(b);
-  });
-
-  it('al ballottaggio i voti si scambiano: esce chi ne aveva zero', () => {
+  it('i voti si scambiano: esce chi ne aveva zero, e fino all’esito non lo sa nessuno', () => {
     const { g, id } = table(['truccavoti']);
     const [a, b] = [id('veggente'), id('lupo')];
-    let s = runoff(toVote(night(g, { kill: id('cittadino'), rig: [a, b] })), a, b);
-    expect(s.day).toMatchObject({ round: 2, candidates: expect.arrayContaining([a, b]) });
-    expect(s.day!.swapped ?? null).toBeNull();
-    // Prima del voto non lo sa nessuno.
+    let s = rigged(g, a, b, id('cittadino'));
     expect(JSON.stringify(s.day)).not.toContain('swap');
+    expect(reminders(s).some((l) => /si scambiano.*solo se te lo dice l’app/.test(l))).toBe(true);
     const all = dayVoters(s).length - 1;
     s = against(s, a);
     // Lo spoglio mostra i voti veri.
@@ -489,32 +475,20 @@ describe('truccavoti', () => {
     expect(s.day!.eliminated).toBe(b);
     expect(s.day!.swapped).toEqual([a, b]);
     expect(dayOutcomeLines(s, false)[0]).toBe(`Attenzione, voti truccati! Si scambiano quelli di ${nameOf(s, a)} e ${nameOf(s, b)}.`);
-    expect(s.rigged ?? null).toBeNull();
   });
 
-  it('resta segreto finché i due non si incontrano, anche per più giorni; al primo voto non vale', () => {
+  it('chi narra legge cosa fa il nome di stanotte', () => {
     const { g, id } = table(['truccavoti']);
-    const [a, b] = [id('veggente'), id('lupo')];
-    let s = against(toVote(night(g, { kill: id('cittadino'), rig: [a, b] })), id('cittadino', 1));
-    expect(s.day!.swapped ?? null).toBeNull();
-    expect(s.rigged).toEqual([a, b]);
-    s = toVote(night(act(s, { type: 'NEXT' })));
-    // Ballottaggio con uno solo dei due: niente scambio.
-    const c = id('tenente');
-    let other = runoff(s, a, c);
-    other = against(other, a);
-    expect(other.day).toMatchObject({ eliminated: a });
-    // Maggioranza al primo turno: niente scambio.
-    expect(against(s, a).day!.eliminated).toBe(a);
-    // Insieme: scambio.
-    expect(against(runoff(s, a, b), b).day!.eliminated).toBe(a);
+    const at = (over: Partial<GameState>) => rigLine({ ...g, ...over });
+    expect(at({})).toMatch(/Stanotte indica soltanto/);
+    expect(at({ lastRig: id('lupo') })).toContain(`La notte scorsa ha indicato ${nameOf(g, id('lupo'))}: domani`);
+    expect(at({ lastRig: id('lupo'), players: g.players.map((p) => (p.id === id('lupo') ? { ...p, alive: false } : p)) })).toMatch(/\(ora è fuori\)/);
   });
 
   it('anche con la conta a voce esce l’altro, e lo scemo scambiato vince', () => {
     const { g, id } = table(['truccavoti', 'scemo']);
     const [a, b] = [id('veggente'), id('scemo')];
-    let s = runoff(toVote(night(g, { kill: id('cittadino'), rig: [a, b] })), a, b);
-    s = act(s, { type: 'DAY_ELIMINATE', target: a });
+    const s = act(rigged(g, a, b, id('cittadino')), { type: 'DAY_ELIMINATE', target: a });
     expect(s.day).toMatchObject({ eliminated: b, swapped: [a, b] });
     expect(s.winner).toBeNull();
     expect(votedOutFool(s)?.id).toBe(b);

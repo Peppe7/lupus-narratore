@@ -1,5 +1,5 @@
 import type { Patch } from './patch';
-import type { ExtraRole, GameAction, GameState, LogEntry, MythoRole, NightStep, Pair, PairRole, Penance, Role, UniverseId, Winner } from '../logic';
+import type { ExtraRole, GameAction, GameState, LogEntry, MythoRole, NightStep, Pair, Penance, Role, UniverseId, Winner } from '../logic';
 
 /**
  * Come si conduce la partita:
@@ -92,7 +92,8 @@ export type ClientMsg = { turn?: string } & (
   | { t: 'gossip'; target: string }
   /** La proposta di un fantasma: vale quando è la stessa per tutti i fantasmi. */
   | { t: 'scare'; target: string }
-  /** Cupido e truccavoti: due nomi, o null per aspettare un'altra notte. */
+  | { t: 'rig'; target: string }
+  /** Cupido: due nomi, o null per aspettare un'altra notte. */
   | { t: 'pair'; pair: Pair | null }
   | { t: 'ack' }
   | { t: 'coinPower'; power: CoinPower }
@@ -199,9 +200,12 @@ export type Task =
   | { k: 'puppet'; choices: Choice[] }
   /** `last`: chi ha indicato la notte prima, da confrontare con la nuova scelta. */
   | { k: 'gossip'; choices: Choice[]; last: string | null }
+  /** `last`: chi ha indicato la notte prima, con cui la nuova scelta si scambia i voti. */
+  | { k: 'rig'; choices: Choice[]; last: string | null }
   /** `picks`: proposta di ogni fantasma. */
   | { k: 'scare'; choices: Choice[]; picks: Record<string, string>; ghosts: { id: string; name: string }[] }
-  | { k: 'pair'; role: PairRole; choices: Choice[] }
+  /** Cupido. `role` serve alle pagine aperte prima di un aggiornamento. */
+  | { k: 'pair'; role: 'cupido'; choices: Choice[] }
   | { k: 'coinPower'; mine: string | null; votes: number; voters: number; runoff?: CoinPower[] }
   | { k: 'coinTarget'; power: 'doppioVoto' | 'scudo'; choices: Choice[]; mine: string | null; votes: number; voters: number; runoff: boolean }
   | { k: 'vote'; choices: Choice[]; mine: string | null | undefined; round: 1 | 2; votes: number; voters: number; double: boolean; needed: number }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import type { GameAction, GameState, NightStep, PairRole, Role, SpecialRole, WolfChoice } from '../../logic';
+import type { GameAction, GameState, NightStep, Role, SpecialRole, WolfChoice } from '../../logic';
 import {
   CAST,
   ROLES,
@@ -29,8 +29,10 @@ import {
   owlTargetError,
   isFeminine,
   listNames,
-  pairLeft,
-  pairTargetError,
+  cupidLeft,
+  cupidTargetError,
+  rigLine,
+  rigTargetError,
   protectTargetError,
   puppetTargetError,
   reminders,
@@ -225,8 +227,18 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
     case 'fantasma':
       return <Ghosts g={g} dispatch={dispatch} />;
     case 'cupido':
+      return <Cupid g={g} dispatch={dispatch} />;
     case 'truccavoti':
-      return <PickPair g={g} dispatch={dispatch} role={g.nightStep} />;
+      return (
+        <PickOne
+          g={g}
+          dispatch={dispatch}
+          role="truccavoti"
+          todo={`Il truccavoti indica una persona: tocca il nome e conferma. ${rigLine(g)}`}
+          reason={(id) => rigTargetError(g, id)}
+          action={(target) => ({ type: 'RIG', target })}
+        />
+      );
     case 'criceto':
     case 'scemo':
     case 'indemoniato':
@@ -860,7 +872,7 @@ function PickOne({
   reason,
   action,
 }: StepProps & {
-  role: 'burattinaio' | 'pettegola';
+  role: 'burattinaio' | 'pettegola' | 'truccavoti';
   todo: string;
   reason: (id: string) => string | null;
   action: (target: string) => GameAction;
@@ -962,17 +974,17 @@ function Ghosts({ g, dispatch }: StepProps) {
   );
 }
 
-/* ---------------- Cupido e truccavoti: due nomi, una volta a partita ---------------- */
+/* ---------------- Cupido: due nomi, una volta a partita ---------------- */
 
-function PickPair({ g, dispatch, role }: StepProps & { role: PairRole }) {
+function Cupid({ g, dispatch }: StepProps) {
   const { phones } = usePrefs();
   const [blocked, setBlocked] = useBlocked();
   const [sel, setSel] = useState<string[]>([]);
   /** «Non stanotte» scelto, ma non ancora confermato. */
   const [skip, setSkip] = useState(false);
-  const alive = roleAlive(g, role);
-  const can = alive && pairLeft(g, role);
-  const send = (pair: [string, string] | null) => dispatch({ type: role === 'cupido' ? 'CUPID' : 'RIG', pair });
+  const alive = roleAlive(g, 'cupido');
+  const can = alive && cupidLeft(g);
+  const send = (pair: [string, string] | null) => dispatch({ type: 'CUPID', pair });
   const pick = (id: string) => {
     setSkip(false);
     if (sel.includes(id)) setSel(sel.filter((x) => x !== id));
@@ -984,36 +996,30 @@ function PickPair({ g, dispatch, role }: StepProps & { role: PairRole }) {
   return (
     <Stage
       g={g}
-      accent={role}
-      art={<RoleScene role={role} width={92} dim={!alive} />}
+      accent="cupido"
+      art={<RoleScene role="cupido" width={92} dim={!alive} />}
       who={
         <>
-          {wakeTitle(role)}
+          {wakeTitle('cupido')}
           {alive && <span className="who-names">{can ? 'Una volta sola in tutta la partita' : 'Ha già scelto'}</span>}
         </>
       }
     >
-      <Call g={g}>{wakeCall(role)}</Call>
+      <Call g={g}>{wakeCall('cupido')}</Call>
       {can ? (
         <>
           <Todo>
-            {role === 'cupido' ? (
-              <>
-                Se vuole legare due persone, tocca i due nomi, altrimenti «Non stanotte», e conferma.{' '}
-                {phones
-                  ? 'I due lo leggono aprendo la loro carta sul telefono: domattina di’ a tutti di guardarla, così non si capisce chi sono.'
-                  : 'Poi, mentre tutti dormono, fai il giro del tavolo e tocca sulla spalla solo i due frecciati: non devono sapere con chi sono legati.'}
-              </>
-            ) : (
-              'Se vuole scambiare i voti di due persone, tocca i due nomi, altrimenti «Non stanotte», e conferma. Vale solo se finiscono insieme al ballottaggio.'
-            )}
+            Se vuole legare due persone, tocca i due nomi, altrimenti «Non stanotte», e conferma.{' '}
+            {phones
+              ? 'I due lo leggono aprendo la loro carta sul telefono: domattina di’ a tutti di guardarla, così non si capisce chi sono.'
+              : 'Poi, mentre tutti dormono, fai il giro del tavolo e tocca sulla spalla solo i due frecciati: non devono sapere con chi sono legati.'}
             <span className="count-chip yes">{sel.length}/2 scelti</span>
           </Todo>
           <PlayerGrid
             g={g}
             players={alivePlayers(g)}
             selected={sel}
-            reason={(id) => pairTargetError(g, role, id)}
+            reason={(id) => cupidTargetError(g, id)}
             onBlocked={setBlocked}
             onPick={pick}
           />
@@ -1029,13 +1035,13 @@ function PickPair({ g, dispatch, role }: StepProps & { role: PairRole }) {
           <Blocked msg={blocked} />
         </>
       ) : (
-        <DeadCall role={role} why={alive ? 'Ha già usato il suo potere, ma va chiamato lo stesso per non farlo capire.' : undefined} />
+        <DeadCall role="cupido" why={alive ? 'Ha già usato il suo potere, ma va chiamato lo stesso per non farlo capire.' : undefined} />
       )}
       <Below g={g} picking={can} />
       <ActionBar>
         {can ? (
           <button className="btn primary" disabled={!skip && !b} onClick={() => (skip ? send(null) : a && b && send([a, b]))}>
-            {skip ? 'Conferma: non stanotte' : b ? `${role === 'cupido' ? 'Lega' : 'Scambia'} ${names}` : 'Scegli due nomi'}
+            {skip ? 'Conferma: non stanotte' : b ? `Lega ${names}` : 'Scegli due nomi'}
           </button>
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Avanti" />

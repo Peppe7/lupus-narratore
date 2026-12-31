@@ -25,6 +25,7 @@ import {
   randomMove,
   randomVote,
   reminders,
+  swapLines,
   tallyDayVotes,
 } from '../../logic';
 import { CoinIcon, UndoIcon } from '../art/icons';
@@ -382,7 +383,7 @@ function SecretNight({ g }: { g: GameState }) {
         {m.revived && <li>Riportato in vita dalla guaritrice: {nameOf(g, m.revived)}</li>}
         {m.owl && <li>Indicato dal gufo: {nameOf(g, m.owl)}</li>}
         {g.lovers && <li>Legati da Cupido: {listNames(g.lovers.map((id) => nameOf(g, id)))}</li>}
-        {g.rigged && <li>Scelti dal truccavoti: {listNames(g.rigged.map((id) => nameOf(g, id)))}</li>}
+        {g.rigged && <li>Oggi si scambiano i voti: {listNames(g.rigged.map((id) => nameOf(g, id)))}</li>}
         {coinsOn(g) && (
           <>
             <li>
@@ -487,6 +488,11 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
   const tally = useMemo(() => tallyDayVotes(g, votes), [g, votes]);
   const { winner, runoff, swapped, draw } = dayVoteResult(g, tally);
   const manual = elim ? dayVoteResult(g, null, elim) : null;
+  /** Sul tasto c'è l'esito vero, già con lo scambio. */
+  const manualLabel = manual && [
+    manual.swapped && 'Voti scambiati',
+    manual.winner ? `Elimina ${nameOf(g, manual.winner)}` : `Ballottaggio: ${listNames(manual.runoff.map((id) => nameOf(g, id)))}`,
+  ].filter(Boolean).join(' · ');
   const needed = dayMajority(g);
 
   const votesOf = (p: Player) => (tally[p.id] ? `voti: ${tally[p.id]}` : null);
@@ -496,21 +502,21 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
     setI(i + 1);
   };
 
+  const call = day.round === 2
+    ? cands.length === 1
+      ? decisive
+        ? `Al ballottaggio decisivo c’è solo ${cands[0].name}. Votate.`
+        : `Chi vuole eliminare ${cands[0].name}? Gli altri si astengono.`
+      : `Si rivota solo tra ${namesOrCount(cands.map((c) => c.name), listNames)}.`
+    : owl
+      ? `Il gufo ha indicato ${nameOf(g, owl)}. Se non riceve la maggioranza assoluta, va al ballottaggio. Ora votate.`
+      : 'È il momento di votare. Ognuno indichi chi eliminare.';
+
   return (
     <>
       <Phrase
         step={`Giorno ${g.night} · ${title}`}
-        say={
-          day.round === 2
-            ? cands.length === 1
-              ? decisive
-                ? `Al ballottaggio decisivo c’è solo ${cands[0].name}. Votate.`
-                : `Chi vuole eliminare ${cands[0].name}? Gli altri si astengono.`
-              : `Si rivota solo tra ${namesOrCount(cands.map((c) => c.name), listNames)}.`
-            : owl
-              ? `Il gufo ha indicato ${nameOf(g, owl)}. Se non riceve la maggioranza assoluta, va al ballottaggio. Ora votate.`
-              : 'È il momento di votare. Ognuno indichi chi eliminare.'
-        }
+        say={<MultiLine lines={[...swapLines(g), call]} />}
       />
       {day.round === 2 && <NameList names={cands.map((c) => c.name)} label="Leggi i nomi" />}
       {decisive
@@ -618,11 +624,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
               onClick={() => elim !== undefined && dispatch({ type: 'DAY_ELIMINATE', target: elim })}
             >
               {elim
-                ? owl && elim !== owl
-                  ? `Ballottaggio: ${nameOf(g, elim)} e ${nameOf(g, owl)}`
-                  : manual?.swapped?.includes(elim)
-                    ? `Voti scambiati: esce ${nameOf(g, manual.winner)}`
-                    : `Elimina ${nameOf(g, elim)}`
+                ? manualLabel
                 : elim === undefined
                   ? 'Scegli l’esito'
                   : owl

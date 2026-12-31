@@ -6,7 +6,8 @@ import {
   currentSuspectCaller,
   ghostsOf,
   hamsterWinner,
-  pairLeft,
+  cupidLeft,
+  nameOf,
   revivesLeft,
   roleAlive,
   roleInGame,
@@ -62,6 +63,8 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
     const gossip = onCard(g.settings.universe, 'pettegola').name;
     add(d.gossip, `${gossip}: stanotte`);
     if (roleAlive(g, 'pettegola')) add(g.lastGossip, `${gossip}: ieri`);
+    add(d.rig, `${CAST.truccavoti.name}: stanotte`);
+    if (roleAlive(g, 'truccavoti')) add(g.lastRig, `${CAST.truccavoti.name}: ieri`);
     if (roleAlive(g, 'tenente') && !d.protect) add(g.lastProtected, 'protetto ieri');
     if (coinsOn(g)) for (const [id, n] of Object.entries(tallySuspicions(g))) add(id, `sospetti: ${n}`);
   } else {
@@ -75,11 +78,11 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
     else add(g.owlToday, 'indicato per il ballottaggio');
     add(g.doubleVote, 'vale 2 voti', 'bene');
     add(g.shield, 'scudo per stanotte', 'bene');
+    if (g.rigged) for (const [id, other] of [g.rigged, [...g.rigged].reverse()]) add(id, `scambia i voti con ${nameOf(g, other)}`);
   }
 
   for (const p of ghostsOf(g)) if (!p.alive) add(p.id, 'fantasma');
   for (const id of g.lovers ?? []) add(id, 'frecciato');
-  for (const id of g.rigged ?? []) add(id, 'voti da scambiare');
   add(g.fool, 'ha vinto', 'bene');
   add(hamsterWinner(g)?.id, 'ha vinto', 'bene');
   return tags;
@@ -94,7 +97,6 @@ export function boardFacts(g: GameState): string[] {
   }
   if (trailOn(g)) facts.push(`Falsa traccia: ${g.used.falsaTraccia ? 'usata' : 'disponibile'}`);
   if (roleInGame(g, 'guaritrice')) facts.push(`Risurrezioni rimaste: ${revivesLeft(g)}`);
-  for (const role of ['cupido', 'truccavoti'] as const)
-    if (roleInGame(g, role)) facts.push(`${CAST[role].name}: ${pairLeft(g, role) ? 'può ancora scegliere' : 'ha già scelto'}`);
+  if (roleInGame(g, 'cupido')) facts.push(`${CAST.cupido.name}: ${cupidLeft(g) ? 'può ancora scegliere' : 'ha già scelto'}`);
   return facts;
 }

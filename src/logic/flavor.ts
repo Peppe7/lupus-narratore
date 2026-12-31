@@ -178,12 +178,18 @@ export function dayOutcomeLine(state: GameState, on: boolean): string {
   return day?.finalTie ? choose(state, 'parita', linesOf(state).tie, on) : choose(state, 'salvi', linesOf(state).nobody, on);
 }
 
+/** Lo scambio del truccavoti, quando ha cambiato l'esito dello scrutinio appena chiuso. */
+export function swapLines(state: GameState): string[] {
+  const swapped = state.day?.swapped;
+  return swapped ? [`Attenzione, voti truccati! Si scambiano quelli di ${listNames(swapped.map((id) => nameOf(state, id)))}.`] : [];
+}
+
 /** Dopo il voto: lo scambio del truccavoti, chi esce e chi muore per il legame di Cupido. */
 export function dayOutcomeLines(state: GameState, on: boolean): string[] {
   const day = state.day;
   const name = (id: string) => nameOf(state, id);
   return [
-    ...(day?.swapped ? [`Attenzione, voti truccati! Si scambiano quelli di ${name(day.swapped[0])} e ${name(day.swapped[1])}.`] : []),
+    ...swapLines(state),
     dayOutcomeLine(state, on),
     ...(day?.heartbroken ? [`Il legame di Cupido si porta via anche ${name(day.heartbroken)}.`] : []),
   ];

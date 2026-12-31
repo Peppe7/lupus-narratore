@@ -258,9 +258,29 @@ span.card-back {
   gap: 8px;
   text-align: center;
 }
-.fw-body .torn {
+/* La carta del fantasma non si strappa: si gira, in un chiarore freddo. */
+.ghost-card {
+  position: relative;
+  perspective: 900px;
+}
+.ghost-card::before {
+  content: '';
+  position: absolute;
+  inset: -26%;
+  background: radial-gradient(closest-side, #a9d8ff66, #7cbdf11c 60%, transparent);
+  animation: glow 3.4s ease-in-out infinite alternate;
+}
+.ghost-card .card-back {
+  box-shadow: 0 14px 24px #000a;
+}
+.fw-body > :is(.torn, .ghost-card) {
   width: clamp(110px, 27svh, 210px);
   margin: 12px 0 22px;
+}
+.fw-body .ghost-card .nc-turn {
+  animation-delay: 0.7s;
+}
+.fw-body .torn {
   animation: fw-shake 0.5s linear 0.5s backwards;
 }
 .fw-body .torn .card-back {
@@ -272,7 +292,7 @@ span.card-back {
 .fw-body .torn::before {
   animation: fw-in 0.8s 1s backwards, glow 2.6s ease-in-out 1.8s infinite alternate;
 }
-.fw-body > :not(.torn) {
+.fw-body > :not(.torn, .ghost-card) {
   margin: 0;
   animation: dawn 0.6s 1.5s backwards;
 }
@@ -310,7 +330,7 @@ span.card-back {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 40px;
   }
-  .fw-body .torn {
+  .fw-body > :is(.torn, .ghost-card) {
     grid-row: 1 / 6;
     width: 140px;
     margin: 0;

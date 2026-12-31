@@ -44,8 +44,9 @@ import {
   nightSteps,
   normalizeExtras,
   owlTargetError,
-  pairLeft,
-  pairTargetError,
+  cupidLeft,
+  cupidTargetError,
+  rigTargetError,
   playerById,
   protectTargetError,
   puppetTargetError,
@@ -739,7 +740,7 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
       for (const id of action.pair) note(room, id, 'notte', g.night, 'cupido', 'Frecciato', 'Cupido ti ha legato a qualcuno: se muore, muori anche tu');
       return;
     case 'RIG':
-      return action.pair ? night('truccavoti', 'truccavoti', 'Hai scelto di scambiare i voti di', listNames(action.pair.map(name))) : undefined;
+      return night('truccavoti', 'truccavoti', 'Hai indicato per lo scambio', name(action.target), action.target);
     case 'REVIVE':
       return night('guaritrice', 'guaritrice', 'Hai riportato in vita', name(action.target));
     case 'COPY': {
@@ -790,7 +791,7 @@ const sameTrail = (pend: Pending, pack: { id: string }[]) => pack.every((w) => t
 
 /** Quando il turno del ruolo chiamato può finire. */
 const floorAt = (pend: Pending) => (pend.openAt ?? 0) + (pend.floor ?? 0);
-const HELD: ClientMsg['t'][] = ['protect', 'owl', 'revive', 'puppet', 'gossip', 'scare', 'pair'];
+const HELD: ClientMsg['t'][] = ['protect', 'owl', 'revive', 'puppet', 'gossip', 'rig', 'scare', 'pair'];
 
 /** Con questa proposta i fantasmi sono tutti d'accordo? */
 const scareAgreed = (pend: Pending, g: GameState, pid: string, target: string) =>
@@ -932,6 +933,12 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       if (err) return fail(err);
       break;
     }
+    case 'rig': {
+      if (step !== 'truccavoti' || p.role !== 'truccavoti') return fail('Non è il tuo turno.');
+      const err = apply(room, { type: 'RIG', target: msg.target });
+      if (err) return fail(err);
+      break;
+    }
     case 'scare': {
       if (!hauntsNow(g, p)) return fail('Non è il tuo turno.');
       if (pend.held) return fail('Avete già scelto.');
@@ -942,9 +949,9 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       break;
     }
     case 'pair': {
-      if ((step !== 'cupido' && step !== 'truccavoti') || p.role !== step) return fail('Non è il tuo turno.');
+      if (step !== 'cupido' || p.role !== 'cupido') return fail('Non è il tuo turno.');
       if (msg.pair !== null && !Array.isArray(msg.pair)) return fail('Servono due persone diverse.');
-      const err = apply(room, { type: step === 'cupido' ? 'CUPID' : 'RIG', pair: msg.pair });
+      const err = apply(room, { type: 'CUPID', pair: msg.pair });
       if (err) return fail(err);
       break;
     }
@@ -1308,6 +1315,10 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       const target = any(task.choices);
       return target ? { t: 'gossip', target } : null;
     }
+    case 'rig': {
+      const target = any(task.choices);
+      return target ? { t: 'rig', target } : null;
+    }
     case 'scare': {
       // Come nel branco: decidono le persone vere, i bot si accodano quando sono d'accordo.
       const people = humans(task.ghosts);
@@ -1535,11 +1546,10 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
           ghosts: ghostsOf(g).map((x) => ({ id: x.id, name: x.name })),
         };
       case 'cupido':
-      case 'truccavoti': {
-        const role = g.nightStep;
-        if (p.role !== role || !pairLeft(g, role)) return null;
-        return { k: 'pair', role, choices: choicesOf(g, alive, (id) => pairTargetError(g, role, id)) };
-      }
+        return p.role === 'cupido' && cupidLeft(g) ? { k: 'pair', role: 'cupido', choices: choicesOf(g, alive, (id) => cupidTargetError(g, id)) } : null;
+      case 'truccavoti':
+        if (p.role !== 'truccavoti') return null;
+        return { k: 'rig', choices: choicesOf(g, alive, (id) => rigTargetError(g, id)), last: g.lastRig ?? null };
       default:
         return null;
     }

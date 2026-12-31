@@ -1184,8 +1184,9 @@ function MyCard({ view }: { view: RoomView }) {
   const { choices = [] } = view.game!;
   const role = view.me.role;
   if (!role) return null;
-  const became = view.me.became;
-  const shown: Role = became ?? role;
+  const { became, ghost } = view.me;
+  const shown: Role = ghost ? 'fantasma' : became ?? role;
+  const dealt = became ? `${CAST[role].the}, ormai ${became === 'lupo' ? FOE : 'veggente'}` : role === 'lupo' ? FOE : onCard(view.config.universe, role).the;
   const pack = view.game!.players.filter((p) => p.wolf && p.id !== myPid(view));
   return (
     <section className={`mycard card-panel${open ? ' open' : ''}`}>
@@ -1200,16 +1201,15 @@ function MyCard({ view }: { view: RoomView }) {
         </div>
       ) : (
         <button className="mycard-flip" aria-label={open ? 'Copri la tua carta' : 'Scopri la tua carta'} aria-expanded={open} onClick={() => setTab(open ? null : 'carta')}>
-          {open ? <RoleCard role={shown} width={130} /> : view.me.alive === false ? <TornCard /> : <CardBack />}
+          {open ? <RoleCard role={shown} width={130} /> : view.me.alive === false && !ghost ? <TornCard /> : <CardBack />}
         </button>
       )}
       {tab === null && <p className="mycard-hint muted small">Tocca la carta per girarla.</p>}
       {open && (
         <div className="mycard-body">
           <div>
-            <p className="mycard-role">
-              Sei {became ? `${CAST[role].the}, ormai ${became === 'lupo' ? FOE : 'veggente'}` : role === 'lupo' ? FOE : onCard(view.config.universe, role).the}
-            </p>
+            <p className="mycard-role">Sei {ghost ? 'un fantasma' : dealt}</p>
+            {ghost && <p className="small">In gioco eri {dealt}: vinci o perdi ancora con la fazione di quella carta.</p>}
             <p className="small">{roleInfo(shown, withCoins(view), view.config.universe).power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
           </div>
@@ -1427,6 +1427,21 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
           }
           choices={task.choices}
           onConfirm={(id) => send({ t: 'gossip', target: id })}
+        />
+      );
+    case 'rig':
+      return (
+        <PickOne
+          view={view}
+          role="truccavoti"
+          title={`Tocca a te, ${roleCall('truccavoti')}`}
+          text={
+            task.last
+              ? `La notte scorsa hai indicato ${nameIn(view, task.last)}${isOut(view)(task.last) ? ' (ora è fuori)' : ''}. Con chi si scambierà i voti domani? Vale solo se sono in gioco entrambi.`
+              : 'Chi vuoi indicare? Domani notte indicherai un’altra persona, e il giorno dopo le due si scambieranno i voti.'
+          }
+          choices={task.choices}
+          onConfirm={(id) => send({ t: 'rig', target: id })}
         />
       );
     case 'scare':
@@ -1776,24 +1791,20 @@ function ScareTask({ view, task, send }: { view: RoomView; task: Extract<Task, {
   );
 }
 
-/** Cupido e il truccavoti scelgono due nomi, una volta sola in tutta la partita. */
+/** Cupido sceglie due nomi, una volta sola in tutta la partita. */
 function PairTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'pair' }>; send: Send }) {
   const [sel, setSel] = useState<string[]>([]);
   /** «Non stanotte» scelto, ma non ancora confermato. */
   const [skip, setSkip] = useState(false);
-  const cupid = task.role === 'cupido';
   const pick = (id: string) => {
     setSkip(false);
     setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id].slice(-2));
   };
   const [a, b] = sel;
   return (
-    <Wake role={task.role} title={`Tocca a te, ${roleCall(task.role)}`}>
+    <Wake role="cupido" title={`Tocca a te, ${roleCall('cupido')}`}>
       <p>
-        {cupid
-          ? 'Vuoi legare due persone? Se muore una, muore anche l’altra. Sapranno di essere state frecciate, ma non con chi.'
-          : 'Vuoi scambiare i voti di due persone? Succede solo se finiscono insieme al ballottaggio, e fino ad allora non lo sa nessuno.'}{' '}
-        Puoi farlo una volta sola in tutta la partita.
+        Vuoi legare due persone? Se muore una, muore anche l’altra. Sapranno di essere state frecciate, ma non con chi. Puoi farlo una volta sola in tutta la partita.
       </p>
       <Grid view={view} choices={task.choices} selected={sel} onPick={pick} />
       <Option
@@ -1807,7 +1818,7 @@ function PairTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
       </Option>
       <div className="actionbar">
         <button className="btn primary" disabled={!skip && !b} onClick={() => (skip || (a && b)) && send({ t: 'pair', pair: skip ? null : [a, b] })}>
-          {skip ? 'Conferma: non stanotte' : b ? `${cupid ? 'Lego' : 'Scambio'} ${listNames(sel.map((id) => nameIn(view, id)))}` : a ? 'Scegli un altro nome' : 'Scegli due nomi'}
+          {skip ? 'Conferma: non stanotte' : b ? `Lego ${listNames(sel.map((id) => nameIn(view, id)))}` : a ? 'Scegli un altro nome' : 'Scegli due nomi'}
         </button>
       </div>
     </Wake>

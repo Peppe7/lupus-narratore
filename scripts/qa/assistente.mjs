@@ -176,6 +176,52 @@ const SCENARIOS = {
     await u.close();
     return t;
   },
+  async 'il truccavoti: un nome a notte, e il giorno dopo i voti si scambiano già al primo turno'() {
+    const roles = ['lupo', 'veggente', 'tenente', 'truccavoti', 'cittadino', 'cittadino', 'cittadino', 'cittadino', 'cittadino'];
+    const start = logic.createGame({ players: roles.map((role, i) => ({ name: `Nome ${i + 1}`, role })), wolves: 1, extras: ['truccavoti'], coins: false, falseTrail: false, seed: 7, now: '2026-01-01T09:00:00Z' });
+    // Seconda notte, dopo le altre chiamate: la notte prima aveva indicato Nome 5.
+    const night = { ...start, night: 2, nightStep: 'truccavoti', lastRig: 'p5', draft: { ...start.draft, wolves: { kind: 'uccidi', target: 'p9' }, protect: 'p9' } };
+    const t = await open(night);
+    const next = t.page.locator('.actionbar .btn.primary');
+    await t.pass(1);
+    check('legge chi aveva indicato', /ha indicato Nome 5: domani quella persona/.test(await t.page.locator('.todo').innerText()));
+    for (const own of ['Nome 4', 'Nome 5']) await t.page.locator('.grid .pbtn', { hasText: own }).click({ force: true });
+    check('non può indicare se stesso né chi ha indicato ieri', await next.isDisabled());
+    await t.page.locator('.grid .pbtn', { hasText: 'Nome 6' }).click();
+    await next.click();
+    check('un nome solo e un solo «avanti»', (await t.game()).draft.rig === 'p6');
+    while ((await t.game()).day?.step !== 'voto') {
+      await t.pass(1);
+      await next.click();
+    }
+    const vote = await t.game();
+    // Nome 5 riceve quattro voti e Nome 7 due: senza lo scambio al ballottaggio andrebbero loro.
+    for (const target of ['Nome 5', 'Nome 5', 'Nome 5', 'Nome 5', 'Nome 7', 'Nome 7']) {
+      await t.pass(1);
+      await t.page.locator('.grid .pbtn', { hasText: target }).click();
+      await next.click();
+    }
+    while (await t.button('Astenuto').count()) {
+      await t.pass(1);
+      await t.button('Astenuto').click();
+      await next.click();
+    }
+    await t.pass(1);
+    const count = await t.page.locator('.progress').innerText();
+    check('lo spoglio dice lo scambio e chi va al ballottaggio', /Nome 5 e Nome 6 si scambiano/.test(count) && /Al ballottaggio: Nome 6 e Nome 7/.test(count), count);
+    await next.click();
+    const say = await t.page.locator('.phrase-say').innerText();
+    check(this.name, /voti truccati/.test(say) && /Si rivota solo tra Nome 6 e Nome 7/.test(say) && (await t.game()).day.swapped?.join() === 'p5,p6', say);
+    const u = await open(vote);
+    await u.button('Esito del tavolo').click();
+    await u.page.locator('.grid .pbtn', { hasText: 'Nome 5' }).click();
+    const label = await u.page.locator('.actionbar .btn.primary').innerText();
+    await u.page.locator('.actionbar .btn.primary').click();
+    check('con l’esito del tavolo esce l’altra persona', /Voti scambiati · Elimina Nome 6/.test(label) && (await u.game()).day.eliminated === 'p6', label);
+    t.errors.push(...u.errors);
+    await u.close();
+    return t;
+  },
   async 'i voti segnati a metà restano ricaricando, non passano a un’altra partita'() {
     const t = await open(morning('voto'));
     const first = await t.page.locator('.progress').first().innerText();

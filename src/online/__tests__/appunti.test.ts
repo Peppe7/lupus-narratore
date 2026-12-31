@@ -267,6 +267,15 @@ describe('come si leggono gli appunti', () => {
     expect(noteSections([], days)[0].rows).toEqual([{ mark: 'riposo', label: 'Le tue mosse', text: 'nessuna' }]);
   });
 
+  it('ogni fase si apre e si chiude, e parte aperta solo l’ultima; dentro la tendina dei compiti restano tutte aperte', () => {
+    const html = renderToStaticMarkup(createElement(Notes, { notes, choices, isOut: () => false }));
+    const folds = [...html.matchAll(/<details class="cr-card[^>]*>/g)].map((m) => / open/.test(m[0]));
+    expect(folds.length).toBeGreaterThan(1);
+    expect(folds).toEqual(folds.map((_, i) => i === folds.length - 1));
+    expect(html.match(/<summary>/g)).toHaveLength(folds.length);
+    expect(renderToStaticMarkup(createElement(Notes, { notes, choices, isOut: () => false, compact: true }))).not.toContain('<details');
+  });
+
   it('si vede chi ha votato chi, con il doppio voto', () => {
     const html = renderToStaticMarkup(createElement(Notes, { notes, choices, isOut: (id) => id === 'p1' }));
     expect(html).toContain('<strong>Anna</strong>: Bea (vale 2), Carlo');

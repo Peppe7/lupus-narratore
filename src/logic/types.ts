@@ -22,7 +22,7 @@ export type Role = 'lupo' | 'veggente' | 'tenente' | 'cittadino' | ExtraRole;
 export type Team = 'lupi' | 'villaggio' | 'criceto' | 'scemo';
 /** Chi vince la partita: lupi o villaggio. Criceto e scemo da soli restano per lo storico delle vecchie regole. */
 export type Winner = Team;
-/** Due nomi scelti insieme (Cupido, truccavoti). */
+/** Due nomi abbinati: i legati da Cupido, chi si scambia i voti, il confronto della pettegola. */
 export type Pair = [string, string];
 export interface Player {
   id: string;
@@ -73,6 +73,8 @@ export interface NightDraft {
   puppet?: Penance | null;
   /** Chi indica la pettegola stanotte. */
   gossip?: string | null;
+  /** Chi indica il truccavoti stanotte. */
+  rig?: string | null;
   /** Chi spaventano i fantasmi: domani non vota. */
   scare?: string | null;
 }
@@ -137,7 +139,7 @@ export interface DayState {
   eliminated: string | null;
   /** Parità rimasta anche al ballottaggio. */
   finalTie: boolean;
-  /** Voti scambiati dal truccavoti: `lastTally` resta quello vero. */
+  /** Lo scambio del truccavoti, solo se ha cambiato l'esito dell'ultimo scrutinio: `lastTally` resta quello vero. */
   swapped?: Pair | null;
   /** Legato da Cupido a chi è uscito: esce anche lui. */
   heartbroken?: string | null;
@@ -225,7 +227,7 @@ export interface GameState {
   coinsHeld: boolean;
   lupettoTransformedNight: number | null;
   lastProtected: string | null;
-  used: { braccia: boolean; falsaTraccia: boolean; cupido?: boolean; truccavoti?: boolean };
+  used: { braccia: boolean; falsaTraccia: boolean; cupido?: boolean };
   /** Risurrezioni già avvenute. */
   revives?: number;
   /** Cosa è diventato il mitomane, dalla mattina dopo la scelta. */
@@ -236,8 +238,10 @@ export interface GameState {
   lastVoted?: string | null;
   /** Legati da Cupido: se muore uno muore anche l'altro, e il legame finisce. */
   lovers?: Pair | null;
-  /** Scelti dal truccavoti: si scambiano i voti se finiscono insieme al ballottaggio. */
+  /** Chi oggi si scambia i voti, in ogni scrutinio: la coppia del truccavoti vale un giorno solo. */
   rigged?: Pair | null;
+  /** Chi ha indicato il truccavoti la notte scorsa. */
+  lastRig?: string | null;
   /** Chi ha indicato la pettegola la notte scorsa. */
   lastGossip?: string | null;
   /** Ultima penitenza estratta: non esce due volte di fila. */
@@ -271,7 +275,7 @@ export type GameAction =
   | { type: 'SCARE'; target: string }
   /** null = non stanotte. */
   | { type: 'CUPID'; pair: Pair | null }
-  | { type: 'RIG'; pair: Pair | null }
+  | { type: 'RIG'; target: string }
   | { type: 'COINS'; decision: CoinDecision }
   | { type: 'DAY_VOTES'; votes: Record<string, string | null> }
   | { type: 'DAY_ELIMINATE'; target: string | null }

@@ -6,7 +6,7 @@ import { useModal } from '../../ui/hooks';
 import { local } from '../../ui/safeStorage';
 import type { Me, RoomView } from '../protocol';
 import { Embers } from './Backdrop';
-import { TornCard } from './Cards';
+import { GhostCard, TornCard } from './Cards';
 import { guestKey } from './connection';
 
 type Out = NonNullable<Me['out']>;
@@ -87,7 +87,7 @@ function FarewellScene({ view, out, onClose }: { view: RoomView; out: Out; onClo
     >
       <Embers />
       <div className="fw-body">
-        <TornCard />
+        {ghost ? <GhostCard /> : <TornCard />}
         <p className="fw-when">{when(out)}</p>
         <h2>{ghost ? 'Sei un fantasma' : 'Sei fuori'}</h2>
         <p className="fw-words">{pick(`addio|${view.game!.id}|${out.phase}${out.n}`, WORDS[view.config.universe][out.phase])}</p>
