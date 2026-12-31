@@ -1283,6 +1283,9 @@ function Sleeping({ view }: { view: RoomView }) {
       <NightCard step={g.nightStep} />
       <p className="sleep-title">Chiudi gli occhi e dormi</p>
       <p className="muted">{g.awake}</p>
+      {view.me.pair && (
+        <p className="small">La tua coppia è pronta: {listNames(view.me.pair.map((id) => nameIn(view, id)))}. Finché lo scambio non viene annunciato non indichi nessun altro.</p>
+      )}
       {g.waiting && <p className="muted small">{g.waiting}</p>}
       <NightTrail view={view} />
     </section>
@@ -1437,8 +1440,8 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
           title={`Tocca a te, ${roleCall('truccavoti')}`}
           text={
             task.last
-              ? `La notte scorsa hai indicato ${nameIn(view, task.last)}${isOut(view)(task.last) ? ' (ora è fuori)' : ''}. Con chi si scambierà i voti domani? Vale solo se sono in gioco entrambi.`
-              : 'Chi vuoi indicare? Domani notte indicherai un’altra persona, e il giorno dopo le due si scambieranno i voti.'
+              ? `Chi vuoi abbinare a ${nameIn(view, task.last)}? Da domani, se ricevono almeno un voto a testa, i loro voti si scambiano.`
+              : 'Chi vuoi indicare? È la prima persona della coppia: la prossima notte indicherai la seconda.'
           }
           choices={task.choices}
           onConfirm={(id) => send({ t: 'rig', target: id })}

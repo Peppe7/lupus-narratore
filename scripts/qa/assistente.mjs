@@ -180,13 +180,13 @@ const SCENARIOS = {
     const roles = ['lupo', 'veggente', 'tenente', 'truccavoti', 'cittadino', 'cittadino', 'cittadino', 'cittadino', 'cittadino'];
     const start = logic.createGame({ players: roles.map((role, i) => ({ name: `Nome ${i + 1}`, role })), wolves: 1, extras: ['truccavoti'], coins: false, falseTrail: false, seed: 7, now: '2026-01-01T09:00:00Z' });
     // Seconda notte, dopo le altre chiamate: la notte prima aveva indicato Nome 5.
-    const night = { ...start, night: 2, nightStep: 'truccavoti', lastRig: 'p5', draft: { ...start.draft, wolves: { kind: 'uccidi', target: 'p9' }, protect: 'p9' } };
+    const night = { ...start, night: 2, nightStep: 'truccavoti', rigFirst: 'p5', rigNames: ['p3', 'p5'], draft: { ...start.draft, wolves: { kind: 'uccidi', target: 'p9' }, protect: 'p9' } };
     const t = await open(night);
     const next = t.page.locator('.actionbar .btn.primary');
     await t.pass(1);
-    check('legge chi aveva indicato', /ha indicato Nome 5: domani quella persona/.test(await t.page.locator('.todo').innerText()));
-    for (const own of ['Nome 4', 'Nome 5']) await t.page.locator('.grid .pbtn', { hasText: own }).click({ force: true });
-    check('non può indicare se stesso né chi ha indicato ieri', await next.isDisabled());
+    check('legge chi aspetta la seconda persona', /farà coppia con Nome 5/.test(await t.page.locator('.todo').innerText()));
+    for (const own of ['Nome 3', 'Nome 4', 'Nome 5']) await t.page.locator('.grid .pbtn', { hasText: own }).click({ force: true });
+    check('non può indicare se stesso né chi ha già indicato', await next.isDisabled());
     await t.page.locator('.grid .pbtn', { hasText: 'Nome 6' }).click();
     await next.click();
     check('un nome solo e un solo «avanti»', (await t.game()).draft.rig === 'p6');
@@ -195,8 +195,8 @@ const SCENARIOS = {
       await next.click();
     }
     const vote = await t.game();
-    // Nome 5 riceve quattro voti e Nome 7 due: senza lo scambio al ballottaggio andrebbero loro.
-    for (const target of ['Nome 5', 'Nome 5', 'Nome 5', 'Nome 5', 'Nome 7', 'Nome 7']) {
+    // Nome 5 riceve quattro voti, Nome 7 due e Nome 6 uno: senza lo scambio al ballottaggio andrebbero i primi due.
+    for (const target of ['Nome 5', 'Nome 5', 'Nome 5', 'Nome 5', 'Nome 7', 'Nome 7', 'Nome 6']) {
       await t.pass(1);
       await t.page.locator('.grid .pbtn', { hasText: target }).click();
       await next.click();
@@ -215,11 +215,25 @@ const SCENARIOS = {
     const u = await open(vote);
     await u.button('Esito del tavolo').click();
     await u.page.locator('.grid .pbtn', { hasText: 'Nome 5' }).click();
+    check('l’esito del tavolo chiede dei voti all’altra persona', (await u.page.getByText('Anche Nome 6 ha ricevuto almeno un voto?').count()) === 1 && (await u.page.locator('.actionbar .btn.primary').isDisabled()));
+    const [ask, bar] = await Promise.all([u.button('No, nessuno').boundingBox(), u.page.locator('.actionbar').boundingBox()]);
+    check('la domanda si vede senza scorrere', ask.y > 60 && ask.y + ask.height <= bar.y, JSON.stringify([ask, bar]));
+    if (process.env.FOTO) await u.page.screenshot({ path: `${process.env.FOTO}/esito-domanda.png` });
+    await u.button('No, nessuno').click();
+    check('senza voti all’altra persona non si scambia niente', (await u.page.locator('.actionbar .btn.primary').innerText()) === 'Elimina Nome 5');
+    await u.button('Sì, almeno uno').click();
     const label = await u.page.locator('.actionbar .btn.primary').innerText();
     await u.page.locator('.actionbar .btn.primary').click();
     check('con l’esito del tavolo esce l’altra persona', /Voti scambiati · Elimina Nome 6/.test(label) && (await u.game()).day.eliminated === 'p6', label);
-    t.errors.push(...u.errors);
+    const w = await open({ ...night, rigged: ['p5', 'p6'], rigFirst: null, rigNames: ['p5', 'p6'] });
+    await w.pass(1);
+    check('con la coppia pronta si chiama e si va avanti', /La coppia è già pronta: Nome 5 e Nome 6/.test(await w.page.locator('.deadcall').innerText()) && !(await w.page.locator('.grid .pbtn').count()));
+    if (process.env.FOTO) await w.page.waitForTimeout(4500).then(() => w.page.screenshot({ path: `${process.env.FOTO}/coppia-pronta.png` }));
+    await w.page.locator('.actionbar .btn.primary').click();
+    check('la coppia pronta non si tocca', (await w.game()).nightStep !== 'truccavoti' && (await w.game()).rigged.join() === 'p5,p6');
+    t.errors.push(...u.errors, ...w.errors);
     await u.close();
+    await w.close();
     return t;
   },
   async 'i voti segnati a metà restano ricaricando, non passano a un’altra partita'() {

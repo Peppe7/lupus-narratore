@@ -31,6 +31,7 @@ import {
   listNames,
   cupidLeft,
   cupidTargetError,
+  rigLeft,
   rigLine,
   rigTargetError,
   protectTargetError,
@@ -234,6 +235,7 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
           g={g}
           dispatch={dispatch}
           role="truccavoti"
+          idle={rigLeft(g) ? undefined : rigLine(g)}
           todo={`Il truccavoti indica una persona: tocca il nome e conferma. ${rigLine(g)}`}
           reason={(id) => rigTargetError(g, id)}
           action={(target) => ({ type: 'RIG', target })}
@@ -868,11 +870,14 @@ function PickOne({
   g,
   dispatch,
   role,
+  idle,
   todo,
   reason,
   action,
 }: StepProps & {
   role: 'burattinaio' | 'pettegola' | 'truccavoti';
+  /** Perché stanotte non sceglie, pur essendo in gioco. */
+  idle?: string;
   todo: string;
   reason: (id: string) => string | null;
   action: (target: string) => GameAction;
@@ -881,10 +886,11 @@ function PickOne({
   const [blocked, setBlocked] = useBlocked();
   const [target, setTarget] = useState<string | null>(null);
   const alive = roleAlive(g, role);
+  const can = alive && !idle;
   return (
     <Stage g={g} accent={role} art={<RoleScene role={role} width={92} dim={!alive} />} who={w(wakeTitle(role))}>
       <Call g={g}>{w(wakeCall(role))}</Call>
-      {alive ? (
+      {can ? (
         <>
           <Todo>{todo}</Todo>
           <PlayerGrid
@@ -898,11 +904,11 @@ function PickOne({
           <Blocked msg={blocked} />
         </>
       ) : (
-        <DeadCall role={role} />
+        <DeadCall role={role} why={alive ? idle : undefined} />
       )}
-      <Below g={g} picking={alive} />
+      <Below g={g} picking={can} />
       <ActionBar>
-        {alive ? (
+        {can ? (
           <button className="btn primary" disabled={!target} onClick={() => target && dispatch(action(target))}>
             {target ? `${nameOf(g, target)} · Buonanotte ${w(roleCall(role))}` : 'Scegli un nome'}
           </button>

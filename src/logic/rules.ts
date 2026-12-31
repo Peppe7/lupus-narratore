@@ -256,9 +256,13 @@ export function rigTargetError(state: GameState, id: string): string | null {
   if (!p) return 'Giocatore sconosciuto.';
   if (!p.alive) return `${p.name} è già morto.`;
   if (p.role === 'truccavoti') return 'Il truccavoti deve indicare un’altra persona.';
-  if (state.lastRig === id) return `Il truccavoti ha già indicato ${p.name} la notte scorsa: serve un altro nome.`;
+  if (state.rigged?.includes(id) || state.rigFirst === id || state.rigNames?.includes(id))
+    return `Il truccavoti ha già indicato ${p.name}: ogni persona si può indicare una volta sola.`;
   return null;
 }
+
+/** Stanotte il truccavoti deve indicare qualcuno: non ha una coppia pronta e resta un nome mai usato. */
+export const rigLeft = (state: GameState): boolean => !state.rigged && state.players.some((p) => !rigTargetError(state, p.id));
 
 export function scareTargetError(state: GameState, id: string): string | null {
   const p = playerById(state, id);
@@ -306,7 +310,7 @@ export function dayVoters(state: GameState): Player[] {
   return alivePlayers(state).filter((p) => p.id !== scared);
 }
 
-/** I due che si scambiano i voti in questo scrutinio: solo se si possono votare entrambi. */
+/** La coppia del truccavoti, se in questo scrutinio si possono votare entrambi. I voti si scambiano se ne ricevono almeno uno a testa. */
 export function swappedPair(state: GameState): Pair | null {
   const ids = dayCandidates(state).map((p) => p.id);
   return state.rigged?.every((id) => ids.includes(id)) ? state.rigged : null;
@@ -420,6 +424,12 @@ export function dayMajority(state: GameState): number {
   return majorityNeeded(weight);
 }
 
+/** Nel conteggio a voce: l'altra persona della coppia, di cui serve sapere se ha ricevuto voti. */
+export function manualPartner(state: GameState, target: string | null | undefined): string | null {
+  const pair = swappedPair(state);
+  return (target && pair?.includes(target) && pair.find((id) => id !== target)) || null;
+}
+
 /** Anche il conteggio a voce esclude il voto per se stessi. */
 export function manualMajorityError(state: GameState, target: string): string | null {
   const others = dayVoters(state).filter((p) => p.id !== target);
@@ -430,11 +440,12 @@ export function manualMajorityError(state: GameState, target: string): string | 
 
 /**
  * Nel voto rapido il narratore comunica la maggioranza già verificata al tavolo.
- * `tally` e `confirmed` sono i voti veri: lo scambio del truccavoti si applica qui.
+ * `tally` e `confirmed` sono i voti veri: lo scambio del truccavoti si applica qui, se hanno ricevuto voti entrambi (`both`, nel voto rapido).
  * `swapped`: la coppia, solo se senza lo scambio sarebbe finita in un altro modo. Altrimenti il trucco non si vede, e non si svela.
  */
-export function dayVoteResult(state: GameState, tally: Record<string, number> | null, confirmed: string | null = null) {
-  const pair = swappedPair(state);
+export function dayVoteResult(state: GameState, tally: Record<string, number> | null, confirmed: string | null = null, both = false) {
+  const ready = swappedPair(state);
+  const pair = ready && (tally ? ready.every((id) => tally[id] > 0) : both) ? ready : null;
   const real = countDay(state, tally, confirmed, pair);
   const same = !pair || outcomeKey(real) === outcomeKey(countDay(state, tally, confirmed, null));
   return { ...real, swapped: same ? null : pair };

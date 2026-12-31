@@ -19,7 +19,7 @@ in segreto e nell’app si annota chi ha quale ruolo.
   (confronta le fazioni di due persone), **guaritrice** (riporta in vita,
   2 volte a partita; chi torna conserva il ruolo che aveva alla morte), **Cupido** (lega due destini), **scemo del villaggio** (se esce al voto, vince con il villaggio), **criceto mannaro**
   (se è vivo, vince con i lupi),
-  **indemoniato**, **truccavoti** (un nome a notte: il giorno dopo gli ultimi due si scambiano i voti) e **mitomane**.
+  **indemoniato**, **truccavoti** (un nome a notte: ogni due formano una coppia che si scambia i voti) e **mitomane**.
 - **Fantasmi** a scelta, senza carta: nessuno lo è all’inizio, lo diventano i primi tre che escono, tranne chi sta con i lupi, e ogni notte
   tolgono il voto a una persona. Chi lo è non si annuncia. Conservano ruolo e fazione; se uno torna in vita, il suo posto va a chi esce dopo.
 - **Falsa traccia** a scelta: senza, i lupi non possono ingannare il veggente. Utile a bilanciare quando si è in pochi o con pochi ruoli.
@@ -300,7 +300,7 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
 
 - Il lupetto e il mitomane conservano il ruolo che avevano alla morte. Il mitomane non imita di nuovo.
 - Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato salta i due voti di eliminazione ma vota sulle monete.
-- Il gufo può imporre il ballottaggio anche contro chi ha la maggioranza. Il truccavoti indica una persona a notte: dalla seconda, i due ultimi nomi si scambiano i totali pesati del giorno dopo, in ogni scrutinio in cui si possono votare entrambi. Lo scambio si annuncia solo se ha cambiato l’esito.
+- Il gufo può imporre il ballottaggio anche contro chi ha la maggioranza. Il truccavoti indica una persona a notte, mai la stessa due volte: due nomi formano una coppia, che si scambia i totali pesati in ogni scrutinio in cui entrambi ricevono almeno un voto. Lo scambio si annuncia solo se ha cambiato l’esito, e da quella notte la coppia si scioglie. Fino ad allora il truccavoti non indica nessuno. Se uno dei due esce, l’altro aspetta un nuovo nome.
 - Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
 - Al terzo giorno consecutivo senza morti né risurrezioni il primo turno resta a maggioranza assoluta. Le trasformazioni
   non interrompono il conto, altrimenti si scoprirebbero. Se nessuno o una sola persona riceve voti passano tutti i vivi;

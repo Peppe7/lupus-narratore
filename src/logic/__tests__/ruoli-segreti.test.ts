@@ -460,35 +460,36 @@ describe('chi risorge conserva il ruolo alla morte', () => {
 
 describe('truccavoti', () => {
   /** Il giorno in cui i due si scambiano i voti. */
-  const rigged = (g: GameState, a: string, b: string, kill: string) => toVote(night({ ...g, lastRig: a }, { kill, rig: b }));
+  const rigged = (g: GameState, a: string, b: string, kill: string) => toVote(night({ ...g, rigFirst: a, rigNames: [a] }, { kill, rig: b }));
 
-  it('i voti si scambiano: esce chi ne aveva zero, e fino all’esito non lo sa nessuno', () => {
+  it('i voti si scambiano: esce chi ne aveva uno solo, e fino all’esito non lo sa nessuno', () => {
     const { g, id } = table(['truccavoti']);
     const [a, b] = [id('veggente'), id('lupo')];
     let s = rigged(g, a, b, id('cittadino'));
     expect(JSON.stringify(s.day)).not.toContain('swap');
-    expect(reminders(s).some((l) => /si scambiano.*solo se te lo dice l’app/.test(l))).toBe(true);
+    expect(reminders(s).some((l) => /almeno un voto a testa, i loro voti si scambiano.*solo se te lo dice l’app/.test(l))).toBe(true);
     const all = dayVoters(s).length - 1;
-    s = against(s, a);
+    s = cast(s, Object.fromEntries(dayVoters(s).map((p) => [p.id, p.id === a ? b : a])));
     // Lo spoglio mostra i voti veri.
-    expect(s.day!.lastTally).toEqual({ [a]: all });
+    expect(s.day!.lastTally).toEqual({ [a]: all, [b]: 1 });
     expect(s.day!.eliminated).toBe(b);
     expect(s.day!.swapped).toEqual([a, b]);
     expect(dayOutcomeLines(s, false)[0]).toBe(`Attenzione, voti truccati! Si scambiano quelli di ${nameOf(s, a)} e ${nameOf(s, b)}.`);
   });
 
-  it('chi narra legge cosa fa il nome di stanotte', () => {
+  it('chi narra legge a che punto è la coppia', () => {
     const { g, id } = table(['truccavoti']);
     const at = (over: Partial<GameState>) => rigLine({ ...g, ...over });
-    expect(at({})).toMatch(/Stanotte indica soltanto/);
-    expect(at({ lastRig: id('lupo') })).toContain(`La notte scorsa ha indicato ${nameOf(g, id('lupo'))}: domani`);
-    expect(at({ lastRig: id('lupo'), players: g.players.map((p) => (p.id === id('lupo') ? { ...p, alive: false } : p)) })).toMatch(/\(ora è fuori\)/);
+    expect(at({})).toMatch(/È la prima persona della coppia/);
+    expect(at({ rigFirst: id('lupo') })).toBe(`La persona di stanotte farà coppia con ${nameOf(g, id('lupo'))}.`);
+    expect(at({ rigged: [id('lupo'), id('veggente')] })).toMatch(/La coppia è già pronta.*Stanotte non indica nessuno/);
+    expect(at({ rigNames: g.players.map((p) => p.id) })).toMatch(/Ha già indicato tutti/);
   });
 
   it('anche con la conta a voce esce l’altro, e lo scemo scambiato vince', () => {
     const { g, id } = table(['truccavoti', 'scemo']);
     const [a, b] = [id('veggente'), id('scemo')];
-    const s = act(rigged(g, a, b, id('cittadino')), { type: 'DAY_ELIMINATE', target: a });
+    const s = act(rigged(g, a, b, id('cittadino')), { type: 'DAY_ELIMINATE', target: a, both: true });
     expect(s.day).toMatchObject({ eliminated: b, swapped: [a, b] });
     expect(s.winner).toBeNull();
     expect(votedOutFool(s)?.id).toBe(b);

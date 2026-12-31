@@ -64,7 +64,7 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
     add(d.gossip, `${gossip}: stanotte`);
     if (roleAlive(g, 'pettegola')) add(g.lastGossip, `${gossip}: ieri`);
     add(d.rig, `${CAST.truccavoti.name}: stanotte`);
-    if (roleAlive(g, 'truccavoti')) add(g.lastRig, `${CAST.truccavoti.name}: ieri`);
+    if (roleAlive(g, 'truccavoti')) add(g.rigFirst, `${CAST.truccavoti.name}: aspetta la coppia`);
     if (roleAlive(g, 'tenente') && !d.protect) add(g.lastProtected, 'protetto ieri');
     if (coinsOn(g)) for (const [id, n] of Object.entries(tallySuspicions(g))) add(id, `sospetti: ${n}`);
   } else {
@@ -78,8 +78,8 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
     else add(g.owlToday, 'indicato per il ballottaggio');
     add(g.doubleVote, 'vale 2 voti', 'bene');
     add(g.shield, 'scudo per stanotte', 'bene');
-    if (g.rigged) for (const [id, other] of [g.rigged, [...g.rigged].reverse()]) add(id, `scambia i voti con ${nameOf(g, other)}`);
   }
+  if (g.rigged) for (const [id, other] of [g.rigged, [...g.rigged].reverse()]) add(id, `scambia i voti con ${nameOf(g, other)}`);
 
   for (const p of ghostsOf(g)) if (!p.alive) add(p.id, 'fantasma');
   for (const id of g.lovers ?? []) add(id, 'frecciato');

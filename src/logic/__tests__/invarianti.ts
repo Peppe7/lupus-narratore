@@ -123,7 +123,7 @@ function anyMove(g: GameState, rand: Rand, truth: Role[], kind = Math.floor(rand
     case 10: return { type: 'CUPID', pair: two() };
     case 11: return { type: 'RIG', target: id() };
     case 12: return { type: 'COINS', decision: rand() < 0.3 ? { kind: 'rimanda', reason: 'scelta' } : { kind: rand() < 0.5 ? 'doppioVoto' : 'scudo', target: id() } };
-    case 13: return { type: 'DAY_ELIMINATE', target: maybe() };
+    case 13: return { type: 'DAY_ELIMINATE', target: maybe(), ...(rand() < 0.9 && { both: rand() < 0.5 }) };
     case 14: return { type: 'DAY_VOTES', votes: Object.fromEntries(g.players.map((p) => [p.id, maybe()])) };
     case 15: return { type: 'IDENTIFY', role: role ?? 'lupo', ids: role ? [id()] : g.players.filter((_, i) => truth[i] === 'lupo').map((p) => p.id) };
     default: return { type: 'NEXT' };
@@ -179,7 +179,7 @@ export function stateProblem(g: GameState): string | null {
     ...g.draft.aliveAtStart, ...g.draft.suspectOrder, ...Object.keys(g.draft.suspicions), ...Object.values(g.draft.suspicions),
     g.draft.wolves?.kind === 'uccidi' ? g.draft.wolves.target : null, g.draft.falseTrail, g.draft.protect, g.draft.owl, g.draft.revive, g.draft.copy?.target,
     ...(g.draft.seer?.targets ?? []), ...(g.draft.mythoSeer?.targets ?? []), g.draft.puppet?.id, g.draft.gossip, g.draft.rig, g.draft.scare,
-    ...(g.ghosts ?? []), ...(g.lovers ?? []), ...(g.rigged ?? []), g.lastProtected, g.lastVoted, g.lastGossip, g.lastRig, g.doubleVote, g.owlToday, g.shield, g.fool,
+    ...(g.ghosts ?? []), ...(g.lovers ?? []), ...(g.rigged ?? []), g.lastProtected, g.lastVoted, g.lastGossip, g.rigFirst, g.doubleVote, g.owlToday, g.shield, g.fool,
     g.morning?.dead, g.morning?.seerDead, g.morning?.revived, g.morning?.heartbroken, g.morning?.scared, g.morning?.owl, g.morning?.victim?.id,
     ...(g.day?.candidates ?? []), g.day?.eliminated, g.day?.heartbroken,
   ];
@@ -287,9 +287,8 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
       if (b.ghosts.slice(stay.length).some((id) => !died.includes(id))) return 'fantasmi: è subentrato chi era già fuori';
     }
     if (b.shield) return 'scudo oltre la notte';
-    const names = [a.lastRig, a.draft.rig];
-    const pair = names.every((id) => id && playerById(b, id)!.alive) ? names.join() : undefined;
-    if (b.rigged?.join() !== pair || (b.lastRig ?? null) !== (a.draft.rig ?? null)) return 'coppia del truccavoti sbagliata';
+    const names = [...(a.rigged ?? [a.rigFirst]), a.draft.rig].filter((id) => id && playerById(b, id)!.alive);
+    if ((b.rigged ?? [b.rigFirst]).filter(Boolean).join() !== names.join() || !!b.rigged !== (names.length === 2)) return 'coppia del truccavoti sbagliata';
     const gained = b.coins - a.coins;
     if (gained > 1 || (a.draft.wolves?.kind === 'braccia' ? b.coins !== 0 : gained < 0)) return `monete da ${a.coins} a ${b.coins}`;
   } else if (action.type === 'DAY_VOTES' || action.type === 'DAY_ELIMINATE') {
@@ -297,8 +296,9 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
     const lover = out && a.lovers?.includes(out) ? a.lovers.find((id) => id !== out)! : null;
     if ([...died].sort().join() !== [out, lover].filter(Boolean).sort().join()) return `al voto escono ${died}, non ${out}`;
     if (born.length) return 'qualcuno è risorto al voto';
-    const swapped = !!a.rigged?.every((id) => playerById(a, id)!.alive && (!a.day!.candidates || a.day!.candidates.includes(id)));
-    if (b.rigged !== a.rigged || (b.day!.swapped && !swapped)) return 'scambio dei voti fuori posto';
+    const given = action.type === 'DAY_VOTES' ? recount(a, action.votes) : null;
+    const swapped = !!a.rigged?.every((id) => playerById(a, id)!.alive && (!a.day!.candidates || a.day!.candidates.includes(id)) && (given ? given.has(id) : action.type === 'DAY_ELIMINATE' && action.both));
+    if (b.rigged !== a.rigged || (b.day!.swapped && !(swapped && b.rigShown))) return 'scambio dei voti fuori posto';
     if (action.type === 'DAY_VOTES') {
       const count = recount(a, action.votes);
       const max = Math.max(0, ...count.values());
@@ -317,9 +317,12 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
     if (a.day!.round === 2 && b.day!.step === 'voto') return 'terzo turno di voto';
   } else if (died.length || born.length) return 'morti o risorti nel momento sbagliato';
   if (a.phase === 'giorno' && b.phase === 'notte') {
-    if (b.doubleVote || b.owlToday || b.rigged || b.morning || b.day) return 'effetti del giorno rimasti nella notte';
+    if (b.doubleVote || b.owlToday || b.rigShown || b.morning || b.day) return 'effetti del giorno rimasti nella notte';
     if (b.draft.wolves || b.draft.protect || b.draft.seer || b.draft.revive || b.draft.scare || b.draft.owl || b.draft.rig || Object.keys(b.draft.suspicions).length) return 'scelte della notte prima';
     if (b.draft.aliveAtStart.join() !== alive(b).join()) return 'vivi di inizio notte sbagliati';
+    const stay = a.rigShown ? [] : (a.rigged ?? [a.rigFirst]).filter((id) => id && playerById(b, id)!.alive);
+    if ((b.rigged ?? [b.rigFirst]).filter(Boolean).join() !== stay.join() || !!b.rigged !== (stay.length === 2)) return 'coppia del truccavoti rimasta o persa';
+    if (new Set(b.rigNames).size !== (b.rigNames ?? []).length) return 'il truccavoti ha indicato due volte la stessa persona';
   }
   return null;
 }
@@ -337,7 +340,7 @@ function actorProblem(g: GameState, action: GameAction, truth: Role[]): string |
     case 'PUPPET': return alive('burattinaio') ? null : 'agisce un burattinaio morto';
     case 'GOSSIP': return alive('pettegola') ? null : 'agisce una pettegola morta';
     case 'CUPID': return alive('cupido') && !g.used.cupido ? null : 'Cupido non può';
-    case 'RIG': return alive('truccavoti') && action.target !== g.lastRig ? null : 'il truccavoti non può';
+    case 'RIG': return alive('truccavoti') && !g.rigged && !g.rigNames?.includes(action.target) ? null : 'il truccavoti non può';
     case 'SCARE': return g.ghosts?.length && playerById(g, action.target)?.alive ? null : 'spavento senza fantasmi';
     default: return null;
   }

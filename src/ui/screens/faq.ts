@@ -180,7 +180,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['guaritrice', 'truccavoti'],
     question: 'Una delle due persone indicate dal truccavoti è fuori. Lo scambio vale?',
-    answer: 'No: servono due persone vive, e quel giorno i voti restano dove sono. Vale solo se la guaritrice riporta in vita chi era uscito prima dell’alba. Il nome dell’ultima notte resta buono per la coppia successiva.',
+    answer: 'No: servono due persone in gioco. Chi resta aspetta, e la notte dopo il truccavoti gli abbina una persona nuova. Chi è uscito non rientra nella coppia, nemmeno se torna in vita la notte dopo.',
   },
   {
     roles: ['guaritrice', 'cupido'],

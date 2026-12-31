@@ -55,11 +55,14 @@ describe('gufo e ballottaggio decisivo: chi va al ballottaggio', () => {
       const s = cast(vote(over), votes);
       return { ...outcome(s), swapped: s.day!.swapped ?? null };
     };
-    expect(first({ rigged: [A, C] }, { [A]: 5 })).toEqual({ out: C, swapped: [A, C] });
-    expect(first({ rigged: [A, C] }, { [A]: 3, [B]: 2 })).toEqual({ runoff: [B, C], swapped: [A, C] });
+    expect(first({ rigged: [A, C] }, { [A]: 5, [C]: 1 })).toEqual({ out: C, swapped: [A, C] });
+    expect(first({ rigged: [A, C] }, { [A]: 3, [B]: 2, [C]: 1 })).toEqual({ runoff: [B, C], swapped: [A, C] });
     // L'indicato del gufo prende la maggioranza dell'altro: esce subito, senza ballottaggio.
-    expect(first({ rigged: [A, B], owl: B }, { [A]: 5 })).toEqual({ out: B, swapped: [A, B] });
-    expect(first({ rigged: [A, C], owl: B }, { [A]: 5 })).toEqual({ runoff: [B, C], swapped: [A, C] });
+    expect(first({ rigged: [A, B], owl: B }, { [A]: 5, [B]: 1 })).toEqual({ out: B, swapped: [A, B] });
+    expect(first({ rigged: [A, C], owl: B }, { [A]: 5, [C]: 1 })).toEqual({ runoff: [B, C], swapped: [A, C] });
+    // Senza almeno un voto a testa non si scambia niente.
+    expect(first({ rigged: [A, C] }, { [A]: 5 })).toEqual({ out: A, swapped: null });
+    expect(first({ rigged: [A, C] }, { [A]: 3, [B]: 2 })).toEqual({ runoff: [A, B], swapped: null });
     // Dove l'esito non cambia non c'è niente da svelare.
     expect(first({ rigged: [A, C] }, { [A]: 3, [C]: 2 })).toEqual({ runoff: [A, C], swapped: null });
     expect(first({ rigged: [A, C] }, { [B]: 5 })).toEqual({ out: B, swapped: null });

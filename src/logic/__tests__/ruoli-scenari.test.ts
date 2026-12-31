@@ -350,7 +350,7 @@ describe('truccavoti', () => {
   const t = of(g, 'truccavoti');
   const [a, b, c, d, e] = [0, 1, 2, 3, 4].map((n) => of(g, 'cittadino', n));
   /** La notte in cui si completa la coppia: la prima persona è della notte prima. */
-  const pair = (x: string, y: string, plan: Plan = {}, state = g) => night({ ...state, lastRig: x }, { kill: c, ...plan, rig: y });
+  const pair = (x: string, y: string, plan: Plan = {}, state = g) => night({ ...state, rigFirst: x, rigNames: [x] }, { kill: c, ...plan, rig: y });
   /** Fino al ballottaggio fra due persone. */
   const runoff = (s: GameState, x: string, y: string, n = 3) => { const v = toVote(s); return cast(v, votes(v, [[x, n], [y, n]])); };
   /** Fino al turno del truccavoti. */
@@ -361,48 +361,114 @@ describe('truccavoti', () => {
     while (s.nightStep !== 'truccavoti') s = act(s, s.nightStep === 'gufo' ? { type: 'OWL', target: null } : { type: 'NEXT' });
     return s;
   };
+  const gone = (state: GameState, ...ids: string[]) => ({ ...state, players: state.players.map((p) => (ids.includes(p.id) ? { ...p, alive: false } : p)) });
 
-  it('indica una persona viva, mai se stesso né quella della notte prima, e non può saltare il turno', () => {
-    const s = turn({ ...g, lastRig: b, players: g.players.map((p) => (p.id === d ? { ...p, alive: false } : p)) });
+  it('indica una persona viva, mai se stesso né chi ha già indicato, e non può saltare il turno', () => {
+    const s = turn(gone({ ...g, rigFirst: b, rigNames: [c, b] }, d));
     expect(validateAction(s, { type: 'RIG', target: e })).toBeNull();
     expect(validateAction(s, { type: 'RIG', target: t })).toBe('Il truccavoti deve indicare un’altra persona.');
-    expect(validateAction(s, { type: 'RIG', target: b })).toMatch(/la notte scorsa: serve un altro nome/);
+    for (const used of [b, c]) expect(validateAction(s, { type: 'RIG', target: used })).toMatch(/ogni persona si può indicare una volta sola/);
     expect(validateAction(s, { type: 'RIG', target: d })).toMatch(/è già morto/);
     expect(validateAction(s, { type: 'NEXT' })).toBe('Scegli chi indica il truccavoti.');
   });
 
-  it('la prima notte indica soltanto; dalla seconda la coppia vale un giorno e cambia ogni notte', () => {
+  it('con la coppia pronta, o se ha già indicato tutti, viene chiamato e si va avanti', () => {
+    const ready = turn({ ...g, rigged: [b, c], rigNames: [b, c] });
+    expect(validateAction(ready, { type: 'RIG', target: e })).toMatch(/ha già una coppia pronta/);
+    expect(validateAction(ready, { type: 'NEXT' })).toBeNull();
+    const all = turn({ ...g, rigFirst: b, rigNames: g.players.filter((p) => p.id !== t).map((p) => p.id) });
+    expect(validateAction(all, { type: 'NEXT' })).toBeNull();
+    expect(night(sleep(night({ ...g, rigFirst: b, rigNames: all.rigNames }, { kill: c })), { kill: d })).toMatchObject({ rigged: null, rigFirst: b });
+  });
+
+  it('A la prima notte, B la seconda: la coppia resta finché lo scambio non viene annunciato, poi si ricomincia con C e D', () => {
     const first = night(g, { kill: c, rig: a });
-    expect(first).toMatchObject({ rigged: null, lastRig: a });
+    expect(first).toMatchObject({ rigged: null, rigFirst: a });
+    // Il primo giorno non c'è ancora nessuno scambio.
     expect(out(first, a).day).toMatchObject({ eliminated: a });
-    // Non esce nessuno: la seconda notte la coppia è pronta.
     let s = night(sleep(first), { kill: d, rig: b });
-    expect(s).toMatchObject({ rigged: [a, b], lastRig: b });
-    s = sleep(s);
-    expect(s.rigged).toBeNull();
-    // La terza notte il nuovo nome scioglie la coppia di prima, anche se nessuno dei due è uscito.
-    s = night(s, { kill: of(g, 'scemo'), rig: e });
-    expect(s.rigged).toEqual([b, e]);
-    expect(out(s, a).day).toMatchObject({ eliminated: a });
-    expect(out(s, b).day).toMatchObject({ eliminated: e, swapped: [b, e] });
+    expect(s).toMatchObject({ rigged: [a, b], rigFirst: null });
+    // Un giorno senza scambio: la coppia è ancora quella, e il truccavoti non indica nessuno.
+    s = night(sleep(s), { kill: of(g, 'scemo') });
+    expect(s).toMatchObject({ rigged: [a, b], rigNames: [a, b] });
+    const v = toVote(s);
+    const shown = cast(v, votes(v, [[a, 7], [b, 1]]));
+    expect(shown.day).toMatchObject({ eliminated: b, swapped: [a, b] });
+    s = act(shown, { type: 'NEXT' });
+    expect(s).toMatchObject({ rigged: null, rigFirst: null, rigShown: false });
+    // Restano fuori A, B e chi è morto: C e D sono persone nuove, una a notte.
+    s = night(s, { kill: of(g, 'guaritrice'), rig: e });
+    expect(s).toMatchObject({ rigged: null, rigFirst: e });
+    s = night(sleep(s), { kill: of(g, 'gufo'), rig: of(g, 'tenente') });
+    expect(s).toMatchObject({ rigged: [e, of(g, 'tenente')], rigNames: [a, b, e, of(g, 'tenente')] });
+  });
+
+  it('se la prima persona muore prima della seconda, la seconda aspetta la terza', () => {
+    // Notte 1 indica A, giorno 1 A esce, notte 2 indica B, notte 3 indica D: la coppia è B e D.
+    let s = sleep(night(g, { kill: c, rig: a }), a);
+    expect(s).toMatchObject({ rigged: null, rigFirst: null });
+    s = night(s, { kill: of(g, 'scemo'), rig: b });
+    expect(s).toMatchObject({ rigged: null, rigFirst: b });
+    s = night(sleep(s), { kill: e, rig: d });
+    expect(s).toMatchObject({ rigged: [b, d], rigFirst: null });
+  });
+
+  it('se esce uno dei due della coppia, di notte, al voto o tolto da chi narra, l’altro aspetta un nome nuovo', () => {
+    const killed = pair(a, b, { kill: a });
+    expect(killed).toMatchObject({ rigged: null, rigFirst: b });
+    expect(night(sleep(killed), { kill: c, rig: d }).rigged).toEqual([b, d]);
+    // B non riceve voti: niente scambio, esce A.
+    const voted = act(toVote(pair(a, b)), { type: 'DAY_ELIMINATE', target: a, both: false });
+    expect(voted.day).toMatchObject({ eliminated: a });
+    expect(act(voted, { type: 'NEXT' })).toMatchObject({ rigged: null, rigFirst: b, rigNames: [a, b] });
+    expect(act(pair(a, b), { type: 'EXPEL', target: b })).toMatchObject({ rigged: null, rigFirst: a });
+    // Tolto di notte, prima che tocchi al truccavoti: indica subito un altro nome.
+    const again = act(turn({ ...g, rigged: [b, e], rigNames: [b, e] }), { type: 'EXPEL', target: e });
+    expect(validateAction(again, { type: 'NEXT' })).toBe('Scegli chi indica il truccavoti.');
+    // Chi torna in vita non rientra nella coppia, e non si può indicare di nuovo.
+    const back = night(act(voted, { type: 'NEXT' }), { kill: d, revive: a, rig: e });
+    expect(alive(back, a)).toEqual([true]);
+    expect(back.rigged).toEqual([b, e]);
   });
 
   it('già al primo turno i voti si scambiano, dopo il doppio voto', () => {
     const v = toVote({ ...pair(a, b), doubleVote: d });
     // 13 vivi, uno vota doppio: 14 voti, ne servono 8. A riceve 6 voti semplici e uno doppio.
     expect(dayMajority(v)).toBe(8);
-    const r = cast(v, { ...votes(v, [[a, 6]]), [d]: a });
-    expect(r.day).toMatchObject({ step: 'esito', round: 1, swapped: [a, b], eliminated: b, lastTally: { [a]: 8 } });
+    const r = cast(v, { ...votes(v, [[a, 6], [b, 1]]), [d]: a });
+    expect(r.day).toMatchObject({ step: 'esito', round: 1, swapped: [a, b], eliminated: b, lastTally: { [a]: 8, [b]: 1 } });
+  });
+
+  it('senza almeno un voto a testa non si scambia niente, e la coppia resta', () => {
+    const v = toVote(pair(a, b));
+    const r = cast(v, votes(v, [[a, 8]]));
+    expect(r.day).toMatchObject({ step: 'esito', eliminated: a });
+    expect(r.day!.swapped).toBeUndefined();
+    const none = cast(v, votes(v, [[e, 8]]));
+    expect(act(none, { type: 'NEXT' }).rigged).toEqual([a, b]);
+    // Vale anche al ballottaggio.
+    const second = runoff(pair(a, b), a, b);
+    expect(cast(second, votes(second, [[a, 8]])).day).toMatchObject({ eliminated: a });
+    expect(cast(second, votes(second, [[a, 8], [b, 1]])).day).toMatchObject({ eliminated: b, swapped: [a, b] });
+  });
+
+  it('con la conta a voce serve sapere se ha ricevuto voti anche l’altra persona', () => {
+    const v = toVote(pair(a, b));
+    expect(validateAction(v, { type: 'DAY_ELIMINATE', target: a })).toMatch(/ha ricevuto almeno un voto/);
+    expect(validateAction(v, { type: 'DAY_ELIMINATE', target: e })).toBeNull();
+    expect(act(v, { type: 'DAY_ELIMINATE', target: a, both: true }).day).toMatchObject({ eliminated: b, swapped: [a, b] });
+    expect(act(v, { type: 'DAY_ELIMINATE', target: a, both: false }).day).toMatchObject({ eliminated: a });
   });
 
   it('se cambia chi va al ballottaggio si svela subito, e al ballottaggio non si ripete se non cambia niente', () => {
     const v = toVote(pair(a, b));
-    const r = cast(v, votes(v, [[a, 4], [d, 3]]));
+    const r = cast(v, votes(v, [[a, 4], [d, 3], [b, 1]]));
     expect([...r.day!.candidates!].sort()).toEqual([b, d].sort());
     expect(r.day!.swapped).toEqual([a, b]);
-    // A non è più votabile: qui lo scambio non c'è.
-    const end = cast(r, votes(r, [[b, 8]]));
-    expect(end.day).toMatchObject({ eliminated: b, swapped: null });
+    // A non è più votabile: qui lo scambio non c'è. Annunciato al primo turno, la coppia si scioglie lo stesso.
+    const end = cast(r, votes(r, [[d, 8]]));
+    expect(end.day).toMatchObject({ eliminated: d, swapped: null });
+    expect(act(end, { type: 'NEXT' })).toMatchObject({ rigged: null, rigFirst: null });
   });
 
   it('se i finalisti sono gli stessi resta segreto, e vale di nuovo al ballottaggio', () => {
@@ -411,9 +477,11 @@ describe('truccavoti', () => {
     expect([...r.day!.candidates!].sort()).toEqual([a, b].sort());
     expect(r.day!.swapped).toBeUndefined();
     expect(r.log.some((l) => /truccati/.test(l.text))).toBe(false);
-    // A pari voti non cambia niente nemmeno qui.
-    expect(cast(r, votes(r, [[a, 4], [b, 4]])).day).toMatchObject({ step: 'esito', eliminated: null, finalTie: true });
-    r = cast(r, votes(r, [[a, 8]]));
+    // A pari voti non cambia niente nemmeno qui: non si annuncia, e la coppia resta.
+    const tie = cast(r, votes(r, [[a, 4], [b, 4]]));
+    expect(tie.day).toMatchObject({ step: 'esito', eliminated: null, finalTie: true });
+    expect(act(tie, { type: 'NEXT' }).rigged).toEqual([a, b]);
+    r = cast(r, votes(r, [[a, 8], [b, 1]]));
     expect(r.day).toMatchObject({ eliminated: b, swapped: [a, b] });
   });
 
@@ -426,24 +494,17 @@ describe('truccavoti', () => {
     expect(cast(only, votes(only, [[a, 8]])).day).toMatchObject({ eliminated: a });
   });
 
-  it('vale anche se il truccavoti muore quella notte, ma dal giorno dopo non c’è più', () => {
+  it('se il truccavoti muore la coppia vale lo stesso, finché non viene annunciata', () => {
     let s = pair(a, b, { kill: t });
     expect(alive(s, t)).toEqual([false]);
-    expect(out(s, a).day).toMatchObject({ eliminated: b, swapped: [a, b] });
     s = night(sleep(s), { kill: c });
-    expect(s).toMatchObject({ rigged: null, lastRig: null });
-    expect(out(s, a).day).toMatchObject({ eliminated: a });
-  });
-
-  it('servono due vivi all’alba: chi è fuori scioglie la coppia, chi risorge no, e il nome di stanotte resta', () => {
-    const lost = pair(a, b, { kill: a });
-    expect(lost).toMatchObject({ rigged: null, lastRig: b });
-    // La notte dopo si riparte da B.
-    expect(night(sleep(lost), { kill: c, rig: d }).rigged).toEqual([b, d]);
-    // A torna in vita proprio mentre si completa la coppia.
-    const back = night(sleep(lost), { kill: c });
-    const dead = { ...back, phase: 'notte' as const, night: 3, nightStep: 'intro' as const, lastRig: a, morning: null, draft: { ...back.draft, wolves: null, protect: null, seer: null, rig: null } };
-    expect(night(dead, { kill: d, revive: a, rig: b }).rigged).toEqual([a, b]);
+    expect(s.rigged).toEqual([a, b]);
+    const v = toVote(s);
+    const r = cast(v, votes(v, [[a, 7], [b, 1]]));
+    expect(r.day).toMatchObject({ eliminated: b, swapped: [a, b] });
+    // Con un nome solo, invece, non succede più niente.
+    const half = night(sleep(night(g, { kill: t, rig: a })), { kill: c });
+    expect(half).toMatchObject({ rigged: null, rigFirst: a });
   });
 
   it('nel ballottaggio decisivo a zero voti si sorteggia, e lo scemo scambiato vince col villaggio', () => {
@@ -466,11 +527,18 @@ describe('truccavoti', () => {
   });
 
   it('una partita salvata con la coppia di una volta va avanti con la regola nuova', () => {
-    const old = { ...night(g, { kill: c }), rigged: [a, b] as Pair, lastRig: undefined, used: { ...g.used, truccavoti: true } } as GameState;
+    const old = { ...night(g, { kill: c }), rigged: [a, b] as Pair, used: { ...g.used, truccavoti: true } } as GameState;
+    for (const k of ['rigFirst', 'rigNames', 'rigShown'] as const) delete old[k];
     delete old.draft.rig;
-    expect(out(old, a).day).toMatchObject({ eliminated: b, swapped: [a, b] });
-    const next = night(sleep(old), { kill: d, rig: e });
-    expect(next).toMatchObject({ rigged: null, lastRig: e });
+    const v = toVote(old);
+    const r = cast(v, votes(v, [[a, 8], [b, 1]]));
+    expect(r.day).toMatchObject({ eliminated: b, swapped: [a, b] });
+    // Dopo l'annuncio può indicare di nuovo, ma non quei due.
+    const next = act(r, { type: 'NEXT' });
+    expect(next).toMatchObject({ rigged: null, rigNames: [a, b] });
+    expect(night(next, { kill: d, rig: e })).toMatchObject({ rigged: null, rigFirst: e });
+    // Una coppia già spesa non torna.
+    expect(night(sleep({ ...old, rigged: null }), { kill: d, rig: a })).toMatchObject({ rigged: null, rigFirst: a });
   });
 });
 

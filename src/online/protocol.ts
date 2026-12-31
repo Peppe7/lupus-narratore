@@ -200,7 +200,7 @@ export type Task =
   | { k: 'puppet'; choices: Choice[] }
   /** `last`: chi ha indicato la notte prima, da confrontare con la nuova scelta. */
   | { k: 'gossip'; choices: Choice[]; last: string | null }
-  /** `last`: chi ha indicato la notte prima, con cui la nuova scelta si scambia i voti. */
+  /** `last`: chi aspetta la seconda persona della coppia. */
   | { k: 'rig'; choices: Choice[]; last: string | null }
   /** `picks`: proposta di ogni fantasma. */
   | { k: 'scare'; choices: Choice[]; picks: Record<string, string>; ghosts: { id: string; name: string }[] }
@@ -309,6 +309,8 @@ export interface Me {
   ghost?: boolean;
   /** Legato da Cupido a qualcuno: chi sia l'altro non lo sa. */
   struck?: boolean;
+  /** La coppia già pronta, solo al truccavoti e solo mentre viene chiamato: stanotte non indica nessuno. */
+  pair?: Pair;
   /** Vede tutto: chi narra, e tutti a partita finita. */
   seesAll: boolean;
   /** Tutto quello che ha fatto e scoperto, notte per notte e giorno per giorno. */

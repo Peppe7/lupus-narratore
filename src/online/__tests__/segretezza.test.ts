@@ -56,9 +56,7 @@ function otherSecrets(room: Room, me: string | undefined, rand: () => number): R
   if (role !== 'mitomane') { d.mythoSeer = { targets: [someone()], results: {} }; d.copy = { target: someone(), becomes: 'lupo' }; }
   if (role !== 'pettegola') { d.gossip = someone(); g.lastGossip = someone(); }
   if (role !== 'guaritrice') { d.revive = someone(); g.revives = 1; }
-  if (role !== 'truccavoti') { d.rig = someone(); g.lastRig = someone(); }
-  // Nemmeno chi l'ha scelta: la coppia di oggi si ricava dai suoi appunti.
-  g.rigged = [others[0], others[1]] as Pair;
+  if (role !== 'truccavoti') { d.rig = someone(); g.rigFirst = someone(); g.rigNames = [someone()]; g.rigged = [others[0], others[1]] as Pair; }
   if (role !== 'cupido') g.used = { ...g.used, cupido: !g.used.cupido };
   if (role !== 'medium') g.lastVoted = someone();
   d.owl = someone();

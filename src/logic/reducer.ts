@@ -38,6 +38,8 @@ import {
   ROLE_STEP,
   reviveTargetError,
   revivesLeft,
+  manualPartner,
+  rigLeft,
   rigTargetError,
   roleAlive,
   roleCount,
@@ -211,6 +213,7 @@ export function validateAction(state: GameState, action: GameAction): string | n
       if (state.phase !== 'notte' || state.nightStep !== 'truccavoti') return 'Non è il turno del truccavoti.';
       if (needsIdentify(state, 'truccavoti')) return `Prima indica ${IDENTIFY_WHO.truccavoti}.`;
       if (!roleAlive(state, 'truccavoti')) return 'Il truccavoti è morto: chiama e chiudi senza scegliere.';
+      if (state.rigged) return 'Il truccavoti ha già una coppia pronta: chiama e chiudi senza scegliere.';
       return rigTargetError(state, action.target);
     }
 
@@ -244,7 +247,12 @@ export function validateAction(state: GameState, action: GameAction): string | n
       if (state.day.decisive && state.day.round === 2) return 'Ballottaggio decisivo: registra i singoli voti.';
       if (action.target === null) return null;
       const ok = dayCandidates(state).some((p) => p.id === action.target);
-      return ok ? manualMajorityError(state, action.target) : `${nameOf(state, action.target)} non è votabile in questo turno.`;
+      if (!ok) return `${nameOf(state, action.target)} non è votabile in questo turno.`;
+      const other = manualPartner(state, action.target);
+      return (
+        manualMajorityError(state, action.target) ??
+        (other && typeof action.both !== 'boolean' ? `Segna se anche ${nameOf(state, other)} ha ricevuto almeno un voto.` : null)
+      );
     }
 
     case 'EXPEL':
@@ -280,7 +288,7 @@ function validateNext(state: GameState): string | null {
       case 'cupido':
         return roleAlive(state, 'cupido') && cupidLeft(state) ? 'Scegli chi lega Cupido (o nessuno).' : null;
       case 'truccavoti':
-        return roleAlive(state, 'truccavoti') ? 'Scegli chi indica il truccavoti.' : null;
+        return roleAlive(state, 'truccavoti') && rigLeft(state) ? 'Scegli chi indica il truccavoti.' : null;
       case 'guaritrice':
         return roleAlive(state, 'guaritrice') && revivesLeft(state) && deadPlayers(state).length
           ? 'Scegli chi riporta in vita la guaritrice (o nessuno).'
@@ -389,6 +397,7 @@ function expel(state: GameState, id: string): GameState {
       puppet: draft.puppet?.id === id ? null : draft.puppet,
     },
   };
+  s = settleRig(s, rigStanding(s));
   s = addLog(s, phase, `${nameOf(s, id)} lascia la partita: tolto da chi narra.`, { k: 'espulso', who: nameOf(s, id) });
   const winner = checkWinner(s);
   if (winner) return endGame(s, winner);
@@ -547,7 +556,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'RIG': {
       const s = addLog(
-        { ...state, draft: { ...state.draft, rig: action.target } },
+        { ...state, rigNames: [...(state.rigNames ?? []), action.target], draft: { ...state.draft, rig: action.target } },
         'notte',
         `Il truccavoti indica ${nameOf(state, action.target)}.`,
       );
@@ -601,15 +610,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'DAY_ELIMINATE':
-      return finishVote(state, null, action.target);
+      return finishVote(state, null, action.target, action.both);
   }
 }
 
-function finishVote(state: GameState, tally: Record<string, number> | null, confirmed?: string | null): GameState {
-  const { winner, tie, runoff, swapped, draw } = dayVoteResult(state, tally, confirmed);
+function finishVote(state: GameState, tally: Record<string, number> | null, confirmed?: string | null, both?: boolean): GameState {
+  const { winner, tie, runoff, swapped, draw } = dayVoteResult(state, tally, confirmed, both);
   if (swapped) {
     const [who, other] = swapped.map((id) => nameOf(state, id));
-    state = addLog(state, 'giorno', `Voti truccati: ${who} e ${other} si scambiano i voti.`, { k: 'scambio', who, other });
+    state = addLog({ ...state, rigShown: true }, 'giorno', `Voti truccati: ${who} e ${other} si scambiano i voti.`, { k: 'scambio', who, other });
   }
   // Quello svelato al primo turno non si ripete se al ballottaggio non cambia niente.
   if (swapped || state.day!.swapped) state = { ...state, day: { ...state.day!, swapped } };
@@ -824,10 +833,21 @@ function applyNext(state: GameState): GameState {
   return state;
 }
 
+/** I nomi del truccavoti ancora in gioco: due sono la coppia, uno solo aspetta il prossimo. */
+function settleRig(state: GameState, names: (string | null | undefined)[]): GameState {
+  const [one, two] = names.filter((id): id is string => !!playerById(state, id)?.alive);
+  return { ...state, rigged: two ? [one, two] : null, rigFirst: two ? null : (one ?? null) };
+}
+const rigStanding = (state: GameState) => state.rigged ?? [state.rigFirst];
+
 function startNextNight(state: GameState): GameState {
   const [draft, seed] = makeDraft(state.players, state.rngSeed);
+  // Una volta annunciato lo scambio si ricomincia da due persone nuove. Le partite di prima non segnavano chi era già stato indicato.
+  const rig = settleRig(state, state.rigShown ? [] : rigStanding(state));
   return {
-    ...state,
+    ...rig,
+    ...(state.rigged && { rigNames: [...new Set([...(state.rigNames ?? []), ...state.rigged])] }),
+    rigShown: false,
     night: state.night + 1,
     phase: 'notte',
     nightStep: 'intro',
@@ -835,7 +855,6 @@ function startNextNight(state: GameState): GameState {
     rngSeed: seed,
     doubleVote: null,
     owlToday: null,
-    rigged: null,
     morning: null,
     lastVoted: state.day?.eliminated ?? null,
     day: null,
@@ -985,13 +1004,11 @@ export function resolveNight(state: GameState): GameState {
   s = { ...s, lastGossip: d.gossip ?? null };
 
   const ifAlive = (id: string | null | undefined) => (id && playerById(s, id)?.alive ? id : null);
-  // I voti si scambiano solo fra due vivi. Il nome di stanotte resta per la prossima coppia.
-  const [one, two] = [ifAlive(s.lastRig), ifAlive(d.rig)];
-  if (one && two) {
-    const [who, other] = [nameOf(s, one), nameOf(s, two)];
+  s = settleRig(s, [...rigStanding(s), d.rig]);
+  if (s.rigged && !state.rigged) {
+    const [who, other] = s.rigged.map((id) => nameOf(s, id));
     s = addLog(s, 'notte', `Il truccavoti abbina ${who} e ${other}.`, { k: 'trucco', who, other });
   }
-  s = { ...s, rigged: one && two ? [one, two] : null, lastRig: d.rig ?? null };
   const owlAlive = ifAlive(d.owl);
   const penance = ifAlive(d.puppet?.id) ? d.puppet! : null;
   if (penance) s = addLog(s, 'notte', penanceLine(nameOf(s, penance.id), penance.what), { k: 'penitenza', who: nameOf(s, penance.id), what: penance.what });

@@ -15,6 +15,7 @@ import {
   cupidLeft,
   playerById,
   playersWithRole,
+  rigLeft,
   revivesLeft,
   roleAlive,
   roleCount,
@@ -43,12 +44,14 @@ function deadRoleLine(state: GameState, role: Role, label: string): string | nul
   return null;
 }
 
-/** Cosa fa il nome di stanotte: ne serve un altro, della notte prima. */
+/** A che punto è la coppia del truccavoti, nella notte in cui lo si chiama. */
 export function rigLine(state: GameState): string {
-  const last = playerById(state, state.lastRig);
-  return last
-    ? `La notte scorsa ha indicato ${last.name}${last.alive ? '' : ' (ora è fuori)'}: domani quella persona e il nome di stanotte si scambiano i voti, se sono in gioco entrambi.`
-    : 'Stanotte indica soltanto: lo scambio parte con il nome della notte prossima.';
+  if (state.rigged)
+    return `La coppia è già pronta: ${listNames(state.rigged.map((id) => nameOf(state, id)))}. Resta finché lo scambio non viene annunciato o uno dei due esce. Stanotte non indica nessuno, ma va chiamato lo stesso per non farlo capire.`;
+  if (!rigLeft(state)) return 'Ha già indicato tutti quelli in gioco, ma va chiamato lo stesso per non farlo capire.';
+  return state.rigFirst
+    ? `La persona di stanotte farà coppia con ${nameOf(state, state.rigFirst)}.`
+    : 'È la prima persona della coppia: lo scambio parte quando avrà indicato anche la seconda.';
 }
 
 export function bracciaLine(state: GameState): string | null {
@@ -235,7 +238,7 @@ export function reminders(state: GameState): string[] {
     if (scared) push(scaredLine(nameOf(state, scared)));
     const swapped = state.day?.step === 'voto' && swappedPair(state);
     if (swapped)
-      push(`Truccavoti: i voti di ${nameOf(state, swapped[0])} e ${nameOf(state, swapped[1])} si scambiano. Segna quelli veri, li inverte l’app. Annuncialo solo dopo il voto e solo se te lo dice l’app: se l’esito non cambia, il trucco resta segreto.`);
+      push(`Truccavoti: se ${nameOf(state, swapped[0])} e ${nameOf(state, swapped[1])} ricevono almeno un voto a testa, i loro voti si scambiano. Segna quelli veri, li inverte l’app. Annuncialo solo dopo il voto e solo se te lo dice l’app: se l’esito non cambia, il trucco resta segreto.`);
     if (state.doubleVote) push(`${nameOf(state, state.doubleVote)} ha il doppio voto: vale 2 (contato in automatico).`);
     if (state.owlToday && state.day?.round === 1 && state.players.find((p) => p.id === state.owlToday)?.alive)
       push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}. Va al ballottaggio se non riceve la maggioranza assoluta, anche se tutti si astengono.`);

@@ -181,29 +181,42 @@ describe('nuovi ruoli online', () => {
     const t = table(['truccavoti']);
     const [a, b] = [t.who('cittadino').id, t.who('lupo').id];
     const me = t.who('truccavoti').id;
-    t.turn({ nightStep: 'truccavoti', lastRig: a });
+    t.turn({ nightStep: 'truccavoti', rigFirst: a, rigNames: [a] });
     expect(t.view(me).task).toMatchObject({ k: 'rig', last: a });
     expect(t.as(me, { t: 'pair', pair: [a, b] }).error).toBeTruthy();
     expect(t.as(b, { t: 'rig', target: a }).error).toBeTruthy();
-    expect(t.as(me, { t: 'rig', target: a }).error).toMatch(/serve un altro nome/);
+    expect(t.as(me, { t: 'rig', target: a }).error).toMatch(/una volta sola/);
     expect(t.as(me, { t: 'rig', target: b }).error).toBeUndefined();
     expect(t.g.draft.rig).toBe(b);
     t.set({ phase: 'giorno', rigged: [a, b], day: { step: 'voto', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } });
     for (const p of t.g.players) {
       const v = t.view(p.id);
-      expect(JSON.stringify(v)).not.toMatch(/rigged|swapped|lastRig/);
+      expect(JSON.stringify(v)).not.toMatch(/rigged|swapped|rigFirst/);
       if (p.id !== me) expect(JSON.stringify(v)).not.toContain('Hai indicato per lo scambio');
     }
-    for (const p of alivePlayers(t.g)) t.as(p.id, { t: 'vote', target: p.id === a ? null : a });
+    for (const p of alivePlayers(t.g)) t.as(p.id, { t: 'vote', target: p.id === a ? b : a });
     expect(t.g.day).toMatchObject({ eliminated: b, swapped: [a, b] });
     expect(t.view(me).game!.day!.swapped).toEqual([a, b]);
+  });
+
+  it('con la coppia pronta il truccavoti viene chiamato, non sceglie, e solo lui legge perché', () => {
+    const t = table(['truccavoti']);
+    const [a, b] = [t.who('cittadino').id, t.who('lupo').id];
+    const me = t.who('truccavoti').id;
+    t.turn({ nightStep: 'truccavoti', rigged: [a, b], rigNames: [a, b] });
+    expect(t.view(me)).toMatchObject({ task: null, me: { pair: [a, b] } });
+    for (const p of t.g.players) if (p.id !== me) expect(t.view(p.id).me.pair).toBeUndefined();
+    for (let i = 0; i < 5 && t.g.nightStep === 'truccavoti'; i++) t.wait();
+    expect(t.g.nightStep).not.toBe('truccavoti');
+    expect(t.g.draft.rig ?? null).toBeNull();
+    expect(t.view(me).me.pair).toBeUndefined();
   });
 
   it('se il trucco cambia i finalisti, si dice prima del ballottaggio', () => {
     const t = table(['truccavoti']);
     const [a, b, c] = [t.who('cittadino').id, t.who('lupo').id, t.who('veggente').id];
     t.set({ phase: 'giorno', rigged: [a, b], day: { step: 'voto', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } });
-    alivePlayers(t.g).forEach((p, i) => t.as(p.id, { t: 'vote', target: p.id === a ? c : p.id === c ? a : i % 2 ? a : c }));
+    alivePlayers(t.g).forEach((p, i) => t.as(p.id, { t: 'vote', target: p.id === a ? b : p.id === c ? a : p.id === b ? c : i % 2 ? a : c }));
     expect(t.g.day).toMatchObject({ round: 2, swapped: [a, b] });
     const { say, choices } = t.view(c).game!;
     expect(say[0]).toMatch(/^Attenzione, voti truccati!/);

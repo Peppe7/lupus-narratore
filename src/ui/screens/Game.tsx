@@ -16,6 +16,7 @@ import {
   listNames,
   majorityNeeded,
   manualMajorityError,
+  manualPartner,
   expelTargetError,
   morningLinesFlavored,
   victoryLines,
@@ -383,7 +384,7 @@ function SecretNight({ g }: { g: GameState }) {
         {m.revived && <li>Riportato in vita dalla guaritrice: {nameOf(g, m.revived)}</li>}
         {m.owl && <li>Indicato dal gufo: {nameOf(g, m.owl)}</li>}
         {g.lovers && <li>Legati da Cupido: {listNames(g.lovers.map((id) => nameOf(g, id)))}</li>}
-        {g.rigged && <li>Oggi si scambiano i voti: {listNames(g.rigged.map((id) => nameOf(g, id)))}</li>}
+        {g.rigged && <li>Coppia del truccavoti: {listNames(g.rigged.map((id) => nameOf(g, id)))}</li>}
         {coinsOn(g) && (
           <>
             <li>
@@ -474,6 +475,8 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
   const [i, setI] = useState(draft?.next ?? 0);
   useEffect(() => void saveVotes({ key: voteKey, votes, next: i }), [voteKey, votes, i]);
   const [elim, setElim] = useState<string | null | undefined>(undefined);
+  /** Nel conteggio a voce: ha preso voti anche l'altra persona della coppia del truccavoti? */
+  const [both, setBoth] = useState<boolean | undefined>(undefined);
   const [blocked, setBlocked] = useBlocked();
   const decisive = day.decisive && day.round === 2;
   const title = decisive ? 'Ballottaggio decisivo' : day.round === 2 ? 'Ballottaggio' : 'Votazione';
@@ -487,7 +490,11 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
   const settled = useSettled(String(i));
   const tally = useMemo(() => tallyDayVotes(g, votes), [g, votes]);
   const { winner, runoff, swapped, draw } = dayVoteResult(g, tally);
-  const manual = elim ? dayVoteResult(g, null, elim) : null;
+  const partner = manualPartner(g, elim);
+  // La domanda sta sotto la griglia: senza spostarsi, sul telefono non si vedrebbe.
+  const asked = useRef<HTMLDivElement>(null);
+  useEffect(() => asked.current?.scrollIntoView({ block: 'center' }), [partner]);
+  const manual = elim && !(partner && both === undefined) ? dayVoteResult(g, null, elim, both) : null;
   /** Sul tasto c'è l'esito vero, già con lo scambio. */
   const manualLabel = manual && [
     manual.swapped && 'Voti scambiati',
@@ -611,20 +618,34 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
             selected={elim ? [elim] : []}
             reason={(id) => manualMajorityError(g, id)}
             onBlocked={setBlocked}
-            onPick={(id) => setElim(id)}
+            onPick={(id) => {
+              setElim(id);
+              setBoth(undefined);
+            }}
           />
           <Blocked msg={blocked} />
+          {partner && (
+            <div ref={asked}>
+              <p className="progress">Anche {nameOf(g, partner)} ha ricevuto almeno un voto?</p>
+              <Option on={both === true} onPick={() => setBoth(true)}>
+                Sì, almeno uno
+              </Option>
+              <Option on={both === false} onPick={() => setBoth(false)}>
+                No, nessuno
+              </Option>
+            </div>
+          )}
           <button className={`btn ghost wide${elim === null ? ' sel' : ''}`} onClick={() => setElim(null)}>
             {day.round === 1 ? 'Tutti astenuti' : 'Nessuna maggioranza'}
           </button>
           <ActionBar>
             <button
               className="btn primary"
-              disabled={elim === undefined}
-              onClick={() => elim !== undefined && dispatch({ type: 'DAY_ELIMINATE', target: elim })}
+              disabled={elim === undefined || (!!elim && !manual)}
+              onClick={() => elim !== undefined && dispatch({ type: 'DAY_ELIMINATE', target: elim, ...(partner && { both }) })}
             >
               {elim
-                ? manualLabel
+                ? manualLabel || 'Rispondi alla domanda'
                 : elim === undefined
                   ? 'Scegli l’esito'
                   : owl

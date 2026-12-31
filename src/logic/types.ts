@@ -238,10 +238,14 @@ export interface GameState {
   lastVoted?: string | null;
   /** Legati da Cupido: se muore uno muore anche l'altro, e il legame finisce. */
   lovers?: Pair | null;
-  /** Chi oggi si scambia i voti, in ogni scrutinio: la coppia del truccavoti vale un giorno solo. */
+  /** La coppia del truccavoti: vale ogni giorno finché lo scambio non viene annunciato o uno dei due esce. */
   rigged?: Pair | null;
-  /** Chi ha indicato il truccavoti la notte scorsa. */
-  lastRig?: string | null;
+  /** Indicato dal truccavoti e ancora senza la seconda persona. */
+  rigFirst?: string | null;
+  /** Tutti quelli già indicati dal truccavoti: nessuno due volte. */
+  rigNames?: string[];
+  /** Oggi lo scambio è stato annunciato: con la notte la coppia si scioglie. */
+  rigShown?: boolean;
   /** Chi ha indicato la pettegola la notte scorsa. */
   lastGossip?: string | null;
   /** Ultima penitenza estratta: non esce due volte di fila. */
@@ -278,7 +282,8 @@ export type GameAction =
   | { type: 'RIG'; target: string }
   | { type: 'COINS'; decision: CoinDecision }
   | { type: 'DAY_VOTES'; votes: Record<string, string | null> }
-  | { type: 'DAY_ELIMINATE'; target: string | null }
+  /** `both`: anche l'altra persona della coppia del truccavoti ha ricevuto voti. Serve solo se `target` è uno dei due. */
+  | { type: 'DAY_ELIMINATE'; target: string | null; both?: boolean }
   /** Chi narra toglie una persona dalla partita, in qualunque momento. */
   | { type: 'EXPEL'; target: string };
 

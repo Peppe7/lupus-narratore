@@ -46,6 +46,7 @@ import {
   owlTargetError,
   cupidLeft,
   cupidTargetError,
+  rigLeft,
   rigTargetError,
   playerById,
   protectTargetError,
@@ -685,7 +686,10 @@ function apply(room: Room, action: GameAction): string | null {
   // Al tavolo si vota indicandosi davanti a tutti; altrove chi ha votato chi si scopre a fine partita.
   const news = tableNotes(g, next, atTable(room));
   if (news.length) room.choices = [...(room.choices ?? []), ...news];
-  if (g.phase === 'notte' && next.phase !== 'notte') noteRebirth(room, next);
+  if (g.phase === 'notte' && next.phase !== 'notte') {
+    noteRebirth(room, next);
+    noteRig(room, g, next);
+  }
   if (next.night !== g.night) {
     room.quietCycles = g.day?.eliminated || g.morning?.dead || g.morning?.seerDead ? 0 : (room.quietCycles ?? 0) + 1;
   }
@@ -753,6 +757,13 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
       for (const p of dayVoters(g)) note(room, p.id, 'giorno', g.night, 'voto', label, name(action.votes[p.id]), action.votes[p.id]);
     }
   }
+}
+
+/** Il truccavoti sa quando la coppia è pronta: finché resta quella, di notte non indica nessuno. */
+function noteRig(room: Room, g: GameState, next: GameState) {
+  const p = next.players.find((x) => x.role === 'truccavoti');
+  if (p && next.rigged && !g.rigged)
+    note(room, p.id, 'notte', next.night, 'truccavoti', 'Coppia pronta', `${listNames(next.rigged.map((id) => nameOf(next, id)))}, finché lo scambio non viene annunciato`);
 }
 
 /** Il risorto conserva il ruolo che aveva alla morte. */
@@ -1548,8 +1559,8 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
       case 'cupido':
         return p.role === 'cupido' && cupidLeft(g) ? { k: 'pair', role: 'cupido', choices: choicesOf(g, alive, (id) => cupidTargetError(g, id)) } : null;
       case 'truccavoti':
-        if (p.role !== 'truccavoti') return null;
-        return { k: 'rig', choices: choicesOf(g, alive, (id) => rigTargetError(g, id)), last: g.lastRig ?? null };
+        if (p.role !== 'truccavoti' || !rigLeft(g)) return null;
+        return { k: 'rig', choices: choicesOf(g, alive, (id) => rigTargetError(g, id)), last: g.rigFirst ?? null };
       default:
         return null;
     }
@@ -1715,6 +1726,8 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       out: p && !p.alive && p.death ? { phase: p.death.phase, n: p.death.n, ...(p.death.vote && { vote: true }) } : undefined,
       ghost: !!g && !!p && !p.alive && ghostsOf(g).includes(p),
       struck: !!g && !!p && isStruck(g, p.id),
+      // Il truccavoti viene chiamato lo stesso: solo lui legge perché stanotte non sceglie.
+      ...(!table && p?.alive && p.role === 'truccavoti' && g?.phase === 'notte' && g.nightStep === 'truccavoti' && g.rigged && { pair: g.rigged }),
       seesAll,
       // Le stanze aperte prima dell'aggiornamento hanno appunti di solo testo.
       notes: p ? (room.notes[p.id] ?? []).filter((n) => typeof n === 'object') : [],
