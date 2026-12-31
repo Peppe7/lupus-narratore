@@ -20,8 +20,8 @@ in segreto e nell’app si annota chi ha quale ruolo.
   2 volte a partita; chi torna conserva il ruolo che aveva alla morte), **Cupido** (lega due destini), **scemo del villaggio** (se esce al voto, vince con il villaggio), **criceto mannaro**
   (se è vivo, vince con i lupi),
   **indemoniato**, **truccavoti** (scambia due voti al ballottaggio) e **mitomane**.
-- **Fantasmi** a scelta, senza carta: nessuno lo è all’inizio, lo diventano i primi tre che escono e ogni notte tolgono il voto a
-  una persona. Conservano ruolo e fazione; se uno torna in vita, il suo posto va a chi esce dopo.
+- **Fantasmi** a scelta, senza carta: nessuno lo è all’inizio, lo diventano i primi tre che escono, tranne chi sta con i lupi, e ogni notte
+  tolgono il voto a una persona. Chi lo è non si annuncia. Conservano ruolo e fazione; se uno torna in vita, il suo posto va a chi esce dopo.
 - **Falsa traccia** a scelta: senza, i lupi non possono ingannare il veggente. Utile a bilanciare quando si è in pochi o con pochi ruoli.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.

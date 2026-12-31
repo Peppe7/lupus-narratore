@@ -61,6 +61,11 @@ export function ghostsOf(state: GameState): Player[] {
   return state.ghosts ? state.ghosts.map((id) => playerById(state, id)!) : playersWithRole(state, 'fantasma');
 }
 
+/**
+ * Si chiamano «i fantasmi» appena è fuori più di una persona, anche se non lo sono tutte: dal numero vero si capirebbe chi stava con i lupi.
+ */
+export const manyGhosts = (state: GameState): boolean => (state.ghosts ? deadPlayers(state) : ghostsOf(state)).length > 1;
+
 /** Chi apre gli occhi quando si chiama questo ruolo, anche se è fuori dal gioco. */
 export const calledPlayers = (state: GameState, role: Role): Player[] =>
   role === 'fantasma' ? ghostsOf(state) : playersWithRole(state, role);
@@ -508,7 +513,7 @@ const STEP_ORDER: NightStep[] = [
  * Passi di questa notte. I sospetti solo se si gioca con le monete; i ruoli facoltativi solo se sono in partita; criceto mannaro, scemo e
  * indemoniato si svegliano solo nella prima notte a carte coperte, per farsi riconoscere; medium e
  * guaritrice non hanno niente da fare finché non c'è un morto, quindi cominciano dalla seconda;
- * il fantasma si chiama solo quando qualcuno lo è diventato.
+ * il fantasma si chiama appena è uscito qualcuno, anche se nessuno lo è diventato: saltarlo direbbe che chi è fuori stava con i lupi.
  */
 export function nightSteps(state: GameState): NightStep[] {
   return STEP_ORDER.filter((s) => {
@@ -526,7 +531,7 @@ export function nightSteps(state: GameState): NightStep[] {
       case 'mitomane':
         return roleInGame(state, s);
       case 'fantasma':
-        return ghostsOf(state).length > 0 || roleInGame(state, s);
+        return state.ghosts ? deadPlayers(state).length > 0 : roleInGame(state, s);
       case 'criceto':
       case 'scemo':
       case 'indemoniato':

@@ -24,6 +24,7 @@ import {
   normalizeExtras,
   playerById,
   scaredToday,
+  teamOf,
   validateAction,
   wolvesOf,
 } from '..';
@@ -196,6 +197,8 @@ export function stateProblem(g: GameState): string | null {
     if (g.ghosts.length > MAX_GHOSTS || new Set(g.ghosts).size !== g.ghosts.length) return `fantasmi: ${g.ghosts}`;
     const alive = g.ghosts.find((id) => playerById(g, id)!.alive);
     if (alive) return `fantasma vivo: ${alive}`;
+    const evil = g.ghosts.find((id) => teamOf(g, playerById(g, id)!) === 'lupi');
+    if (evil) return `fantasma dalla parte dei lupi: ${evil}`;
   }
   if ((g.revives ?? 0) > MAX_REVIVES || (g.revives ?? 0) !== (g.powers.risurrezioni ?? 0)) return `risurrezioni: ${g.revives}`;
   if (g.powers.braccia > 1 || g.used.braccia !== g.powers.braccia > 0) return 'braccia incrociate';
@@ -279,7 +282,8 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
     if (b.phase === 'mattina' && b.ghosts) {
       const stay = a.ghosts!.filter((id) => id !== a.draft.revive);
       if (stay.some((id, i) => b.ghosts![i] !== id)) return 'fantasmi: qualcuno ha perso il posto';
-      if (b.ghosts.length !== Math.min(MAX_GHOSTS, stay.length + died.length)) return 'fantasmi: posti contati male';
+      const good = died.filter((id) => teamOf(b, playerById(b, id)!) !== 'lupi');
+      if (b.ghosts.length !== Math.min(MAX_GHOSTS, stay.length + good.length)) return 'fantasmi: posti contati male';
       if (b.ghosts.slice(stay.length).some((id) => !died.includes(id))) return 'fantasmi: è subentrato chi era già fuori';
     }
     if (b.shield) return 'scudo oltre la notte';

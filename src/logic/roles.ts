@@ -179,8 +179,9 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Fantasmi',
     team: 'villaggio',
     optional: true,
-    power: 'Nessuno lo è all’inizio: lo diventano i primi tre che escono dal gioco. Ogni notte scelgono insieme chi perde il voto di eliminazione.',
+    power: 'Nessuno lo è all’inizio: lo diventano i primi tre che escono dal gioco e non stanno con i lupi. Ogni notte scelgono insieme chi perde il voto di eliminazione.',
     limits: [
+      'Lupi, indemoniato, truccavoti, lupetto e mitomane diventati lupi non diventano fantasmi e non occupano un posto.',
       'I fantasmi sono al massimo 3. Se uno torna in vita il posto si libera: lo prende chi esce dopo, non chi era già fuori.',
       'Agiscono dalla prima notte dopo la loro uscita. Si svegliano insieme e spaventano una persona sola.',
       'Lo spavento si annulla se la persona muore o se all’alba restano al massimo tre vivi, dopo le risurrezioni.',
@@ -192,6 +193,7 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Anche chi è spaventato vota sul potere delle monete e sul destinatario. Non può ricevere il doppio voto.',
       'Il voto che manca non si conta: la maggioranza si calcola su chi può votare.',
       'Agisce di notte, ma non parla, non vota e non scopre i ruoli degli altri.',
+      'Chi è fantasma non si annuncia. Finché c’è qualcuno fuori si chiama ogni notte, anche se nessuno lo è diventato.',
     ],
   },
   guaritrice: {

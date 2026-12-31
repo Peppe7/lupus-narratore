@@ -73,7 +73,8 @@ describe('guaritrice: ogni ruolo può tornare in vita', () => {
     const first = night(start, { kill: of(start, 'cittadino'), copy: of(start, 'cittadino', 1) });
     const gone = sleep(first, id);
     expect(alive(gone, id)).toEqual([false]);
-    expect(ghostsOf(gone).map((p) => p.id)).toContain(id);
+    // Chi sta con i lupi non diventa fantasma.
+    expect(ghostsOf(gone).some((p) => p.id === id)).toBe(teamOf(start, man(start, id)) !== 'lupi');
     const back = night(gone, { kill: of(start, 'cittadino', 2), revive: id });
     expect(man(back, id)).toEqual({ id, name: man(start, id).name, role, alive: true });
     expect(ghostsOf(back).map((p) => p.id)).not.toContain(id);

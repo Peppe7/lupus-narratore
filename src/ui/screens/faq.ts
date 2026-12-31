@@ -233,9 +233,14 @@ export const rulings: Ruling[] = [
     answer: 'La prossima persona che esce, anche se muore nella stessa notte della risurrezione. Chi era già fuori quando i posti erano pieni non subentra. Se la persona tornata in vita esce di nuovo, ridiventa fantasma solo se c’è un posto libero.',
   },
   {
-    roles: ['fantasma', 'lupo', 'scemo'],
-    question: 'Un lupo che diventa fantasma con chi vince?',
-    answer: 'Con i lupi. Chi diventa fantasma conserva carta e fazione: cambia solo che di notte può spaventare qualcuno. Vale per tutti i ruoli, anche per lo scemo del villaggio uscito al voto.',
+    roles: ['fantasma', 'lupo', 'indemoniato', 'truccavoti', 'lupetto', 'mitomane'],
+    question: 'Un lupo che esce può diventare fantasma?',
+    answer: 'No, e nemmeno chi vince con i lupi: indemoniato, truccavoti, lupetto e mitomane diventati lupi. Non occupano un posto. Il narratore chiama lo stesso i fantasmi e non dice chi lo è, così nessuno capisce da che parte stava chi è fuori.',
+  },
+  {
+    roles: ['fantasma', 'scemo', 'criceto'],
+    question: 'Chi diventa fantasma con chi vince?',
+    answer: 'Con la sua fazione. Chi diventa fantasma conserva la carta: cambia solo che di notte può spaventare qualcuno. Vale anche per il criceto mannaro e per lo scemo del villaggio uscito al voto.',
   },
   {
     roles: ['fantasma', 'cupido', 'lupo'],

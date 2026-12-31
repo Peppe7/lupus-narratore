@@ -26,8 +26,8 @@ describe('plancia di chi narra', () => {
     g = act(at(g, 'gufo'), { type: 'OWL', target: id(g, 'medium') });
     g = act(at(g, 'burattinaio'), { type: 'PUPPET', target: id(g, 'pettegola') });
     g = act(at(g, 'pettegola'), { type: 'GOSSIP', target: id(g, 'scemo') });
-    g = act(at(g, 'fantasma'), { type: 'SCARE', target: id(g, 'scemo') });
-    g = act(at(g, 'cupido'), { type: 'CUPID', pair: [id(g, 'medium'), id(g, 'scemo')] });
+    g = act(at(g, 'fantasma', { ghosts: [id(g, 'cittadino')] }), { type: 'SCARE', target: id(g, 'scemo') });
+    g = act(at(g, 'cupido', { ghosts: [] }), { type: 'CUPID', pair: [id(g, 'medium'), id(g, 'scemo')] });
     g = act(at(g, 'truccavoti'), { type: 'RIG', pair: [id(g, 'lupetto'), id(g, 'gufo')] });
     expect(texts(g, 'cittadino')).toEqual(['vittima di stanotte']);
     expect(texts(g, 'gufo')).toEqual(['falsa traccia', 'Veggente: SÌ', 'voti da scambiare']);

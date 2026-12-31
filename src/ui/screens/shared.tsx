@@ -91,7 +91,7 @@ export const ROLE_TEXT: Record<Role, string> = {
   veggente: 'Ogni notte scopre se una persona è un lupo',
   tenente: 'Ogni notte protegge una persona dai lupi',
   cittadino: 'Discute e vota per trovare i lupi',
-  fantasma: 'I primi tre che escono: ogni notte tolgono un voto',
+  fantasma: 'I primi tre usciti, lupi esclusi: di notte tolgono un voto',
 };
 
 export function GameModePicker({ coins, disabled = false, onChange }: {
@@ -160,7 +160,7 @@ export function GhostSwitch({ extras, disabled = false, onChange }: {
         </span>
       </button>
       <p className="muted small">
-        Nessuno lo è all’inizio e non occupa una carta: lo diventano i primi {MAX_GHOSTS} che escono. Se uno torna in vita, il suo posto va a chi esce dopo.
+        Nessuno lo è all’inizio e non occupa una carta: lo diventano i primi {MAX_GHOSTS} che escono, tranne chi sta con i lupi. Se uno torna in vita, il suo posto va a chi esce dopo.
       </p>
     </section>
   );

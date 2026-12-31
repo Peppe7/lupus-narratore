@@ -58,8 +58,9 @@ describe('nuovi ruoli online', () => {
     expect(v).toMatchObject({ task: { k: 'scare', ghosts: [{ id: ghost }] }, full: null, log: [], me: { alive: false, role: 'cittadino', ghost: true, seesAll: false } });
     expect(v.game!.steps).toContain('fantasma');
     expect(v.game!.players.filter((p) => p.role).map((p) => p.id)).toEqual([ghost]);
-    // Chi è fantasma lo sanno tutti: tocca ai primi che escono.
-    expect(t.view(t.who('lupo').id).game!.players.filter((p) => p.ghost).map((p) => p.id)).toEqual([ghost]);
+    // Chi è fantasma lo sanno solo i fantasmi: gli altri capirebbero chi stava con i lupi.
+    const marked = (id: string) => t.view(id).game!.players.filter((p) => p.ghost).map((p) => p.id);
+    expect([marked(ghost), marked(other), marked(t.who('lupo').id)]).toEqual([[ghost], [], []]);
     // Un altro morto dorme: non vede e non sceglie.
     expect(t.view(other)).toMatchObject({ task: null, full: null, log: [], game: { waiting: null }, me: { ghost: false, seesAll: false } });
     expect(t.as(other, { t: 'scare', target: t.who('lupo').id }).error).toBeTruthy();
@@ -70,10 +71,29 @@ describe('nuovi ruoli online', () => {
     expect(t.g.nightStep).not.toBe('fantasma');
   });
 
+  it('se chi è fuori stava con i lupi i fantasmi si chiamano lo stesso, e nessuno se ne accorge', () => {
+    const views = (['lupo', 'cittadino'] as const).map((role) => {
+      const t = table(['fantasma']);
+      const [out, looker] = [t.who(role).id, t.who('veggente').id];
+      t.turn({ players: dead(t.g, [out]), ghosts: role === 'lupo' ? [] : [out], nightStep: 'fantasma' });
+      expect(t.view(out).me.ghost).toBe(role === 'cittadino');
+      expect(t.view(out).task?.k).toBe(role === 'cittadino' ? 'scare' : undefined);
+      const { game, task } = t.view(looker);
+      if (role === 'lupo') {
+        // Nessuno da aspettare: passato il tempo di un turno si va avanti da soli.
+        t.wait();
+        expect(t.g.nightStep).not.toBe('fantasma');
+        expect(t.g.draft.scare).toBeNull();
+      }
+      return { steps: game!.steps, say: game!.say, awake: game!.awake, waiting: game!.waiting, deadline: game!.deadline, ghosts: game!.players.filter((p) => p.ghost), task };
+    });
+    expect(views[0]).toEqual(views[1]);
+    expect(views[0].say.join(' ')).toMatch(/Buongiorno fantasma/);
+  });
+
   it('più fantasmi devono essere d’accordo; allo scadere vale la proposta più votata', () => {
     const t = table(['fantasma']);
-    // Anche di fazioni diverse: un lupo uscito resta un lupo.
-    const ghosts = [t.who('lupo', 1).id, t.who('cittadino').id, t.who('cittadino', 1).id];
+    const ghosts = [t.who('tenente').id, t.who('cittadino').id, t.who('cittadino', 1).id];
     const [a, b] = [t.who('lupo').id, t.who('veggente').id];
     t.set({ players: dead(t.g, ghosts), ghosts, nightStep: 'fantasma' });
     for (const [i, x] of [a, b, a].entries()) expect(t.as(ghosts[i], { t: 'scare', target: x }).error).toBeUndefined();

@@ -194,6 +194,7 @@ export function validateAction(state: GameState, action: GameAction): string | n
     case 'SCARE': {
       if (state.phase !== 'notte' || state.nightStep !== 'fantasma') return 'Non è il turno del fantasma.';
       if (needsIdentify(state, 'fantasma')) return `Prima indica ${identifyWho(state, 'fantasma')}.`;
+      if (!ghostsOf(state).length) return 'Nessuno è un fantasma: chiama e chiudi senza scegliere.';
       return scareTargetError(state, action.target);
     }
 
@@ -270,7 +271,7 @@ function validateNext(state: GameState): string | null {
       case 'pettegola':
         return roleAlive(state, 'pettegola') ? inUniverse(state.settings.universe, 'Scegli chi indica la pettegola.') : null;
       case 'fantasma':
-        return 'Scegli chi viene spaventato.';
+        return ghostsOf(state).length ? 'Scegli chi viene spaventato.' : null;
       case 'cupido':
         return roleAlive(state, 'cupido') && pairLeft(state, 'cupido') ? 'Scegli chi lega Cupido (o nessuno).' : null;
       case 'truccavoti':
@@ -721,10 +722,11 @@ function eliminate(state: GameState, id: string, tally: Record<string, number> |
   return raiseGhosts(s, 'giorno', lover ? [id, lover] : [id]);
 }
 
-/** Chi esce diventa fantasma, finché c'è posto. Chi torna in vita lascia il suo a chi esce dopo, non a chi era già fuori. */
+/** Chi esce diventa fantasma, finché c'è posto, se non sta con i lupi. Chi torna in vita lascia il suo a chi esce dopo, non a chi era già fuori. */
 function raiseGhosts(state: GameState, phase: 'notte' | 'giorno', fallen: string[]): GameState {
   if (!state.ghosts) return state;
-  const added = fallen.slice(0, Math.max(0, MAX_GHOSTS - state.ghosts.length));
+  const good = fallen.filter((id) => teamOf(state, playerById(state, id)!) !== 'lupi');
+  const added = good.slice(0, Math.max(0, MAX_GHOSTS - state.ghosts.length));
   return added.reduce<GameState>((s, id) => addLog(s, phase, `${nameOf(s, id)} diventa un fantasma.`), { ...state, ghosts: [...state.ghosts, ...added] });
 }
 
@@ -792,6 +794,7 @@ function applyNext(state: GameState): GameState {
         return setStep(s, stepAfter(s, 'medium'));
       }
       case 'lupetto':
+      case 'fantasma':
       case 'guaritrice':
       case 'cupido':
       case 'criceto':

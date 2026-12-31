@@ -8,6 +8,7 @@ import {
   identifyRole,
   isLupettoTransformed,
   lupettoWillTransform,
+  manyGhosts,
   nameOf,
   mediumAnswer,
   mythoMustCopy,
@@ -165,6 +166,10 @@ export function reminders(state: GameState): string[] {
         break;
       case 'fantasma': {
         const ghosts = ghostsOf(state);
+        if (!ghosts.length) {
+          push('Nessuno di chi è fuori è un fantasma: chiama comunque, aspetta qualche secondo, poi chiudi.');
+          break;
+        }
         push(
           ghosts.length > 1
             ? `Si svegliano ${ghosts.map((p) => p.name).join(', ')}: indicano insieme una persona sola.`
@@ -247,9 +252,10 @@ function newGhostsLine(state: GameState): string | null {
   const fallen = state.phase === 'mattina' ? morningDeaths(state) : [state.day?.eliminated, state.day?.heartbroken];
   const names = (state.ghosts ?? []).filter((id) => fallen.includes(id)).map((id) => nameOf(state, id));
   if (!names.length) return null;
+  const secret = 'Non annunciarlo a tutti: chi sta con i lupi non lo diventa.';
   return names.length > 1
-    ? `${listNames(names)} diventano fantasmi: dalla prossima notte aprono gli occhi quando chiami i fantasmi.`
-    : `${names[0]} diventa un fantasma: dalla prossima notte apre gli occhi quando chiami ${state.ghosts!.length > 1 ? 'i fantasmi' : 'il fantasma'}.`;
+    ? `${listNames(names)} diventano fantasmi: dalla prossima notte aprono gli occhi quando chiami i fantasmi. ${secret}`
+    : `${names[0]} diventa un fantasma: dalla prossima notte apre gli occhi quando chiami ${manyGhosts(state) ? 'i fantasmi' : 'il fantasma'}. ${secret}`;
 }
 
 /** Morti della notte, nell'ordine del tavolo: così l'ordine non rivela chi è morto per cosa. */

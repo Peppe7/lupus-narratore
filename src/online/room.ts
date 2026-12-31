@@ -12,7 +12,6 @@ import {
   ballot,
   becameOf,
   bracciaAvailability,
-  calledPlayers,
   cleanName,
   coinDeferral,
   coinTargetError,
@@ -29,6 +28,7 @@ import {
   falseTrailTargetError,
   gameReducer,
   ghostsOf,
+  manyGhosts,
   gossipTargetError,
   inUniverse,
   isStruck,
@@ -1440,7 +1440,7 @@ const AWAKE: Partial<Record<GameState['nightStep'], string>> = {
 
 function awakeLine(g: GameState): string {
   const role = calledRole(g.nightStep);
-  return role ? inUniverse(g.settings.universe, wakeTitle(role, calledPlayers(g, role).length > 1)) : AWAKE[g.nightStep] ?? '';
+  return role ? inUniverse(g.settings.universe, wakeTitle(role, manyGhosts(g))) : AWAKE[g.nightStep] ?? '';
 }
 
 function choicesOf(_g: GameState, players: Player[], reason: (id: string) => string | null): Choice[] {
@@ -1634,8 +1634,8 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     const ghosts = ghostsOf(g);
     const players: PlayerPublic[] = g.players.map((x) => {
       const pub: PlayerPublic = { id: x.id, name: x.name, alive: x.alive };
-      // Quando il fantasma era una carta, chi l'aveva restava un segreto.
-      if (!x.alive && ghosts.includes(x) && (g.ghosts || seesAll)) pub.ghost = true;
+      // Lo sanno solo i fantasmi fra loro: per tutti gli altri direbbe chi stava con i lupi. Quando era una carta restava un segreto anche per loro.
+      if (!x.alive && ghosts.includes(x) && (seesAll || (g.ghosts && p && ghosts.includes(p)))) pub.ghost = true;
       if (g.phase === 'giorno' && g.day?.step === 'voto') pub.voted = x.id in room.pending.votes;
       if (seesAll || x.id === p?.id) {
         pub.role = x.role;

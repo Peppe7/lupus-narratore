@@ -1,7 +1,7 @@
 import {
   dayCandidates,
   dayOutcomeLines,
-  ghostsOf,
+  manyGhosts,
   listNames,
   rotatingLine,
   morningLinesFlavored,
@@ -169,7 +169,7 @@ function nightCall(g: GameState, flavor: boolean): string[] {
   const before = calledRole(steps[steps.indexOf(g.nightStep) - 1] ?? 'intro');
   const now = calledRole(g.nightStep);
   const mood = nightMood(g, flavor);
-  const ghosts = ghostsOf(g).length > 1;
+  const ghosts = manyGhosts(g);
   return [
     ...(before ? [goodnight(before, ghosts)] : []),
     ...(mood ? [mood] : []),

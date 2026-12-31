@@ -4,7 +4,7 @@ import { calledRole } from '../narration';
 import './cards.css';
 
 /** Il dorso di una carta, quello dell'universo in cui si gioca. */
-const Back = ({ className = '' }: { className?: string }) => (
+export const CardBack = ({ className = '' }: { className?: string }) => (
   <span className={`card-back ${className}`}>
     <span>LUPUS!</span>
   </span>
@@ -13,8 +13,8 @@ const Back = ({ className = '' }: { className?: string }) => (
 /** La carta di chi è uscito: il dorso strappato in due. Coperta, perché il ruolo resta segreto fino alla fine. */
 export const TornCard = () => (
   <span className="torn" aria-hidden="true">
-    <Back />
-    <Back />
+    <CardBack />
+    <CardBack />
   </span>
 );
 
@@ -33,10 +33,10 @@ export function NightCard({ step, turning = false }: { step: NightStep; turning?
             <div className="nc-face">
               <RoleCard role={role} width={190} />
             </div>
-            <Back />
+            <CardBack />
           </div>
         ) : (
-          <Back />
+          <CardBack />
         )}
       </div>
     </div>

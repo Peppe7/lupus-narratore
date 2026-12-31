@@ -1,6 +1,6 @@
 import type { UniverseId } from './universes';
 
-/** Ruoli facoltativi: il narratore sceglie se metterli in partita. Il fantasma è l'unico senza carta: lo diventa chi esce. */
+/** Ruoli facoltativi: il narratore sceglie se metterli in partita. Il fantasma è l'unico senza carta: lo diventa chi esce, se non sta con i lupi. */
 export type ExtraRole =
   | 'lupetto'
   | 'medium'

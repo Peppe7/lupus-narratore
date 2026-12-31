@@ -347,19 +347,80 @@
 }
 .mycard-toggle {
   width: 100%;
-  background: none;
-  border: 0;
+  min-height: 44px;
   padding: 8px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: none;
   font-weight: 700;
   cursor: pointer;
 }
+.mycard-toggle.on {
+  background: color-mix(in srgb, #e8c36a 28%, transparent);
+  border-color: #e8c36a;
+}
+/* La carta stessa: si tocca per girarla, da una parte e dall'altra. */
+.mycard-flip {
+  display: block;
+  width: 100%;
+  margin: 10px 0 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: filter .3s;
+}
+.mycard-flip .rolecard {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* Le due metà strappate sporgono dalla carta. */
+.mycard-flip > .torn {
+  margin: 14px 16px 10px;
+}
+.mycard-hint {
+  margin: 0;
+  text-align: center;
+}
 .mycard-body {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 12px;
-  align-items: start;
+  margin-top: 10px;
   padding-bottom: 8px;
   animation: stage-in 0.35s ease both;
+}
+/* Sul telefono, con il narratore automatico, sta di fianco agli appunti: sotto c'è la partita. */
+@media (max-width: 959px) {
+  .t-card .mycard {
+    display: grid;
+    grid-template: auto 1fr / auto minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .t-card .mycard-flip {
+    grid-area: 1 / 1 / span 2;
+    align-self: start;
+    width: 62px;
+    margin: 0;
+  }
+  .t-card .mycard-flip > .torn {
+    margin: 5px 6px;
+  }
+  /* Così piccola il titolo non si leggerebbe. */
+  .t-card .card-back > span {
+    display: none;
+  }
+  .t-card .open .mycard-flip {
+    width: min(130px, 28vw);
+  }
+  .t-card .mycard > :not(.mycard-flip) {
+    grid-column: 2;
+  }
+  .t-card .mycard:has(.mycard-notes) > * {
+    grid-column: 1 / -1;
+  }
+  .t-card .mycard-hint {
+    align-self: center;
+    text-align: left;
+  }
 }
 .mycard-role {
   font-family: var(--font-title);
@@ -662,31 +723,17 @@
 /* ---------------- Telefono e computer ---------------- */
 
 .hero-fan,
-.mycard-back,
 .t-roster,
 .only-desktop {
   display: none;
 }
-/* La propria carta coperta (il disegno è in cards.css): sul telefono solo al tavolo, dove non c'è altro da vedere. */
-.mycard-back {
-  width: 100%;
-  margin: 6px 0;
-  cursor: pointer;
-  animation: reveal .5s ease-out backwards;
-  transition: filter .3s;
-}
-.mycard-back:not(.card-back) {
-  padding: 20px 16px 14px;
-  border: 0;
-  background: none;
-}
-/* Con il telefono in orizzontale la carta sta tutta nello schermo. */
+/* Con il telefono in orizzontale la carta coperta sta tutta nello schermo. */
 @media (max-height: 500px) {
-  .table-card .mycard-back {
-    width: calc((100dvh - 120px) * var(--back-ratio));
+  .table-card .mycard:not(.open) .mycard-flip {
+    width: calc((100dvh - 150px) * var(--back-ratio));
   }
 }
-.mycard-back:hover {
+.mycard-flip:hover {
   filter: brightness(1.18);
 }
 .online .bots .row {
@@ -862,17 +909,6 @@
   }
   .t-main .phrase-say {
     font-size: 1.7rem;
-  }
-
-  .mycard-back {
-    display: block;
-  }
-  .mycard-body {
-    grid-template-columns: 1fr;
-  }
-  .mycard-body .rolecard {
-    width: 100%;
-    height: auto;
   }
 
   .t-roster {
@@ -1118,24 +1154,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.mycard-body .struck {
-  grid-column: 1 / -1;
-}
-.mycard-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.mycard-tabs .mycard-toggle {
-  min-height: 44px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-}
-.mycard-tabs .mycard-toggle.on {
-  background: color-mix(in srgb, #e8c36a 28%, transparent);
-  border-color: #e8c36a;
-}
-.mycard-body,
 .mycard-notes {
   margin-top: 10px;
 }
@@ -1380,19 +1398,15 @@
 .table-timer.ultimo .timer-bar span {
   background: var(--danger);
 }
-.table-card .mycard-back {
-  display: block;
+.table-card .mycard-flip {
   max-width: 330px;
   margin: 14px auto 6px;
 }
-.table-card .mycard-body {
-  grid-template-columns: 1fr;
-  justify-items: center;
-  text-align: center;
-}
-.table-card .mycard-body .rolecard {
+.table-card .open .mycard-flip {
   width: min(250px, 66vw);
-  height: auto;
+}
+.table-card .mycard-body {
+  text-align: center;
 }
 .role-sheet {
   width: 100%;

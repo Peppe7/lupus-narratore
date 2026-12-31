@@ -18,6 +18,7 @@ import {
   identifyRole,
   identifyTargetError,
   lupettoSignal,
+  manyGhosts,
   mediumAnswer,
   mythoMustCopy,
   nameOf,
@@ -57,7 +58,6 @@ import {
   GufoIcon,
   LupettoIcon,
   MoonIcon,
-  PawIcon,
   RoleIcon,
   SeerIcon,
   TenenteIcon,
@@ -419,24 +419,21 @@ function Suspects({ g, dispatch }: StepProps) {
 
 /* ---------------- 3. Lupi: un sotto-passo per ogni domanda ---------------- */
 
-type WolfSub = 'vittima' | 'traccia' | 'conferma';
-
 function Wolves({ g, dispatch }: StepProps) {
   const bra = bracciaAvailability(g);
   const ft = falseTrailAvailability(g);
-  const subs: WolfSub[] = ['vittima', ...(ft.ok ? (['traccia'] as const) : []), 'conferma'];
-  const [idx, setIdx] = useState(0);
+  const [asking, setAsking] = useState(false);
   const [choice, setChoice] = useState<WolfChoice | null>(null);
   const [trail, setTrail] = useState<Chosen>(undefined);
-  const sub = subs[idx];
+  const sub = asking && ft.ok ? 'traccia' : 'vittima';
   const { say } = usePrefs();
   useEffect(() => {
     if (sub === 'traccia') say([ASK_TRAIL]);
   }, [sub, say]);
-  // Un doppio tocco su «Avanti» non deve arrivare fino alla conferma, che compare nello stesso punto.
+  // Un doppio tocco su «Avanti» non deve chiudere anche la domanda dopo, che ha il pulsante nello stesso punto.
   const settled = useSettled(sub);
-  const next = () => settled() && setIdx((i) => Math.min(i + 1, subs.length - 1));
-  const back = () => setIdx((i) => Math.max(i - 1, 0));
+  const done = () => choice && settled() && dispatch({ type: 'WOLVES', choice, falseTrail: trail ?? null });
+  const closing = `Buonanotte ${roleCall('lupo')}`;
   const wolves = awakeWolves(g);
   const alive = alivePlayers(g);
 
@@ -447,12 +444,6 @@ function Wolves({ g, dispatch }: StepProps) {
     </>
   );
   const art = <RoleScene role="lupo" width={92} />;
-
-  const backBtn = idx > 0 && (
-    <button className="btn ghost small" onClick={back}>
-      ← Indietro
-    </button>
-  );
 
   if (sub === 'vittima') {
     return (
@@ -473,67 +464,36 @@ function Wolves({ g, dispatch }: StepProps) {
         )}
         <Below g={g} picking />
         <ActionBar>
-          <button className="btn primary" disabled={!choice} onClick={next}>
-            {choice ? `${choice.kind === 'uccidi' ? `Vittima: ${nameOf(g, choice.target)}` : 'Braccia incrociate'} · Avanti` : 'Scegli la vittima'}
+          <button className="btn primary" disabled={!choice} onClick={ft.ok ? () => settled() && setAsking(true) : done}>
+            {choice ? `${choice.kind === 'uccidi' ? `Vittima: ${nameOf(g, choice.target)}` : 'Braccia incrociate'} · ${ft.ok ? 'Avanti' : closing}` : 'Scegli la vittima'}
           </button>
         </ActionBar>
       </Stage>
     );
   }
 
-  if (sub === 'traccia') {
-    return (
-      <Stage g={g} accent="lupo" art={art} who={who} sub="traccia">
-        <Say>{ASK_TRAIL}</Say>
-        <Todo>
-          Stanotte quella persona sembrerà un lupo. Sul veggente stesso la traccia si consuma senza effetto. Non rivelarlo al branco. Se non la vogliono, scegli «Nessuna traccia».
-        </Todo>
-        <PlayerGrid
-          g={g}
-          players={alive.filter((p) => !falseTrailTargetError(g, p.id))}
-          note={(p) => (choice?.kind === 'uccidi' && choice.target === p.id ? 'vittima di stanotte' : null)}
-          selected={trail ? [trail] : []}
-          onPick={setTrail}
-        />
-        <Option on={trail === null} onPick={() => setTrail(null)}>
-          Nessuna traccia
-        </Option>
-        <ActionBar>
-          {backBtn}
-          <button className="btn primary" disabled={trail === undefined} onClick={next}>
-            {trail ? `Traccia su ${nameOf(g, trail)} · Avanti` : trail === null ? 'Nessuna traccia · Avanti' : 'Scegli una risposta'}
-          </button>
-        </ActionBar>
-      </Stage>
-    );
-  }
-
-  // conferma
-  const summary: [ReactNode, string][] = [
-    [<WolfIcon size={20} />, choice?.kind === 'uccidi' ? `Vittima: ${nameOf(g, choice.target)}` : 'Braccia incrociate: nessuna vittima'],
-  ];
-  if (ft.ok) summary.push([<PawIcon size={20} />, trail ? `Falsa traccia: ${nameOf(g, trail)}` : 'Nessuna falsa traccia']);
   return (
-    <Stage g={g} accent="lupo" art={art} who={who} sub="conferma">
-      <ul className="summary">
-        {summary.map(([icon, text], i) => (
-          <li key={i} style={{ animationDelay: `${i * 90}ms` }}>
-            {icon}
-            {text}
-          </li>
-        ))}
-      </ul>
-      <Say>Buonanotte {roleCall('lupo')}.</Say>
-      <Todo>Controlla il riepilogo e conferma quando i lupi hanno chiuso gli occhi.</Todo>
-      <Board g={g} selected={choice?.kind === 'uccidi' ? [choice.target] : []} note={(p) => (p.id === trail ? 'falsa traccia' : null)} />
+    <Stage g={g} accent="lupo" art={art} who={who} sub="traccia">
+      <Say>{ASK_TRAIL}</Say>
+      <Todo>
+        Stanotte quella persona sembrerà un lupo. Sul veggente stesso la traccia si consuma senza effetto. Non rivelarlo al branco. Se non la vogliono, scegli «Nessuna traccia».
+      </Todo>
+      <PlayerGrid
+        g={g}
+        players={alive.filter((p) => !falseTrailTargetError(g, p.id))}
+        note={(p) => (choice?.kind === 'uccidi' && choice.target === p.id ? 'vittima di stanotte' : null)}
+        selected={trail ? [trail] : []}
+        onPick={setTrail}
+      />
+      <Option on={trail === null} onPick={() => setTrail(null)}>
+        Nessuna traccia
+      </Option>
       <ActionBar>
-        {backBtn}
-        <button
-          className="btn primary"
-          disabled={!choice}
-          onClick={() => choice && settled() && dispatch({ type: 'WOLVES', choice, falseTrail: trail ?? null })}
-        >
-          Confermo
+        <button className="btn ghost small" onClick={() => setAsking(false)}>
+          ← Indietro
+        </button>
+        <button className="btn primary" disabled={trail === undefined} onClick={done}>
+          {trail === undefined ? 'Scegli una risposta' : `${trail ? `Traccia su ${nameOf(g, trail)}` : 'Nessuna traccia'} · ${closing}`}
         </button>
       </ActionBar>
     </Stage>
@@ -948,40 +908,55 @@ function Ghosts({ g, dispatch }: StepProps) {
   const [blocked, setBlocked] = useBlocked();
   const [target, setTarget] = useState<string | null>(null);
   const ghosts = ghostsOf(g);
-  const many = ghosts.length > 1;
+  const can = ghosts.length > 0;
+  const many = manyGhosts(g);
   return (
     <Stage
       g={g}
       accent="fantasma"
-      art={<RoleScene role="fantasma" width={92} />}
+      art={<RoleScene role="fantasma" width={92} dim={!can} />}
       who={
         <>
           {wakeTitle('fantasma', many)}
-          <span className="who-names">{ghosts.map((p) => p.name).join(' · ')}</span>
+          {can && <span className="who-names">{ghosts.map((p) => p.name).join(' · ')}</span>}
         </>
       }
     >
       <Call g={g}>{wakeCall('fantasma', many)}</Call>
-      <Todo>
-        {many
-          ? 'I fantasmi si mettono d’accordo su una persona sola: tocca il nome e conferma.'
-          : 'Il fantasma indica chi spaventare: tocca il nome e conferma.'}{' '}
-        Salta il voto di eliminazione solo se all’alba restano almeno quattro vivi.
-      </Todo>
-      <PlayerGrid
-        g={g}
-        players={alivePlayers(g)}
-        selected={target ? [target] : []}
-        reason={(id) => scareTargetError(g, id)}
-        onBlocked={setBlocked}
-        onPick={setTarget}
-      />
-      <Blocked msg={blocked} />
-      <Below g={g} picking />
+      {can ? (
+        <>
+          <Todo>
+            {ghosts.length > 1
+              ? 'I fantasmi si mettono d’accordo su una persona sola: tocca il nome e conferma.'
+              : 'Il fantasma indica chi spaventare: tocca il nome e conferma.'}{' '}
+            Salta il voto di eliminazione solo se all’alba restano almeno quattro vivi.
+          </Todo>
+          <PlayerGrid
+            g={g}
+            players={alivePlayers(g)}
+            selected={target ? [target] : []}
+            reason={(id) => scareTargetError(g, id)}
+            onBlocked={setBlocked}
+            onPick={setTarget}
+          />
+          <Blocked msg={blocked} />
+        </>
+      ) : (
+        <DeadCall
+          role="fantasma"
+          closing={`Buonanotte ${roleCall('fantasma', many)}.`}
+          why="Nessuno di chi è fuori è un fantasma, ma la chiamata si fa lo stesso per non far capire da che parte stava."
+        />
+      )}
+      <Below g={g} picking={can} />
       <ActionBar>
-        <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'SCARE', target })}>
-          {target ? `${nameOf(g, target)} · Buonanotte ${roleCall('fantasma', many)}` : 'Scegli un nome'}
-        </button>
+        {can ? (
+          <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'SCARE', target })}>
+            {target ? `${nameOf(g, target)} · Buonanotte ${roleCall('fantasma', many)}` : 'Scegli un nome'}
+          </button>
+        ) : (
+          <NextButton g={g} dispatch={dispatch} label="Avanti" />
+        )}
       </ActionBar>
     </Stage>
   );

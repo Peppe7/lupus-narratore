@@ -239,9 +239,12 @@ for (const u of universes) {
         }
         // La carta scoperta e gli appunti, una volta per ruolo o momento.
         if (/carta-|compito-(see|wolves|medium)|fuori-notte|vivo-dorme/.test(key) && (await page.locator('.mycard-toggle').count())) {
-          await page.locator('.mycard-toggle').first().click();
+          await page.locator('.mycard-flip').click();
           await look(page, `${where}+carta`);
-          await page.locator('.mycard-toggle').last().click();
+          // Un altro tocco sulla stessa carta la copre.
+          await page.locator('.mycard-flip').click();
+          if ((await page.locator('.mycard-body').count()) || !(await page.locator('.mycard-flip .card-back').count())) note('la carta non si copre con un altro tocco', where);
+          await page.locator('.mycard-toggle').click();
           await look(page, `${where}+appunti`, SIZES.slice(0, 1));
         }
         if (await page.evaluate(() => [...document.querySelectorAll('.main details:not([open])')].filter((d) => d.checkVisibility()).map((d) => (d.open = true)).length)) await look(page, `${where}+aperti`, SIZES.slice(0, 2));

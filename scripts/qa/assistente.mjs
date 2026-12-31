@@ -147,6 +147,35 @@ const SCENARIOS = {
     check('il tocco seguente vale', (await t.game()).day.step === 'voto');
     return t;
   },
+  async 'i lupi: scelta la vittima un solo «avanti», con la falsa traccia una domanda in più'() {
+    const wolves = (falseTrail) => {
+      const roles = ['lupo', 'veggente', 'tenente', 'cittadino', 'cittadino', 'cittadino', 'cittadino'];
+      const g = logic.createGame({ players: roles.map((role, i) => ({ name: `Nome ${i + 1}`, role })), wolves: 1, extras: [], coins: false, falseTrail, seed: 7, now: '2026-01-01T09:00:00Z' });
+      return logic.gameReducer(g, { type: 'NEXT' });
+    };
+    const t = await open(wolves(false));
+    const next = t.page.locator('.actionbar .btn.primary');
+    await t.pass(1);
+    await t.page.locator('.grid .pbtn', { hasText: 'Nome 4' }).click();
+    check('il pulsante dice la vittima e la buonanotte', /Nome 4 · Buonanotte lupi/.test(await next.innerText()), await next.innerText());
+    await next.click();
+    const g = await t.game();
+    check(this.name, g.nightStep === 'tenente' && g.draft.wolves?.target === 'p4', JSON.stringify([g.nightStep, g.draft.wolves]));
+    const u = await open(wolves(true));
+    const go = u.page.locator('.actionbar .btn.primary');
+    await u.pass(1);
+    await u.page.locator('.grid .pbtn', { hasText: 'Nome 4' }).click();
+    await go.click();
+    await u.pass(1);
+    check('con la falsa traccia si chiede ancora', (await u.game()).nightStep === 'lupi' && (await go.isDisabled()));
+    await u.page.locator('.grid .pbtn', { hasText: 'Nome 5' }).click();
+    await go.click();
+    const h = await u.game();
+    check('scelta la traccia si passa al tenente', h.nightStep === 'tenente' && h.draft.falseTrail === 'p5', JSON.stringify([h.nightStep, h.draft.falseTrail]));
+    t.errors.push(...u.errors);
+    await u.close();
+    return t;
+  },
   async 'i voti segnati a metà restano ricaricando, non passano a un’altra partita'() {
     const t = await open(morning('voto'));
     const first = await t.page.locator('.progress').first().innerText();

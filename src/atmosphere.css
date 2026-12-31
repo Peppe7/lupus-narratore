@@ -146,7 +146,7 @@ dialog.guide:not([open]) { display: none; }
   box-shadow: 0 0 20px #ecbc6266;
 }
 .role-picker button:hover { transform: translateY(-6px); }
-.role-head .rolecard, .mycard-body .rolecard { animation: reveal .42s ease-out backwards; }
+.role-head .rolecard, .mycard-flip > * { animation: reveal .42s ease-out backwards; }
 .role-head .rolecard { width: min(32%,190px); height: auto; }
 .role-head p { margin: .55em 0; }
 .role-card li + li { margin-top: 5px; }
@@ -217,7 +217,4 @@ dialog.guide:not([open]) { display: none; }
   .online-hero h1 { margin: 0; }
   .online-hero .muted { margin: 5px 0; }
   .hero-fan { height: 403px; }
-}
-@media (max-width: 390px) {
-  .mycard-body .rolecard { width: 28vw; height: auto; }
 }

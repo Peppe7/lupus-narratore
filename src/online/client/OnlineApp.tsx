@@ -53,7 +53,7 @@ import { Entry } from '../../ui/Entry';
 import { Guide } from '../../ui/Guide';
 import { saveFinished } from '../../ui/storage';
 import { RoomControls, SessionActions, TimeSettings } from './RoomControls';
-import { NightCard, TornCard } from './Cards';
+import { CardBack, NightCard, TornCard } from './Cards';
 import { Farewell, OutPlaque } from './Farewell';
 import { lineStarts, MUSIC_VOLUME, setVoiceVolume, speak, stopVoice } from './voice';
 import { Shell, type SkyMode } from './Shell';
@@ -936,7 +936,7 @@ function LobbyRoles({ view, send }: { view: RoomView; send: Send }) {
       role: 'fantasma',
       name: 'Fantasmi',
       on: config.extras.includes('fantasma'),
-      text: `I primi ${MAX_GHOSTS} che escono ogni notte tolgono il voto a una persona. Non occupano una carta`,
+      text: `I primi ${MAX_GHOSTS} che escono, tranne chi sta con i lupi, ogni notte tolgono il voto a una persona. Non occupano una carta`,
       toggle: () => send({ t: 'config', config: { extras: toggleExtra(config.extras, 'fantasma') } }),
     },
     {
@@ -1171,7 +1171,7 @@ function TableCard({ view, offset }: { view: RoomView; offset: number }) {
   );
 }
 
-/** La propria carta: coperta finché non la tieni premuta o la tocchi. */
+/** La propria carta: un tocco la scopre, un altro la copre. */
 function MyCard({ view }: { view: RoomView }) {
   const [tab, setTab] = useState<'carta' | 'appunti' | null>(null);
   useEffect(() => {
@@ -1189,29 +1189,23 @@ function MyCard({ view }: { view: RoomView }) {
   const pack = view.game!.players.filter((p) => p.wolf && p.id !== myPid(view));
   return (
     <section className={`mycard card-panel${open ? ' open' : ''}`}>
-      <div className="mycard-tabs">
-        <button className={`mycard-toggle${open ? ' on' : ''}`} onClick={() => setTab(open ? null : 'carta')} aria-expanded={open}>
-          {open ? 'Copri la carta' : 'La tua carta'}
-        </button>
-        <button className={`mycard-toggle${tab === 'appunti' ? ' on' : ''}`} onClick={() => setTab(tab === 'appunti' ? null : 'appunti')} aria-expanded={tab === 'appunti'}>
-          {tab === 'appunti' ? 'Chiudi gli appunti' : 'I tuoi appunti'}
-        </button>
-      </div>
-      {tab === null && (
-        <button className={`mycard-back${view.me.alive === false ? '' : ' card-back'}`} aria-label="Scopri la tua carta" onClick={() => setTab('carta')}>
-          {view.me.alive === false ? <TornCard /> : <span>LUPUS!</span>}
-        </button>
-      )}
-      {tab === 'appunti' && (
+      <button className={`mycard-toggle${tab === 'appunti' ? ' on' : ''}`} onClick={() => setTab(tab === 'appunti' ? null : 'appunti')} aria-expanded={tab === 'appunti'}>
+        {tab === 'appunti' ? 'Chiudi gli appunti' : 'I tuoi appunti'}
+      </button>
+      {tab === 'appunti' ? (
         <div className="mycard-notes">
           {notes.length + choices.length > 0
             ? <Notes notes={notes} choices={choices} out={view.me.out} isOut={isOut(view)} />
             : <p className="muted small">Ancora niente: qui trovi le tue mosse di ogni notte e, dal mattino, le scelte del tavolo.</p>}
         </div>
+      ) : (
+        <button className="mycard-flip" aria-label={open ? 'Copri la tua carta' : 'Scopri la tua carta'} aria-expanded={open} onClick={() => setTab(open ? null : 'carta')}>
+          {open ? <RoleCard role={shown} width={130} /> : view.me.alive === false ? <TornCard /> : <CardBack />}
+        </button>
       )}
+      {tab === null && <p className="mycard-hint muted small">Tocca la carta per girarla.</p>}
       {open && (
         <div className="mycard-body">
-          <RoleCard role={shown} width={130} />
           <div>
             <p className="mycard-role">
               Sei {became ? `${CAST[role].the}, ormai ${became === 'lupo' ? FOE : 'veggente'}` : role === 'lupo' ? FOE : onCard(view.config.universe, role).the}

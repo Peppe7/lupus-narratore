@@ -141,7 +141,7 @@ export interface PlayerPublic {
   id: string;
   name: string;
   alive: boolean;
-  /** È diventato un fantasma dopo l'uscita: lo sanno tutti, perché tocca ai primi. */
+  /** È diventato un fantasma dopo l'uscita: lo sanno solo gli altri fantasmi e chi vede tutto. */
   ghost?: boolean;
   /** Ruolo: visibile solo a fine partita, al narratore, ai morti e (per i compagni) ai lupi. */
   role?: Role;
