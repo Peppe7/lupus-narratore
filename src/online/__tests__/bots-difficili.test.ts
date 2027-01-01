@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import type { ExtraRole } from '../../logic';
+import { ROLES, rolesInPlay, type ExtraRole, type Role, type RoleTally } from '../../logic';
 import { coinWish, nextLine, wish, type Mind, type TalkLine } from '../bots';
 import type { ClientMsg } from '../protocol';
+import { MAX_SAY, PHRASES, phrasesFor } from '../say';
 import { handle, mindOf, newRoom, nextWake, tick, viewFor, type Room } from '../room';
 
 const NAMES = ['Ada', 'Bea', 'Ciro', 'Dora', 'Elio'];
 const ids = NAMES.map((_, i) => `p${i + 1}`);
+/** L'elenco dei ruoli: una carta di tutto, due lupi e due cittadini, tutti in gioco. */
+const CARDS: RoleTally[] = (Object.keys(ROLES) as Role[]).map((role) => ({ role, n: role === 'lupo' || role === 'cittadino' ? 2 : 1, alive: role === 'lupo' || role === 'cittadino' ? 2 : 1 }));
+const without = (gone: Role) => CARDS.map((c) => (c.role === gone ? { ...c, alive: c.alive - 1 } : c));
 
 /** La testa di un bot al tavolo con Ada, Bea, Ciro, Dora ed Elio (p1…p5). */
 function mind(me: string, over: Partial<Mind> = {}, table: Partial<Mind['table']> = {}): Mind {
   return {
     me, role: 'cittadino', evil: false, pack: [], seen: [], guarded: null, ...over,
-    table: { game: 'prova', night: 1, seats: ids.map((id, i) => ({ id, name: NAMES[i], alive: true, night: false })), talk: [], rumors: [], quiet: false, wolves: 2, ...table },
+    table: { game: 'prova', night: 1, seats: ids.map((id, i) => ({ id, name: NAMES[i], alive: true, night: false })), talk: [], rumors: [], quiet: false, wolves: 2, cards: CARDS, fallen: [], ...table },
   };
 }
 const line = (from: string, over: Partial<TalkLine>): TalkLine => ({ id: 1, n: 1, from, text: '…', k: 'rivela', ...over });
@@ -73,6 +77,54 @@ describe('come ragionano i bot difficili', () => {
       const said = nextLine([m], false, () => 0);
       if (said?.facts) expect(said.facts.some((f) => f.wolf && m.pack.includes(f.id))).toBe(false);
       expect(said?.text ?? '').not.toMatch(/sono (un|il) lupo/i);
+    }
+  });
+
+  it('chi dichiara una carta già fuori, o cambia versione, si tradisce', () => {
+    const out = { cards: without('veggente'), fallen: [{ id: 'p5', role: 'veggente' as const }], seats: ids.map((id, i) => ({ id, name: NAMES[i], alive: id !== 'p5', night: false })) };
+    const left = (me: string) => others(me).filter((id) => id !== 'p5');
+    for (const me of ['p1', 'p3', 'p4']) expect(wish(mind(me, {}, { ...out, talk: [seer('p2', 'p4', true)] }), 'voto', left(me))).toBe('p2');
+    expect(nextLine([mind('p1', {}, { ...out, talk: [seer('p2', 'p4', true)] })], false, () => 0)).toMatchObject({ k: 'accusa', target: 'p2', text: expect.stringContaining('elenco dei ruoli') });
+    // Il veggente vero, uscito prima, resta creduto.
+    expect(wish(mind('p1', {}, { ...out, talk: [seer('p5', 'p3', true)] }), 'voto', left('p1'))).toBe('p3');
+    const two = [line('p2', { role: 'gufo' }), line('p2', { id: 2, role: 'tenente' })];
+    for (const me of ['p1', 'p3']) expect(wish(mind(me, {}, { talk: two }), 'voto', others(me))).toBe('p2');
+  });
+
+  it('chi ha la carta che un altro dichiara lo smentisce, se ce n’è una sola', () => {
+    const talk = [line('p2', { role: 'gufo' })];
+    const games = Array.from({ length: 40 }, (_, i) => `partita ${i}`);
+    const said = games.map((game) => nextLine([mind('p1', { role: 'gufo' }, { game, talk })], false, () => 0)?.k);
+    expect(said.filter((k) => k === 'smentita').length).toBeGreaterThan(20);
+    const many = games.map((game) => nextLine([mind('p1', {}, { game, talk: [line('p2', { role: 'cittadino' })] })], false, () => 0)?.k);
+    expect(many).not.toContain('smentita');
+  });
+
+  it('a una confessione credono, a chi si fida danno retta', () => {
+    for (const me of ['p1', 'p3', 'p4']) expect(wish(mind(me, {}, { talk: [line('p2', { role: 'lupo' })] }), 'voto', others(me))).toBe('p2');
+    const votes = (talk: TalkLine[]) => Array.from({ length: 60 }, (_, i) => wish(mind('p1', {}, { game: `partita ${i}`, talk }), 'voto', others('p1'))).filter((id) => id === 'p3').length;
+    const friends = [line('p2', { k: 'fiducia', target: 'p3' }), line('p4', { id: 2, k: 'fiducia', target: 'p3' })];
+    const foes = [line('p2', { k: 'accusa', target: 'p3' }), line('p4', { id: 2, k: 'accusa', target: 'p3' })];
+    expect(votes(friends)).toBeLessThan(votes([]));
+    expect(votes(foes)).toBeGreaterThan(votes([]));
+  });
+
+  it('rispondono a chi chiede, una volta sola, e i lupi non si tradiscono', () => {
+    const ask = (q: 'ruolo' | 'voto') => [line('p2', { k: 'domanda', ask: q, target: 'p1' })];
+    const plain = mind('p1', {}, { talk: ask('ruolo') });
+    const said = nextLine([plain], true, () => 0)!;
+    expect(said).toMatchObject({ k: 'rivela', role: 'cittadino', answers: 1 });
+    expect(nextLine([{ ...plain, table: { ...plain.table, talk: [...plain.table.talk, { ...said, id: 2 }] } }], true, () => 0)).toBeNull();
+    for (const game of Array.from({ length: 30 }, (_, i) => `partita ${i}`)) {
+      for (const role of Object.keys(ROLES) as Role[]) for (const q of ['ruolo', 'voto'] as const) {
+        const evil = ['lupo', 'indemoniato', 'truccavoti'].includes(role);
+        const m = mind('p1', { role, evil, pack: role === 'lupo' ? ['p1', 'p3'] : [] }, { game, talk: ask(q) });
+        const reply = nextLine([m], true, () => 0)!;
+        expect(reply, `${role} ${q}`).toMatchObject({ from: 'p1', answers: 1 });
+        expect(reply.text).not.toMatch(/[{}]|undefined/);
+        if (role === 'lupo') expect(reply.target).not.toBe('p3');
+        if (reply.role) expect(reply.role).toBe(evil ? 'cittadino' : role);
+      }
     }
   });
 
@@ -169,6 +221,53 @@ describe('i bot difficili in partita', () => {
       expect(t.room.talk!.length).toBeGreaterThan(0);
       expect(t.room.talk!.some((l) => [t.room.seat[bea.id], t.room.seat[anna]].includes(l.from))).toBe(false);
     }
+  });
+
+  it('con i pulsanti si parla ai bot: frasi pronte, per ogni ruolo in partita, e loro rispondono', () => {
+    const { t, send, wake, anna } = table(4, ['medium', 'gufo']);
+    send(anna, { t: 'start' });
+    const me = t.room.seat[anna];
+    expect(send(anna, { t: 'say', phrase: 'difesa' }).error).toBeTruthy();
+    while (!discussing(t.room)) wake();
+    const view = () => viewFor(t.room, anna, t.now);
+    const left = () => (view().task as { say?: number }).say;
+    expect(left()).toBe(MAX_SAY);
+    const alive = t.room.game!.players.filter((p) => p.alive && p.id !== me);
+    const bot = alive[0];
+    for (const msg of [
+      { phrase: 'inventata' }, { phrase: 'accuso' }, { phrase: 'accuso', target: me }, { phrase: 'accuso', target: 'p99' },
+      { phrase: 'pettegola-dico' }, { phrase: 'medium-lupo', target: bot.id },
+    ]) expect(send(anna, { t: 'say', ...msg }).error, JSON.stringify(msg)).toBeTruthy();
+    expect(left()).toBe(MAX_SAY);
+
+    expect(send(anna, { t: 'say', phrase: 'ruolo', target: bot.id }).error).toBeUndefined();
+    const asked = t.room.talk!.at(-1)!;
+    expect(asked).toMatchObject({ from: me, k: 'domanda', ask: 'ruolo', target: bot.id });
+    expect(view().game!.talk!.at(-1)).toEqual({ id: asked.id, n: asked.n, from: me, text: `${bot.name.replace(' (bot)', '')}, che ruolo hai?` });
+    expect(send(anna, { t: 'say', phrase: 'ruolo', target: bot.id }).error).toBeTruthy();
+    while (discussing(t.room) && !t.room.talk!.some((l) => l.answers === asked.id)) wake();
+    expect(t.room.talk!.find((l) => l.answers === asked.id)).toMatchObject({ from: bot.id });
+    expect(left()).toBe(MAX_SAY - 1);
+
+    const all = phrasesFor(rolesInPlay(t.room.game!));
+    for (const p of all.slice(0, 30)) send(anna, { t: 'say', phrase: p.id, target: bot.id });
+    expect(left()).toBe(0);
+    expect(t.room.talk!.filter((l) => l.from === me)).toHaveLength(MAX_SAY);
+  });
+
+  it('i pulsanti ci sono solo se un bot difficile ascolta, per tutti i ruoli', () => {
+    for (const hard of [true, false]) {
+      const { t, send, wake, anna } = table(4, [], hard);
+      send(anna, { t: 'start' });
+      while (!discussing(t.room)) wake();
+      expect('say' in viewFor(t.room, anna, t.now).task!).toBe(hard);
+      expect(!send(anna, { t: 'say', phrase: 'difesa' }).error).toBe(hard);
+      // Senza più bot in gioco non ascolta nessuno.
+      for (const m of t.room.members) if (m.bot) t.room.game!.players.find((p) => p.id === t.room.seat[m.id])!.alive = false;
+      expect('say' in viewFor(t.room, anna, t.now).task!).toBe(false);
+    }
+    for (const role of Object.keys(ROLES) as Role[]) if (role !== 'fantasma') expect(PHRASES.some((p) => p.role === role), role).toBe(true);
+    expect(new Set(PHRASES.map((p) => p.id)).size).toBe(PHRASES.length);
   });
 
   it('a ogni partita si ricomincia da capo', () => {

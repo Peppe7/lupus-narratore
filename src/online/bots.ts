@@ -1,4 +1,4 @@
-import { CAST, inUniverse, type Pair, type Role, type UniverseId } from '../logic';
+import { CAST, inUniverse, type Pair, type Role, type RoleTally, type UniverseId } from '../logic';
 import type { CoinPower, Seen } from './protocol';
 
 /**
@@ -8,19 +8,23 @@ import type { CoinPower, Seen } from './protocol';
 
 export type Rand = () => number;
 
-/** Una frase detta da un bot davanti a tutti. Il testo è per le persone, il resto per gli altri bot. */
+/** Una frase detta davanti a tutti, da un bot o con i pulsanti (say.ts). Il testo è per le persone, il resto per i bot. */
 export interface TalkLine {
   id: number;
   /** Giorno. */
   n: number;
   from: string;
   text: string;
-  k: 'rivela' | 'smentita' | 'difesa' | 'appoggio' | 'dubbio' | 'accusa' | 'battuta';
+  k: 'rivela' | 'smentita' | 'difesa' | 'appoggio' | 'dubbio' | 'accusa' | 'battuta' | 'fiducia' | 'domanda' | 'evasiva';
   /** La carta che dice di avere. Può non essere vero. */
   role?: Role;
   facts?: Seen[];
-  /** Di chi parla: chi accusa, o chi sta smentendo. */
+  /** Di chi parla: chi accusa, chi sta smentendo, a chi fa una domanda. */
   target?: string;
+  /** Cosa chiede a `target`. */
+  ask?: 'ruolo' | 'voto';
+  /** La domanda a cui risponde. */
+  answers?: number;
 }
 
 /** Quello che sanno tutti. */
@@ -28,7 +32,7 @@ export interface Table {
   game: string;
   universe?: UniverseId;
   night: number;
-  seats: { id: string; name: string; alive: boolean; /** Uscito di notte: non era un lupo, salvo il legame di Cupido. */ night: boolean }[];
+  seats: { id: string; name: string; alive: boolean; /** Uscito di notte: non era un lupo, salvo il legame di Cupido. */ night: boolean; /** Una persona vera. */ human?: boolean }[];
   talk: TalkLine[];
   /** I confronti annunciati dalla pettegola. */
   rumors: { pair: Pair; same: boolean }[];
@@ -36,6 +40,10 @@ export interface Table {
   quiet: boolean;
   /** Quanti lupi possono esserci stati finora, contando chi può esserlo diventato. */
   wolves: number;
+  /** L'elenco dei ruoli in partita, quello che vedono tutti. */
+  cards: RoleTally[];
+  /** Le carte di chi è uscito, dove si ricavano da quell'elenco: ogni volta che qualcuno esce si vede quale ruolo cala. */
+  fallen: { id: string; role: Role }[];
 }
 
 /** Quello che sa un bot. */
@@ -53,7 +61,7 @@ export interface Mind {
   table: Table;
 }
 
-type Why = { k: 'visione' | 'scagionato'; by: string } | { k: 'mia' | 'bugia' | 'voci' | 'accuse' | 'tanti' | 'istinto' };
+type Why = { k: 'visione' | 'scagionato'; by: string } | { k: 'mia' | 'bugia' | 'carta' | 'confessa' | 'voci' | 'accuse' | 'tanti' | 'istinto' };
 interface Opinion {
   score: Map<string, number>;
   why: Map<string, Why>;
@@ -74,6 +82,14 @@ const SURE = 9;
 const today = (t: Table) => t.talk.filter((l) => l.n === t.night);
 const claimants = (t: Table, role: Role) => [...new Set(t.talk.filter((l) => l.role === role).map((l) => l.from))];
 const seat = (t: Table, id: string) => t.seats.find((s) => s.id === id);
+const card = (t: Table, role: Role) => t.cards.find((c) => c.role === role) ?? { n: 0, alive: 0 };
+/** Di questa carta ce n'è una sola, ed è ancora in gioco. */
+const unique = (t: Table, role: Role) => card(t, role).n === 1 && card(t, role).alive === 1;
+const TURNCOATS: readonly Role[] = ['lupetto', 'mitomane'];
+/** Carte che nessuno direbbe di avere, se non per scherzo o per confondere. */
+const CONFESSED: Partial<Record<Role, number>> = { lupo: 3, indemoniato: 2.5, truccavoti: 2.5, criceto: 1.5 };
+/** Quanto rassicura una carta dichiarata e non contestata: le altre valgono -1.5. */
+const CALM: Partial<Record<Role, number>> = { cittadino: -0.2, lupetto: -0.2, mitomane: -0.6, scemo: -1 };
 const top = (ids: string[], value: (id: string) => number): string | null =>
   ids.reduce<string | null>((best, id) => (best === null || value(id) > value(best) ? id : best), null);
 
@@ -81,7 +97,8 @@ const top = (ids: string[], value: (id: string) => number): string | null =>
 function opinion(m: Mind): Opinion {
   const t = m.table;
   const seen = m.evil ? [] : m.seen;
-  const known = new Map<string, boolean>(seen.map((f) => [f.id, f.wolf]));
+  const known = new Map<string, boolean>(t.fallen.filter((f) => !TURNCOATS.includes(f.role)).map((f) => [f.id, f.role === 'lupo']));
+  for (const f of seen) known.set(f.id, f.wolf);
   known.set(m.me, false);
   const score = new Map(t.seats.map((s) => [s.id, trait(t.game, m.me, s.id) * 0.8]));
   const why = new Map<string, Why>(t.seats.map((s) => [s.id, { k: 'istinto' }]));
@@ -96,17 +113,32 @@ function opinion(m: Mind): Opinion {
 
   const claims = t.talk.filter((l) => l.role && l.from !== m.me);
   const trust = new Map<string, number>();
+  const exposed = new Set<string>();
   for (const { from, role } of claims) {
     if (trust.has(from)) continue;
+    const roles = new Set(claims.filter((l) => l.from === from).map((l) => l.role!));
+    const was = t.fallen.find((f) => f.id === from)?.role;
+    if (was || roles.size > 1 || (seat(t, from)?.alive && !card(t, role!).alive)) {
+      // Chi cambia versione, o dice di avere una carta che è già fuori, si è tradito. Di chi è uscito si può sapere se era vero.
+      const honest = was === role && roles.size === 1;
+      trust.set(from, honest ? 1 : 0.05);
+      if (!honest) exposed.add(from);
+      continue;
+    }
+    if (CONFESSED[role!]) {
+      trust.set(from, 0.3);
+      continue;
+    }
     const rivals = claimants(t, role!).filter((id) => id !== from);
     const facts = claims.filter((l) => l.from === from).flatMap((l) => l.facts ?? []);
+    const only = card(t, role!).n === 1;
     const named = [...new Set(facts.filter((f) => f.wolf).map((f) => f.id))];
     let c = 1;
-    if (known.get(from) || (m.role === role && !m.evil)) c = 0;
+    if (known.get(from) || (only && m.role === role && !m.evil)) c = 0;
     else if (facts.some((f) => known.has(f.id) && known.get(f.id) !== f.wolf)) c = 0.15;
     // Ha nominato troppi lupi, o dovrebbero essere già fuori tutti e invece si gioca ancora.
     else if (named.length > t.wolves || named.filter((id) => !seat(t, id)?.alive).length >= t.wolves) c = 0.05;
-    else if (rivals.length && !seat(t, from)?.night) c = rivals.some((id) => seat(t, id)?.night) ? 0.05 : 1 / (1 + rivals.length);
+    else if (only && rivals.length && !seat(t, from)?.night) c = rivals.some((id) => seat(t, id)?.night) ? 0.05 : 1 / (1 + rivals.length);
     trust.set(from, c);
   }
   // Una voce più credibile, per esempio il medium, smentisce chi ha mentito e dà ragione a chi era stato contestato.
@@ -124,9 +156,15 @@ function opinion(m: Mind): Opinion {
   }
 
   for (const [from, c] of trust) {
+    const { role, target } = claims.find((l) => l.from === from)!;
+    if (CONFESSED[role!] && !exposed.has(from)) {
+      add(from, CONFESSED[role!]!, { k: 'confessa' });
+      if (target) add(target, 0.5, { k: 'accuse' });
+      continue;
+    }
     // Una carta dichiarata e non contestata fa buona impressione, una bugia scoperta no.
-    if (c >= 0.9) add(from, -1.5, { k: 'istinto' });
-    else add(from, (1 - c) * 3, { k: 'bugia' });
+    if (c >= 0.9) add(from, CALM[role!] ?? -1.5, { k: 'istinto' });
+    else add(from, (1 - c) * 3, { k: exposed.has(from) ? 'carta' : 'bugia' });
     const told = new Map(claims.filter((l) => l.from === from).flatMap((l) => (l.facts ?? []).map((f) => [f.id, { ...f, role: l.role }] as const)));
     for (const f of told.values()) add(f.id, (f.wolf ? 5 : f.role === 'tenente' ? -1.5 : -4) * c, { k: 'visione', by: from });
     // Chi è stato scagionato da un bugiardo scoperto fa pensare a un compagno.
@@ -135,7 +173,11 @@ function opinion(m: Mind): Opinion {
   for (const s of t.seats) {
     const against = new Set(today(t).filter((l) => (l.k === 'accusa' || l.k === 'dubbio') && l.target === s.id && l.from !== m.me).map((l) => l.from)).size;
     if (against) add(s.id, Math.min(4, against) * 0.35, { k: against > 1 ? 'tanti' : 'accuse' });
+    const backed = new Set(today(t).filter((l) => l.k === 'fiducia' && l.target === s.id && l.from !== m.me).map((l) => l.from)).size;
+    if (backed) add(s.id, Math.min(3, backed) * -0.35, { k: 'istinto' });
     if (today(t).some((l) => l.k === 'battuta' && l.from === s.id)) add(s.id, 0.4, { k: 'istinto' });
+    // A chi si difende c'è chi crede e chi no.
+    if (today(t).some((l) => l.k === 'difesa' && l.from === s.id)) add(s.id, trait(t.game, m.me, s.id, 'crede') < 0.6 ? -0.5 : 0.2, { k: 'istinto' });
   }
   for (const [id, wolf] of known) score.set(id, wolf ? SURE : -SURE);
   for (const { pair, same } of t.rumors)
@@ -213,13 +255,14 @@ export function coinWish(m: Mind, options: readonly CoinPower[]): CoinPower {
 /* ---------------- Cosa dicono ---------------- */
 
 type Draft = Omit<TalkLine, 'id' | 'n' | 'from' | 'text'> & { by?: string; why?: Why['k'] };
+type Urge = { weight: number; draft: Draft };
 
 /** Le opinioni in un giorno: oltre diventa un muro di testo. Chi sa qualcosa parla comunque. */
 const MAX_OPINIONS = 6;
 const OPINIONS: TalkLine['k'][] = ['appoggio', 'dubbio', 'accusa', 'battuta'];
 
 /** Cosa ha da dire adesso, e quanto gli preme. `rushed`: le persone sono pronte a votare, resta solo chi sa qualcosa. */
-function urge(m: Mind, rushed: boolean): { weight: number; draft: Draft } | null {
+function urge(m: Mind, rushed: boolean): Urge | null {
   const t = m.table;
   const mine = t.talk.filter((l) => l.from === m.me);
   const now = mine.filter((l) => l.n === t.night);
@@ -232,13 +275,15 @@ function urge(m: Mind, rushed: boolean): { weight: number; draft: Draft } | null
     if (news.length) return { weight: news.some((f) => f.wolf) ? 7 : 6, draft: { k: 'rivela', role: m.role, facts: news } };
     if (t.quiet && m.guarded && m.guarded !== m.me && !said('rivela') && seat(t, m.guarded)?.alive)
       return { weight: 5, draft: { k: 'rivela', role: 'tenente', facts: [{ id: m.guarded, wolf: false, how: 'guardia' }] } };
-    const rival = mine.some((l) => l.role) && claimants(t, m.role).find((id) => id !== m.me && seat(t, id)?.alive && !mine.some((l) => l.k === 'smentita' && l.target === id));
+    // Chi ha già detto la sua carta la difende; gli altri escono allo scoperto quasi sempre.
+    const rival = unique(t, m.role) && (mine.some((l) => l.role) || trait(t.game, m.me, 'scoperto') < 0.75)
+      && claimants(t, m.role).find((id) => id !== m.me && seat(t, id)?.alive && !mine.some((l) => l.k === 'smentita' && l.target === id));
     if (rival) return { weight: 6, draft: { k: 'smentita', role: m.role, target: rival } };
   }
 
   const seers = claimants(t, 'veggente');
   const fake = mine.some((l) => l.role === 'veggente');
-  const free = !seers.some((id) => id === m.me || m.pack.includes(id));
+  const free = card(t, 'veggente').alive > 0 && !mine.some((l) => l.role && l.role !== 'veggente') && !seers.some((id) => id === m.me || m.pack.includes(id));
   const accuser = today(t).find((l) => l.from !== m.me && l.facts?.some((f) => f.id === m.me && f.wolf))?.from;
   if (accuser && !said('difesa', 'smentita')) {
     if (m.evil && free && trait(t.game, m.me, 'bluff') < 0.7)
@@ -247,6 +292,8 @@ function urge(m: Mind, rushed: boolean): { weight: number; draft: Draft } | null
   }
 
   const o = opinion(m);
+  const reply = answer(m, mine, alive, o);
+  if (reply) return reply;
   if (m.evil && !now.some((l) => l.role) && (fake || (free && trait(t.game, m.me, 'inganno') < 0.45 / Math.max(1, m.pack.length)))) {
     // Il falso veggente inventa una visione al giorno: accusa un innocente o scagiona un compagno.
     const told = mine.flatMap((l) => l.facts ?? []).map((f) => f.id);
@@ -257,9 +304,10 @@ function urge(m: Mind, rushed: boolean): { weight: number; draft: Draft } | null
   }
   if (rushed) return null;
 
-  const pointing = new Set(today(t).filter((l) => l.k === 'accusa' && l.target === m.me).map((l) => l.from));
-  if (pointing.size > 1 && !said('difesa', 'smentita') && m.role !== 'scemo') return { weight: 3, draft: { k: 'difesa' } };
-  if (said(...OPINIONS) || today(t).filter((l) => OPINIONS.includes(l.k)).length >= MAX_OPINIONS) return null;
+  const pointing = [...new Set(today(t).filter((l) => l.k === 'accusa' && l.target === m.me).map((l) => l.from))];
+  const person = pointing.find((id) => seat(t, id)?.human);
+  if ((pointing.length > 1 || person) && !said('difesa', 'smentita') && m.role !== 'scemo') return { weight: 3, draft: { k: 'difesa', ...(person && { target: person }) } };
+  if (said(...OPINIONS) || today(t).filter((l) => OPINIONS.includes(l.k) && !seat(t, l.from)?.human).length >= MAX_OPINIONS) return null;
   if (m.role === 'scemo') return { weight: 1, draft: { k: 'battuta' } };
 
   const mate = m.evil && today(t).find((l) => l.role && l.facts?.some((f) => f.wolf && m.pack.includes(f.id) && f.id !== m.me) && !m.pack.includes(l.from));
@@ -274,10 +322,30 @@ function urge(m: Mind, rushed: boolean): { weight: number; draft: Draft } | null
     const by = top(rivals.filter((id) => id !== foe), (id) => -o.score.get(id)!)!;
     return { weight: 2, draft: { k: 'dubbio', target: foe, by } };
   }
-  return o.score.get(foe)! > 0.4 ? { weight: 1, draft: { k: 'accusa', target: foe, why: why.k } } : null;
+  return o.score.get(foe)! > 0.4 ? { weight: 1, draft: { k: 'accusa', target: foe, why: why.k, ...('by' in why && { by: why.by }) } } : null;
 }
 
-const ACCUSE: Record<Exclude<Why['k'], 'visione'>, readonly string[]> = {
+/** Risponde a chi gli ha fatto una domanda. Chi sta con i lupi, se dice una carta, dice la più comune. */
+function answer(m: Mind, mine: TalkLine[], alive: string[], o: Opinion): Urge | null {
+  const t = m.table;
+  const asked = today(t).find((l) => l.k === 'domanda' && l.target === m.me && !mine.some((x) => x.answers === l.id));
+  if (!asked) return null;
+  const say = (draft: Draft): Urge => ({ weight: 5, draft: { ...draft, answers: asked.id } });
+  if (m.role === 'scemo') return say({ k: 'battuta' });
+  if (asked.ask === 'voto') {
+    const foe = enemy(m, alive, o);
+    const why = foe && o.why.get(foe)!;
+    return say(why ? { k: 'accusa', target: foe, why: why.k, ...('by' in why && { by: why.by }) } : { k: 'evasiva', ask: 'voto' });
+  }
+  const role = mine.find((l) => l.role)?.role ?? (m.evil ? 'cittadino' : m.role);
+  const open = mine.some((l) => l.role) || (role === 'cittadino' ? card(t, role).alive > 0 : trait(t.game, m.me, 'risponde') < 0.5);
+  return say(open ? { k: 'rivela', role } : { k: 'evasiva', ask: 'ruolo' });
+}
+
+const ACCUSE: Record<Why['k'], readonly string[]> = {
+  visione: ['{y} dice che è {x}, e io ci credo.', 'Dopo quello che ha detto {y}, per me è {x}.'],
+  carta: ['La versione di {x} non regge: confrontatela con l’elenco dei ruoli.', 'La storia di {x} non sta in piedi. Io voto lì.', '{x} ha detto una cosa che non può essere vera.'],
+  confessa: ['L’ha detto da sé: {x} sta con i lupi.', 'Se {x} scherzava, ha scelto il giorno sbagliato.', 'Una confessione così non la ignoro: voto {x}.', 'Forse {x} ci prende in giro, ma io non rischio.', 'Grazie della sincerità, {x}. Il mio voto è tuo.'],
   istinto: ['Non ho prove, ma {x} non mi convince.', 'Se devo fare un nome, faccio {x}.', 'A pelle dico {x}.', 'Io terrei d’occhio {x}.', '{x} oggi ha una calma sospetta.', 'Mi sbaglierò, ma il mio dubbio è {x}.'],
   accuse: ['Anche a me {x} non convince.', 'Su {x} sono d’accordo con chi ha già parlato.', 'Stavo per dirlo io: {x}.'],
   tanti: ['In tanti sospettano di {x}. Forse un motivo c’è.', 'Su {x} la pensiamo quasi tutti uguale. Votiamo.', 'Mi unisco: {x}.'],
@@ -297,6 +365,9 @@ const SAY = {
   controaccusa: ['{x} mente: {ruolo} sono io, e il lupo è {x}.', 'Non credete a {x}: {ruolo} sono io, e stanotte ho visto che il lupo è {x}.'],
   battuta: ['Stanotte ho sognato di correre nel bosco a quattro zampe. Bellissimo.', 'Se volete votarmi fate pure, io non mi offendo.', 'Strano, stamattina non ho fame: devo aver mangiato bene stanotte.', 'Non dico di essere un lupo. Ma nemmeno di non esserlo.'],
   prima: ['Sono {ruolo}.', 'Ve lo dico chiaro: sono {ruolo}.', 'È ora che lo sappiate: sono {ruolo}.'],
+  ripeto: ['Ve l’ho già detto: sono {ruolo}.', 'Non cambio versione: sono {ruolo}.'],
+  ruolo: ['Il mio ruolo me lo tengo: i lupi ascoltano.', 'Preferisco non dirlo adesso. Capirete perché.', 'Perché lo vuoi sapere proprio tu?'],
+  voto: ['Non ho ancora deciso.', 'Aspetto di sentire gli altri.', 'Per ora non ho un nome.'],
   poi: ['Ho una novità.', 'Ascoltate.', 'Altra notte, altra notizia.'],
 };
 const FACT: Record<Seen['how'], (f: Seen) => string> = {
@@ -325,8 +396,10 @@ function write(m: Mind, d: Draft, rand: Rand): string {
   switch (d.k) {
     case 'rivela': {
       const known = t.talk.some((l) => l.from === m.me && l.role === d.role);
-      return [one(known ? SAY.poi : SAY.prima), ...d.facts!.map((f) => fill(FACT[f.how](f), f.id))].join(' ');
+      return [one(!known ? SAY.prima : d.facts ? SAY.poi : SAY.ripeto), ...(d.facts ?? []).map((f) => fill(FACT[f.how](f), f.id))].join(' ');
     }
+    case 'evasiva':
+      return one(d.ask === 'voto' ? SAY.voto : SAY.ruolo);
     case 'smentita':
       return one(d.facts ? SAY.controaccusa : SAY.smentita);
     case 'difesa':
@@ -334,10 +407,10 @@ function write(m: Mind, d: Draft, rand: Rand): string {
     case 'dubbio':
       return one(d.by ? SAY.rivali : SAY.dubbio);
     case 'accusa':
-      return one(ACCUSE[d.why as keyof typeof ACCUSE] ?? ACCUSE.istinto);
+      return one(ACCUSE[d.why ?? 'istinto']);
     case 'appoggio':
       return one(today(t).some((l) => l.from === d.by && l.facts?.some((f) => f.id === d.target)) ? SAY.appoggio : SAY.ricordo);
-    case 'battuta':
+    default:
       return one(SAY.battuta);
   }
 }

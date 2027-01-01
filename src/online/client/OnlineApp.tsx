@@ -56,6 +56,8 @@ import { Presence, ShareRoom } from './Presence';
 import { RoomControls, SessionActions, TimeSettings } from './RoomControls';
 import { CardBack, NightCard, TornCard } from './Cards';
 import { Farewell, OutPlaque } from './Farewell';
+import { RoleSheet, RolesInPlay } from './RolesInPlay';
+import { SayPanel } from './SayPanel';
 import { lineStarts, MUSIC_VOLUME, setVoiceVolume, speak, stopVoice } from './voice';
 import { Shell, type SkyMode } from './Shell';
 import { TableNarrator } from './TableNarrator';
@@ -798,7 +800,7 @@ function LobbyGroup({ view, send }: { view: RoomView; send: Send }) {
         <section className="bots card-panel">
           <p>
             {bots > 0
-              ? `Partita di prova: ${bots === 1 ? '1 giocatore finto sceglie' : `${bots} giocatori finti scelgono`} ${hard ? (bots === 1 ? 'ragionando, parla e può mentire' : 'ragionando, parlano e possono mentire') : 'a caso'}${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende ${bots === 1 ? 'il suo posto' : 'il posto di uno di loro'}.`
+              ? `Partita di prova: ${bots === 1 ? '1 giocatore finto sceglie' : `${bots} giocatori finti scelgono`} ${hard ? (bots === 1 ? 'ragionando, parla e può mentire' : 'ragionando, parlano e possono mentire') : 'a caso'}${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende ${bots === 1 ? 'il suo posto' : 'il posto di uno di loro'}.${config.mode === 'tavolo' ? '' : hard ? ' Nella discussione puoi rispondergli con i pulsanti, anche bluffando.' : ' Da difficili parlano, e gli si risponde con i pulsanti.'}`
               : config.mode === 'tavolo'
                 ? 'Vuoi provare senza altri telefoni? I posti liberi li occupano giocatori finti: nel loro turno chi narra tocca un pulsante e scelgono a caso.'
                 : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
@@ -1142,7 +1144,10 @@ function GameScreen({
           <DayArea view={view} send={play} offset={offset} talking={talking} />
         )}
       </div>
-      <aside className="t-players"><Roster view={view} /></aside>
+      <aside className="t-players">
+        <Roster view={view} />
+        <section className="t-roster card-panel"><RolesInPlay view={view} open /></section>
+      </aside>
     </div>
   );
 }
@@ -1170,6 +1175,7 @@ function TableCard({ view, offset }: { view: RoomView; offset: number }) {
       {view.me.alive === false && <OutPlaque view={view} table />}
       <Haunted view={view} />
       <MyCard view={view} />
+      <section className="card-panel"><RolesInPlay view={view} open /></section>
     </div>
   );
 }
@@ -1216,25 +1222,11 @@ function MyCard({ view }: { view: RoomView }) {
             <p className="small">{roleInfo(shown, withCoins(view), view.config.universe).power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
           </div>
+          {/* Al tavolo c'è spazio per tutto quello che c'è da sapere sul proprio ruolo. */}
           {isCard(view) && <RoleSheet role={shown} coins={withCoins(view)} trail={withTrail(view)} />}
         </div>
       )}
     </section>
-  );
-}
-
-/** Narratore al Tavolo: sotto la carta, tutto quello che c'è da sapere sul proprio ruolo. */
-function RoleSheet({ role, coins, trail }: { role: Role; coins: boolean; trail: boolean }) {
-  const { limits, special } = roleInfo(role, coins, useUniverse().id, trail);
-  return (
-    <div className="role-sheet small">
-      {([['Limiti', limits], ['Casi particolari', special]] as const).map(([title, lines]) => lines.length > 0 && (
-        <section key={title}>
-          <h3>{title}</h3>
-          <ul>{lines.map((t) => <li key={t}>{t}</li>)}</ul>
-        </section>
-      ))}
-    </div>
   );
 }
 
@@ -1709,20 +1701,21 @@ function useChatScroll(newest: string | undefined, mine = false) {
   return { ref: list, onScroll };
 }
 
-/** Cosa dicono i bot difficili al tavolo, dal primo giorno. */
+/** Cosa si è detto al tavolo con i bot difficili, dal primo giorno. */
 function BotTalk({ view }: { view: RoomView }) {
   const { talk = [], night } = view.game!;
-  const scroll = useChatScroll(talk.length ? `${talk.at(-1)!.id}` : undefined);
+  const last = talk.at(-1);
+  const scroll = useChatScroll(last && `${last.id}`, last?.from === myPid(view));
   if (!talk.length) return null;
   return (
-    <section className="wolf-chat bot-talk" aria-label="Cosa dicono i bot">
-      <p className="muted small">I bot parlano qui. Chi sta con i lupi può mentire.</p>
+    <section className="wolf-chat bot-talk" aria-label="Cosa si dice al tavolo">
+      <p className="muted small">Qui parlano i bot e chi risponde con i pulsanti. Chiunque può mentire.</p>
       <ul {...scroll} aria-live="polite">
         {talk.map((l, i) => (
           <Fragment key={l.id}>
             {l.n !== talk[i - 1]?.n && <li className="day-mark">{l.n === night ? 'Oggi' : `Giorno ${l.n}`}</li>}
-            <li>
-              <strong>{nameIn(view, l.from)}</strong>
+            <li className={l.from === myPid(view) ? 'mine' : ''}>
+              {l.from !== myPid(view) && <strong>{nameIn(view, l.from)}</strong>}
               <span>{l.text}</span>
             </li>
           </Fragment>
@@ -1929,6 +1922,7 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
       )}
       {day?.step === 'discussione' && g.timer && <TimerView timer={g.timer} offset={offset} />}
       {day?.step === 'discussione' && <BotTalk view={view} />}
+      {task?.k === 'discuss' && task.say !== undefined && <SayPanel key={g.night} view={view} left={task.say} send={send} />}
       {task?.k === 'discuss' && (
         <button className={`btn wide ${task.ready ? 'sel' : ''}`} onClick={() => send({ t: 'readyToVote', ready: !task.ready })}>
           {task.ready ? 'Sei pronto a votare ✓' : 'Sono pronto a votare'}
@@ -2111,6 +2105,7 @@ function Fallen({ view }: { view: RoomView }) {
         <summary>In gioco ({alive.length})</summary>
         <p className="small">{alive.map((p) => p.name).join(', ')}</p>
       </details>
+      <RolesInPlay view={view} />
     </section>
   );
 }

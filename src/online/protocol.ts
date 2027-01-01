@@ -1,5 +1,5 @@
 import type { Patch } from './patch';
-import type { ExtraRole, GameAction, GameState, LogEntry, MythoRole, NightStep, Pair, Penance, Role, UniverseId, Winner } from '../logic';
+import type { ExtraRole, GameAction, GameState, LogEntry, MythoRole, NightStep, Pair, Penance, Role, RoleTally, UniverseId, Winner } from '../logic';
 
 /**
  * Come si conduce la partita:
@@ -103,6 +103,8 @@ export type ClientMsg = { turn?: string } & (
   | { t: 'vote'; target: string | null }
   /** Senza `ready` (app di prima) si passa da sì a no e viceversa. */
   | { t: 'readyToVote'; ready?: boolean }
+  /** Una frase detta ai bot difficili con i pulsanti: quale (`PHRASES` in say.ts) e su chi. */
+  | { t: 'say'; phrase: string; target?: string }
   /** Un minuto di discussione in più. */
   | { t: 'timer'; action: 'add' }
   /** Narratore al Tavolo: la mossa che chi narra registra. `seq` è quello della vista: un doppio tocco non vale due volte. */
@@ -211,7 +213,8 @@ export type Task =
   | { k: 'coinPower'; mine: string | null; votes: number; voters: number; runoff?: CoinPower[] }
   | { k: 'coinTarget'; power: 'doppioVoto' | 'scudo'; choices: Choice[]; mine: string | null; votes: number; voters: number; runoff: boolean }
   | { k: 'vote'; choices: Choice[]; mine: string | null | undefined; round: 1 | 2; votes: number; voters: number; double: boolean }
-  | { k: 'discuss'; ready: boolean; readyCount: number; needed: number };
+  /** `say`: quante frasi si possono ancora dire oggi ai bot difficili. Manca se non c'è nessuno che le ascolta. */
+  | { k: 'discuss'; ready: boolean; readyCount: number; needed: number; say?: number };
 
 export interface TimerState {
   /** Fine del conto alla rovescia (ms, orologio del server). */
@@ -261,7 +264,9 @@ export interface PublicGame {
   waiting: string | null;
   /** Le scelte del tavolo finora, per gli appunti: le stesse per tutti. Mancano se il server è di una versione precedente. */
   choices?: TableNote[];
-  /** Cosa hanno detto i bot difficili, dal primo giorno. */
+  /** I ruoli in partita, e quanti di ognuno sono ancora vivi. Manca se il server è di una versione precedente. */
+  roles?: RoleTally[];
+  /** Cosa si è detto al tavolo con i bot difficili, dal primo giorno. */
   talk?: Spoken[];
 }
 

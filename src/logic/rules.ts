@@ -1,4 +1,4 @@
-import { SUSPECT_ROLES } from './roles';
+import { ROLE_ORDER, SUSPECT_ROLES } from './roles';
 import { compositionFor, normalizeExtras, wolvesOf } from './setup';
 import type { ExtraRole, GameState, MythoRole, NightStep, Pair, Player, Role, SpecialRole, Team, Winner } from './types';
 import { capital, onCard } from './universes';
@@ -50,6 +50,23 @@ export function gameExtras(state: GameState): ExtraRole[] {
 /** Il ruolo è in partita (anche se ancora coperto)? */
 export function roleInGame(state: GameState, role: Role): boolean {
   return roleCount(state, role) > 0;
+}
+
+export interface RoleTally {
+  role: Role;
+  /** Quante carte. Zero per il fantasma, che non è una carta. */
+  n: number;
+  /** Quante sono ancora in gioco. */
+  alive: number;
+}
+
+/** I ruoli in partita e quanti restano, per tutti: mai di chi sono. Chi si è trasformato conta con la carta che ha ricevuto, così non si scopre. */
+export function rolesInPlay(state: GameState): RoleTally[] {
+  return ROLE_ORDER.flatMap((role) => {
+    const cards = state.players.filter((p) => !p.hidden && p.role === role);
+    if (!cards.length && !(role === 'fantasma' && state.ghosts)) return [];
+    return { role, n: cards.length, alive: cards.filter((p) => p.alive).length };
+  });
 }
 
 export function playersWithRole(state: GameState, role: Role): Player[] {

@@ -54,6 +54,7 @@ import {
   revivesLeft,
   roleAlive,
   roleCount,
+  rolesInPlay,
   scaredToday,
   scareTargetError,
   seerOfStep,
@@ -70,6 +71,7 @@ import {
 } from '../logic';
 import { coinWish, nextLine, wish, type Mind, type TalkLine, type Wish } from './bots';
 import { tableNotes } from './choices';
+import { MAX_SAY, phrasesFor, phraseText } from './say';
 import { calledRole, sayLines } from './narration';
 import { clipId, speechPlan } from './voice-text';
 import DURATIONS from './durations.json';
@@ -1033,6 +1035,26 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       pend.readyToVote[p.id] = msg.ready === undefined ? !pend.readyToVote[p.id] : msg.ready === true;
       break;
     }
+    case 'say': {
+      if (!discussing(g)) return fail('Si parla durante la discussione.');
+      if (scaredToday(g) === p.id) return fail(SCARED);
+      const left = sayLeft(room, g, p);
+      if (left === undefined) return fail('Non c’è nessun bot che ascolta.');
+      if (!left) return fail('Per oggi hai già detto molto: lascia parlare gli altri.');
+      const phrase = phrasesFor(rolesInPlay(g)).find((x) => x.id === msg.phrase);
+      if (!phrase) return fail('Frase sconosciuta.');
+      const target = phrase.who && g.players.find((x) => x.id === msg.target && x.id !== p.id && x.alive === (phrase.who === 'vivi'));
+      if (phrase.who && !target) return fail('Scegli di chi parli.');
+      const talk = room.talk ?? [];
+      const text = phraseText(phrase, g.settings.universe, target ? plainName(target) : '');
+      if (talk.some((l) => l.from === p.id && l.n === g.night && l.text === text)) return fail('Questo oggi l’hai già detto.');
+      const line: TalkLine = {
+        id: (talk.at(-1)?.id ?? 0) + 1, n: g.night, from: p.id, text,
+        ...(phrase.role && { role: phrase.role }), ...phrase.means(target ? target.id : '', { quiet: quietNight(g) }),
+      };
+      room.talk = [...talk, line];
+      break;
+    }
     default:
       return fail('Messaggio sconosciuto.');
   }
@@ -1294,11 +1316,22 @@ const TALK_MS = [3500, 6000] as const;
 const thinks = (room: Room, memberId: string): boolean =>
   !!room.config.hardBots && !atTable(room) && !!room.members.find((m) => m.id === memberId)?.bot;
 
+/** Nelle frasi il nome di un bot si dice senza «(bot)». */
+const plainName = (p: Player): string => p.name.replace(/ \(bot\)$/, '');
+
+/** Stanotte non è morto nessuno. */
+const quietNight = (g: GameState): boolean => g.phase === 'giorno' && !g.players.some((x) => !x.alive && x.death?.phase === 'notte' && x.death.n === g.night);
+
+/** Quante frasi può ancora dire oggi ai bot difficili (niente = non ce n'è nessuno in gioco). */
+function sayLeft(room: Room, g: GameState, p: Player): number | undefined {
+  if (!room.members.some((m) => thinks(room, m.id) && playerOf(room, m.id)?.alive)) return undefined;
+  return Math.max(0, MAX_SAY - (room.talk ?? []).filter((l) => l.from === p.id && l.n === g.night).length);
+}
+
 /** Cosa sa questo giocatore: la sua carta, i suoi appunti, il suo branco e ciò che hanno sentito tutti. Niente altro di `g` deve arrivare ai bot. */
 export function mindOf(room: Room, p: Player): Mind {
   const g = room.game!;
   const notes = (room.notes[p.id] ?? []).filter((n) => typeof n === 'object');
-  const outTonight = g.players.some((x) => !x.alive && x.death?.phase === 'notte' && x.death.n === g.night);
   return {
     me: p.id,
     role: p.role,
@@ -1310,13 +1343,25 @@ export function mindOf(room: Room, p: Player): Mind {
       game: g.id,
       universe: g.settings.universe,
       night: g.night,
-      seats: g.players.map((x) => ({ id: x.id, name: x.name.replace(/ \(bot\)$/, ''), alive: x.alive, night: !x.alive && x.death?.phase === 'notte' })),
+      seats: g.players.map((x) => ({
+        id: x.id, name: plainName(x), alive: x.alive, night: !x.alive && x.death?.phase === 'notte',
+        ...(humansIn(room, [x]).length > 0 && { human: true }),
+      })),
       talk: room.talk ?? [],
       rumors: room.rumors ?? [],
-      quiet: g.phase === 'giorno' && !outTonight,
+      quiet: quietNight(g),
       wolves: roleCount(g, 'lupo') + roleCount(g, 'lupetto') + roleCount(g, 'mitomane'),
+      cards: rolesInPlay(g),
+      fallen: fallenCards(g),
     },
   };
+}
+
+/** Le carte di chi è fuori che chiunque ricava confrontando l'elenco dei ruoli prima e dopo: se sono usciti in due con carte diverse non si sa di chi è quale. */
+function fallenCards(g: GameState): Mind['table']['fallen'] {
+  const out = g.players.filter((p) => !p.alive);
+  const together = (a: Player, b: Player) => a.death?.phase === b.death?.phase && a.death?.n === b.death?.n;
+  return out.filter((p) => out.every((x) => !together(x, p) || x.role === p.role)).map((p) => ({ id: p.id, role: p.role }));
 }
 
 /** Le persone vere fra questi giocatori. */
@@ -1662,11 +1707,13 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
     };
   }
   if (g.phase === 'giorno' && g.day?.step === 'discussione') {
+    const say = sayLeft(room, g, p);
     return {
       k: 'discuss',
       ready: !!pend.readyToVote[p.id],
       readyCount: voters.filter((x) => pend.readyToVote[x.id]).length,
       needed: Math.floor(voters.length / 2) + 1,
+      ...(say !== undefined && { say }),
     };
   }
   if (g.phase === 'giorno' && g.day?.step === 'voto') {
@@ -1714,7 +1761,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
   const ended = g?.phase === 'fine';
   // Al tavolo i telefoni fanno da carte: finché si gioca ognuno vede solo la sua, anche da fuori.
   const table = atTable(room);
-  // Chi è fuori dorme come gli altri e scopre le carte solo alla fine. Mostrarle prima direbbe anche che la guaritrice non può più agire.
+  // Chi è fuori dorme come gli altri e scopre solo alla fine di chi erano le carte. Quali ruoli restano lo sanno tutti (`roles`).
   const seesAll = narrator || !!ended;
   const meWolf = !!g && !!p && isWolf(g, p);
 
@@ -1782,6 +1829,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       timer: room.timer,
       waiting: waitingText(room, g),
       choices: room.choices ?? [],
+      roles: rolesInPlay(g),
       ...(room.talk && { talk: room.talk.map(({ id, n, from, text }) => ({ id, n, from, text })) }),
     };
   }

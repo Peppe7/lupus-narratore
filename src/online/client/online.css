@@ -1390,6 +1390,123 @@
   font-size: 16px;
 }
 
+/* Parlare ai bot con i pulsanti */
+.say-panel {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.say-panel > * {
+  margin: 0;
+}
+.say-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.say-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 6px 13px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.say-chips button.on {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 26%, transparent);
+  font-weight: 600;
+}
+.say-true button {
+  border-style: dashed;
+  border-color: var(--primary);
+}
+.say-people {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.say-preview {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+/* I ruoli della partita: chi resta, chi è fuori e cosa fanno */
+.roles-in-play > summary {
+  font-weight: 600;
+}
+.roles-in-play > ul {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+}
+.roles-in-play > ul > li {
+  display: block;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+.roles-in-play > ul button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.roles-in-play small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+.roles-in-play em {
+  max-width: 8.5em;
+  font-size: 0.8rem;
+  font-style: normal;
+  text-align: right;
+}
+.roles-in-play li.dead strong {
+  text-decoration: line-through;
+}
+.roles-in-play li.dead button {
+  opacity: 0.62;
+}
+.role-open {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.role-open .zoom-card {
+  width: min(36%, 120px);
+}
+.role-open .rolecard {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.role-open p {
+  margin: 0;
+}
+.role-open .role-open-state {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
 /* Mentre parla il narratore */
 .telling {
   display: grid;

@@ -95,7 +95,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['cittadino', 'lupo', 'scemo'], common: true,
     question: 'Quando qualcuno esce si dice che ruolo aveva?',
-    answer: 'No, mai: né al voto né di notte, qualunque sia il ruolo. Il narratore annuncia solo il nome e chi esce tiene la carta segreta. I ruoli si scoprono a fine partita. Solo il medium viene a sapere, in segreto, se chi è uscito al voto era un lupo.',
+    answer: 'No, il narratore annuncia solo il nome e chi esce tiene la carta segreta fino a fine partita. Giocando con i telefoni, però, l’elenco «Ruoli in partita» segna quali ruoli sono ancora in gioco e quali sono fuori, senza dire di chi erano. Il medium viene sempre a sapere, in segreto, se chi è uscito al voto era un lupo.',
   },
   {
     roles: ['cittadino', 'guaritrice', 'fantasma'], common: true,

@@ -25,7 +25,9 @@ in segreto e nell’app si annota chi ha quale ruolo.
 - **Falsa traccia** a scelta: senza, i lupi non possono ingannare il veggente. Utile a bilanciare quando si è in pochi o con pochi ruoli.
 - Notte passo per passo, con la frase da dire in grande e il riquadro **Ricorda** con le regole valide in quel momento.
 - Scelte non valide bloccate con il motivo; ruoli morti chiamati comunque.
-- Di chi esce si annuncia solo il nome: il ruolo resta segreto fino a fine partita, qualunque sia.
+- Di chi esce si annuncia solo il nome: la carta resta segreta fino a fine partita, qualunque sia.
+- Con i telefoni, sia con il Narratore Automatico sia al tavolo, tutti vedono i **ruoli in partita**: quali sono ancora in gioco,
+  quali sono fuori e cosa fanno, mai di chi sono. Chi si trasforma (lupetto, mitomane) resta segnato con la carta ricevuta.
 - **Classica** senza monete oppure **Party** con sospetti notturni, monete, doppio voto, scudo e braccia incrociate.
   Scegliete prima della distribuzione delle carte, al tavolo o nella stanza online. Tutti i ruoli restano disponibili.
 - Mattina con il testo da leggere, monete e poteri; giorno con votazione, doppio voto e ballottaggio.
@@ -224,7 +226,9 @@ l’attacco e il volume dei nomi dentro una frase in `JOIN` e `JOINED_LEVEL` (`s
 Per provarlo in pochi, chi crea la stanza può aggiungere giocatori di prova: scelgono a caso e lasciano il
 posto a chi entra. Con il Narratore Automatico possono anche essere **difficili**: ragionano su quello che la loro carta
 può sapere, lo scrivono a tutti durante la discussione e, se stanno con i lupi, mentono (`src/online/bots.ts`, senza servizi
-esterni). Non sentono cosa dite a voce. Da computer può anche aprire altri giocatori, ognuno in una scheda (`?g=…` dà a ogni scheda
+esterni). Non sentono cosa dite a voce, ma si può parlare con loro con i **pulsanti** della discussione: frasi pronte per accusare,
+difendere o fare domande, e per ogni ruolo in partita, vere o di bluff (`PHRASES`, `src/online/say.ts`). Compaiono solo se c'è
+almeno un bot difficile in gioco; il testo lo scrive il server. Da computer può anche aprire altri giocatori, ognuno in una scheda (`?g=…` dà a ogni scheda
 un'identità sua). Gli sfondi in `src/online/client/sfondi` si rigenerano con
 `python3 scripts/generate-sfondi.py` (numpy e Pillow).
 
