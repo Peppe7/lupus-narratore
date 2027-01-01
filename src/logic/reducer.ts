@@ -23,7 +23,6 @@ import {
   identifyRole,
   identifyTargetError,
   isWolf,
-  manualMajorityError,
   mediumAnswer,
   mythoMustCopy,
   nameOf,
@@ -249,10 +248,7 @@ export function validateAction(state: GameState, action: GameAction): string | n
       const ok = dayCandidates(state).some((p) => p.id === action.target);
       if (!ok) return `${nameOf(state, action.target)} non è votabile in questo turno.`;
       const other = manualPartner(state, action.target);
-      return (
-        manualMajorityError(state, action.target) ??
-        (other && typeof action.both !== 'boolean' ? `Segna se anche ${nameOf(state, other)} ha ricevuto almeno un voto.` : null)
-      );
+      return other && typeof action.both !== 'boolean' ? `Segna se anche ${nameOf(state, other)} ha ricevuto almeno un voto.` : null;
     }
 
     case 'EXPEL':
@@ -642,7 +638,7 @@ function finishVote(state: GameState, tally: Record<string, number> | null, conf
     const s = addLog(state, 'giorno', `Al ballottaggio: ${names}.`);
     return { ...s, day: { ...s.day!, round: 2, candidates: runoff, lastTally: tally } };
   }
-  const text = tie ? 'Parità anche al ballottaggio: non esce nessuno.' : 'Nessuno è eliminato. Manca la maggioranza assoluta.';
+  const text = tie ? 'Parità anche al ballottaggio: non esce nessuno.' : 'Nessuno è eliminato.';
   const s = addLog(state, 'giorno', text, { k: 'salvi', tie });
   return { ...s, day: { ...s.day!, step: 'esito', lastTally: tally, eliminated: null, finalTie: tie } };
 }

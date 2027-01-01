@@ -402,19 +402,21 @@ export function dayCandidates(state: GameState): Player[] {
 
 export const majorityNeeded = (weight: number) => Math.floor(weight / 2) + 1;
 
-/** Al ballottaggio passano i primi due e gli eventuali pari merito. */
+/** Monete: serve la maggioranza assoluta. Al ballottaggio passano i primi due e gli eventuali pari merito. */
 export function ballot<T extends string>(scores: [T, number][], needed: number) {
   const ranked = scores.filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-  const top = ranked.filter(([, n]) => n === ranked[0][1]).map(([id]) => id);
   const winner = ranked.length && ranked[0][1] >= needed ? ranked[0][0] : null;
   const runoff = winner ? [] : ranked.filter(([, n]) => n >= (ranked[1]?.[1] ?? 1)).map(([id]) => id);
-  return { winner, top, runoff };
+  return { winner, runoff };
 }
 
-/** Anche chi si astiene partecipa al calcolo della soglia. */
-export function dayMajority(state: GameState): number {
-  const weight = dayVoters(state).reduce((n, p) => n + (p.id === state.doubleVote ? 2 : 1), 0);
-  return majorityNeeded(weight);
+/** I voti disponibili per eliminare, doppio voto compreso. */
+const dayWeight = (state: GameState) => dayVoters(state).reduce((n, p) => n + (p.id === state.doubleVote ? 2 : 1), 0);
+
+/** Eliminazione: i più votati. Se è uno solo esce, anche con un voto più degli altri. */
+function mostVoted(tally: [string, number][]): string[] {
+  const most = Math.max(0, ...tally.map(([, n]) => n));
+  return most ? tally.filter(([, n]) => n === most).map(([id]) => id) : [];
 }
 
 /** Nel conteggio a voce: l'altra persona della coppia, di cui serve sapere se ha ricevuto voti. */
@@ -423,16 +425,8 @@ export function manualPartner(state: GameState, target: string | null | undefine
   return (target && pair?.includes(target) && pair.find((id) => id !== target)) || null;
 }
 
-/** Anche il conteggio a voce esclude il voto per se stessi. */
-export function manualMajorityError(state: GameState, target: string): string | null {
-  const others = dayVoters(state).filter((p) => p.id !== target);
-  const max = others.length + Number(others.some((p) => p.id === state.doubleVote));
-  const needed = dayMajority(state);
-  return max < needed ? `Può ricevere al massimo ${max === 1 ? '1 voto' : `${max} voti`}. Per la maggioranza ne servono ${needed}.` : null;
-}
-
 /**
- * Nel voto rapido il narratore comunica la maggioranza già verificata al tavolo.
+ * Nel voto rapido il narratore comunica chi ha più voti di tutti, già contati al tavolo.
  * `tally` e `confirmed` sono i voti veri: lo scambio del truccavoti si applica qui, se hanno ricevuto voti entrambi (`both`, nel voto rapido).
  * `swapped`: la coppia, solo se senza lo scambio sarebbe finita in un altro modo. Altrimenti il trucco non si vede, e non si svela.
  */
@@ -456,17 +450,15 @@ const outcomeKey = ({ winner, runoff, draw = [] }: DayCount) => JSON.stringify([
 
 function countDay(state: GameState, tally: Record<string, number> | null, confirmed: string | null, pair: Pair | null): DayCount {
   const other = (id: string) => (pair?.includes(id) ? pair.find((x) => x !== id)! : id);
-  const { top, winner, runoff } = tally
-    ? ballot(
-        Object.entries(tally).map(([id, n]): [string, number] => [other(id), n]),
-        dayMajority(state),
-      )
-    : { top: confirmed ? [other(confirmed)] : [], winner: confirmed && other(confirmed), runoff: [] };
+  const top = tally ? mostVoted(Object.entries(tally).map(([id, n]) => [other(id), n])) : confirmed ? [other(confirmed)] : [];
+  // Con un nome solo si risponde sì o no: chi si astiene lo salva.
+  const spared = state.day?.round === 2 && state.day.candidates?.length === 1 && !!tally && top.length === 1 && tally[top[0]] * 2 <= dayWeight(state);
+  const winner = top.length === 1 && !spared ? top[0] : null;
   const tie = top.length > 1;
   if (state.day?.round === 2) {
     if (state.day.decisive && !winner && tally) {
       // Tutti a zero sono pari. L'estrazione avviene solo alla conferma.
-      const leaders = top.length ? top : dayCandidates(state).map((p) => p.id);
+      const leaders = tie ? top : dayCandidates(state).map((p) => p.id);
       if (leaders.length === 1) return { winner: leaders[0], tie: false, runoff: [] };
       return { winner: null, tie: true, runoff: [], draw: leaders };
     }
@@ -477,10 +469,9 @@ function countDay(state: GameState, tally: Record<string, number> | null, confir
     // Anche se tutti si astengono, si vota per confermare o salvare l'indicato.
     return { winner: null, tie, runoff: [...top, owl] };
   }
-  // Nel giorno decisivo chi va da solo al ballottaggio esce di sicuro: può succedere all'indicato del gufo, non per un voto isolato.
-  if (state.day?.decisive && !winner && (!runoff.length || (runoff.length === 1 && runoff[0] !== owl)))
-    return { winner: null, tie, runoff: dayCandidates(state).map((p) => p.id) };
-  return { winner, tie, runoff };
+  if (tie) return { winner: null, tie, runoff: top };
+  // Nel giorno decisivo qualcuno deve uscire: se nessuno vota, al ballottaggio vanno tutti.
+  return { winner, tie, runoff: state.day?.decisive && !winner ? dayCandidates(state).map((p) => p.id) : [] };
 }
 
 export const coinDeferral = {

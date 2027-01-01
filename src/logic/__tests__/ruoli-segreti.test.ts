@@ -13,7 +13,6 @@ import {
   createGame,
   arrowLine,
   cupidLeft,
-  dayMajority,
   dayOutcomeLines,
   dayVoters,
   describeEntry,
@@ -221,7 +220,7 @@ describe('spavento', () => {
     return { id, g: { ...killOff(g, [gone]), night: 2, ghosts: [gone] } };
   };
 
-  it('chi è spaventato non vota e non conta nella maggioranza, ma può essere votato', () => {
+  it('chi è spaventato non vota, ma può essere votato', () => {
     const { g, id } = haunted();
     const target = id('veggente');
     let s = night(g, { kill: id('cittadino'), scare: target });
@@ -229,7 +228,6 @@ describe('spavento', () => {
     s = toVote(s);
     expect(dayVoters(s).map((p) => p.id)).not.toContain(target);
     expect(dayVoters(s)).toHaveLength(alivePlayers(s).length - 1);
-    expect(dayMajority(s)).toBe(Math.floor(dayVoters(s).length / 2) + 1);
     const votes = Object.fromEntries(alivePlayers(s).map((p) => [p.id, null]));
     expect(validateAction(s, { type: 'DAY_VOTES', votes: { ...votes, [target]: id('lupo') } })).toBeTruthy();
     s = against(s, target);
@@ -592,25 +590,28 @@ describe('spavento e ballottaggio decisivo', () => {
     expect(final.log.every((l) => !!describeEntry(l))).toBe(true);
   });
 
-  it('conserva il primo turno, poi scambia i totali pesati prima di applicare la maggioranza relativa', () => {
+  it('scambia i totali pesati prima di decidere chi esce, anche al ballottaggio', () => {
     const { s, id } = thirdDay();
     const a = id('cittadino'), b = id('cittadino', 1);
     const x = id('tenente'), y = id('veggente');
     expect(against(s, a).day?.eliminated).toBe(a);
-    const runoff = cast({ ...s, rigged: [a, b], doubleVote: x }, { [x]: a, [y]: b });
+    const runoff = cast({ ...s, rigged: [a, b], doubleVote: x }, { [x]: a, [y]: b, [id('lupo')]: b });
+    expect(runoff.day).toMatchObject({ round: 2, candidates: [a, b] });
     const final = cast(runoff, { [x]: a, [y]: b });
     expect(final.day).toMatchObject({ eliminated: b, swapped: [a, b] });
     expect(final.day?.drawn).toBeFalsy();
   });
 
-  it('un voto isolato non basta a eliminare: al ballottaggio vanno tutti', () => {
+  it('un voto isolato basta a eliminare, a meno che il gufo abbia indicato un altro', () => {
     const { s, id } = thirdDay();
     const a = id('cittadino');
-    expect(cast(s, { [id('lupo')]: a }).day?.candidates).toHaveLength(s.players.length);
-    // Il nome del gufo, anche se è l'unico votato, va da solo.
-    expect(cast({ ...s, owlToday: a }, { [id('lupo')]: a }).day?.candidates).toEqual([a]);
-    // Nei giorni normali resta il ballottaggio di conferma.
-    expect(cast({ ...s, day: { ...s.day!, decisive: false } }, { [id('lupo')]: a }).day?.candidates).toEqual([a]);
+    const b = id('cittadino', 1);
+    for (const decisive of [true, false]) {
+      const day = { ...s, day: { ...s.day!, decisive } };
+      expect(cast(day, { [id('lupo')]: a }).day?.eliminated).toBe(a);
+      expect(cast({ ...day, owlToday: a }, { [id('lupo')]: a }).day?.eliminated).toBe(a);
+      expect(cast({ ...day, owlToday: b }, { [id('lupo')]: a }).day?.candidates).toEqual([a, b]);
+    }
   });
 
   it('sorteggia solo tra i primi e rispetta il gufo anche in caso di astensione', () => {

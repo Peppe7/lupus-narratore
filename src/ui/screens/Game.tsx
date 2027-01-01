@@ -8,14 +8,12 @@ import {
   coinTargetError,
   coinsOn,
   dayCandidates,
-  dayMajority,
   dayOutcomeLines,
   dayVoteResult,
   dayVoters,
   hamsterWinner,
   listNames,
   majorityNeeded,
-  manualMajorityError,
   manualPartner,
   expelTargetError,
   morningLinesFlavored,
@@ -480,6 +478,8 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
   const [both, setBoth] = useState<boolean | undefined>(undefined);
   const [blocked, setBlocked] = useBlocked();
   const decisive = day.decisive && day.round === 2;
+  /** Un nome solo, indicato dal gufo: si risponde sì o no. */
+  const alone = day.round === 2 && cands.length === 1;
   const title = decisive ? 'Ballottaggio decisivo' : day.round === 2 ? 'Ballottaggio' : 'Votazione';
   const owl = day.round === 1 && g.owlToday && g.players.find((p) => p.id === g.owlToday)?.alive ? g.owlToday : null;
 
@@ -490,7 +490,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
   // Un doppio tocco sull'ultimo voto non deve confermare anche lo scrutinio.
   const settled = useSettled(String(i));
   const tally = useMemo(() => tallyDayVotes(g, votes), [g, votes]);
-  const { winner, runoff, swapped, draw } = dayVoteResult(g, tally);
+  const { winner, runoff, swapped, draw, tie } = dayVoteResult(g, tally);
   const partner = manualPartner(g, elim);
   // La domanda sta sotto la griglia: senza spostarsi, sul telefono non si vedrebbe.
   const asked = useRef<HTMLDivElement>(null);
@@ -501,7 +501,6 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
     manual.swapped && 'Voti scambiati',
     manual.winner ? `Elimina ${nameOf(g, manual.winner)}` : `Ballottaggio: ${listNames(manual.runoff.map((id) => nameOf(g, id)))}`,
   ].filter(Boolean).join(' · ');
-  const needed = dayMajority(g);
 
   const votesOf = (p: Player) => (tally[p.id] ? `voti: ${tally[p.id]}` : null);
   const cast = () => {
@@ -517,7 +516,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
         : `Chi vuole eliminare ${cands[0].name}? Gli altri si astengono.`
       : `Si rivota solo tra ${namesOrCount(cands.map((c) => c.name), listNames)}.`
     : owl
-      ? `Il gufo ha indicato ${nameOf(g, owl)}. Se non riceve la maggioranza assoluta, va al ballottaggio. Ora votate.`
+      ? `Il gufo ha indicato ${nameOf(g, owl)}. Va al ballottaggio, a meno che abbia già più voti di tutti. Ora votate.`
       : 'È il momento di votare. Ognuno indichi chi eliminare.';
 
   return (
@@ -531,7 +530,9 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
         ? <p className="hint">{cands.length === 1
             ? 'È l’unico nome, indicato dal gufo: esce anche se si astengono tutti.'
             : 'Esce il più votato dopo gli eventuali scambi. In parità l’app sorteggia tra i primi, anche a zero voti.'}</p>
-        : <p className="hint">Maggioranza assoluta · almeno <strong>{needed} voti</strong>. Le astensioni non abbassano la soglia.</p>}
+        : <p className="hint">{alone
+            ? 'Esce se i voti sono più delle astensioni.'
+            : `Esce chi ha più voti di tutti: ne basta uno in più. ${day.round === 1 ? 'In parità si rivota tra i pari.' : 'Se resta la parità non esce nessuno.'}`}</p>}
       {!decisive && <div className="seg wide-seg" role="tablist">
         <button className={`seg-btn${mode === 'voti' ? ' sel' : ''}`} onClick={() => setMode('voti')}>
           Voto per voto
@@ -551,7 +552,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
                 ? `Esce ${nameOf(g, winner)}.`
                 : runoff.length
                   ? `Al ballottaggio: ${namesOrCount(runoff.map((id) => nameOf(g, id)), listNames)}.`
-                  : 'Nessuna maggioranza assoluta. Non esce nessuno.'}
+                  : `${tie ? 'Ancora parità' : alone ? 'I voti non superano le astensioni' : 'Nessun voto'}. Non esce nessuno.`}
             </p>
             <Board g={g} note={votesOf} />
             <ActionBar>
@@ -609,15 +610,14 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
       ) : (
         <>
           <p className="hint">
-            Seleziona solo chi ha ricevuto almeno {needed} voti.
-            {day.round === 1 && ' Se ci sono voti ma manca la maggioranza, usa «Voto per voto» per calcolare il ballottaggio.'}
+            {alone ? 'Seleziona il nome solo se i voti sono più delle astensioni.' : 'Seleziona chi ha ricevuto più voti di tutti.'}
+            {day.round === 1 && ' Se in testa c’è parità, usa «Voto per voto» per calcolare il ballottaggio.'}
           </p>
           <PlayerGrid
             g={g}
             players={cands}
             showRoles={false}
             selected={elim ? [elim] : []}
-            reason={(id) => manualMajorityError(g, id)}
             onBlocked={setBlocked}
             onPick={(id) => {
               setElim(id);
@@ -637,7 +637,7 @@ function Vote({ g, dispatch, rem }: { g: GameState; dispatch: Dispatch; rem: str
             </div>
           )}
           <button className={`btn ghost wide${elim === null ? ' sel' : ''}`} onClick={() => setElim(null)}>
-            {day.round === 1 ? 'Tutti astenuti' : 'Nessuna maggioranza'}
+            {day.round === 1 ? 'Tutti astenuti' : alone ? 'Resta in gioco' : 'Parità o nessun voto'}
           </button>
           <ActionBar>
             <button

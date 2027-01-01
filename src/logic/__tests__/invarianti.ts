@@ -11,7 +11,6 @@ import {
   countRoles,
   createGame,
   dayCandidates,
-  dayMajority,
   dayVoters,
   gameExtras,
   gameReducer,
@@ -215,9 +214,6 @@ export function stateProblem(g: GameState): string | null {
     const voters = dayVoters(g);
     if (voters.some((p) => !p.alive || p.id === scared)) return 'vota chi non può';
     if (scared && g.morning!.scared && g.players.filter((p) => p.alive).length <= 2) return 'spavento con troppo pochi vivi';
-    const weight = voters.length + Number(voters.some((p) => p.id === g.doubleVote));
-    if (dayMajority(g) !== Math.floor(weight / 2) + 1) return 'soglia sbagliata';
-    if (dayMajority(g) * 2 <= weight) return 'la soglia non è più della metà';
     if (g.day!.step === 'voto' && dayCandidates(g).some((p) => !p.alive)) return 'candidato morto';
     if (g.day!.step === 'voto' && !dayCandidates(g).length) return 'nessun candidato';
   }
@@ -311,10 +307,14 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
       const real = (id: string) => count.get(swapped && a.rigged!.includes(id) ? a.rigged!.find((x) => x !== id)! : id) ?? 0;
       // Se esce uno dei due con i voti dell'altro, si deve dire.
       if (swapped && out && a.rigged!.includes(out) && !a.day!.decisive && !b.day!.swapped) return 'scambio taciuto';
+      const first = [...count.keys()].filter((id) => real(id) === max);
+      const last = a.day!.round === 2;
+      // Su un nome solo, quello del gufo, servono più voti che astensioni.
+      const due = last && a.day!.candidates!.length === 1 ? max * 2 > weight : first.length === 1;
       if (out) {
         if (real(out) !== max) return 'esce chi non era in testa';
-        if (!(a.day!.decisive && a.day!.round === 2) && real(out) * 2 <= weight) return 'eliminazione senza maggioranza';
-      } else if (a.day!.round === 2 && (a.day!.decisive || max * 2 > weight)) return 'il ballottaggio doveva eliminare qualcuno';
+        if (!due && !(last && a.day!.decisive)) return 'esce qualcuno senza un voto in più degli altri';
+      } else if (last ? due || a.day!.decisive : due && first[0] === (a.owlToday ?? first[0])) return 'qualcuno doveva uscire';
       if (b.day!.round === 2 && a.day!.round === 1 && !b.day!.candidates!.length) return 'ballottaggio vuoto';
     }
     if (a.day!.round === 2 && b.day!.step === 'voto') return 'terzo turno di voto';

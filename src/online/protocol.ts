@@ -210,7 +210,7 @@ export type Task =
   | { k: 'arrow'; choices: Choice[]; last: string | null }
   | { k: 'coinPower'; mine: string | null; votes: number; voters: number; runoff?: CoinPower[] }
   | { k: 'coinTarget'; power: 'doppioVoto' | 'scudo'; choices: Choice[]; mine: string | null; votes: number; voters: number; runoff: boolean }
-  | { k: 'vote'; choices: Choice[]; mine: string | null | undefined; round: 1 | 2; votes: number; voters: number; double: boolean; needed: number }
+  | { k: 'vote'; choices: Choice[]; mine: string | null | undefined; round: 1 | 2; votes: number; voters: number; double: boolean }
   | { k: 'discuss'; ready: boolean; readyCount: number; needed: number };
 
 export interface TimerState {

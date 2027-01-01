@@ -131,7 +131,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     ],
     special: [
       'Al mattino il narratore annuncia chi ha indicato il gufo, senza dire chi è il gufo.',
-      'L’indicato esce subito solo se riceve la maggioranza assoluta. Se non è in testa, sfida i primi anche se qualcuno ha la maggioranza. Se è in testa senza maggioranza, vale il ballottaggio ordinario. Se tutti si astengono, va al ballottaggio da solo.',
+      'L’indicato esce subito solo se ha più voti di tutti. Se è in testa alla pari, si rivota tra i pari. Se non è in testa, sfida chi ha più voti, che quindi non esce subito. Se tutti si astengono, va al ballottaggio da solo: esce se i voti sono più delle astensioni.',
       'Il suo voto nei sospetti conta per le monete, come quello dei cittadini.',
     ],
   },
@@ -191,7 +191,7 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Se due persone escono insieme e resta un posto solo, diventa fantasma la prima annunciata.',
       'Al mattino il narratore annuncia chi è spaventato. Fino a sera non parla e non vota, nemmeno al ballottaggio, ma può essere votato.',
       'Chi è spaventato non vota nemmeno sulle monete e non può ricevere il doppio voto. Lo scudo sì.',
-      'Il voto che manca non si conta: la maggioranza si calcola su chi può votare.',
+      'Per le monete la maggioranza si calcola solo su chi può votare.',
       'Agisce di notte, ma non parla, non vota e non scopre i ruoli degli altri.',
       'Chi è fantasma non si annuncia. Finché c’è qualcuno fuori si chiama ogni notte, anche se nessuno lo è diventato.',
     ],
@@ -312,7 +312,7 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Se uno dei due non riceve voti non si scambia niente. Al ballottaggio devono esserci entrambi.',
     ],
     special: [
-      'Esempio: la prima notte indica Anna, la seconda Bruno. Il secondo giorno Anna ha la maggioranza e Bruno un voto: esce Bruno. Se invece Anna muore il primo giorno, la terza notte indica Carla e la coppia è Bruno e Carla.',
+      'Esempio: la prima notte indica Anna, la seconda Bruno. Il secondo giorno Anna ha più voti di tutti e Bruno ne ha uno: esce Bruno. Se invece Anna muore il primo giorno, la terza notte indica Carla e la coppia è Bruno e Carla.',
       'Il narratore svela lo scambio solo dopo il voto e solo se ha cambiato l’esito, senza dire chi è il truccavoti. Se l’esito non cambia la coppia resta segreta e continua a valere.',
       'Se il truccavoti muore, la coppia già formata vale lo stesso, finché lo scambio non viene annunciato.',
       'Vince con i lupi ma non è un lupo: non li conosce, loro non conoscono lui e possono sbranarlo.',

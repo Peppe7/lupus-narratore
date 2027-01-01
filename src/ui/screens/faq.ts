@@ -50,12 +50,12 @@ export const rulings: Ruling[] = [
   {
     roles: [], common: true,
     question: 'Ci si può astenere dal voto?',
-    answer: 'Sì, ma la soglia non si abbassa: per eliminare qualcuno serve sempre più della metà dei voti disponibili.',
+    answer: 'Sì, ma astenersi non salva nessuno: esce chi ha più voti di tutti, anche se sono pochi. Conta solo quando si vota su un nome solo, indicato dal gufo: lì servono più voti che astensioni.',
   },
   {
     roles: [], common: true,
     question: 'Che cosa succede se i voti sono in parità?',
-    answer: 'Si rivota una volta tra i più votati. Se nessuno raggiunge la maggioranza, quel giorno non esce nessuno. Fa eccezione il ballottaggio decisivo, al terzo giorno di fila senza morti né risurrezioni: lì qualcuno esce sempre.',
+    answer: 'Si rivota una volta, solo tra i più votati alla pari. Se resta la parità, quel giorno non esce nessuno. Fa eccezione il ballottaggio decisivo, al terzo giorno di fila senza morti né risurrezioni: lì qualcuno esce sempre.',
   },
   {
     roles: ['tenente'], common: true,
@@ -90,7 +90,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['lupo', 'cittadino'],
     question: 'Quando scatta il ballottaggio decisivo?',
-    answer: 'Al terzo giorno consecutivo senza morti né risurrezioni. Le trasformazioni non interrompono il conto, altrimenti si scoprirebbero. Il primo turno resta a maggioranza assoluta. Se nessuno o una sola persona riceve voti, vanno al ballottaggio tutti i vivi. Con il gufo no: se i voti sono andati tutti a un’altra persona, si sfidano solo lei e l’indicato; se l’indicato è l’unico nome, ci va da solo ed esce. Al ballottaggio esce il più votato dopo gli eventuali scambi. In parità si sorteggia tra i primi, anche se tutti hanno zero voti.',
+    answer: 'Al terzo giorno consecutivo senza morti né risurrezioni. Le trasformazioni non interrompono il conto, altrimenti si scoprirebbero. Il primo turno è quello di sempre: esce chi ha più voti di tutti, e in parità si rivota tra i pari. Se nessuno vota, vanno al ballottaggio tutti i vivi. Con il gufo no: se l’indicato non è in testa, si sfidano solo lui e chi ha più voti; se l’indicato è l’unico nome, ci va da solo ed esce. Al ballottaggio esce il più votato dopo gli eventuali scambi. In parità si sorteggia tra i primi, anche se tutti hanno zero voti.',
   },
   {
     roles: ['cittadino', 'lupo', 'scemo'], common: true,
@@ -155,7 +155,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['fantasma'], coins: true,
     question: 'Chi è spaventato può ricevere il doppio voto?',
-    answer: 'No. Per tutto il giorno non parla e non vota, né per eliminare né sulle monete, e non conta per la maggioranza. Può ricevere lo scudo.',
+    answer: 'No. Per tutto il giorno non parla e non vota, né per eliminare né sulle monete. Può ricevere lo scudo.',
   },
   {
     roles: ['fantasma', 'gufo'],

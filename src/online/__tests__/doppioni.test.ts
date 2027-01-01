@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alivePlayers, dayMajority, EXTRA_ROLES, playersWithRole, type ExtraRole, type GameState, type Role } from '../../logic';
+import { alivePlayers, EXTRA_ROLES, playersWithRole, type ExtraRole, type GameState, type Role } from '../../logic';
 import type { Choice, ClientMsg, RoomView } from '../protocol';
 import { handle, isOldDuplicate, newRoom, nextWake, setOnline, sync, tick, turnOf, viewFor, type Room } from '../room';
 
@@ -125,9 +125,9 @@ describe('voti doppi e in ritardo', () => {
       const sent = voters.map((pid, i) => ({ pid, msg: t.now_({ t: 'vote', target: target(pid, i) }) }));
       for (const x of [...sent.flatMap((m) => [m, m]), ...sent]) expect(t.as(x.pid, x.msg).error).toBeUndefined();
     };
-    // Tre voti ad a (uno vale doppio) e due a b: nessuno ha la maggioranza assoluta.
-    twice((pid, i) => (pid === a ? b : pid === b || pid === c ? a : i === 3 ? b : null));
-    expect(t.g.day).toMatchObject({ step: 'voto', round: 2, lastTally: { [a]: 3, [b]: 2 } });
+    // Tre voti ad a (uno vale doppio) e tre a b: sono pari.
+    twice((pid, i) => (pid === a ? b : pid === b || pid === c ? a : i === 3 || i === 4 ? b : null));
+    expect(t.g.day).toMatchObject({ step: 'voto', round: 2, lastTally: { [a]: 3, [b]: 3 } });
     expect(t.room.pending.votes).toEqual({});
     twice((pid) => (pid === a ? b : a));
     expect(t.g.day).toMatchObject({ step: 'esito', round: 2, lastTally: { [a]: voters.length, [b]: 1 }, eliminated: b });
@@ -167,7 +167,6 @@ describe('voti doppi e in ritardo', () => {
     for (const x of [...second, ...second, ...msgs]) expect(t.as(x.pid, x.msg).error).toBeUndefined();
     expect(t.g.day).toMatchObject({ step: 'esito', eliminated: a });
     expect(t.g.day!.lastTally).toEqual({ [a]: 19, [b]: 1 });
-    expect(dayMajority(t.g)).toBeLessThanOrEqual(19);
   });
 
   it('le app di prima, senza il nome dello scrutinio, votano come sempre; il doppione appena comincia il ballottaggio si riconosce', () => {

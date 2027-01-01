@@ -190,7 +190,7 @@ describe('gufo', () => {
     expect(act(runoff, { type: 'DAY_VOTES', votes }).day).toMatchObject({ step: 'esito', eliminated: null });
   });
 
-  it('se l’indicato dal gufo ha la maggioranza assoluta, esce subito', () => {
+  it('se l’indicato dal gufo ha più voti di tutti, esce subito', () => {
     let s = night(newGame(), { wolves: { kind: 'uccidi', target: 'p6' }, owl: 'p7' });
     s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
     s = act(s, { type: 'DAY_ELIMINATE', target: 'p7' });

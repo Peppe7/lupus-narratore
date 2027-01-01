@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EXTRA_ROLES, awakeWolves, boardTags, checkWinner, createGame, dayMajority, dayVoters, ghostsOf, hamsterWinner, isWolf, mediumAnswer, seerAnswer, teamOf, validateAction,
+  EXTRA_ROLES, awakeWolves, boardTags, checkWinner, createGame, dayVoters, ghostsOf, hamsterWinner, isWolf, mediumAnswer, seerAnswer, teamOf, validateAction,
   type ExtraRole, type GameAction, type GameState, type Pair, type Role,
 } from '..';
 import { act } from './helpers';
@@ -474,8 +474,7 @@ describe('truccavoti', () => {
 
   it('già al primo turno i voti si scambiano, dopo il doppio voto', () => {
     const v = toVote({ ...pair(a, b), doubleVote: d });
-    // 13 vivi, uno vota doppio: 14 voti, ne servono 8. A riceve 6 voti semplici e uno doppio.
-    expect(dayMajority(v)).toBe(8);
+    // A riceve 6 voti semplici e uno doppio.
     const r = cast(v, { ...votes(v, [[a, 6], [b, 1]]), [d]: a });
     expect(r.day).toMatchObject({ step: 'esito', round: 1, swapped: [a, b], eliminated: b, lastTally: { [a]: 8, [b]: 1 } });
   });
@@ -503,7 +502,7 @@ describe('truccavoti', () => {
 
   it('se cambia chi va al ballottaggio si svela subito, e al ballottaggio non si ripete se non cambia niente', () => {
     const v = toVote(pair(a, b));
-    const r = cast(v, votes(v, [[a, 4], [d, 3], [b, 1]]));
+    const r = cast(v, votes(v, [[a, 4], [d, 4], [b, 1]]));
     expect([...r.day!.candidates!].sort()).toEqual([b, d].sort());
     expect(r.day!.swapped).toEqual([a, b]);
     // A non è più votabile: qui lo scambio non c'è. Annunciato al primo turno, la coppia si scioglie lo stesso.
@@ -514,7 +513,7 @@ describe('truccavoti', () => {
 
   it('se i finalisti sono gli stessi resta segreto, e vale di nuovo al ballottaggio', () => {
     const v = toVote(pair(a, b));
-    let r = cast(v, votes(v, [[a, 4], [b, 3]]));
+    let r = cast(v, votes(v, [[a, 3], [b, 3]]));
     expect([...r.day!.candidates!].sort()).toEqual([a, b].sort());
     expect(r.day!.swapped).toBeUndefined();
     expect(r.log.some((l) => /truccati/.test(l.text))).toBe(false);
@@ -592,7 +591,7 @@ describe('fantasmi', () => {
     const s = toVote(night(first, { kill: c(1), scare: c(2) }));
     expect(s.morning!.scared).toBe(c(2));
     expect(dayVoters(s).map((p) => p.id)).not.toContain(c(2));
-    expect(dayMajority(s)).toBe(4); // 7 vivi, 6 votano
+    expect(dayVoters(s)).toHaveLength(6); // 7 vivi
     expect(validateAction(s, { type: 'DAY_VOTES', votes: { ...Object.fromEntries(dayVoters(s).map((p) => [p.id, null])), [c(2)]: null } })).toMatch(/ha visto un fantasma/);
     const r = cast(s, votes(s, [[c(3), 2], [c(2), 2]]));
     expect(r.day!.round).toBe(2);

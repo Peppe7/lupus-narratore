@@ -293,24 +293,26 @@ ogni notte ha la sua scheda, anche se non si è fatto niente. Le risposte a lupe
 
 ### Come si vota
 
-Per eliminare un giocatore o decidere come usare le monete serve più della metà dei voti disponibili.
-Le astensioni non abbassano la soglia. Il doppio voto aumenta di uno il totale dei voti disponibili
-per l’eliminazione e vale anche al ballottaggio. Per potere e destinatario ogni persona viva ha un voto, tranne chi è spaventato.
-Senza maggioranza si rivota una volta fra i primi due, inclusi i pari merito. Se manca ancora la maggioranza,
-nessuno esce oppure si conservano le monete. Con il Gufo si applica la regola speciale descritta nella sua scheda.
-Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a voce.
+**Per eliminare** basta la maggioranza relativa: esce chi ha più voti di tutti, anche uno solo in più. Se in testa c'è parità si
+rivota una volta, solo tra i pari; se resta la parità non esce nessuno. Chi si astiene lascia decidere gli altri, tranne quando
+al ballottaggio c'è un nome solo (l'indicato del gufo dopo un'astensione totale): lì servono più voti che astensioni. Il doppio voto
+vale due, anche al ballottaggio. Con il Gufo si applica la regola speciale descritta nella sua scheda. Nella modalità rapida al
+tavolo il narratore indica chi ha più voti, contati a voce.
+
+**Per le monete** serve ancora più della metà dei voti disponibili, e le astensioni non abbassano la soglia. Per potere e
+destinatario ogni persona viva ha un voto, tranne chi è spaventato. Senza maggioranza si rivota una volta fra i primi due, inclusi
+i pari merito; se manca ancora, le monete si conservano.
 
 ### Regole per le partite complete
 
 - Il lupetto e il mitomane conservano il ruolo che avevano alla morte. Il mitomane non imita di nuovo.
 - Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato per quel giorno non parla e non vota, né per eliminare né sulle monete, ma può essere votato. Le penitenze si fanno con la voce: se tocca alla stessa persona, la penitenza si perde.
-- Il gufo può imporre il ballottaggio anche contro chi ha la maggioranza. Il truccavoti indica una persona a notte, mai la stessa due volte: due nomi formano una coppia, che si scambia i totali pesati in ogni scrutinio in cui entrambi ricevono almeno un voto. Lo scambio si annuncia solo se ha cambiato l’esito, e da quella notte la coppia si scioglie. Fino ad allora il truccavoti non indica nessuno. Se uno dei due esce, l’altro aspetta un nuovo nome.
+- Il gufo può imporre il ballottaggio anche contro chi ha già più voti di tutti. Il truccavoti indica una persona a notte, mai la stessa due volte: due nomi formano una coppia, che si scambia i totali pesati in ogni scrutinio in cui entrambi ricevono almeno un voto. Lo scambio si annuncia solo se ha cambiato l’esito, e da quella notte la coppia si scioglie. Fino ad allora il truccavoti non indica nessuno. Se uno dei due esce, l’altro aspetta un nuovo nome.
 - Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
 - Cupido scocca al massimo una freccia a notte e può sempre aspettare. Il legame parte con la seconda ed è uno solo in tutta la partita. Se chi ha ricevuto la prima esce prima della seconda, Cupido sceglie un’altra persona; se esce Cupido non si forma nessun legame.
-- Al terzo giorno consecutivo senza morti né risurrezioni il primo turno resta a maggioranza assoluta. Le trasformazioni
-  non interrompono il conto, altrimenti si scoprirebbero. Se nessuno o una sola persona riceve voti passano tutti i vivi;
-  se però il gufo ha indicato una persona viva, contro l’unica persona votata si sfidano solo in due, e se l’indicato è
-  l’unico nome passa da solo ed esce. Al ballottaggio decisivo si registrano
+- Al terzo giorno consecutivo senza morti né risurrezioni qualcuno esce di sicuro. Le trasformazioni
+  non interrompono il conto, altrimenti si scoprirebbero. Al primo turno, se nessuno vota, passano al ballottaggio tutti i vivi;
+  se però il gufo ha indicato una persona viva, passa da sola ed esce. Al ballottaggio decisivo si registrano
   i singoli voti. Dopo eventuali scambi esce il più votato, con sorteggio tra i primi in parità, anche a zero voti.
   La regola vale in tutte le modalità e non riguarda le monete.
 

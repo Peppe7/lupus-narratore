@@ -195,8 +195,8 @@ const SCENARIOS = {
       await next.click();
     }
     const vote = await t.game();
-    // Nome 5 riceve quattro voti, Nome 7 due e Nome 6 uno: senza lo scambio al ballottaggio andrebbero i primi due.
-    for (const target of ['Nome 5', 'Nome 5', 'Nome 5', 'Nome 5', 'Nome 7', 'Nome 7', 'Nome 6']) {
+    // Nome 5 e Nome 7 ricevono tre voti, Nome 6 uno: senza lo scambio al ballottaggio andrebbero i primi due.
+    for (const target of ['Nome 5', 'Nome 5', 'Nome 5', 'Nome 7', 'Nome 7', 'Nome 7', 'Nome 6']) {
       await t.pass(1);
       await t.page.locator('.grid .pbtn', { hasText: target }).click();
       await next.click();

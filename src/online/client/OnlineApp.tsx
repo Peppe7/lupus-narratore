@@ -1912,12 +1912,12 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
   return (
     <>
       <SayBox key={step} lines={g.say} step={step} />
-      {day?.decisive && day.step !== 'esito' && <p className="callout">Terzo giorno senza morti né risurrezioni. Al ballottaggio esce il più votato, con sorteggio in caso di parità.</p>}
+      {day?.decisive && day.step !== 'esito' && <p className="callout">Terzo giorno senza morti né risurrezioni: oggi esce qualcuno, con un sorteggio se il ballottaggio finisce in parità.</p>}
       {day?.drawn && <p className="callout">Parità risolta con un sorteggio tra i primi.</p>}
       {talking && view.task && <Hush />}
       {g.coinResult && <p className="callout">{g.coinResult}</p>}
       {g.owlToday && day?.step !== 'esito' && day?.round === 1 && (
-        <p className="muted small">Il gufo ha indicato {nameIn(view, g.owlToday)}. Va al ballottaggio se non riceve già la maggioranza assoluta.</p>
+        <p className="muted small">Il gufo ha indicato {nameIn(view, g.owlToday)}. Va al ballottaggio, a meno che abbia già più voti di tutti.</p>
       )}
       {g.doubleVote && <p className="muted small">{nameIn(view, g.doubleVote)} oggi ha il doppio voto.</p>}
       {/* Al mattino lo dice già la frase del narratore. */}
@@ -1999,15 +1999,15 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
       <p className="hint">
         {view.game?.day?.decisive
           ? task.round === 1
-            ? `Servono ${task.needed} voti. Se manca la maggioranza si va al ballottaggio anche con zero voti.`
+            ? 'Esce chi ha più voti di tutti: ne basta uno in più. In parità si va al ballottaggio, anche con zero voti.'
             : task.choices.length === 1
               ? 'È l’unico nome, indicato dal gufo: esce anche se vi astenete tutti.'
               : 'Conta il totale dopo gli eventuali scambi. Anche con zero voti si sorteggia tra i candidati alla pari.'
-          : <>Maggioranza assoluta · {task.needed} voti. {task.round === 1
-          ? 'Se nessuno la raggiunge si va al ballottaggio, salvo astensione totale senza Gufo.'
-          : task.choices.length === 1
-            ? 'Per salvare il candidato, astieniti.'
-            : 'Senza maggioranza non esce nessuno.'}</>}
+          : task.round === 1
+            ? 'Esce chi ha più voti di tutti: ne basta uno in più. In parità si rivota tra i pari.'
+            : task.choices.length === 1
+              ? 'Esce se i voti sono più delle astensioni: per salvarlo, astieniti.'
+              : 'Basta un voto in più degli altri. Se resta la parità non esce nessuno.'}
       </p>
       <Grid view={view} choices={task.choices} selected={[sel]} onPick={setSel} />
       <Option on={sel === null} onPick={() => setSel(null)}>

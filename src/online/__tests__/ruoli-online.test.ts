@@ -251,7 +251,10 @@ describe('nuovi ruoli online', () => {
     const t = table(['truccavoti']);
     const [a, b, c] = [t.who('cittadino').id, t.who('lupo').id, t.who('veggente').id];
     t.set({ phase: 'giorno', rigged: [a, b], day: { step: 'voto', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false } });
-    alivePlayers(t.g).forEach((p, i) => t.as(p.id, { t: 'vote', target: p.id === a ? b : p.id === c ? a : p.id === b ? c : i % 2 ? a : c }));
+    // A e C sono pari e B ha un voto: con lo scambio al ballottaggio ci va B al posto di A.
+    const rest = alivePlayers(t.g).filter((p) => ![a, b, c].includes(p.id));
+    for (const [from, target] of [[a, b], [c, a], [b, c]]) t.as(from, { t: 'vote', target });
+    rest.forEach((p, i) => t.as(p.id, { t: 'vote', target: i % 2 ? a : i + 1 < rest.length ? c : null }));
     expect(t.g.day).toMatchObject({ round: 2, swapped: [a, b] });
     const { say, choices } = t.view(c).game!;
     expect(say[0]).toMatch(/^Attenzione, voti truccati!/);

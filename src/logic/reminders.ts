@@ -160,7 +160,7 @@ export function reminders(state: GameState): string[] {
         push(deadRoleLine(state, 'gufo', 'Il gufo'));
         if (roleAlive(state, 'gufo')) {
           push('Non può indicare se stesso. Domattina annuncerai il nome, senza dire chi è il gufo.');
-          push('L’indicato va al ballottaggio se non riceve già la maggioranza assoluta.');
+          push('L’indicato va al ballottaggio, a meno che abbia già più voti di tutti.');
         }
         break;
       case 'medium': {
@@ -242,12 +242,12 @@ export function reminders(state: GameState): string[] {
       push(`Truccavoti: se ${nameOf(state, swapped[0])} e ${nameOf(state, swapped[1])} ricevono almeno un voto a testa, i loro voti si scambiano. Segna quelli veri, li inverte l’app. Annuncialo solo dopo il voto e solo se te lo dice l’app: se l’esito non cambia, il trucco resta segreto.`);
     if (state.doubleVote) push(`${nameOf(state, state.doubleVote)} ha il doppio voto: vale 2 (contato in automatico).`);
     if (state.owlToday && state.day?.round === 1 && state.players.find((p) => p.id === state.owlToday)?.alive)
-      push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}. Va al ballottaggio se non riceve la maggioranza assoluta, anche se tutti si astengono.`);
+      push(`Il gufo ha indicato ${nameOf(state, state.owlToday)}. Va al ballottaggio, a meno che abbia già più voti di tutti. Ci va anche se tutti si astengono.`);
     if (state.day?.decisive)
-      push('Terzo giorno senza morti né risurrezioni. Al ballottaggio esce il più votato. In parità si sorteggia tra i primi, anche con zero voti.');
+      push('Terzo giorno senza morti né risurrezioni: oggi esce qualcuno. In parità al ballottaggio si sorteggia tra i primi, anche con zero voti.');
     else if (state.day?.round === 2 && state.day.candidates)
-      push(`Ballottaggio per ${state.day.candidates.map((id) => nameOf(state, id)).join(', ')}. Senza maggioranza assoluta non esce nessuno.`);
-    else push('Per eliminare serve la maggioranza assoluta. Altrimenti si rivota tra i primi due, inclusi i pari merito.');
+      push(`Ballottaggio per ${state.day.candidates.map((id) => nameOf(state, id)).join(', ')}. ${state.day.candidates.length > 1 ? 'Basta un voto in più degli altri. Se resta la parità non esce nessuno.' : 'Esce se i voti sono più delle astensioni.'}`);
+    else push('Esce chi ha più voti di tutti: ne basta uno in più. In parità si rivota una volta, solo tra i pari.');
   }
   return r;
 }

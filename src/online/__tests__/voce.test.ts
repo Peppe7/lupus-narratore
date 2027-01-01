@@ -68,7 +68,7 @@ describe('voce del narratore', () => {
     const known = new Set(texts);
     const heard = new Set<string>();
     for (const [i, universe] of UNIVERSE_IDS.entries())
-      for (let seed = 1; seed <= 3; seed++) {
+      for (let seed = 1; seed <= 6; seed++) {
         let s = seed * 31 + i;
         const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
         let now = 1000;

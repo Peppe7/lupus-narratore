@@ -240,47 +240,39 @@ describe('giorno e vittoria', () => {
     expect(s.players.every((p) => p.alive)).toBe(true);
   });
 
-  it('il doppio voto vale 2 ma una maggioranza relativa non elimina', () => {
+  it('il doppio voto vale 2, e basta un voto in più degli altri per eliminare', () => {
     let s = twoCoinsMorning();
     s = act(s, { type: 'COINS', decision: { kind: 'doppioVoto', target: 'p6' } });
     s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
     const votes: Record<string, string | null> = {
       p1: 'p6', p2: 'p7', p3: null, p4: null, p5: null, p6: 'p1', p7: null, p8: null, p9: null, p10: null,
     };
-    s = act(s, { type: 'DAY_VOTES', votes });
-    expect(s.day!.lastTally).toEqual({ p6: 1, p7: 1, p1: 2 });
-    expect(s.day!.round).toBe(2);
-    expect(s.day!.candidates).toEqual(['p1', 'p6', 'p7']);
-    expect(s.day!.eliminated).toBeNull();
-    s = act(s, { type: 'DAY_VOTES', votes: { ...votes, p2: 'p1', p3: 'p1', p4: 'p1', p5: 'p1' } });
-    expect(s.day!.lastTally!.p1).toBe(6);
-    expect(s.day!.eliminated).toBe('p1');
+    const out = act(s, { type: 'DAY_VOTES', votes });
+    expect(out.day).toMatchObject({ round: 1, lastTally: { p6: 1, p7: 1, p1: 2 }, eliminated: 'p1' });
+    // Con un voto in più a Marco sono pari: si rivota solo tra loro, senza chi è rimasto dietro.
+    s = act(s, { type: 'DAY_VOTES', votes: { ...votes, p3: 'p7' } });
+    expect(s.day).toMatchObject({ round: 2, candidates: ['p7', 'p1'], eliminated: null });
+    expect(act(s, { type: 'DAY_VOTES', votes: { ...votes, p1: null } }).day).toMatchObject({ lastTally: { p7: 1, p1: 2 }, eliminated: 'p1' });
   });
 
-  it('5 voti su 10 non bastano nemmeno al ballottaggio, anche se gli altri si astengono', () => {
+  it('se il gufo lascia un nome solo servono più voti che astensioni: 5 su 10 non bastano', () => {
     let s = playNight(newGame(), { wolves: kill('p6'), protect: 'p6' });
     s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
     const votes = Object.fromEntries(s.players.map((p, i) => [p.id, i < 5 ? 'p6' : null]));
-    s = act(s, { type: 'DAY_VOTES', votes });
+    expect(act(s, { type: 'DAY_VOTES', votes }).day!.eliminated).toBe('p6');
+    s = act({ ...s, owlToday: 'p6' }, { type: 'DAY_VOTES', votes: Object.fromEntries(s.players.map((p) => [p.id, null])) });
     expect(s.day!.candidates).toEqual(['p6']);
     s = act(s, { type: 'DAY_VOTES', votes });
     expect(s.day).toMatchObject({ step: 'esito', eliminated: null, finalTie: false });
   });
 
-  it('anche il doppio voto astenuto alza la soglia da 5 su 9 a 6 su 10', () => {
+  it('su un nome solo anche il doppio voto astenuto pesa: da 5 su 9 a 5 su 10', () => {
     let s = playNight(newGame(), { wolves: kill('p10'), protect: 'p6' });
     s = act(act(s, { type: 'NEXT' }), { type: 'NEXT' });
     const votes = Object.fromEntries(s.players.filter((p) => p.alive).map((p, i) => [p.id, i < 5 ? 'p6' : null]));
+    s = act({ ...s, owlToday: 'p6' }, { type: 'DAY_ELIMINATE', target: null });
     expect(act(s, { type: 'DAY_VOTES', votes }).day!.eliminated).toBe('p6');
-    expect(act({ ...s, doubleVote: 'p7' }, { type: 'DAY_VOTES', votes }).day!.round).toBe(2);
-  });
-
-  it('con tre vivi il voto rapido non può dichiarare tre voti contro chi vota doppio', () => {
-    let s = killOff(newGame(), ['p2', 'p3', 'p4', 'p7', 'p8', 'p9', 'p10']);
-    s = playNight(s, { wolves: kill('p6'), protect: 'p6' });
-    s = act(act({ ...s, doubleVote: 'p1' }, { type: 'NEXT' }), { type: 'NEXT' });
-    expect(validateAction(s, { type: 'DAY_ELIMINATE', target: 'p1' })).toMatch(/massimo 2 voti/);
-    expect(validateAction(s, { type: 'DAY_ELIMINATE', target: 'p6' })).toBeNull();
+    expect(act({ ...s, doubleVote: 'p7' }, { type: 'DAY_VOTES', votes }).day!.eliminated).toBeNull();
   });
 
   it('vittoria dei lupi dopo la trasformazione del lupetto', () => {
