@@ -39,6 +39,7 @@ export function leaksIn({ me, game, task, full, log, table, claims, config }) {
   const out = [];
   if (me.seesAll || full || log.length) out.push('vista di chi narra');
   if (claims.length && !me.manages) out.push('richieste di rientro');
+  if (game.players.some((p) => p.ghost && p.id !== me.pid)) out.push('chi altro è un fantasma');
   for (const p of game.players) {
     if (p.id === me.pid || p.role === undefined) continue;
     if (!me.wolf || !p.wolf) out.push(`ruolo di un altro (${p.role}) a ${me.role}`);
@@ -198,14 +199,13 @@ export class Player {
       case 'puppet': return { t: 'puppet', target: pick(task.choices) };
       case 'gossip': return { t: 'gossip', target: pick(task.choices) };
       case 'scare': {
-        const lead = task.ghosts[0].id;
-        if (me.pid === lead) {
-          // La scelta appena fatta può non comparire subito: non se ne sorteggia un'altra.
-          if (this.scared?.turn !== game.turn) this.scared = { turn: game.turn, target: pick(task.choices) };
-          return task.picks[lead] ? null : { t: 'scare', target: this.scared.target };
-        }
-        const want = task.picks[lead];
-        return want && task.picks[me.pid] !== want ? { t: 'scare', target: want } : null;
+        // La scelta appena fatta può non comparire subito: non se ne sorteggia un'altra.
+        if (this.scared?.turn !== game.turn) this.scared = { turn: game.turn, target: pick(task.choices) };
+        // I fantasmi non sanno chi sono gli altri: vanno tutti sul primo dei nomi proposti, in ordine di tavolo.
+        const mine = task.picks[me.pid];
+        const named = [mine, ...task.proposed].filter(Boolean);
+        const want = task.choices.find((c) => named.includes(c.id))?.id ?? this.scared.target;
+        return mine === want ? null : { t: 'scare', target: want };
       }
       case 'arrow': return { t: 'arrow', target: this.rand() < 0.5 ? null : pick(task.choices) };
       case 'coinPower': return task.mine ? null : { t: 'coinPower', power: (task.runoff ?? ['doppioVoto', 'scudo', 'rimanda'])[Math.floor(this.rand() * (task.runoff?.length ?? 3))] };

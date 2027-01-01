@@ -238,10 +238,15 @@ describe('i bot difficili in partita', () => {
     const asked = t.room.talk!.at(-1)!;
     expect(asked).toMatchObject({ from: me, k: 'domanda', ask: 'ruolo', target: bot.id });
     expect(view().game!.talk!.at(-1)).toEqual({ id: asked.id, n: asked.n, from: me, text: `${bot.name.replace(' (bot)', '')}, che ruolo hai?` });
-    expect(send(anna, { t: 'say', phrase: 'ruolo', target: bot.id }).error).toBeTruthy();
     while (discussing(t.room) && !t.room.talk!.some((l) => l.answers === asked.id)) wake();
     expect(t.room.talk!.find((l) => l.answers === asked.id)).toMatchObject({ from: bot.id });
-    expect(left()).toBe(MAX_SAY - 1);
+    // Si può ripetere la stessa frase, e rispondono di nuovo.
+    expect(send(anna, { t: 'say', phrase: 'ruolo', target: bot.id }).error).toBeUndefined();
+    const again = t.room.talk!.at(-1)!;
+    expect(again).toMatchObject({ from: me, text: asked.text });
+    while (discussing(t.room) && !t.room.talk!.some((l) => l.answers === again.id)) wake();
+    expect(t.room.talk!.find((l) => l.answers === again.id)).toMatchObject({ from: bot.id });
+    expect(left()).toBe(MAX_SAY - 2);
 
     const all = phrasesFor(rolesInPlay(t.room.game!));
     for (const p of all.slice(0, 30)) send(anna, { t: 'say', phrase: p.id, target: bot.id });

@@ -35,6 +35,13 @@ function otherSecrets(room: Room, me: string | undefined, rand: () => number): R
   }
   // Per un lupo nessun altro deve diventare lupo con lo scambio (lupetto o mitomane trasformati sono già nel branco).
   if (meWolf && g.players.some((p) => isWolf(g, p) !== wolves.has(p.id))) free.forEach((p, i) => (p.role = room.game!.players.find((x) => x.id === free[i].id)!.role));
+  // Chi altro è un fantasma non lo sa nessuno, nemmeno chi lo è: a un fantasma restano solo i nomi proposti.
+  if (g.ghosts) {
+    const out = g.players.filter((p) => !p.alive && p.id !== me).map((p) => p.id).sort(() => rand() - 0.5);
+    const swap = new Map(g.ghosts.filter((id) => id !== me).map((id, i) => [id, out[i]]));
+    g.ghosts = g.ghosts.map((id) => swap.get(id) ?? id);
+    if (r.pending.scares) r.pending.scares = Object.fromEntries(Object.entries(r.pending.scares).map(([id, x]) => [swap.get(id) ?? id, x]));
+  }
   const others = g.players.filter((p) => p.id !== me).map((p) => p.id);
   const someone = () => pick(others);
   const role = mine?.role;

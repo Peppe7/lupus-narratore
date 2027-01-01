@@ -1804,17 +1804,15 @@ function PickOne({
   );
 }
 
-/** Chi è diventato fantasma. Se sono di più, la scelta vale quando propongono tutti la stessa persona. */
+/** Chi è diventato fantasma. Se sono di più, la scelta vale quando propongono tutti la stessa persona, senza sapere chi sono gli altri. */
 function ScareTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'scare' }>; send: Send }) {
   const me = myPid(view)!;
-  const many = task.ghosts.length > 1;
+  // Come nella chiamata del narratore: conta quanti sono fuori. Quanti sono davvero fantasmi direbbe chi stava con i lupi.
+  const many = view.game!.players.filter((p) => !p.alive).length > 1;
   const mine = task.picks[me];
   const tags: Record<string, string> = {};
-  for (const x of task.ghosts) {
-    const t = task.picks[x.id];
-    if (many && t) tags[t] = [tags[t], x.id === me ? 'tu' : x.name].filter(Boolean).join(', ');
-  }
-  const others = task.ghosts.filter((x) => x.id !== me).map((x) => x.name);
+  for (const id of task.proposed ?? []) tags[id] = 'proposta';
+  if (many && mine) tags[mine] = tags[mine] ? 'proposta, anche tua' : 'tua';
   return (
     <PickOne
       view={view}
@@ -1823,8 +1821,8 @@ function ScareTask({ view, task, send }: { view: RoomView; task: Extract<Task, {
       text={
         <>
           {many ? 'Chi volete' : 'Chi vuoi'} spaventare? Salta il voto di eliminazione solo se all’alba restano almeno quattro vivi.
-          {many && ` Con te ${others.length > 1 ? 'ci sono' : 'c’è'} ${listNames(others)}: dovete proporre la stessa persona.`}
-          {many && mine && ` Hai proposto ${nameIn(view, mine)}: ora aspetta gli altri, o cambia idea.`}
+          {many && ' Dovete proporre tutti la stessa persona: le proposte degli altri sono segnate sui nomi, ma non si dice chi sono i fantasmi.'}
+          {many && mine && ` Hai proposto ${nameIn(view, mine)}: puoi aspettare o cambiare idea.`}
         </>
       }
       choices={task.choices}

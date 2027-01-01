@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { alivePlayers, nightSteps, playersWithRole, scaredToday, type ExtraRole, type GameState, type Role } from '../../logic';
-import type { ClientMsg } from '../protocol';
+import type { ClientMsg, Task } from '../protocol';
 import { handle, newRoom, nextWake, sync, tick, viewFor, type Room } from '../room';
 
 /** Dodici persone vere. */
@@ -58,7 +58,7 @@ describe('nuovi ruoli online', () => {
     expect(v).toMatchObject({ task: { k: 'scare', ghosts: [{ id: ghost }] }, full: null, log: [], me: { alive: false, role: 'cittadino', ghost: true, seesAll: false } });
     expect(v.game!.steps).toContain('fantasma');
     expect(v.game!.players.filter((p) => p.role).map((p) => p.id)).toEqual([ghost]);
-    // Chi è fantasma lo sanno solo i fantasmi: gli altri capirebbero chi stava con i lupi.
+    // Di essere un fantasma lo sa solo chi lo è: gli altri capirebbero chi stava con i lupi.
     const marked = (id: string) => t.view(id).game!.players.filter((p) => p.ghost).map((p) => p.id);
     expect([marked(ghost), marked(other), marked(t.who('lupo').id)]).toEqual([[ghost], [], []]);
     // Un altro morto dorme: non vede e non sceglie.
@@ -98,7 +98,15 @@ describe('nuovi ruoli online', () => {
     t.set({ players: dead(t.g, ghosts), ghosts, nightStep: 'fantasma' });
     for (const [i, x] of [a, b, a].entries()) expect(t.as(ghosts[i], { t: 'scare', target: x }).error).toBeUndefined();
     expect(t.g.nightStep).toBe('fantasma');
-    expect(t.view(ghosts[0]).task).toMatchObject({ k: 'scare', picks: { [ghosts[0]]: a, [ghosts[1]]: b, [ghosts[2]]: a } });
+    // Nemmeno fra loro sanno chi sono: si vedono solo i nomi proposti dagli altri, non da chi né da quanti.
+    const seen = (i: number) => t.view(ghosts[i]).task as Extract<Task, { k: 'scare' }>;
+    const order = (...list: string[]) => t.g.players.map((p) => p.id).filter((id) => list.includes(id));
+    expect(seen(0)).toMatchObject({ picks: { [ghosts[0]]: a }, ghosts: [{ id: ghosts[0] }], proposed: order(a, b) });
+    expect(seen(1)).toMatchObject({ picks: { [ghosts[1]]: b }, ghosts: [{ id: ghosts[1] }], proposed: [a] });
+    for (const id of ghosts) {
+      expect(t.view(id).game!.players.filter((p) => p.ghost).map((p) => p.id)).toEqual([id]);
+      expect(JSON.stringify(t.view(id).task)).not.toMatch(new RegExp(ghosts.filter((x) => x !== id).map((x) => `"${x}"`).join('|')));
+    }
     const before = structuredClone(t.room);
     // D'accordo: la scelta vale quando il turno è durato abbastanza.
     expect(t.as(ghosts[1], { t: 'scare', target: a }).error).toBeUndefined();

@@ -248,7 +248,8 @@ quello che quella persona può sapere.
   resta coperta e la causa di una morte notturna non si dice.
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
 - Chi è fuori dal gioco dorme tutte le notti e non vede le carte degli altri, anche se non può più tornare in vita. Chi diventa
-  fantasma sceglie ancora ogni notte, senza vedere i ruoli. Con il Narratore Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
+  fantasma sceglie ancora ogni notte, senza vedere i ruoli né chi sono gli altri fantasmi: dei loro voti vede solo i nomi proposti,
+  e la scelta vale quando propongono tutti lo stesso. Con il Narratore Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
 - Chi è stato colpito dalle frecce di Cupido non lo sa: nessun telefono glielo dice, in nessuna modalità.
 - La falsa traccia sul veggente o sul mitomane già veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
   Una traccia riesce se altera almeno una visione. Altrimenti conta come sprecata.

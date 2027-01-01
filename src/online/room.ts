@@ -1047,7 +1047,6 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       if (phrase.who && !target) return fail('Scegli di chi parli.');
       const talk = room.talk ?? [];
       const text = phraseText(phrase, g.settings.universe, target ? plainName(target) : '');
-      if (talk.some((l) => l.from === p.id && l.n === g.night && l.text === text)) return fail('Questo oggi l’hai già detto.');
       const line: TalkLine = {
         id: (talk.at(-1)?.id ?? 0) + 1, n: g.night, from: p.id, text,
         ...(phrase.role && { role: phrase.role }), ...phrase.means(target ? target.id : '', { quiet: quietNight(g) }),
@@ -1442,11 +1441,13 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
     }
     case 'scare': {
       // Come nel branco: decidono le persone vere, i bot si accodano quando sono d'accordo.
-      const people = humans(task.ghosts);
-      const lead = task.picks[(people[0] ?? task.ghosts.find((x) => task.picks[x.id]) ?? p).id];
-      if (people.length && !(lead && people.every((x) => task.picks[x.id] === lead))) return null;
+      const ghosts = ghostsOf(g);
+      const picks = pend.scares ?? {};
+      const people = humans(ghosts);
+      const lead = picks[(people[0] ?? ghosts.find((x) => picks[x.id]) ?? p).id];
+      if (people.length && !(lead && people.every((x) => picks[x.id] === lead))) return null;
       const target = lead ?? best('sospetto', task.choices);
-      return target && task.picks[p.id] !== target ? { t: 'scare', target } : null;
+      return target && picks[p.id] !== target ? { t: 'scare', target } : null;
     }
     case 'arrow':
       return { t: 'arrow', target: rand() < 0.5 ? null : any(task.choices) };
@@ -1663,14 +1664,19 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
       case 'pettegola':
         if (p.role !== 'pettegola') return null;
         return { k: 'gossip', choices: choicesOf(g, alive, (id) => gossipTargetError(g, id)), last: g.lastGossip ?? null };
-      case 'fantasma':
+      case 'fantasma': {
         if (!hauntsNow(g, p)) return null;
+        const { [p.id]: mine, ...rest } = pend.scares ?? {};
+        const theirs = Object.values(rest);
         return {
           k: 'scare',
           choices: choicesOf(g, alive, (id) => scareTargetError(g, id)),
-          picks: pend.scares ?? {},
-          ghosts: ghostsOf(g).map((x) => ({ id: x.id, name: x.name })),
+          picks: mine ? { [p.id]: mine } : {},
+          ghosts: [{ id: p.id, name: p.name }],
+          // In ordine di tavolo: quello di arrivo direbbe chi ha proposto cosa.
+          proposed: alive.filter((x) => theirs.includes(x.id)).map((x) => x.id),
         };
+      }
       case 'cupido':
         if (p.role !== 'cupido' || !cupidLeft(g)) return null;
         return { k: 'arrow', choices: choicesOf(g, alive, (id) => cupidTargetError(g, id)), last: g.cupidFirst ?? null };
@@ -1775,8 +1781,8 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     const ghosts = ghostsOf(g);
     const players: PlayerPublic[] = g.players.map((x) => {
       const pub: PlayerPublic = { id: x.id, name: x.name, alive: x.alive };
-      // Lo sanno solo i fantasmi fra loro: per tutti gli altri direbbe chi stava con i lupi. Quando era una carta restava un segreto anche per loro.
-      if (!x.alive && ghosts.includes(x) && (seesAll || (g.ghosts && p && ghosts.includes(p)))) pub.ghost = true;
+      // Di sé lo sa ognuno, degli altri nessuno, nemmeno i fantasmi fra loro: direbbe da che parte stava chi è fuori.
+      if (!x.alive && ghosts.includes(x) && (seesAll || x.id === p?.id)) pub.ghost = true;
       if (g.phase === 'giorno' && g.day?.step === 'voto') pub.voted = x.id in room.pending.votes;
       if (seesAll || x.id === p?.id) {
         pub.role = x.role;

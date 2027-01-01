@@ -146,7 +146,7 @@ export interface PlayerPublic {
   id: string;
   name: string;
   alive: boolean;
-  /** È diventato un fantasma dopo l'uscita: lo sanno solo gli altri fantasmi e chi vede tutto. */
+  /** È diventato un fantasma dopo l'uscita: di sé lo sa ognuno, degli altri solo chi vede tutto. */
   ghost?: boolean;
   /** Ruolo: visibile solo a fine partita, al narratore, ai morti e (per i compagni) ai lupi. */
   role?: Role;
@@ -206,8 +206,11 @@ export type Task =
   | { k: 'gossip'; choices: Choice[]; last: string | null }
   /** `last`: chi aspetta la seconda persona della coppia. */
   | { k: 'rig'; choices: Choice[]; last: string | null }
-  /** `picks`: proposta di ogni fantasma. */
-  | { k: 'scare'; choices: Choice[]; picks: Record<string, string>; ghosts: { id: string; name: string }[] }
+  /**
+   * Chi sono gli altri fantasmi non si dice: direbbe da che parte stava chi è fuori. `proposed`: i nomi proposti dagli altri, senza
+   * dire da chi né da quanti. `picks` e `ghosts` hanno solo se stessi: i nomi sono quelli che si aspettano le app di prima.
+   */
+  | { k: 'scare'; choices: Choice[]; picks: Record<string, string>; ghosts: { id: string; name: string }[]; proposed?: string[] }
   /** `last`: chi è già stato colpito dalla prima freccia. */
   | { k: 'arrow'; choices: Choice[]; last: string | null }
   | { k: 'coinPower'; mine: string | null; votes: number; voters: number; runoff?: CoinPower[] }

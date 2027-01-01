@@ -240,7 +240,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['fantasma', 'lupo', 'indemoniato', 'truccavoti', 'lupetto', 'mitomane'],
     question: 'Un lupo che esce può diventare fantasma?',
-    answer: 'No, e nemmeno chi vince con i lupi: indemoniato, truccavoti, lupetto e mitomane diventati lupi. Non occupano un posto. Il narratore chiama lo stesso i fantasmi e non dice chi lo è, così nessuno capisce da che parte stava chi è fuori.',
+    answer: 'No, e nemmeno chi vince con i lupi: indemoniato, truccavoti, lupetto e mitomane diventati lupi. Non occupano un posto. Il narratore chiama lo stesso i fantasmi e non dice chi lo è, così nessuno capisce da che parte stava chi è fuori. Con il Narratore Automatico non lo sanno nemmeno i fantasmi fra loro: vedono solo quali nomi sono stati proposti, e devono proporre tutti lo stesso.',
   },
   {
     roles: ['fantasma', 'scemo', 'criceto'],

@@ -89,7 +89,7 @@ describe('giocatori di prova', () => {
             else if (k?.k === 'gossip') send(id, { t: 'gossip', target: pick(k.choices) });
             else if (k?.k === 'rig') send(id, { t: 'rig', target: pick(k.choices) });
             else if (k?.k === 'scare') {
-              if (!k.picks[v.me.pid!]) send(id, { t: 'scare', target: Object.values(k.picks)[0] ?? pick(k.choices) });
+              if (!k.picks[v.me.pid!]) send(id, { t: 'scare', target: k.proposed![0] ?? pick(k.choices) });
             } else if (k?.k === 'arrow') send(id, { t: 'arrow', target: t.room.game!.night > 1 ? pick(k.choices) : null });
             else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: [pick(k.choices)] });
             else if (k?.k === 'medium' && k.answer && !k.acked) send(id, { t: 'ack' });

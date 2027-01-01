@@ -291,9 +291,10 @@ describe('ogni scelta ripetuta', () => {
       case 'gossip': return { t: 'gossip', target: any(task.choices)! };
       case 'rig': return { t: 'rig', target: any(task.choices)! };
       case 'scare': {
-        const lead = task.picks[task.ghosts[0].id];
-        if (me.pid === task.ghosts[0].id) return lead ? null : { t: 'scare', target: any(task.choices)! };
-        return lead && !task.picks[me.pid!] ? { t: 'scare', target: lead } : null;
+        // Nessuno sa chi sono gli altri fantasmi: si va tutti sul primo dei nomi proposti.
+        const mine = task.picks[me.pid!];
+        const want = task.choices.find((c) => c.id === mine || task.proposed!.includes(c.id))?.id ?? any(task.choices)!;
+        return mine === want ? null : { t: 'scare', target: want };
       }
       case 'arrow': return { t: 'arrow', target: any(task.choices) };
       case 'coinPower': return task.mine ? null : { t: 'coinPower', power: (task.runoff ?? (['doppioVoto', 'scudo', 'rimanda'] as const))[0] };

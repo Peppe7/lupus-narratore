@@ -23,7 +23,7 @@ function truth({ n, seen, mark, target }: Note, role: Role, night: number): { ph
 /** I pulsanti per parlare ai bot difficili: frasi pronte, vere o false. La frase si legge per intero prima di dirla. */
 export function SayPanel({ view, left, send }: { view: RoomView; left: number; send: (msg: ClientMsg) => boolean }) {
   const { id: universe } = useUniverse();
-  const { players, roles = [], talk = [], night } = view.game!;
+  const { players, roles = [], night } = view.game!;
   const { pid, role: mine, notes } = view.me;
   const [tab, setTab] = useState<Tab>('tutti');
   const [mask, setMask] = useState<Role | null>(null);
@@ -44,7 +44,6 @@ export function SayPanel({ view, left, send }: { view: RoomView; left: number; s
     ? notes.flatMap((n) => truth(n, mine, night) ?? []).filter((t, i, list) => people(t.phrase).some((x) => x.id === t.target) && list.findLastIndex((x) => x.phrase === t.phrase && x.target === t.target) === i).slice(-4)
     : [];
   const text = phrase && (!phrase.who || target) ? phraseText(phrase, universe, target ? name(target) : '') : null;
-  const said = !!text && talk.some((l) => l.from === pid && l.n === night && l.text === text);
   return (
     <section className="say-panel card-panel" aria-label="Parla ai bot">
       <h3>Parla ai bot</h3>
@@ -93,10 +92,10 @@ export function SayPanel({ view, left, send }: { view: RoomView; left: number; s
       {text && <p className="say-preview">«{text}»</p>}
       <button
         className="btn wide"
-        disabled={!text || said || !left}
+        disabled={!text || !left}
         onClick={() => phrase && send({ t: 'say', phrase: phrase.id, ...(target && { target }) }) && pick(null)}
       >
-        {!left ? 'Per oggi hai detto abbastanza' : said ? 'Oggi l’hai già detto' : text ? 'Dillo a tutti' : phrase ? 'Scegli di chi parli' : 'Scegli una frase'}
+        {!left ? 'Per oggi hai detto abbastanza' : text ? 'Dillo a tutti' : phrase ? 'Scegli di chi parli' : 'Scegli una frase'}
       </button>
       {left > 0 && left <= 3 && <p className="muted small">{left === 1 ? 'Ti resta una frase' : `Ti restano ${left} frasi`} per oggi.</p>}
     </section>
