@@ -164,28 +164,43 @@ describe('nuovi ruoli online', () => {
     expect(t.g.day!.step).toBe('voto');
   });
 
-  it('Cupido sceglie due nomi, o aspetta; ai frecciati nessuno lo dice', () => {
+  it('Cupido scocca una freccia a notte, o aspetta; ai frecciati nessuno lo dice', () => {
     const t = table(['cupido']);
     const cupid = t.who('cupido').id;
     const pair = [t.who('cittadino').id, t.who('lupo').id] as [string, string];
     t.turn({ nightStep: 'cupido' });
-    expect(t.view(cupid).task).toMatchObject({ k: 'pair', role: 'cupido' });
+    const secret = () => {
+      for (const p of t.g.players) {
+        const v = t.view(p.id);
+        if (p.id !== cupid) expect(JSON.stringify([v.me, v.task, v.game, v.log])).not.toMatch(/legat|frecci|lovers|cupidFirst|colpi/i);
+      }
+    };
+    expect(t.view(cupid).task).toMatchObject({ k: 'arrow', last: null });
     expect(t.view(pair[0]).task).toBeNull();
-    for (const bad of [[pair[0]], [pair[0], pair[0]], [cupid, pair[0]], ['nessuno', pair[0]], 'p1', undefined])
-      expect(t.as(cupid, { t: 'pair', pair: bad as unknown as [string, string] }).error, String(bad)).toBeTruthy();
-    expect(t.as(pair[0], { t: 'pair', pair }).error).toBeTruthy();
-    expect(t.as(cupid, { t: 'pair', pair }).error).toBeUndefined();
-    for (const p of t.g.players) {
-      const v = t.view(p.id);
-      if (p.id !== cupid) expect(JSON.stringify([v.me, v.game, v.log])).not.toMatch(/legat|frecciat|lovers/i);
-    }
-    // Una volta sola: la notte dopo Cupido non ha più niente da scegliere.
+    for (const bad of [cupid, 'nessuno', pair, undefined]) expect(t.as(cupid, { t: 'arrow', target: bad as unknown as string }).error, String(bad)).toBeTruthy();
+    expect(t.as(pair[0], { t: 'arrow', target: pair[1] }).error).toBeTruthy();
+    expect(t.as(cupid, { t: 'arrow', target: pair[0] }).error).toBeUndefined();
+    expect([t.g.cupidFirst, t.g.lovers ?? null]).toEqual([pair[0], null]);
+    // Mai due frecce nella stessa notte.
+    expect(t.g.nightStep).not.toBe('cupido');
+    expect(t.as(cupid, { t: 'arrow', target: pair[1] }).error).toBeTruthy();
+    secret();
+    t.turn({ nightStep: 'cupido' });
+    const task = t.view(cupid).task as { k: string; last: string; choices: { id: string; reason?: string }[] };
+    expect(task).toMatchObject({ k: 'arrow', last: pair[0] });
+    expect(task.choices.find((c) => c.id === pair[0])!.reason).toMatch(/ha già colpito/);
+    expect(t.as(cupid, { t: 'arrow', target: pair[0] }).error).toMatch(/ha già colpito/);
+    expect(t.as(cupid, { t: 'arrow', target: pair[1] }).error).toBeUndefined();
+    expect(t.g.lovers).toEqual(pair);
+    secret();
+    expect(t.view(cupid).me.notes.filter((n) => n.mark === 'cupido').map((n) => n.label)).toEqual(['Prima freccia', 'Hai legato']);
+    // Le frecce sono finite: la notte dopo Cupido non ha più niente da scegliere.
     t.set({ nightStep: 'cupido' });
     expect(t.view(cupid).task).toBeNull();
     expect(t.view(cupid).game!.waiting).toBeNull();
   });
 
-  it('se il tempo scade Cupido non spende il potere, burattinaio, pettegola e truccavoti scelgono a caso', () => {
+  it('se il tempo scade Cupido non scocca niente, burattinaio, pettegola e truccavoti scelgono a caso', () => {
     const t = table(['burattinaio', 'pettegola', 'cupido', 'truccavoti']);
     for (const step of ['burattinaio', 'pettegola', 'cupido', 'truccavoti'] as const) {
       t.set({ nightStep: step });
@@ -194,6 +209,7 @@ describe('nuovi ruoli online', () => {
     }
     expect(t.g.draft).toMatchObject({ puppet: { id: expect.any(String), what: expect.any(String) }, gossip: expect.any(String), rig: expect.any(String) });
     expect(t.g.used).not.toMatchObject({ cupido: true });
+    expect(t.g.cupidFirst ?? null).toBeNull();
   });
 
   it('il truccavoti sceglie un nome a notte, e nessun telefono svela il trucco prima dell’esito', () => {
@@ -202,7 +218,7 @@ describe('nuovi ruoli online', () => {
     const me = t.who('truccavoti').id;
     t.turn({ nightStep: 'truccavoti', rigFirst: a, rigNames: [a] });
     expect(t.view(me).task).toMatchObject({ k: 'rig', last: a });
-    expect(t.as(me, { t: 'pair', pair: [a, b] }).error).toBeTruthy();
+    expect(t.as(me, { t: 'arrow', target: b }).error).toBeTruthy();
     expect(t.as(b, { t: 'rig', target: a }).error).toBeTruthy();
     expect(t.as(me, { t: 'rig', target: a }).error).toMatch(/una volta sola/);
     expect(t.as(me, { t: 'rig', target: b }).error).toBeUndefined();

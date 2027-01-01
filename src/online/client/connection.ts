@@ -167,7 +167,7 @@ export function useRoom(code: string, name: string): RoomConn {
           setStatus('online');
           if (next.error) notify(null);
           else if (msg.received && ['vote', 'coinPower', 'coinTarget', 'endVote'].includes(msg.received)) notify('Voto ricevuto');
-          else if (msg.received && ['suspect', 'wolfPick', 'wolfReady', 'wolfTrail', 'protect', 'see', 'revive', 'owl', 'copy', 'puppet', 'gossip', 'rig', 'scare', 'pair', 'readyToVote'].includes(msg.received)) notify('Scelta ricevuta');
+          else if (msg.received && ['suspect', 'wolfPick', 'wolfReady', 'wolfTrail', 'protect', 'see', 'revive', 'owl', 'copy', 'puppet', 'gossip', 'rig', 'scare', 'arrow', 'readyToVote'].includes(msg.received)) notify('Scelta ricevuta');
           setJoinError(null);
           setCanReturn(false);
           setWaiting(false);

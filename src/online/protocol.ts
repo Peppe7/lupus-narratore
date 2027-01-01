@@ -93,8 +93,8 @@ export type ClientMsg = { turn?: string } & (
   /** La proposta di un fantasma: vale quando è la stessa per tutti i fantasmi. */
   | { t: 'scare'; target: string }
   | { t: 'rig'; target: string }
-  /** Cupido: due nomi, o null per aspettare un'altra notte. */
-  | { t: 'pair'; pair: Pair | null }
+  /** Cupido: chi colpisce la freccia di stanotte, o null per aspettare un'altra notte. */
+  | { t: 'arrow'; target: string | null }
   | { t: 'ack' }
   | { t: 'coinPower'; power: CoinPower }
   | { t: 'coinTarget'; target: string }
@@ -204,8 +204,8 @@ export type Task =
   | { k: 'rig'; choices: Choice[]; last: string | null }
   /** `picks`: proposta di ogni fantasma. */
   | { k: 'scare'; choices: Choice[]; picks: Record<string, string>; ghosts: { id: string; name: string }[] }
-  /** Cupido. `role` serve alle pagine aperte prima di un aggiornamento. */
-  | { k: 'pair'; role: 'cupido'; choices: Choice[] }
+  /** `last`: chi è già stato colpito dalla prima freccia. */
+  | { k: 'arrow'; choices: Choice[]; last: string | null }
   | { k: 'coinPower'; mine: string | null; votes: number; voters: number; runoff?: CoinPower[] }
   | { k: 'coinTarget'; power: 'doppioVoto' | 'scudo'; choices: Choice[]; mine: string | null; votes: number; voters: number; runoff: boolean }
   | { k: 'vote'; choices: Choice[]; mine: string | null | undefined; round: 1 | 2; votes: number; voters: number; double: boolean; needed: number }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EXTRA_ROLES, awakeWolves, checkWinner, createGame, dayMajority, dayVoters, ghostsOf, hamsterWinner, isWolf, mediumAnswer, seerAnswer, teamOf, validateAction,
+  EXTRA_ROLES, awakeWolves, boardTags, checkWinner, createGame, dayMajority, dayVoters, ghostsOf, hamsterWinner, isWolf, mediumAnswer, seerAnswer, teamOf, validateAction,
   type ExtraRole, type GameAction, type GameState, type Pair, type Role,
 } from '..';
 import { act } from './helpers';
@@ -14,11 +14,14 @@ function table(roles: Role[], { size = 12, ghosts = false, coins = false } = {})
 }
 const CORE: Role[] = ['lupo', 'lupo', 'veggente', 'tenente'];
 const of = (g: GameState, role: Role, n = 0) => g.players.filter((p) => p.role === role)[n].id;
+const tags = (g: GameState, id: string) => (boardTags(g)[id] ?? []).map((t) => t.text);
 const man = (g: GameState, id: string) => g.players.find((p) => p.id === id)!;
 
 interface Plan {
   kill?: string; braccia?: boolean; trail?: string; protect?: string; see?: string; mySee?: string; copy?: string; revive?: string;
-  owl?: string; puppet?: string; gossip?: string; scare?: string; cupid?: Pair; rig?: string;
+  owl?: string; puppet?: string; gossip?: string; scare?: string; rig?: string;
+  /** `cupid`: la prima freccia è già partita, stanotte parte la seconda. `arrow`: la freccia di stanotte. */
+  cupid?: Pair; arrow?: string;
 }
 /** Una notte secondo il piano; chi non è nel piano sceglie una persona che non cambia l'esito, o nessuno. */
 function night(state: GameState, plan: Plan): GameState {
@@ -39,7 +42,7 @@ function night(state: GameState, plan: Plan): GameState {
       case 'burattinaio': s = act(s, plan.puppet ? { type: 'PUPPET', target: plan.puppet } : calm((target) => ({ type: 'PUPPET', target }))); break;
       case 'pettegola': s = act(s, plan.gossip ? { type: 'GOSSIP', target: plan.gossip } : calm((target) => ({ type: 'GOSSIP', target }))); break;
       case 'fantasma': s = act(s, plan.scare ? { type: 'SCARE', target: plan.scare } : calm((target) => ({ type: 'SCARE', target }))); break;
-      case 'cupido': s = act(s, { type: 'CUPID', pair: plan.cupid ?? null }); break;
+      case 'cupido': s = plan.cupid ? act({ ...s, cupidFirst: plan.cupid[0] }, { type: 'CUPID', target: plan.cupid[1] }) : act(s, { type: 'CUPID', target: plan.arrow ?? null }); break;
       case 'truccavoti': s = act(s, plan.rig ? { type: 'RIG', target: plan.rig } : calm((target) => ({ type: 'RIG', target }))); break;
       default: throw new Error(`Notte ferma a ${s.nightStep}`);
     }
@@ -274,6 +277,44 @@ describe('cupido', () => {
     expect(s.morning).toMatchObject({ dead: a, seerDead: h, heartbroken: null });
     expect(s.lovers).toBeNull();
     expect(s.log.filter((e) => e.ev?.k === 'cuore')).toHaveLength(0);
+  });
+
+  it('una freccia a notte: il legame parte con la seconda, già da quella notte', () => {
+    let s = night(g, { kill: c, arrow: a });
+    expect(s).toMatchObject({ cupidFirst: a, used: { braccia: false, falsaTraccia: false } });
+    expect(s.lovers ?? null).toBeNull();
+    // Aspettare una notte non fa perdere la prima.
+    s = night(sleep(s), { kill: d });
+    expect(s.cupidFirst).toBe(a);
+    s = night(sleep(s), { kill: a, arrow: b });
+    expect(alive(s, a, b)).toEqual([false, false]);
+    expect(s).toMatchObject({ cupidFirst: null, lovers: null, used: { cupido: true }, morning: { dead: a, heartbroken: b } });
+  });
+
+  it('se chi ha ricevuto la prima freccia esce, di notte, al voto o tolto da chi narra, Cupido ricomincia', () => {
+    const shot = night(g, { kill: c, arrow: a });
+    const fresh = [night(g, { kill: a, arrow: a }), out(shot, a), act(shot, { type: 'EXPEL', target: a })];
+    for (const s of fresh) {
+      expect(s.players.filter((p) => !p.alive).map((p) => p.id)).toContain(a);
+      expect(s.cupidFirst ?? null).toBeNull();
+      expect(s.used.cupido ?? false).toBe(false);
+    }
+    // Chi torna in vita è libero: la freccia dopo è di nuovo la prima.
+    const s = night(sleep(fresh[0]), { kill: c, revive: a, arrow: b });
+    expect(alive(s, a, b)).toEqual([true, true]);
+    expect(s).toMatchObject({ cupidFirst: b });
+    expect(s.lovers ?? null).toBeNull();
+  });
+
+  it('se Cupido esce prima della seconda non si forma nessun legame; se torna in vita può scoccarla', () => {
+    const cupid = of(g, 'cupido');
+    let s = sleep(night(g, { kill: cupid, arrow: a }));
+    expect(tags(s, a)).not.toContain('prima freccia');
+    expect(alive(out(night(s, { kill: c }), a), a, b)).toEqual([false, true]);
+    s = sleep(night(s, { kill: c, revive: cupid }));
+    expect(tags(s, a)).toContain('prima freccia');
+    s = night(s, { kill: d, arrow: b });
+    expect(s.lovers).toEqual([a, b]);
   });
 
   it('se il criceto è legato, i lupi non lo uccidono ma il cuore spezzato sì', () => {

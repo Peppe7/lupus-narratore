@@ -57,13 +57,13 @@ function otherSecrets(room: Room, me: string | undefined, rand: () => number): R
   if (role !== 'pettegola') { d.gossip = someone(); g.lastGossip = someone(); }
   if (role !== 'guaritrice') { d.revive = someone(); g.revives = 1; }
   if (role !== 'truccavoti') { d.rig = someone(); g.rigFirst = someone(); g.rigNames = [someone()]; g.rigged = [others[0], others[1]] as Pair; }
-  if (role !== 'cupido') g.used = { ...g.used, cupido: !g.used.cupido };
+  if (role !== 'cupido') { g.used = { ...g.used, cupido: !g.used.cupido }; g.cupidFirst = someone(); }
   if (role !== 'medium') g.lastVoted = someone();
   d.owl = someone();
   d.puppet = { id: someone(), what: 'SEGRETO' };
   if (!g.ghosts?.includes(me ?? '')) { d.scare = someone(); r.pending.scares = { [someone()]: someone() }; }
-  if (g.lovers && !g.lovers.includes(me ?? '')) g.lovers = [others[2], others[1]] as Pair;
-  else if (g.lovers) g.lovers = [me!, someone()] as Pair;
+  // Nemmeno i due legati lo sanno.
+  if (g.lovers) g.lovers = [others[2], others[1]] as Pair;
   g.log = [{ n: 1, phase: 'notte', text: 'SEGRETO' }];
   g.powers = { ...g.powers, tracceRiuscite: 9 };
   g.rngSeed = 123;

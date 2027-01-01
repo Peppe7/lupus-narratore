@@ -74,7 +74,7 @@ export const EXTRA_TEXT: Record<ExtraCard, string> = {
   gufo: 'Manda qualcuno al ballottaggio',
   burattinaio: 'Dà una penitenza per il giorno dopo',
   pettegola: 'Svela se due persone sono alleate',
-  cupido: 'Lega due persone: muoiono insieme',
+  cupido: 'In due notti lega due persone: muoiono insieme',
   scemo: 'Se esce al voto, vince con il villaggio',
   truccavoti: 'Un nome a notte: ogni due si scambiano i voti',
   criceto: 'Se resta vivo, vince con i lupi',

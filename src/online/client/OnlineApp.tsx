@@ -1439,8 +1439,24 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
       );
     case 'scare':
       return <ScareTask view={view} task={task} send={send} />;
-    case 'pair':
-      return <PairTask view={view} task={task} send={send} />;
+    case 'arrow':
+      return (
+        <PickOne
+          view={view}
+          role="cupido"
+          title={`Tocca a te, ${roleCall('cupido')}`}
+          text={
+            task.last
+              ? `Hai già colpito ${nameIn(view, task.last)}. Con chi vuoi legare il suo destino? Da stanotte, se muore una delle due persone, muore anche l’altra. Nessuno glielo dirà.`
+              : 'Chi vuoi colpire con la prima freccia? Il legame parte con la seconda, in un’altra notte. Nessuno glielo dirà.'
+          }
+          choices={task.choices}
+          verb={task.last ? 'Lego' : 'Colpisco'}
+          none="Non stanotte"
+          onConfirm={(id) => send({ t: 'arrow', target: id })}
+          onNone={() => send({ t: 'arrow', target: null })}
+        />
+      );
     case 'lupetto':
       return (
         <Wake role="lupetto" title={`Tocca a te, ${roleCall('lupetto')}`}>
@@ -1721,6 +1737,7 @@ function PickOne({
   choices,
   tags,
   verb = 'Scelgo',
+  none = 'Nessuno',
   onConfirm,
   onNone,
 }: {
@@ -1731,6 +1748,8 @@ function PickOne({
   choices: Choice[];
   tags?: Record<string, string>;
   verb?: string;
+  /** Come si chiama il non scegliere, se è permesso. */
+  none?: string;
   onConfirm: (id: string) => void;
   onNone?: () => void;
 }) {
@@ -1741,12 +1760,12 @@ function PickOne({
       <Grid view={view} choices={choices} selected={[sel]} tags={tags} onPick={setSel} />
       {onNone && (
         <Option on={sel === null} onPick={() => setSel(null)}>
-          Nessuno
+          {none}
         </Option>
       )}
       <div className="actionbar">
         <button className="btn primary" disabled={sel === undefined} onClick={() => (sel ? onConfirm(sel) : onNone?.())}>
-          {sel ? `${verb} ${nameIn(view, sel)}` : sel === null ? 'Conferma: nessuno' : 'Scegli un nome'}
+          {sel ? `${verb} ${nameIn(view, sel)}` : sel === null ? `Conferma: ${none.toLowerCase()}` : 'Scegli un nome'}
         </button>
       </div>
     </Wake>
@@ -1781,40 +1800,6 @@ function ScareTask({ view, task, send }: { view: RoomView; task: Extract<Task, {
       verb={many ? 'Propongo' : 'Spavento'}
       onConfirm={(id) => send({ t: 'scare', target: id })}
     />
-  );
-}
-
-/** Cupido sceglie due nomi, una volta sola in tutta la partita. */
-function PairTask({ view, task, send }: { view: RoomView; task: Extract<Task, { k: 'pair' }>; send: Send }) {
-  const [sel, setSel] = useState<string[]>([]);
-  /** «Non stanotte» scelto, ma non ancora confermato. */
-  const [skip, setSkip] = useState(false);
-  const pick = (id: string) => {
-    setSkip(false);
-    setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id].slice(-2));
-  };
-  const [a, b] = sel;
-  return (
-    <Wake role="cupido" title={`Tocca a te, ${roleCall('cupido')}`}>
-      <p>
-        Vuoi legare due persone? Se muore una, muore anche l’altra. Non sapranno di essere state frecciate. Puoi farlo una volta sola in tutta la partita.
-      </p>
-      <Grid view={view} choices={task.choices} selected={sel} onPick={pick} />
-      <Option
-        on={skip}
-        onPick={() => {
-          setSkip(true);
-          setSel([]);
-        }}
-      >
-        Non stanotte
-      </Option>
-      <div className="actionbar">
-        <button className="btn primary" disabled={!skip && !b} onClick={() => (skip || (a && b)) && send({ t: 'pair', pair: skip ? null : [a, b] })}>
-          {skip ? 'Conferma: non stanotte' : b ? `Lego ${listNames(sel.map((id) => nameIn(view, id)))}` : a ? 'Scegli un altro nome' : 'Scegli due nomi'}
-        </button>
-      </div>
-    </Wake>
   );
 }
 

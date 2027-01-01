@@ -296,7 +296,7 @@ describe('ogni scelta ripetuta', () => {
         if (me.pid === task.ghosts[0].id) return lead ? null : { t: 'scare', target: any(task.choices)! };
         return lead && !task.picks[me.pid!] ? { t: 'scare', target: lead } : null;
       }
-      case 'pair': return { t: 'pair', pair: null };
+      case 'arrow': return { t: 'arrow', target: any(task.choices) };
       case 'coinPower': return task.mine ? null : { t: 'coinPower', power: (task.runoff ?? (['doppioVoto', 'scudo', 'rimanda'] as const))[0] };
       case 'coinTarget': return task.mine ? null : { t: 'coinTarget', target: any(task.choices)! };
       case 'vote': return task.mine !== undefined ? null : { t: 'vote', target: rand() < 0.1 ? null : any(task.choices) };

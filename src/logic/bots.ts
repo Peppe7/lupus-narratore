@@ -10,7 +10,7 @@ import {
   cupidLeft,
   victimError,
 } from './rules';
-import type { GameAction, GameState, Pair, Player } from './types';
+import type { GameAction, GameState, Player } from './types';
 
 /** Giocatori di prova: scelte a caso, sempre valide, per provare una partita da soli. */
 
@@ -47,12 +47,6 @@ export function randomVote(g: GameState, voter: string, rand: Rand): string | nu
 export function randomMove(g: GameState, rand: Rand): GameAction | null {
   const alive = shuffled(alivePlayers(g), rand).map((p) => p.id);
   const first = (make: (id: string) => GameAction, from = alive) => from.map(make).find((a) => !validateAction(g, a)) ?? null;
-  const arrows = (): GameAction => {
-    const wait: GameAction = { type: 'CUPID', pair: null };
-    if (rand() < 0.5) return wait;
-    const pairs = alive.flatMap((a, i) => alive.slice(i + 1).map((b): Pair => [a, b]));
-    return pairs.map((pair): GameAction => ({ type: 'CUPID', pair })).find((a) => !validateAction(g, a)) ?? wait;
-  };
   if (g.phase === 'mattina') {
     const kind = (['doppioVoto', 'scudo', 'rimanda'] as const)[Math.floor(rand() * 3)];
     const target = kind !== 'rimanda' && alive.find((id) => !coinTargetError(g, kind, id));
@@ -80,7 +74,8 @@ export function randomMove(g: GameState, rand: Rand): GameAction | null {
     case 'guaritrice':
       return rand() < 0.6 ? first((target) => ({ type: 'REVIVE', target }), shuffled(deadPlayers(g), rand).map((p) => p.id)) : { type: 'REVIVE', target: null };
     case 'cupido':
-      return cupidLeft(g) ? arrows() : null;
+      if (!cupidLeft(g)) return null;
+      return (rand() < 0.5 ? null : first((target) => ({ type: 'CUPID', target }))) ?? { type: 'CUPID', target: null };
     case 'truccavoti':
       return first((target) => ({ type: 'RIG', target }));
     case 'mitomane':

@@ -83,6 +83,7 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
 
   for (const p of ghostsOf(g)) if (!p.alive) add(p.id, 'fantasma');
   for (const id of g.lovers ?? []) add(id, 'frecciato');
+  if (roleAlive(g, 'cupido')) add(g.cupidFirst, 'prima freccia');
   add(g.fool, 'ha vinto', 'bene');
   add(hamsterWinner(g)?.id, 'ha vinto', 'bene');
   return tags;
@@ -97,6 +98,6 @@ export function boardFacts(g: GameState): string[] {
   }
   if (trailOn(g)) facts.push(`Falsa traccia: ${g.used.falsaTraccia ? 'usata' : 'disponibile'}`);
   if (roleInGame(g, 'guaritrice')) facts.push(`Risurrezioni rimaste: ${revivesLeft(g)}`);
-  if (roleInGame(g, 'cupido')) facts.push(`${CAST.cupido.name}: ${cupidLeft(g) ? 'può ancora scegliere' : 'ha già scelto'}`);
+  if (roleInGame(g, 'cupido')) facts.push(`${CAST.cupido.name}: ${!cupidLeft(g) ? 'frecce finite' : g.cupidFirst ? 'gli resta una freccia' : 'ha due frecce'}`);
   return facts;
 }

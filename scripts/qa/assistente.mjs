@@ -236,6 +236,41 @@ const SCENARIOS = {
     await w.close();
     return t;
   },
+  async 'Cupido: una freccia a notte, il legame con la seconda, e può aspettare'() {
+    const roles = ['lupo', 'veggente', 'tenente', 'cupido', 'cittadino', 'cittadino', 'cittadino', 'cittadino', 'cittadino'];
+    const start = logic.createGame({ players: roles.map((role, i) => ({ name: `Nome ${i + 1}`, role })), wolves: 1, extras: ['cupido'], coins: false, falseTrail: false, seed: 7, now: '2026-01-01T09:00:00Z' });
+    const night = { ...start, nightStep: 'cupido', draft: { ...start.draft, wolves: { kind: 'uccidi', target: 'p9' }, protect: 'p9' } };
+    const t = await open(night);
+    const next = t.page.locator('.actionbar .btn.primary');
+    await t.pass(1);
+    check('la prima freccia da sola non lega', /scoccare la prima freccia/.test(await t.page.locator('.todo').innerText()) && (await next.isDisabled()));
+    await t.page.locator('.grid .pbtn', { hasText: 'Nome 4' }).click({ force: true });
+    check('non può colpire se stesso', await next.isDisabled());
+    await t.page.locator('.grid .pbtn', { hasText: 'Nome 5' }).click();
+    if (process.env.FOTO) await t.page.waitForTimeout(4500).then(() => t.page.screenshot({ path: `${process.env.FOTO}/cupido-prima.png` }));
+    await next.click();
+    const one = await t.game();
+    check('un nome solo e un solo «avanti»', one.cupidFirst === 'p5' && !one.lovers && one.nightStep !== 'cupido');
+    const u = await open({ ...night, night: 2, cupidFirst: 'p5' });
+    await u.pass(1);
+    const go = u.page.locator('.actionbar .btn.primary');
+    check('alla seconda legge chi è già stato colpito', /Nome 5 ha la prima freccia/.test(await u.page.locator('.todo').innerText()));
+    await u.page.locator('.grid .pbtn', { hasText: 'Nome 5' }).click({ force: true });
+    check('non due volte la stessa persona', await go.isDisabled());
+    await u.page.locator('.grid .pbtn', { hasText: 'Nome 6' }).click();
+    if (process.env.FOTO) await u.page.waitForTimeout(4500).then(() => u.page.screenshot({ path: `${process.env.FOTO}/cupido-seconda.png` }));
+    await go.click();
+    check(this.name, (await u.game()).lovers?.join() === 'p5,p6' && (await u.game()).used.cupido === true);
+    const w = await open({ ...night, night: 2, cupidFirst: 'p5' });
+    await w.pass(1);
+    await w.button('Non stanotte').click();
+    await w.page.locator('.actionbar .btn.primary').click();
+    check('aspettando tiene la prima freccia', (await w.game()).cupidFirst === 'p5' && !(await w.game()).used.cupido && (await w.game()).nightStep !== 'cupido');
+    t.errors.push(...u.errors, ...w.errors);
+    await u.close();
+    await w.close();
+    return t;
+  },
   async 'i voti segnati a metà restano ricaricando, non passano a un’altra partita'() {
     const t = await open(morning('voto'));
     const first = await t.page.locator('.progress').first().innerText();

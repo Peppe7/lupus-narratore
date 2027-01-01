@@ -203,7 +203,7 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
         {trailOn(g) && <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>}
         {roleInGame(g, 'guaritrice') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
         {roleInGame(g, 'pettegola') && <li>{lastGossip}: {g.lastGossip ? nameOf(g, g.lastGossip) : 'nessuna'}</li>}
-        {roleInGame(g, 'cupido') && <li>Legati da Cupido: {g.lovers ? listNames(g.lovers.map((id) => nameOf(g, id))) : g.used.cupido ? 'nessuno, legame finito' : 'nessuno'}</li>}
+        {roleInGame(g, 'cupido') && <li>Legati da Cupido: {g.lovers ? listNames(g.lovers.map((id) => nameOf(g, id))) : g.used.cupido ? 'nessuno, legame finito' : g.cupidFirst ? `${nameOf(g, g.cupidFirst)}, manca la seconda freccia` : 'nessuno'}</li>}
         {roleInGame(g, 'truccavoti') && <li>Già indicati dal truccavoti: {g.rigNames?.length ? listNames(g.rigNames.map((id) => nameOf(g, id))) : 'nessuno'}</li>}
         {roleInGame(g, 'truccavoti') && <li>Coppia del truccavoti: {g.rigged ? listNames(g.rigged.map((id) => nameOf(g, id))) : g.rigFirst ? `${nameOf(g, g.rigFirst)}, manca la seconda persona` : 'nessuna'}</li>}
         {g.fool && <li>Scemo del villaggio: ha vinto</li>}

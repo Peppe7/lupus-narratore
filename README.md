@@ -243,7 +243,7 @@ quello che quella persona può sapere.
 - Di notte ogni persona vede solo le proprie scelte. Il branco concorda la vittima e l’eventuale falsa traccia.
 - Chi è fuori dal gioco dorme tutte le notti e non vede le carte degli altri, anche se non può più tornare in vita. Chi diventa
   fantasma sceglie ancora ogni notte, senza vedere i ruoli. Con il Narratore Automatico i lupi morti vedono ancora i nomi del branco, compresi i nuovi lupi. A fine partita si rivelano tutti i ruoli.
-- Chi è stato colpito dalle frecce di Cupido lo legge sul proprio telefono, senza sapere con chi è legato.
+- Chi è stato colpito dalle frecce di Cupido non lo sa: nessun telefono glielo dice, in nessuna modalità.
 - La falsa traccia sul veggente o sul mitomane già veggente si consuma senza effetto in tutte le modalità. Chi narra non ne svela l’esito ai lupi.
   Una traccia riesce se altera almeno una visione. Altrimenti conta come sprecata.
 
@@ -304,6 +304,7 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
 - Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato per quel giorno non parla e non vota, né per eliminare né sulle monete, ma può essere votato. Le penitenze si fanno con la voce: se tocca alla stessa persona, la penitenza si perde.
 - Il gufo può imporre il ballottaggio anche contro chi ha la maggioranza. Il truccavoti indica una persona a notte, mai la stessa due volte: due nomi formano una coppia, che si scambia i totali pesati in ogni scrutinio in cui entrambi ricevono almeno un voto. Lo scambio si annuncia solo se ha cambiato l’esito, e da quella notte la coppia si scioglie. Fino ad allora il truccavoti non indica nessuno. Se uno dei due esce, l’altro aspetta un nuovo nome.
 - Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
+- Cupido scocca al massimo una freccia a notte e può sempre aspettare. Il legame parte con la seconda ed è uno solo in tutta la partita. Se chi ha ricevuto la prima esce prima della seconda, Cupido sceglie un’altra persona; se esce Cupido non si forma nessun legame.
 - Al terzo giorno consecutivo senza morti né risurrezioni il primo turno resta a maggioranza assoluta. Le trasformazioni
   non interrompono il conto, altrimenti si scoprirebbero. Se nessuno o una sola persona riceve voti passano tutti i vivi;
   se però il gufo ha indicato una persona viva, contro l’unica persona votata si sfidano solo in due, e se l’indicato è

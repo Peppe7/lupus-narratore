@@ -90,10 +90,8 @@ describe('giocatori di prova', () => {
             else if (k?.k === 'rig') send(id, { t: 'rig', target: pick(k.choices) });
             else if (k?.k === 'scare') {
               if (!k.picks[v.me.pid!]) send(id, { t: 'scare', target: Object.values(k.picks)[0] ?? pick(k.choices) });
-            } else if (k?.k === 'pair') {
-              const [x, y] = k.choices.filter((c) => !c.reason);
-              send(id, { t: 'pair', pair: t.room.game!.night > 1 ? [x.id, y.id] : null });
-            } else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: [pick(k.choices)] });
+            } else if (k?.k === 'arrow') send(id, { t: 'arrow', target: t.room.game!.night > 1 ? pick(k.choices) : null });
+            else if (k?.k === 'see') send(id, k.result ? { t: 'ack' } : { t: 'see', targets: [pick(k.choices)] });
             else if (k?.k === 'medium' && k.answer && !k.acked) send(id, { t: 'ack' });
             else if (k?.k === 'revive' && k.left && k.choices.length) send(id, { t: 'revive', target: pick(k.choices) });
             else if (k?.k === 'copy' && !(k.result && k.acked)) send(id, k.result ? { t: 'ack' } : { t: 'copy', target: pick(k.choices) });

@@ -27,7 +27,10 @@ describe('plancia di chi narra', () => {
     g = act(at(g, 'burattinaio'), { type: 'PUPPET', target: id(g, 'pettegola') });
     g = act(at(g, 'pettegola'), { type: 'GOSSIP', target: id(g, 'scemo') });
     g = act(at(g, 'fantasma', { ghosts: [id(g, 'cittadino')] }), { type: 'SCARE', target: id(g, 'scemo') });
-    g = act(at(g, 'cupido', { ghosts: [] }), { type: 'CUPID', pair: [id(g, 'medium'), id(g, 'scemo')] });
+    g = act(at(g, 'cupido', { ghosts: [] }), { type: 'CUPID', target: id(g, 'medium') });
+    expect(texts(g, 'medium')).toEqual(['protetto', 'domani al ballottaggio', 'prima freccia']);
+    expect(boardFacts(g)).toContain('Cupido: gli resta una freccia');
+    g = act(at(g, 'cupido'), { type: 'CUPID', target: id(g, 'scemo') });
     g = act(at(g, 'truccavoti', { rigFirst: id(g, 'lupetto') }), { type: 'RIG', target: id(g, 'gufo') });
     expect(texts(g, 'cittadino')).toEqual(['vittima di stanotte']);
     expect(texts(g, 'gufo')).toEqual(['falsa traccia', 'Veggente: SÌ', 'Truccavoti: stanotte']);
@@ -36,7 +39,7 @@ describe('plancia di chi narra', () => {
     expect(texts(g, 'scemo')).toEqual(['domani non parla e non vota', 'Pettegola: stanotte', 'frecciato']);
     expect(boardFacts(g)).toEqual([
       'Monete: 0', 'Braccia incrociate: disponibili', 'Falsa traccia: disponibile', 'Risurrezioni rimaste: 2',
-      'Cupido: ha già scelto',
+      'Cupido: frecce finite',
     ]);
 
     // Al mattino restano gli effetti sul giorno.

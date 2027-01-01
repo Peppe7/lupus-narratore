@@ -272,7 +272,7 @@ export function scareTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
-/** Cupido agisce una volta sola in tutta la partita. */
+/** A Cupido resta almeno una freccia: lega una sola coppia in tutta la partita. */
 export const cupidLeft = (state: GameState): boolean => !state.used.cupido;
 
 export function cupidTargetError(state: GameState, id: string): string | null {
@@ -281,15 +281,9 @@ export function cupidTargetError(state: GameState, id: string): string | null {
   if (!p.alive) return `${p.name} è già morto.`;
   // I due non devono sapere con chi sono legati: Cupido saprebbe di sé.
   if (p.role === 'cupido') return 'Cupido non può legare se stesso.';
+  if (state.cupidFirst === id) return `Cupido ha già colpito ${p.name}: la seconda freccia va a un’altra persona.`;
   return null;
 }
-
-export function cupidPairError(state: GameState, pair: Pair): string | null {
-  if (pair.length !== 2 || pair[0] === pair[1]) return 'Servono due persone diverse.';
-  return cupidTargetError(state, pair[0]) ?? cupidTargetError(state, pair[1]);
-}
-
-/** Legato da Cupido a qualcuno, e il legame è ancora vivo. */
 
 /** Chi muore per il legame, quando almeno uno dei due è già morto (null = nessuno). */
 export function heartbroken(state: GameState): Player | null {

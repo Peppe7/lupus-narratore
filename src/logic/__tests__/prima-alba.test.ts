@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { aliveCounts, createGame, EXTRA_ROLES, gameReducer, maxWolves, MAX_PLAYERS, MIN_PLAYERS, roleCount, validateAction, validateSetup, wolvesOf } from '..';
 import type { ExtraCard, ExtraRole, GameAction, GameState, Role } from '../types';
 
-/** I ruoli che nella prima notte spostano l'equilibrio fra lupi e villaggio. */
+/** I ruoli che nella prima notte spostano l'equilibrio fra lupi e villaggio, più Cupido: con una freccia sola non lo sposta. */
 const MOVERS: ExtraCard[] = ['lupetto', 'cupido', 'criceto', 'mitomane'];
 const subsets = <T,>(list: T[]): T[][] => list.reduce<T[][]>((all, x) => [...all, ...all.map((s) => [...s, x])], [[]]);
 
@@ -35,8 +35,8 @@ function dawns(g: GameState): Set<GameState['winner']> {
     const options: GameAction[] =
       s.nightStep === 'lupi' && !s.draft.wolves
         ? one.map((target) => ({ type: 'WOLVES', choice: { kind: 'uccidi', target } }))
-        : s.nightStep === 'cupido' && !s.lovers
-          ? ids.flatMap((a, i) => ids.slice(i + 1).map((b): GameAction => ({ type: 'CUPID', pair: [a, b] })))
+        : s.nightStep === 'cupido' && !s.cupidFirst
+          ? ids.map((target) => ({ type: 'CUPID', target }))
           : s.nightStep === 'veggente' && !s.draft.seer
             ? [few.find((p) => p.role === 'criceto')?.id ?? wolf, wolf].map((id) => ({ type: 'SEE', targets: [id] }))
             : s.nightStep === 'mitomane' && !s.draft.copy
@@ -112,19 +112,19 @@ it('11 giocatori, 4 lupi, lupetto e criceto: morso il lupetto e guardato il cric
 });
 
 describe('le partite cominciate con il massimo di prima', () => {
-  const roles: Role[] = ['lupo', 'lupo', 'veggente', 'tenente', 'lupetto', 'cupido', 'criceto', 'cittadino'];
-  const extras: ExtraRole[] = ['lupetto', 'cupido', 'criceto'];
+  const roles: Role[] = ['lupo', 'lupo', 'veggente', 'tenente', 'lupetto', 'criceto', 'mitomane', 'cittadino', 'cittadino'];
+  const extras: ExtraRole[] = ['lupetto', 'criceto', 'mitomane'];
   const players = roles.map((role, i) => ({ name: `G${i}`, role }));
 
   it('tengono i loro lupi anche se il numero non era salvato', () => {
-    // In 8 il numero suggerito era 2; adesso con questi ruoli è 1.
-    expect(maxWolves(8, extras)).toBe(1);
+    // In 9 il numero suggerito era 2; adesso con questi ruoli è 1.
+    expect(maxWolves(9, extras)).toBe(1);
     const now = createGame({ players, extras, discover: true, wolves: 1, seed: 3 });
     const { wolves: _, ...settings } = now.settings;
     const old: GameState = { ...now, settings };
     expect(wolvesOf(old)).toBe(2);
     expect(roleCount(old, 'lupo')).toBe(2);
-    expect(aliveCounts(old)).toEqual({ wolves: 2, village: 6 });
+    expect(aliveCounts(old)).toEqual({ wolves: 2, village: 7 });
     expect(roleCount(now, 'lupo')).toBe(1);
   });
 

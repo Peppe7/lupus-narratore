@@ -80,8 +80,7 @@ function anyMove(g: GameState, rand: () => number): GameAction {
     ...alive.map((target): GameAction => ({ type: 'OWL', target })),
     ...deadPlayers(g).map((p): GameAction => ({ type: 'REVIVE', target: p.id })),
     ...(['PUPPET', 'GOSSIP', 'RIG', 'SCARE'] as const).flatMap((type) => alive.map((target): GameAction => ({ type, target }))),
-    { type: 'CUPID', pair: [alive[0], alive[1]] },
-    { type: 'CUPID', pair: null },
+    ...[...alive, null].map((target): GameAction => ({ type: 'CUPID', target })),
     { type: 'COINS', decision: { kind: 'scudo', target: alive[0] } },
     { type: 'DAY_VOTES', votes },
     { type: 'NEXT' },
@@ -159,7 +158,7 @@ describe('Narratore al Tavolo', () => {
       { t: 'puppet', target },
       { t: 'gossip', target },
       { t: 'scare', target },
-      { t: 'pair', pair: null },
+      { t: 'arrow', target },
       { t: 'ack' },
       { t: 'coinPower', power: 'scudo' },
       { t: 'coinTarget', target },
@@ -377,11 +376,13 @@ describe('Narratore al Tavolo', () => {
     const cupid = t.g.players.find((p) => p.role === 'cupido')!;
     const pair = t.g.players.filter((p) => p.role === 'cittadino').slice(0, 2).map((p) => p.id) as [string, string];
     while (t.g.nightStep !== 'cupido') t.move(anyMove(t.g, t.rand));
-    t.move({ type: 'CUPID', pair });
+    t.move({ type: 'CUPID', target: pair[0] });
+    t.room.game = { ...t.g, nightStep: 'cupido' };
+    t.move({ type: 'CUPID', target: pair[1] });
     t.room.notes[pair[0]] = [...(t.room.notes[pair[0]] ?? []), { k: 'notte', n: 1, mark: 'cupido', label: 'Frecciato', text: 'Cupido ti ha legato a qualcuno' }];
     for (const p of t.g.players) {
       const v = t.view(t.member(p.id));
-      if (p.id !== cupid.id) expect(JSON.stringify([v.me, v.game, v.log])).not.toMatch(/legat|frecciat|lovers/i);
+      if (p.id !== cupid.id) expect(JSON.stringify([v.me, v.game, v.log])).not.toMatch(/legat|frecci|lovers|cupidFirst|colpi/i);
     }
     expect(t.view(t.narr).full!.lovers).toEqual(pair);
   });

@@ -238,6 +238,8 @@ export interface GameState {
   lastVoted?: string | null;
   /** Legati da Cupido: se muore uno muore anche l'altro, e il legame finisce. */
   lovers?: Pair | null;
+  /** Colpito dalla prima freccia di Cupido: il legame parte con la seconda. */
+  cupidFirst?: string | null;
   /** La coppia del truccavoti: vale ogni giorno finché lo scambio non viene annunciato o uno dei due esce. */
   rigged?: Pair | null;
   /** Indicato dal truccavoti e ancora senza la seconda persona. */
@@ -278,7 +280,7 @@ export type GameAction =
   | { type: 'GOSSIP'; target: string }
   | { type: 'SCARE'; target: string }
   /** null = non stanotte. */
-  | { type: 'CUPID'; pair: Pair | null }
+  | { type: 'CUPID'; target: string | null }
   | { type: 'RIG'; target: string }
   | { type: 'COINS'; decision: CoinDecision }
   | { type: 'DAY_VOTES'; votes: Record<string, string | null> }

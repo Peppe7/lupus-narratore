@@ -741,10 +741,10 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
       for (const p of ghostsOf(g)) note(room, p.id, 'notte', g.night, 'fantasma', 'Hai spaventato', name(action.target), action.target);
       return;
     case 'CUPID':
-      if (!action.pair) return;
-      night('cupido', 'cupido', 'Hai legato', listNames(action.pair.map(name)));
       // I due non lo sanno: del legame si parla solo se uno esce al voto.
-      return;
+      if (!action.target) return;
+      if (!g.cupidFirst) return night('cupido', 'cupido', 'Prima freccia', name(action.target), action.target);
+      return night('cupido', 'cupido', 'Hai legato', listNames([g.cupidFirst, action.target].map(name)));
     case 'RIG':
       return night('truccavoti', 'truccavoti', 'Hai indicato per lo scambio', name(action.target), action.target);
     case 'REVIVE':
@@ -805,7 +805,7 @@ const sameTrail = (pend: Pending, pack: { id: string }[]) => pack.every((w) => t
 /** Quando il turno del ruolo chiamato può finire. */
 const floorAt = (pend: Pending) => (pend.openAt ?? 0) + (pend.floor ?? 0);
 const SCARED = 'Hai visto un fantasma: oggi non parli e non voti.';
-const HELD: ClientMsg['t'][] = ['protect', 'owl', 'revive', 'puppet', 'gossip', 'rig', 'scare', 'pair'];
+const HELD: ClientMsg['t'][] = ['protect', 'owl', 'revive', 'puppet', 'gossip', 'rig', 'scare', 'arrow'];
 
 /** Con questa proposta i fantasmi sono tutti d'accordo? */
 const scareAgreed = (pend: Pending, g: GameState, pid: string, target: string) =>
@@ -962,10 +962,9 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
       pend.scares = { ...pend.scares, [p.id]: msg.target };
       break;
     }
-    case 'pair': {
+    case 'arrow': {
       if (step !== 'cupido' || p.role !== 'cupido') return fail('Non è il tuo turno.');
-      if (msg.pair !== null && !Array.isArray(msg.pair)) return fail('Servono due persone diverse.');
-      const err = apply(room, { type: 'CUPID', pair: msg.pair });
+      const err = apply(room, { type: 'CUPID', target: msg.target });
       if (err) return fail(err);
       break;
     }
@@ -1345,11 +1344,8 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       const target = lead ?? any(task.choices);
       return target && task.picks[p.id] !== target ? { t: 'scare', target } : null;
     }
-    case 'pair': {
-      const a = rand() < 0.5 ? null : any(task.choices);
-      const b = a && any(task.choices.filter((c) => c.id !== a));
-      return { t: 'pair', pair: a && b ? [a, b] : null };
-    }
+    case 'arrow':
+      return { t: 'arrow', target: rand() < 0.5 ? null : any(task.choices) };
     case 'coinPower': {
       const options = task.runoff ?? POWERS;
       return task.mine ? null : { t: 'coinPower', power: options[Math.floor(rand() * options.length)] };
@@ -1426,8 +1422,7 @@ function expire(room: Room, now: number, rand: Rand): Room {
       for (const m of playingMembers(room)) {
         const msg = botMsg(room, m.id, rand);
         if (!msg) continue;
-        if (msg.t === 'revive' || msg.t === 'owl') msg.target = null;
-        if (msg.t === 'pair') msg.pair = null;
+        if (msg.t === 'revive' || msg.t === 'owl' || msg.t === 'arrow') msg.target = null;
         const result = play(room, room, m.id, msg, now, rand);
         if (!result.error) return result.room;
       }
@@ -1564,7 +1559,8 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
           ghosts: ghostsOf(g).map((x) => ({ id: x.id, name: x.name })),
         };
       case 'cupido':
-        return p.role === 'cupido' && cupidLeft(g) ? { k: 'pair', role: 'cupido', choices: choicesOf(g, alive, (id) => cupidTargetError(g, id)) } : null;
+        if (p.role !== 'cupido' || !cupidLeft(g)) return null;
+        return { k: 'arrow', choices: choicesOf(g, alive, (id) => cupidTargetError(g, id)), last: g.cupidFirst ?? null };
       case 'truccavoti':
         if (p.role !== 'truccavoti' || !rigLeft(g)) return null;
         return { k: 'rig', choices: choicesOf(g, alive, (id) => rigTargetError(g, id)), last: g.rigFirst ?? null };

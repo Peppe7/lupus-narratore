@@ -222,14 +222,18 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Cupido',
     team: 'villaggio',
     optional: true,
-    power: 'Una volta a partita, nella notte che preferisce, lega due giocatori: se muore uno, muore anche l’altro.',
+    power:
+      'Scocca una freccia a notte, nelle notti che preferisce. Con la seconda lega le due persone colpite: se muore una, muore anche l’altra.',
     limits: [
-      'Sceglie due persone vive, mai se stesso.',
+      'Mai due frecce nella stessa notte. Ogni notte può anche aspettare.',
+      'Colpisce due persone vive e diverse, mai se stesso, e lega una sola coppia in tutta la partita.',
+      'Il legame parte con la seconda freccia, già da quella notte. La prima da sola non ha effetto.',
       'Vale per ogni morte: lupi, voto del villaggio, sguardo del veggente sul criceto.',
-      'Il legame parte subito, già dalla notte in cui scocca le frecce.',
     ],
     special: [
       'I due non sanno di essere stati frecciati. Se uno esce al voto, il narratore annuncia che il legame si porta via anche l’altro; di notte si dicono solo i nomi di chi è morto.',
+      'Se la prima persona esce dal gioco prima della seconda freccia, Cupido ne sceglie un’altra.',
+      'Se Cupido muore prima della seconda freccia non si forma nessun legame, a meno che torni in vita e la scocchi.',
       'Né il tenente né lo scudo impediscono la morte per il legame.',
       'Con la morte dei due il legame finisce: chi torna in vita è libero.',
       'Il legame non cambia fazione: ognuno vince con la sua squadra.',

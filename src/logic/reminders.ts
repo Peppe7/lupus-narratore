@@ -54,6 +54,14 @@ export function rigLine(state: GameState): string {
     : 'È la prima persona della coppia: lo scambio parte quando avrà indicato anche la seconda.';
 }
 
+/** Cosa registra chi narra per Cupido, a seconda di quale freccia gli tocca. */
+export function arrowLine(state: GameState): string {
+  if (!cupidLeft(state)) return 'Ha già scoccato le due frecce, ma va chiamato lo stesso per non farlo capire.';
+  return state.cupidFirst
+    ? `${nameOf(state, state.cupidFirst)} ha la prima freccia. Se Cupido vuole scoccare la seconda tocca il nome, altrimenti «Non stanotte», e conferma. Il legame parte subito. Non far capire chi è stato colpito.`
+    : 'Se Cupido vuole scoccare la prima freccia tocca il nome, altrimenti «Non stanotte», e conferma. Il legame parte con la seconda, in un’altra notte. Non far capire chi è stato colpito.';
+}
+
 export function bracciaLine(state: GameState): string | null {
   if (!coinsOn(state)) return null;
   if (state.used.braccia) return 'Braccia incrociate: già usate.';
@@ -191,13 +199,6 @@ export function reminders(state: GameState): string[] {
       }
       case 'cupido':
         push(deadRoleLine(state, 'cupido', 'Cupido'));
-        if (roleAlive(state, 'cupido')) {
-          push(
-            cupidLeft(state)
-              ? 'Può legare due persone, una volta sola in tutta la partita, oppure aspettare un’altra notte.'
-              : 'Le frecce sono già partite: chiama comunque, aspetta qualche secondo, poi chiudi.',
-          );
-        }
         break;
       case 'truccavoti':
         push(deadRoleLine(state, 'truccavoti', 'Il truccavoti'));

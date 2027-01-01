@@ -11,6 +11,7 @@ import {
   buildStory,
   computeStats,
   createGame,
+  arrowLine,
   cupidLeft,
   dayMajority,
   dayOutcomeLines,
@@ -81,6 +82,7 @@ function night(state: GameState, plan: Plan = {}): GameState {
     else if (s.nightStep === 'lupi') s = act(s, plan.kill ? { type: 'WOLVES', choice: { kind: 'uccidi', target: plan.kill } } : free((target) => ({ type: 'WOLVES', choice: { kind: 'uccidi', target } })));
     else if (!actorsNow(s).length) s = act(s, { type: 'NEXT' });
     else {
+      if (s.nightStep === 'cupido' && plan.cupid) s = { ...s, cupidFirst: plan.cupid[0] };
       const moves: Partial<Record<GameState['nightStep'], () => GameAction>> = {
         tenente: () => free((target) => ({ type: 'PROTECT', target }), plan.protect),
         veggente: () => free((target) => ({ type: 'SEE', targets: [target] }), plan.see),
@@ -89,7 +91,8 @@ function night(state: GameState, plan: Plan = {}): GameState {
         pettegola: () => free((target) => ({ type: 'GOSSIP', target }), plan.gossip),
         fantasma: () => free((target) => ({ type: 'SCARE', target }), plan.scare),
         guaritrice: () => ({ type: 'REVIVE', target: plan.revive ?? null }),
-        cupido: () => ({ type: 'CUPID', pair: plan.cupid ?? null }),
+        // La prima freccia è partita in un'altra notte.
+        cupido: () => ({ type: 'CUPID', target: plan.cupid?.[1] ?? null }),
         truccavoti: () => free((target) => ({ type: 'RIG', target }), plan.rig),
         mitomane: () => mythoMustCopy(s)
           ? free((target) => ({ type: 'COPY', target }), plan.copy)
@@ -281,22 +284,43 @@ describe('Cupido', () => {
     expect(dayOutcomeLines(s, false).at(-1)).toBe(`Il legame di Cupido si porta via anche ${nameOf(s, pair[0])}.`);
   });
 
-  it('una volta sola, quando vuole, e mai su se stesso', () => {
+  it('due frecce in due notti, quando vuole, mai su se stesso né due volte sulla stessa persona', () => {
     const { g, id, pair } = setup();
     let s = night(g, { kill: id('cittadino') });
     expect(s.used.cupido ?? false).toBe(false);
     s = act(act(out(s, null), { type: 'NEXT' }), { type: 'NEXT' });
-    while (s.nightStep !== 'cupido') s = act(s, randomMove(s, () => 0.4) ?? { type: 'NEXT' });
+    // I lupi uccidono sempre un cittadino: i due restano vivi.
+    const toCupid = () => { while (s.nightStep !== 'cupido') s = act(s, calm(s)); };
+    const calm = (x: GameState): GameAction =>
+      x.nightStep === 'lupi' ? { type: 'WOLVES', choice: { kind: 'uccidi', target: alivePlayers(x).filter((p) => p.role === 'cittadino').at(-1)!.id } } : randomMove(x, () => 0.4) ?? { type: 'NEXT' };
+    const nextNight = () => {
+      while (s.phase === 'notte') s = act(s, calm(s));
+      // Con due monete si rimanda.
+      const coins = randomMove(s, () => 0.9);
+      if (coins) s = act(s, coins);
+      s = act(act(out(s, null), { type: 'NEXT' }), { type: 'NEXT' });
+      toCupid();
+    };
+    toCupid();
     expect(validateAction(s, { type: 'NEXT' })).toBeTruthy();
-    expect(validateAction(s, { type: 'CUPID', pair: [id('cupido'), pair[0]] })).toBeTruthy();
-    expect(validateAction(s, { type: 'CUPID', pair: [pair[0], pair[0]] })).toBeTruthy();
-    s = act(s, { type: 'CUPID', pair });
+    expect(validateAction(s, { type: 'CUPID', target: id('cupido') })).toBeTruthy();
+    expect(validateAction(s, { type: 'CUPID', target: undefined as unknown as string })).toBeTruthy();
+    expect(arrowLine(s)).toMatch(/prima freccia/);
+    s = act(s, { type: 'CUPID', target: pair[0] });
+    expect(s.nightStep).not.toBe('cupido');
+    expect(s).toMatchObject({ cupidFirst: pair[0] });
+    expect(cupidLeft(s)).toBe(true);
+    nextNight();
+    expect(arrowLine(s)).toContain(nameOf(s, pair[0]));
+    expect(validateAction(s, { type: 'NEXT' })).toBeTruthy();
+    expect(validateAction(s, { type: 'CUPID', target: pair[0] })).toMatch(/ha già colpito/);
+    s = act(s, { type: 'CUPID', target: pair[1] });
+    expect(s.lovers).toEqual(pair);
     expect(s.used.cupido).toBe(true);
-    while (s.phase === 'notte') s = act(s, randomMove(s, () => 0.4) ?? { type: 'NEXT' });
-    s = act(act(out(s, null), { type: 'NEXT' }), { type: 'NEXT' });
-    while (s.nightStep !== 'cupido') s = act(s, randomMove(s, () => 0.4) ?? { type: 'NEXT' });
+    nextNight();
     expect(validateAction(s, { type: 'NEXT' })).toBeNull();
-    expect(validateAction(s, { type: 'CUPID', pair })).toBeTruthy();
+    expect(validateAction(s, { type: 'CUPID', target: id('tenente') })).toBeTruthy();
+    expect(arrowLine(s)).toMatch(/Ha già scoccato/);
   });
 
   it('il criceto visto dal veggente porta con sé chi è legato a lui', () => {

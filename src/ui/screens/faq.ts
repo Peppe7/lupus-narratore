@@ -183,6 +183,11 @@ export const rulings: Ruling[] = [
     answer: 'No: servono due persone in gioco. Chi resta aspetta, e la notte dopo il truccavoti gli abbina una persona nuova. Chi è uscito non rientra nella coppia, nemmeno se torna in vita la notte dopo.',
   },
   {
+    roles: ['cupido'],
+    question: 'Cupido ha scoccato una freccia sola. Cosa succede se quella persona muore?',
+    answer: 'Niente: il legame parte con la seconda freccia. La notte dopo Cupido ricomincia con una persona nuova. Se invece è Cupido a uscire dal gioco, non si forma nessun legame.',
+  },
+  {
     roles: ['guaritrice', 'cupido'],
     question: 'Se torna in vita una persona legata da Cupido, torna anche l’altra?',
     answer: 'No. La guaritrice riporta in vita solo la persona scelta. Il vecchio legame è sciolto.',

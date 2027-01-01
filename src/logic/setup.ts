@@ -67,15 +67,14 @@ function suggestedWolves(n: number): number {
  * sfortunata, che può avvicinare le due squadre così:
  * - i lupi uccidono una persona (1), oppure mordono il lupetto, che passa con loro (2);
  * - il veggente guarda il criceto mannaro, che muore (1);
- * - chi era legato da Cupido a uno dei morti muore con lui (1);
  * - il mitomane imita un lupo e passa con loro (2).
+ * Cupido non c'entra: la prima notte scocca una freccia sola, e il legame parte con la seconda.
  * Uno è sempre ammesso: con pochissimi giocatori la partita può finire alla prima alba.
  */
 export function maxWolves(n: number, extras: readonly ExtraRole[] = []): number {
   const has = (r: ExtraRole) => Number(extras.includes(r));
-  const killed = 1 + has('criceto') + has('cupido');
-  // Morso il lupetto, i lupi non uccidono nessuno: per un cuore spezzato serve la morte del criceto.
-  const bitten = has('lupetto') * (2 + has('criceto') + has('criceto') * has('cupido'));
+  const killed = 1 + has('criceto');
+  const bitten = has('lupetto') * (2 + has('criceto'));
   return wolvesFor(n, extras, Math.max(killed, bitten) + 2 * has('mitomane'));
 }
 

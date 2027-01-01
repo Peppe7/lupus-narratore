@@ -46,7 +46,7 @@ describe('una partita nuova non eredita niente', () => {
       lastProtected: null, lupettoTransformedNight: null, used: { braccia: false, falsaTraccia: false },
     });
     expect(again.players.every((p) => p.alive && !p.death)).toBe(true);
-    for (const k of ['revives', 'mythoman', 'quietNights', 'lastVoted', 'lovers', 'rigged', 'lastGossip', 'fool'] as const) expect(again[k]).toBeUndefined();
+    for (const k of ['revives', 'mythoman', 'quietNights', 'lastVoted', 'lovers', 'cupidFirst', 'rigged', 'lastGossip', 'fool'] as const) expect(again[k]).toBeUndefined();
     expect(Object.values(again.powers).every((n) => n === 0)).toBe(true);
   });
 });

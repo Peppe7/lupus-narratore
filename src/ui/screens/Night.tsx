@@ -33,6 +33,7 @@ import {
   cupidTargetError,
   rigLeft,
   rigLine,
+  arrowLine,
   rigTargetError,
   protectTargetError,
   puppetTargetError,
@@ -228,7 +229,18 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
     case 'fantasma':
       return <Ghosts g={g} dispatch={dispatch} />;
     case 'cupido':
-      return <Cupid g={g} dispatch={dispatch} />;
+      return (
+        <PickOne
+          g={g}
+          dispatch={dispatch}
+          role="cupido"
+          idle={cupidLeft(g) ? undefined : arrowLine(g)}
+          todo={arrowLine(g)}
+          reason={(id) => cupidTargetError(g, id)}
+          action={(target) => ({ type: 'CUPID', target })}
+          skip={{ label: 'Non stanotte', action: { type: 'CUPID', target: null } }}
+        />
+      );
     case 'truccavoti':
       return (
         <PickOne
@@ -874,17 +886,20 @@ function PickOne({
   todo,
   reason,
   action,
+  skip,
 }: StepProps & {
-  role: 'burattinaio' | 'pettegola' | 'truccavoti';
+  role: 'burattinaio' | 'pettegola' | 'cupido' | 'truccavoti';
   /** Perché stanotte non sceglie, pur essendo in gioco. */
   idle?: string;
   todo: string;
   reason: (id: string) => string | null;
   action: (target: string) => GameAction;
+  /** Chi può anche non scegliere. */
+  skip?: { label: string; action: GameAction };
 }) {
   const w = useWords();
   const [blocked, setBlocked] = useBlocked();
-  const [target, setTarget] = useState<string | null>(null);
+  const [target, setTarget] = useState<Chosen>(undefined);
   const alive = roleAlive(g, role);
   const can = alive && !idle;
   return (
@@ -901,6 +916,11 @@ function PickOne({
             onBlocked={setBlocked}
             onPick={setTarget}
           />
+          {skip && (
+            <Option on={target === null} onPick={() => setTarget(null)}>
+              {skip.label}
+            </Option>
+          )}
           <Blocked msg={blocked} />
         </>
       ) : (
@@ -909,8 +929,12 @@ function PickOne({
       <Below g={g} picking={can} />
       <ActionBar>
         {can ? (
-          <button className="btn primary" disabled={!target} onClick={() => target && dispatch(action(target))}>
-            {target ? `${nameOf(g, target)} · Buonanotte ${w(roleCall(role))}` : 'Scegli un nome'}
+          <button
+            className="btn primary"
+            disabled={target === undefined}
+            onClick={() => (target ? dispatch(action(target)) : skip && target === null && dispatch(skip.action))}
+          >
+            {target === undefined ? 'Scegli un nome' : `${target ? nameOf(g, target) : skip?.label} · Buonanotte ${w(roleCall(role))}`}
           </button>
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Avanti" />
@@ -971,80 +995,6 @@ function Ghosts({ g, dispatch }: StepProps) {
         {can ? (
           <button className="btn primary" disabled={!target} onClick={() => target && dispatch({ type: 'SCARE', target })}>
             {target ? `${nameOf(g, target)} · Buonanotte ${roleCall('fantasma', many)}` : 'Scegli un nome'}
-          </button>
-        ) : (
-          <NextButton g={g} dispatch={dispatch} label="Avanti" />
-        )}
-      </ActionBar>
-    </Stage>
-  );
-}
-
-/* ---------------- Cupido: due nomi, una volta a partita ---------------- */
-
-function Cupid({ g, dispatch }: StepProps) {
-  const [blocked, setBlocked] = useBlocked();
-  const [sel, setSel] = useState<string[]>([]);
-  /** «Non stanotte» scelto, ma non ancora confermato. */
-  const [skip, setSkip] = useState(false);
-  const alive = roleAlive(g, 'cupido');
-  const can = alive && cupidLeft(g);
-  const send = (pair: [string, string] | null) => dispatch({ type: 'CUPID', pair });
-  const pick = (id: string) => {
-    setSkip(false);
-    if (sel.includes(id)) setSel(sel.filter((x) => x !== id));
-    else if (sel.length < 2) setSel([...sel, id]);
-    else setBlocked('Sono già due: togli prima un nome.');
-  };
-  const [a, b] = sel;
-  const names = listNames(sel.map((id) => nameOf(g, id)));
-  return (
-    <Stage
-      g={g}
-      accent="cupido"
-      art={<RoleScene role="cupido" width={92} dim={!alive} />}
-      who={
-        <>
-          {wakeTitle('cupido')}
-          {alive && <span className="who-names">{can ? 'Una volta sola in tutta la partita' : 'Ha già scelto'}</span>}
-        </>
-      }
-    >
-      <Call g={g}>{wakeCall('cupido')}</Call>
-      {can ? (
-        <>
-          <Todo>
-            Se vuole legare due persone, tocca i due nomi, altrimenti «Non stanotte», e conferma. I due non devono sapere di essere stati
-            frecciati: non dirlo e non farlo capire.
-            <span className="count-chip yes">{sel.length}/2 scelti</span>
-          </Todo>
-          <PlayerGrid
-            g={g}
-            players={alivePlayers(g)}
-            selected={sel}
-            reason={(id) => cupidTargetError(g, id)}
-            onBlocked={setBlocked}
-            onPick={pick}
-          />
-          <Option
-            on={skip}
-            onPick={() => {
-              setSkip(true);
-              setSel([]);
-            }}
-          >
-            Non stanotte
-          </Option>
-          <Blocked msg={blocked} />
-        </>
-      ) : (
-        <DeadCall role="cupido" why={alive ? 'Ha già usato il suo potere, ma va chiamato lo stesso per non farlo capire.' : undefined} />
-      )}
-      <Below g={g} picking={can} />
-      <ActionBar>
-        {can ? (
-          <button className="btn primary" disabled={!skip && !b} onClick={() => (skip ? send(null) : a && b && send([a, b]))}>
-            {skip ? 'Conferma: non stanotte' : b ? `Lega ${names}` : 'Scegli due nomi'}
           </button>
         ) : (
           <NextButton g={g} dispatch={dispatch} label="Avanti" />

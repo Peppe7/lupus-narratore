@@ -47,7 +47,7 @@ export function leaksIn({ me, game, task, full, log, table, claims, config }) {
   // Chi viene tolto dalla partita lo vedono tutti, anche di notte.
   if (game.phase === 'notte' && game.choices?.some((c) => c.n >= game.night && c.label !== 'Tolto dalla partita')) out.push('appunti di una notte in corso');
   if (!me.pid && task) out.push('compito a chi non gioca');
-  const owner = { protect: 'tenente', lupetto: 'lupetto', medium: 'medium', revive: 'guaritrice', copy: 'mitomane', owl: 'gufo', puppet: 'burattinaio', gossip: 'pettegola' };
+  const owner = { protect: 'tenente', lupetto: 'lupetto', medium: 'medium', revive: 'guaritrice', copy: 'mitomane', owl: 'gufo', puppet: 'burattinaio', gossip: 'pettegola', arrow: 'cupido' };
   if (task && ((owner[task.k] && owner[task.k] !== me.role) || (task.role && task.role !== me.role) || (task.k === 'wolves' && !me.wolf) || (task.k === 'scare' && !me.ghost))) out.push(`compito ${task.k} a ${me.role}`);
   return out;
 }
@@ -207,11 +207,7 @@ export class Player {
         const want = task.picks[lead];
         return want && task.picks[me.pid] !== want ? { t: 'scare', target: want } : null;
       }
-      case 'pair': {
-        const a = this.rand() < 0.5 ? null : pick(task.choices);
-        const b = a && pick(task.choices.filter((c) => c.id !== a));
-        return { t: 'pair', pair: a && b ? [a, b] : null };
-      }
+      case 'arrow': return { t: 'arrow', target: this.rand() < 0.5 ? null : pick(task.choices) };
       case 'coinPower': return task.mine ? null : { t: 'coinPower', power: (task.runoff ?? ['doppioVoto', 'scudo', 'rimanda'])[Math.floor(this.rand() * (task.runoff?.length ?? 3))] };
       case 'coinTarget': return task.mine ? null : { t: 'coinTarget', target: pick(task.choices) };
       case 'vote': return task.mine !== undefined ? null : { t: 'vote', target: this.rand() < 0.1 ? null : pick(task.choices) };

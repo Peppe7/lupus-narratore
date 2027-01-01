@@ -9,7 +9,7 @@ import {
   currentSuspectCaller,
   copyTargetError,
   cupidLeft,
-  cupidPairError,
+  cupidTargetError,
   dayCandidates,
   dayVoteResult,
   dayVoters,
@@ -206,7 +206,7 @@ export function validateAction(state: GameState, action: GameAction): string | n
       if (needsIdentify(state, 'cupido')) return `Prima indica ${IDENTIFY_WHO.cupido}.`;
       if (!roleAlive(state, 'cupido')) return 'Cupido è morto: chiama e chiudi senza scegliere.';
       if (!cupidLeft(state)) return 'Cupido ha già usato il suo potere.';
-      return action.pair && cupidPairError(state, action.pair);
+      return action.target === null ? null : cupidTargetError(state, action.target);
     }
 
     case 'RIG': {
@@ -286,7 +286,7 @@ function validateNext(state: GameState): string | null {
       case 'fantasma':
         return ghostsOf(state).length ? 'Scegli chi viene spaventato.' : null;
       case 'cupido':
-        return roleAlive(state, 'cupido') && cupidLeft(state) ? 'Scegli chi lega Cupido (o nessuno).' : null;
+        return roleAlive(state, 'cupido') && cupidLeft(state) ? 'Scegli chi colpisce Cupido (o nessuno).' : null;
       case 'truccavoti':
         return roleAlive(state, 'truccavoti') && rigLeft(state) ? 'Scegli chi indica il truccavoti.' : null;
       case 'guaritrice':
@@ -379,6 +379,7 @@ function expel(state: GameState, id: string): GameState {
     players: state.players.map((p) => (p.id === id ? { ...p, alive: false, gone: true, death: p.death ?? { phase, n: state.night } } : p)),
     ...(state.ghosts && { ghosts: state.ghosts.filter((x) => x !== id) }),
     ...(state.lovers?.includes(id) && { lovers: null }),
+    ...(state.cupidFirst === id && { cupidFirst: null }),
     doubleVote: drop(state.doubleVote),
     shield: drop(state.shield),
     owlToday: drop(state.owlToday),
@@ -543,14 +544,20 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'CUPID': {
-      const [who, other] = (action.pair ?? []).map((id) => nameOf(state, id));
-      const s = action.pair
-        ? addLog({ ...state, lovers: action.pair, used: { ...state.used, cupido: true } }, 'notte', `Cupido lega ${who} e ${other}.`, {
-            k: 'frecce',
-            who,
-            other,
-          })
-        : addLog(state, 'notte', 'Cupido non scocca le frecce.');
+      const { target } = action;
+      const first = state.cupidFirst;
+      let s: GameState;
+      if (target === null) s = addLog(state, 'notte', 'Cupido non scocca nessuna freccia.');
+      else if (!first) s = addLog({ ...state, cupidFirst: target }, 'notte', `Cupido colpisce ${nameOf(state, target)} con la prima freccia.`);
+      else {
+        const [who, other] = [nameOf(state, first), nameOf(state, target)];
+        s = addLog(
+          { ...state, lovers: [first, target], cupidFirst: null, used: { ...state.used, cupido: true } },
+          'notte',
+          `Cupido lega ${who} e ${other}.`,
+          { k: 'frecce', who, other },
+        );
+      }
       return setStep(s, stepAfter(s, 'cupido'));
     }
 
@@ -740,8 +747,9 @@ function raiseGhosts(state: GameState, phase: 'notte' | 'giorno', fallen: string
   return added.reduce<GameState>((s, id) => addLog(s, phase, `${nameOf(s, id)} diventa un fantasma.`), { ...state, ghosts: [...state.ghosts, ...added] });
 }
 
-/** Se è morto uno dei due legati da Cupido muore anche l'altro; con loro finisce il legame. */
-function breakHearts(state: GameState, phase: 'notte' | 'giorno'): [GameState, string | null] {
+/** Se è morto uno dei due legati da Cupido muore anche l'altro; con loro finisce il legame. Se è morto chi era colpito da una freccia sola, Cupido ne sceglie un altro. */
+function breakHearts(before: GameState, phase: 'notte' | 'giorno'): [GameState, string | null] {
+  const state: GameState = before.cupidFirst && !playerById(before, before.cupidFirst)?.alive ? { ...before, cupidFirst: null } : before;
   const next = heartbroken(state);
   if (!next) return [state.lovers?.every((id) => !playerById(state, id)?.alive) ? { ...state, lovers: null } : state, null];
   const other = nameOf(state, state.lovers!.find((id) => id !== next.id));

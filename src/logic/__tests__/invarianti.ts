@@ -28,7 +28,7 @@ import {
   validateAction,
   wolvesOf,
 } from '..';
-import type { ExtraRole, GameAction, GameState, Pair, Role } from '../types';
+import type { ExtraRole, GameAction, GameState, Role } from '../types';
 import type { UniverseId } from '../universes';
 
 /**
@@ -107,7 +107,6 @@ export function deal(t: Table): { game: GameState; truth: Role[] } {
 function anyMove(g: GameState, rand: Rand, truth: Role[], kind = Math.floor(rand() * 17)): GameAction {
   const id = () => (rand() < 0.02 ? 'p99' : pick(g.players, rand).id);
   const maybe = () => (rand() < 0.2 ? null : id());
-  const two = (): Pair | null => (rand() < 0.3 ? null : [id(), id()]);
   const role = identifyRole(g);
   switch (kind) {
     case 0: return { type: 'SUSPECT', target: maybe() };
@@ -120,7 +119,7 @@ function anyMove(g: GameState, rand: Rand, truth: Role[], kind = Math.floor(rand
     case 7: return { type: 'PUPPET', target: id() };
     case 8: return { type: 'GOSSIP', target: id() };
     case 9: return { type: 'SCARE', target: id() };
-    case 10: return { type: 'CUPID', pair: two() };
+    case 10: return { type: 'CUPID', target: maybe() };
     case 11: return { type: 'RIG', target: id() };
     case 12: return { type: 'COINS', decision: rand() < 0.3 ? { kind: 'rimanda', reason: 'scelta' } : { kind: rand() < 0.5 ? 'doppioVoto' : 'scudo', target: id() } };
     case 13: return { type: 'DAY_ELIMINATE', target: maybe(), ...(rand() < 0.9 && { both: rand() < 0.5 }) };
@@ -179,7 +178,7 @@ export function stateProblem(g: GameState): string | null {
     ...g.draft.aliveAtStart, ...g.draft.suspectOrder, ...Object.keys(g.draft.suspicions), ...Object.values(g.draft.suspicions),
     g.draft.wolves?.kind === 'uccidi' ? g.draft.wolves.target : null, g.draft.falseTrail, g.draft.protect, g.draft.owl, g.draft.revive, g.draft.copy?.target,
     ...(g.draft.seer?.targets ?? []), ...(g.draft.mythoSeer?.targets ?? []), g.draft.puppet?.id, g.draft.gossip, g.draft.rig, g.draft.scare,
-    ...(g.ghosts ?? []), ...(g.lovers ?? []), ...(g.rigged ?? []), g.lastProtected, g.lastVoted, g.lastGossip, g.rigFirst, g.doubleVote, g.owlToday, g.shield, g.fool,
+    ...(g.ghosts ?? []), ...(g.lovers ?? []), ...(g.rigged ?? []), g.lastProtected, g.lastVoted, g.lastGossip, g.rigFirst, g.cupidFirst, g.doubleVote, g.owlToday, g.shield, g.fool,
     g.morning?.dead, g.morning?.seerDead, g.morning?.revived, g.morning?.heartbroken, g.morning?.scared, g.morning?.owl, g.morning?.victim?.id,
     ...(g.day?.candidates ?? []), g.day?.eliminated, g.day?.heartbroken,
   ];
@@ -205,6 +204,8 @@ export function stateProblem(g: GameState): string | null {
   if (g.settings.falseTrail === false && (g.used.falsaTraccia || g.draft.falseTrail)) return 'falsa traccia in una partita senza';
   if (g.powers.falsaTraccia > 1 || (g.powers.falsaTraccia > 0 && !g.used.falsaTraccia)) return 'falsa traccia';
   if (g.lovers && !g.lovers.every((id) => playerById(g, id)!.alive)) return 'legame rimasto con un morto';
+  if (g.cupidFirst && !playerById(g, g.cupidFirst)!.alive) return 'prima freccia rimasta su un morto';
+  if (g.cupidFirst && g.used.cupido) return 'una freccia di troppo';
   const { wolves, village } = aliveCounts(g);
   const due = wolves === 0 ? 'villaggio' : wolves >= village ? 'lupi' : null;
   if ((g.phase === 'fine') !== (g.winner !== null)) return `fase ${g.phase} con vincitore ${g.winner}`;
@@ -263,6 +264,8 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
   for (const k of ['braccia', 'falsaTraccia', 'cupido'] as const) if (a.used[k] && !b.used[k]) return `potere ricaricato: ${k}`;
   if (a.lupettoTransformedNight !== null && b.lupettoTransformedNight !== a.lupettoTransformedNight) return 'il lupetto è tornato indietro';
   if (a.mythoman !== undefined && b.mythoman !== a.mythoman) return 'il mitomane ha imitato di nuovo';
+  if (b.lovers && b.lovers !== a.lovers && !(action.type === 'CUPID' && a.cupidFirst && b.lovers.join() === [a.cupidFirst, action.target].join())) return 'legame nato senza la seconda freccia';
+  if (b.cupidFirst && b.cupidFirst !== a.cupidFirst && !(action.type === 'CUPID' && !a.cupidFirst && b.cupidFirst === action.target)) return 'prima freccia cambiata';
   const alive = (g: GameState) => g.players.filter((p) => p.alive).map((p) => p.id);
   const died = alive(a).filter((id) => !playerById(b, id)!.alive);
   const born = alive(b).filter((id) => !playerById(a, id)!.alive);

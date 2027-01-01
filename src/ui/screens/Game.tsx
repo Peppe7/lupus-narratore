@@ -384,6 +384,7 @@ function SecretNight({ g }: { g: GameState }) {
         {m.revived && <li>Riportato in vita dalla guaritrice: {nameOf(g, m.revived)}</li>}
         {m.owl && <li>Indicato dal gufo: {nameOf(g, m.owl)}</li>}
         {g.lovers && <li>Legati da Cupido: {listNames(g.lovers.map((id) => nameOf(g, id)))}</li>}
+        {g.cupidFirst && <li>Colpito dalla prima freccia di Cupido: {nameOf(g, g.cupidFirst)}</li>}
         {g.rigged && <li>Coppia del truccavoti: {listNames(g.rigged.map((id) => nameOf(g, id)))}</li>}
         {coinsOn(g) && (
           <>
