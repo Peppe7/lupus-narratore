@@ -10,6 +10,7 @@ import { timerKeyOf } from '../../ui/screens/Timer';
 import { adoptTimer, pauseTimer, remainingOf, useTimerState } from '../../ui/timer';
 import type { ClientMsg, RoomView } from '../protocol';
 import { GUEST } from './connection';
+import { Presence } from './Presence';
 import { RoomControls } from './RoomControls';
 import { Shell, type SkyMode } from './Shell';
 
@@ -18,7 +19,7 @@ type Tab = 'partita' | 'riepilogo' | 'regole';
 const NAV: [Tab, string, ReactNode][] = [
   ['partita', 'Partita', <MoonIcon size={24} />],
   ['riepilogo', 'Segreti', <ScrollIcon size={24} />],
-  ['regole', 'Guida', <BookIcon size={24} />],
+  ['regole', 'Regole', <BookIcon size={24} />],
 ];
 
 /**
@@ -75,9 +76,12 @@ export function TableNarrator({
       universe={universeOf(view.config.universe).id}
       scene={`${tab}|${sceneOf(g)}`}
       top={
-        <TopBar game={g} onCover={() => setCovered(true)}>
-          {tools}
-        </TopBar>
+        <>
+          <TopBar game={g} onCover={() => setCovered(true)}>
+            {tools}
+          </TopBar>
+          {!over && <Presence view={view} offset={offset} />}
+        </>
       }
       after={
         <>

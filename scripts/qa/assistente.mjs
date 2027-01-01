@@ -92,7 +92,7 @@ const abandon = async (t) => {
 const SCENARIOS = {
   async 'il timer arriva in fondo e suona, anche da un’altra scheda o con la guida aperta'() {
     const t = await counting();
-    await t.tab('Guida');
+    await t.tab('Regole');
     await t.pass(65);
     check(this.name, (await t.bells()) > 0, await t.timer());
     return t;

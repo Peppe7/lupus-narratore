@@ -33,7 +33,7 @@ describe('plancia di chi narra', () => {
     expect(texts(g, 'gufo')).toEqual(['falsa traccia', 'Veggente: SÌ', 'Truccavoti: stanotte']);
     expect(texts(g, 'medium')).toEqual(['protetto', 'domani al ballottaggio', 'frecciato']);
     expect(texts(g, 'pettegola')).toEqual(['domani fa penitenza']);
-    expect(texts(g, 'scemo')).toEqual(['domani non vota', 'Pettegola: stanotte', 'frecciato']);
+    expect(texts(g, 'scemo')).toEqual(['domani non parla e non vota', 'Pettegola: stanotte', 'frecciato']);
     expect(boardFacts(g)).toEqual([
       'Monete: 0', 'Braccia incrociate: disponibili', 'Falsa traccia: disponibile', 'Risurrezioni rimaste: 2',
       'Cupido: ha già scelto',
@@ -46,7 +46,7 @@ describe('plancia di chi narra', () => {
     expect(texts(g, 'cittadino')).toEqual(['fantasma']);
     expect(texts(g, 'gufo')).toEqual([`scambia i voti con ${g.players.find((p) => p.role === 'lupetto')!.name}`]);
     expect(texts(g, 'medium')).toEqual(['indicato per il ballottaggio', 'frecciato']);
-    expect(texts(g, 'scemo')).toEqual(['oggi non vota', 'frecciato']);
+    expect(texts(g, 'scemo')).toEqual(['oggi non parla e non vota', 'frecciato']);
     expect(texts(g, 'pettegola')).toEqual([`penitenza: ${g.morning!.penance!.what}`]);
     expect(boardFacts(g)).toContain('Falsa traccia: usata');
   });

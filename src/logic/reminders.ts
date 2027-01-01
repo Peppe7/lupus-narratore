@@ -186,7 +186,7 @@ export function reminders(state: GameState): string[] {
             ? `Si svegliano ${ghosts.map((p) => p.name).join(', ')}: indicano insieme una persona sola.`
             : `Tocca a ${ghosts[0].name}${ghosts[0].alive ? '' : ', anche se è fuori dal gioco'}.`,
         );
-        push('Con tre vivi o meno all’alba lo spavento si annulla. Altrimenti annuncia chi salta il voto di eliminazione.');
+        push('Con tre vivi o meno all’alba lo spavento si annulla. Altrimenti annuncia chi oggi non parla e non vota.');
         break;
       }
       case 'cupido':
@@ -228,7 +228,7 @@ export function reminders(state: GameState): string[] {
     if (morningDeaths(state).length || state.morning?.revived) push('Di chi esce o torna in vita annuncia solo il nome, mai il ruolo.');
     push(newGhostsLine(state));
     if (state.coins >= 2 && !state.morning?.coinDecision)
-      push('Per potere e destinatario votano tutti i vivi, anche chi è spaventato. Serve la maggioranza assoluta. Se manca anche al ballottaggio, si rimanda.');
+      push('Per potere e destinatario votano tutti i vivi, tranne chi è spaventato. Serve la maggioranza assoluta. Se manca anche al ballottaggio, si rimanda.');
   } else if (state.phase === 'giorno') {
     if (state.day?.step === 'esito' && state.day.eliminated) push('Chi esce tiene la carta segreta: non annunciare il suo ruolo, qualunque sia.');
     if (state.day?.step === 'esito') push(newGhostsLine(state));

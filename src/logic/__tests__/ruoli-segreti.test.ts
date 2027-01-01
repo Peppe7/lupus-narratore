@@ -17,7 +17,6 @@ import {
   dayVoters,
   describeEntry,
   extraCards,
-  isStruck,
   isWolf,
   maxExtras,
   morningLines,
@@ -213,9 +212,9 @@ describe('pettegola', () => {
 
 describe('spavento', () => {
   /** Dalla seconda notte, con un cittadino già fuori e diventato fantasma. */
-  const haunted = () => {
-    const { g, id } = table(['fantasma']);
-    const gone = id('cittadino', 7);
+  const haunted = (extras: ExtraRole[] = ['fantasma']) => {
+    const { g, id } = table(extras);
+    const gone = id('cittadino', 8 - extras.length);
     return { id, g: { ...killOff(g, [gone]), night: 2, ghosts: [gone] } };
   };
 
@@ -223,7 +222,7 @@ describe('spavento', () => {
     const { g, id } = haunted();
     const target = id('veggente');
     let s = night(g, { kill: id('cittadino'), scare: target });
-    expect(morningLines(s).at(-1)).toBe(`${nameOf(s, target)} ha visto un fantasma: oggi non vota.`);
+    expect(morningLines(s).at(-1)).toBe(`${nameOf(s, target)} ha visto un fantasma: oggi non parla e non vota.`);
     s = toVote(s);
     expect(dayVoters(s).map((p) => p.id)).not.toContain(target);
     expect(dayVoters(s)).toHaveLength(alivePlayers(s).length - 1);
@@ -235,6 +234,13 @@ describe('spavento', () => {
     // Il giorno dopo si vota di nuovo tutti.
     s = night(act(s, { type: 'NEXT' }), { scare: id('lupo') });
     expect(dayVoters(s).map((p) => p.id)).toContain(id('tenente'));
+  });
+
+  it('chi è spaventato non parla: la sua penitenza si perde, quella di un altro resta', () => {
+    const { g, id } = haunted(['fantasma', 'burattinaio']);
+    const penance = (target: string) => night(g, { kill: id('cittadino'), scare: id('veggente'), puppet: target }).morning!.penance;
+    expect(penance(id('veggente'))).toBeNull();
+    expect(penance(id('tenente'))).toMatchObject({ id: id('tenente') });
   });
 
   it('il doppio voto non va a chi è spaventato; se muore nella notte l’effetto si perde', () => {
@@ -266,10 +272,9 @@ describe('Cupido', () => {
   });
 
   it('al voto muore anche l’altro, e chi salva il primo salva entrambi', () => {
-    const { g, id, pair } = setup();
+    const { g, pair } = setup();
     let s = night(g, { kill: pair[0], protect: pair[0], cupid: pair });
-    expect(pair.map((p) => [alive(s, p), isStruck(s, p)])).toEqual([[true, true], [true, true]]);
-    expect(isStruck(s, id('cupido'))).toBe(false);
+    expect(pair.map((p) => [alive(s, p), s.lovers!.includes(p)])).toEqual([[true, true], [true, true]]);
     s = out(s, pair[1]);
     expect(s.day!.heartbroken).toBe(pair[0]);
     expect(pair.map((p) => alive(s, p))).toEqual([false, false]);

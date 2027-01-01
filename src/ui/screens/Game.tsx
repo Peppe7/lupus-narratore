@@ -225,7 +225,7 @@ function Morning({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
   return (
     <>
       <Phrase step={`Mattina del giorno ${g.night} · Leggi ad alta voce`} say={<MultiLine lines={lines} />} />
-      {m.scared && needCoins && <p className="hint">Sulle monete vota anche chi è spaventato.</p>}
+      {m.scared && needCoins && <p className="hint">{nameOf(g, m.scared)} non vota nemmeno sulle monete.</p>}
       {needCoins && <CoinChoice g={g} dispatch={dispatch} />}
       {m.coinDecision && <CoinDecisionNote g={g} d={m.coinDecision} />}
       {!needCoins && <Board g={g} />}
@@ -278,7 +278,7 @@ function CoinChoice({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
     setDefer(d);
   };
   const none = power ? 'destinatario' : 'potere';
-  const needed = majorityNeeded(alivePlayers(g).length);
+  const needed = majorityNeeded(dayVoters(g).length);
   return (
     <section className="sub coins-choice card-panel">
       <h3>

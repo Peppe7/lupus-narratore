@@ -328,7 +328,7 @@ export default function App() {
   const nav: [View, string, ReactNode][] = [
     ['partita', 'Partita', <MoonIcon size={24} />],
     ['riepilogo', 'Segreti', <ScrollIcon size={24} />],
-    ['regole', 'Guida', <BookIcon size={24} />],
+    ['regole', 'Regole', <BookIcon size={24} />],
     ['storico', 'Storico', <ChartIcon size={24} />],
     ['impostazioni', 'Opzioni', <GearIcon size={24} />],
   ];

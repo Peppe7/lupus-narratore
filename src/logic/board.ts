@@ -59,7 +59,7 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
     add(d.revive, 'torna in vita', 'bene');
     add(d.owl, 'domani al ballottaggio');
     add(d.puppet?.id, 'domani fa penitenza');
-    add(d.scare, 'domani non vota', 'male');
+    add(d.scare, 'domani non parla e non vota', 'male');
     const gossip = onCard(g.settings.universe, 'pettegola').name;
     add(d.gossip, `${gossip}: stanotte`);
     if (roleAlive(g, 'pettegola')) add(g.lastGossip, `${gossip}: ieri`);
@@ -73,7 +73,7 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
       add(m.victim.id, m.victim.fate === 'trasformato' ? `morso: ora è ${CAST.lupo.name.toLowerCase()}` : 'morso, ma è vivo', 'bene');
     add(m?.revived, 'tornato in vita', 'bene');
     if (m?.penance) add(m.penance.id, `penitenza: ${m.penance.what}`);
-    add(scaredToday(g), 'oggi non vota', 'male');
+    add(scaredToday(g), 'oggi non parla e non vota', 'male');
     if (g.day?.round === 2) for (const id of g.day.candidates ?? []) add(id, 'al ballottaggio', 'male');
     else add(g.owlToday, 'indicato per il ballottaggio');
     add(g.doubleVote, 'vale 2 voti', 'bene');

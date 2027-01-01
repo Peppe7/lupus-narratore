@@ -120,7 +120,7 @@ export function RoomControls({ view, send, offset }: Props & { offset: number })
 
   const now = Date.now() + offset;
   const left = (end: number) => Math.max(0, Math.ceil((end - now) / 1000));
-  // Al tavolo i telefoni si spengono di continuo e nessun bot subentra: chi è scollegato non conta.
+  // Al tavolo nessun bot subentra: chi è scollegato lo vede chi narra, in alto.
   const table = view.config.mode === 'tavolo';
   const missing = table ? [] : away.filter((m) => m.offlineSince! + 15_000 <= now);
   const voting = g.phase === 'giorno' && g.day?.step === 'voto';

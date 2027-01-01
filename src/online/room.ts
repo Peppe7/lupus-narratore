@@ -31,7 +31,6 @@ import {
   manyGhosts,
   gossipTargetError,
   inUniverse,
-  isStruck,
   isWolf,
   listNames,
   lupettoSignal,
@@ -319,7 +318,7 @@ export interface Outcome {
   busy?: string;
   /** Nuovo membro (per legare la connessione). */
   memberId?: string;
-  /** Ha chiesto di riprendersi il posto: aspetta la conferma di chi gestisce la stanza. */
+  /** Ha chiesto di riprendersi il posto: aspetta la conferma di chi narra o di chi gestisce la stanza. */
   waiting?: boolean;
 }
 
@@ -370,7 +369,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
   }
   if (msg.t === 'admit') {
     const claim = room.claims?.find((c) => c.id === msg.id);
-    if (!host) return fail('Solo chi gestisce la stanza può farlo.');
+    if (!admits(room, memberId)) return fail('Solo chi narra o chi gestisce la stanza può farlo.');
     if (!claim) return fail('La richiesta non c’è più.');
     room.claims = room.claims!.filter((c) => c !== claim);
     if (msg.yes === true) takeSeat(room, room.members.find((m) => m.id === claim.id)!, claim.token, now);
@@ -541,6 +540,9 @@ function takeSeat(room: Room, m: Member, token: string, now: number) {
   room.notice = { text: `${m.name} è di nuovo in gioco, da un altro dispositivo.`, at: now };
 }
 
+/** Chi conferma che a rientrare da un altro dispositivo è la persona giusta: chi narra ha tutti davanti. */
+const admits = (room: Room, id: string) => isNarrator(room, id) || manage(room, id);
+
 function join(room: Room, rawName: string, token: string, back: boolean, now: number): Outcome {
   const name = cleanName(rawName);
   if (typeof token !== 'string' || token.length < 8 || token.length > 100) return { room, error: 'Codice di accesso non valido.' };
@@ -562,12 +564,13 @@ function join(room: Room, rawName: string, token: string, back: boolean, now: nu
     const secret = !!room.game && room.game.phase !== 'fine';
     if (secret && room.members.some((m) => m !== same && !m.bot)) {
       room.claims = [...(room.claims ?? []).filter((c) => c.id !== same.id && c.token !== token), { id: same.id, token }];
-      const boss = room.members.find((m) => manage(room, m.id));
+      const teller = room.members.find((m) => m.online && isNarrator(room, m.id));
+      const boss = teller ?? room.members.find((m) => manage(room, m.id));
       return {
         room,
         waiting: true,
         error: boss
-          ? `${boss.name} gestisce la stanza e deve confermare che sei tu. Appena lo fa, riprendi il tuo posto.`
+          ? `${boss.name} ${teller ? 'narra' : 'gestisce la stanza'} e deve confermare che sei tu. Appena lo fa, riprendi il tuo posto.`
           : 'Adesso non è collegato nessun altro. Appena qualcuno torna può confermare che sei tu.',
       };
     }
@@ -740,8 +743,7 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
     case 'CUPID':
       if (!action.pair) return;
       night('cupido', 'cupido', 'Hai legato', listNames(action.pair.map(name)));
-      // I due sanno di essere legati a qualcuno, ma non a chi.
-      for (const id of action.pair) note(room, id, 'notte', g.night, 'cupido', 'Frecciato', 'Cupido ti ha legato a qualcuno: se muore, muori anche tu');
+      // I due non lo sanno: lo scoprono solo quando uno muore.
       return;
     case 'RIG':
       return night('truccavoti', 'truccavoti', 'Hai indicato per lo scambio', name(action.target), action.target);
@@ -802,6 +804,7 @@ const sameTrail = (pend: Pending, pack: { id: string }[]) => pack.every((w) => t
 
 /** Quando il turno del ruolo chiamato può finire. */
 const floorAt = (pend: Pending) => (pend.openAt ?? 0) + (pend.floor ?? 0);
+const SCARED = 'Hai visto un fantasma: oggi non parli e non voti.';
 const HELD: ClientMsg['t'][] = ['protect', 'owl', 'revive', 'puppet', 'gossip', 'rig', 'scare', 'pair'];
 
 /** Con questa proposta i fantasmi sono tutti d'accordo? */
@@ -988,12 +991,14 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     }
     case 'coinPower': {
       if (!needsCoinDecision(g) || pend.coinWinner) return fail('Non è il momento delle monete.');
+      if (scaredToday(g) === p.id) return fail(SCARED);
       if (!(pend.coinPowerRunoff ?? POWERS).includes(msg.power)) return fail('Potere non valido.');
       pend.coinPower[p.id] = msg.power;
       break;
     }
     case 'coinTarget': {
       if (!needsCoinDecision(g) || !pend.coinWinner) return fail('Non è il momento di scegliere.');
+      if (scaredToday(g) === p.id) return fail(SCARED);
       const t = playerById(g, msg.target);
       if (!t?.alive || (pend.coinTargetRunoff && !pend.coinTargetRunoff.includes(t.id))) return fail('Scelta non valida.');
       const err = coinTargetError(g, pend.coinWinner, t.id);
@@ -1003,7 +1008,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     }
     case 'vote': {
       if (g.phase !== 'giorno' || g.day?.step !== 'voto') return fail('Non si vota adesso.');
-      if (scaredToday(g) === p.id) return fail('Hai visto un fantasma: oggi non voti.');
+      if (scaredToday(g) === p.id) return fail(SCARED);
       if (msg.target !== null) {
         if (msg.target === p.id) return fail('Non puoi votare te stesso.');
         if (!dayCandidates(g).some((c) => c.id === msg.target)) return fail('Non è votabile in questo turno.');
@@ -1013,6 +1018,7 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
     }
     case 'readyToVote': {
       if (g.phase !== 'giorno' || g.day?.step !== 'discussione') return fail('Non è il momento.');
+      if (scaredToday(g) === p.id) return fail(SCARED);
       pend.readyToVote[p.id] = msg.ready === undefined ? !pend.readyToVote[p.id] : msg.ready === true;
       break;
     }
@@ -1085,7 +1091,8 @@ export function sync(room: Room, now: number, rand: Rand): Room {
       room.timer = g.phase === 'giorno' && g.day?.step === 'discussione' ? startTimer(shortDiscussion(room) ? 1 : room.config.minutes, openAt) : null;
     }
     const pend = room.pending;
-    const alive = alivePlayers(g);
+    /** Di giorno decide chi può votare. */
+    const voters = dayVoters(g);
 
     // Sospetti: quando tutti hanno indicato, si inseriscono nell'ordine della notte.
     if (g.phase === 'notte' && g.nightStep === 'sospetti') {
@@ -1108,8 +1115,8 @@ export function sync(room: Room, now: number, rand: Rand): Room {
 
     // Servono due maggioranze assolute, prima sul potere e poi sul destinatario.
     if (needsCoinDecision(g)) {
-      if (!pend.coinWinner && alive.every((p) => p.id in pend.coinPower)) {
-        const { winner, runoff } = coinBallot(alive.map((p) => pend.coinPower[p.id]));
+      if (!pend.coinWinner && voters.every((p) => p.id in pend.coinPower)) {
+        const { winner, runoff } = coinBallot(voters.map((p) => pend.coinPower[p.id]));
         if (runoff.length && !pend.coinPowerRunoff) {
           pend.coinPowerRunoff = runoff;
           pend.coinPower = {};
@@ -1118,8 +1125,8 @@ export function sync(room: Room, now: number, rand: Rand): Room {
         } else pend.coinWinner = winner;
         continue;
       }
-      if (pend.coinWinner && alive.every((p) => p.id in pend.coinTarget)) {
-        const { winner: target, runoff } = coinBallot(alive.map((p) => pend.coinTarget[p.id]));
+      if (pend.coinWinner && voters.every((p) => p.id in pend.coinTarget)) {
+        const { winner: target, runoff } = coinBallot(voters.map((p) => pend.coinTarget[p.id]));
         if (runoff.length && !pend.coinTargetRunoff) {
           pend.coinTargetRunoff = runoff;
           pend.coinTarget = {};
@@ -1134,7 +1141,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     }
 
     // Votazione del giorno: quando hanno votato tutti quelli che possono.
-    if (g.phase === 'giorno' && g.day?.step === 'voto' && dayVoters(g).every((p) => p.id in pend.votes)) {
+    if (g.phase === 'giorno' && g.day?.step === 'voto' && voters.every((p) => p.id in pend.votes)) {
       if (!apply(room, { type: 'DAY_VOTES', votes: pend.votes })) continue;
     }
 
@@ -1142,7 +1149,7 @@ export function sync(room: Room, now: number, rand: Rand): Room {
     if (
       g.phase === 'giorno' &&
       g.day?.step === 'discussione' &&
-      alive.filter((p) => pend.readyToVote[p.id]).length > alive.length / 2
+      voters.filter((p) => pend.readyToVote[p.id]).length > voters.length / 2
     ) {
       room.timer = null;
       apply(room, { type: 'NEXT' });
@@ -1355,7 +1362,7 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       return task.mine === undefined ? { t: 'vote', target: any(task.choices) } : null;
     case 'discuss':
       // Pronti solo quando lo sono tutte le persone vere ancora vive.
-      return !task.ready && humans(alivePlayers(g)).every((x) => pend.readyToVote[x.id])
+      return !task.ready && humans(dayVoters(g)).every((x) => pend.readyToVote[x.id])
         ? { t: 'readyToVote', ready: true }
         : null;
   }
@@ -1393,7 +1400,7 @@ function expire(room: Room, now: number, rand: Rand): Room {
     for (const x of dayVoters(g)) p.votes[x.id] ??= null;
   } else if (needsCoinDecision(g)) {
     const votes = p.coinWinner ? p.coinTarget : p.coinPower;
-    for (const x of alivePlayers(g)) votes[x.id] ??= null;
+    for (const x of dayVoters(g)) votes[x.id] ??= null;
   } else if (g.phase === 'notte') {
     if (g.nightStep === 'sospetti') {
       for (const id of g.draft.suspectOrder) p.suspects[id] ??= null;
@@ -1565,10 +1572,13 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
         return null;
     }
   }
+  // Chi ha visto un fantasma fino a sera non parla e non vota.
+  const voters = dayVoters(g);
+  if (!voters.includes(p)) return null;
   if (g.phase === 'mattina' && needsCoinDecision(g)) {
     const power = pend.coinWinner;
     if (!power)
-      return { k: 'coinPower', mine: pend.coinPower[p.id] ?? null, votes: Object.keys(pend.coinPower).length, voters: alive.length, runoff: pend.coinPowerRunoff };
+      return { k: 'coinPower', mine: pend.coinPower[p.id] ?? null, votes: Object.keys(pend.coinPower).length, voters: voters.length, runoff: pend.coinPowerRunoff };
     return {
       k: 'coinTarget',
       power,
@@ -1576,18 +1586,18 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
       choices: choicesOf(g, alive.filter((x) => !pend.coinTargetRunoff || pend.coinTargetRunoff.includes(x.id)), (id) => coinTargetError(g, power, id)),
       mine: pend.coinTarget[p.id] ?? null,
       votes: Object.keys(pend.coinTarget).length,
-      voters: alive.length,
+      voters: voters.length,
     };
   }
   if (g.phase === 'giorno' && g.day?.step === 'discussione') {
     return {
       k: 'discuss',
       ready: !!pend.readyToVote[p.id],
-      readyCount: alive.filter((x) => pend.readyToVote[x.id]).length,
-      needed: Math.floor(alive.length / 2) + 1,
+      readyCount: voters.filter((x) => pend.readyToVote[x.id]).length,
+      needed: Math.floor(voters.length / 2) + 1,
     };
   }
-  if (g.phase === 'giorno' && g.day?.step === 'voto' && scaredToday(g) !== p.id) {
+  if (g.phase === 'giorno' && g.day?.step === 'voto') {
     return {
       k: 'vote',
       choices: choicesOf(g, dayCandidates(g), (id) => (id === p.id ? 'Non puoi votare te stesso.' : null)),
@@ -1595,7 +1605,7 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
       round: g.day.round,
       needed: dayMajority(g),
       votes: Object.keys(pend.votes).length,
-      voters: dayVoters(g).length,
+      voters: voters.length,
       double: g.doubleVote === p.id,
     };
   }
@@ -1606,21 +1616,21 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
 function waitingText(room: Room, g: GameState): string | null {
   if (atTable(room)) return null;
   const pend = room.pending.key === stepKey(g) ? room.pending : emptyPending(stepKey(g));
-  const alive = alivePlayers(g);
+  const voters = dayVoters(g);
   if (g.phase === 'notte' && g.nightStep === 'sospetti') {
     const done = g.draft.suspectOrder.filter((id) => id in pend.suspects).length;
     return `Sospetti: ${done} di ${g.draft.suspectOrder.length}`;
   }
   if (g.phase === 'mattina' && needsCoinDecision(g)) {
     const n = pend.coinWinner ? Object.keys(pend.coinTarget).length : Object.keys(pend.coinPower).length;
-    return `Monete: hanno votato ${n} di ${alive.length}`;
+    return `Monete: hanno votato ${n} di ${voters.length}`;
   }
-  if (g.phase === 'giorno' && g.day?.step === 'voto') return `Hanno votato ${Object.keys(pend.votes).length} di ${dayVoters(g).length}`;
+  if (g.phase === 'giorno' && g.day?.step === 'voto') return `Hanno votato ${Object.keys(pend.votes).length} di ${voters.length}`;
   if (g.phase === 'giorno' && g.day?.step === 'discussione') {
-    const r = alive.filter((p) => pend.readyToVote[p.id]).length;
-    const need = Math.floor(alive.length / 2) + 1;
+    const r = voters.filter((p) => pend.readyToVote[p.id]).length;
+    const need = Math.floor(voters.length / 2) + 1;
     // Un solo numero per tutti: quanti pronti servono davvero, non quanti sono al tavolo.
-    return `Si vota quando sono pronti in ${need} (la maggioranza dei ${alive.length} in gioco): ora ${r}.`;
+    return `Si vota quando sono pronti in ${need} (la maggioranza dei ${voters.length} ${voters.length < alivePlayers(g).length ? 'che possono votare' : 'in gioco'}): ora ${r}.`;
   }
   return null;
 }
@@ -1725,12 +1735,12 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       // Quando si è usciti lo sanno tutti; come, solo se è stato il voto.
       out: p && !p.alive && p.death ? { phase: p.death.phase, n: p.death.n, ...(p.death.vote && { vote: true }) } : undefined,
       ghost: !!g && !!p && !p.alive && ghostsOf(g).includes(p),
-      struck: !!g && !!p && isStruck(g, p.id),
       // Il truccavoti viene chiamato lo stesso: solo lui legge perché stanotte non sceglie.
       ...(!table && p?.alive && p.role === 'truccavoti' && g?.phase === 'notte' && g.nightStep === 'truccavoti' && g.rigged && { pair: g.rigged }),
       seesAll,
       // Le stanze aperte prima dell'aggiornamento hanno appunti di solo testo.
-      notes: p ? (room.notes[p.id] ?? []).filter((n) => typeof n === 'object') : [],
+      // Quelle cominciate quando i frecciati lo sapevano ne hanno uno che ora non si mostra più.
+      notes: p ? (room.notes[p.id] ?? []).filter((n) => typeof n === 'object' && n.label !== 'Frecciato') : [],
     },
     stage: room.stage,
     lobbyPage: room.lobbyPage ?? LOBBY_PAGES[0],
@@ -1740,7 +1750,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
     full: seesAll && g ? g : null,
     table: table && narrator && g ? { seq: room.seq ?? 0, undo: room.past?.length ?? 0 } : null,
     log: seesAll && g ? g.log : [],
-    claims: manage(room, m.id) ? (room.claims ?? []).map((c) => ({ id: c.id, name: room.members.find((x) => x.id === c.id)?.name ?? '' })) : [],
+    claims: admits(room, m.id) ? (room.claims ?? []).map((c) => ({ id: c.id, name: room.members.find((x) => x.id === c.id)?.name ?? '' })) : [],
     notice: room.notice ?? null,
     error,
   };

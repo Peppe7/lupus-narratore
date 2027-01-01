@@ -91,7 +91,7 @@ describe('voce del narratore', () => {
         }
         expect(room.game!.phase).toBe('fine');
       }
-    for (const t of ['stessa fazione.', 'fazioni diverse.', 'ha visto un fantasma: oggi non vota.', 'Il legame di Cupido si porta via anche…']) expect(heard).toContain(t);
+    for (const t of ['stessa fazione.', 'fazioni diverse.', 'ha visto un fantasma: oggi non parla e non vota.', 'Il legame di Cupido si porta via anche…']) expect(heard).toContain(t);
     // A caso lo scambio dei voti e la vittoria dello scemo possono non capitare: qui succede tutto insieme.
     const game = {
       ...createGame({ players: (['lupo', 'veggente', 'tenente', 'cittadino'] as const).map((role, i) => ({ name: `Giocatore ${i + 1}`, role })), extras: [], wolves: 1, seed: 1 }),

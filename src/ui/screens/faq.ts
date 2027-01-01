@@ -155,12 +155,12 @@ export const rulings: Ruling[] = [
   {
     roles: ['fantasma'], coins: true,
     question: 'Chi è spaventato può ricevere il doppio voto?',
-    answer: 'No. Salta entrambi i turni di eliminazione e non conta per la loro maggioranza. Vota però sul potere delle monete e sul destinatario.',
+    answer: 'No. Per tutto il giorno non parla e non vota, né per eliminare né sulle monete, e non conta per la maggioranza. Può ricevere lo scudo.',
   },
   {
     roles: ['fantasma', 'gufo'],
     question: 'Il gufo può mandare al ballottaggio chi è spaventato?',
-    answer: 'Sì. Marco può ricevere voti ed essere eliminato anche se il fantasma gli ha tolto il voto.',
+    answer: 'Sì. Marco può ricevere voti ed essere eliminato anche se il fantasma gli ha tolto la parola e il voto.',
   },
   {
     roles: ['cupido', 'scemo'],

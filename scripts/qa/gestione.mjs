@@ -261,7 +261,7 @@ const scenarios = {
   },
   async 'guida: tre schede, ricerca su tutte'() {
     const t = await open('/narratore');
-    await t.page.locator('.bottomnav button', { hasText: 'Guida' }).click();
+    await t.page.locator('.bottomnav button', { hasText: 'Regole' }).click();
     for (const name of ['Regolamento', 'Ruoli', 'FAQ']) {
       await t.press(name);
       await t.page.waitForTimeout(150);

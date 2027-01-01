@@ -246,7 +246,7 @@ export interface PublicGame {
   doubleVote: string | null;
   coinResult: string | null;
   owlToday: string | null;
-  /** Chi oggi non vota: ha visto un fantasma. */
+  /** Chi oggi non parla e non vota: ha visto un fantasma. */
   scared: string | null;
   /** Penitenza di oggi. */
   penance: Penance | null;
@@ -307,8 +307,6 @@ export interface Me {
   became?: MythoRole | null;
   /** È uscito ed è diventato un fantasma. */
   ghost?: boolean;
-  /** Legato da Cupido a qualcuno: chi sia l'altro non lo sa. */
-  struck?: boolean;
   /** La coppia già pronta, solo al truccavoti e solo mentre viene chiamato: stanotte non indica nessuno. */
   pair?: Pair;
   /** Vede tutto: chi narra, e tutti a partita finita. */
@@ -336,7 +334,7 @@ export interface RoomView {
   table: { seq: number; undo: number } | null;
   /** Registro segreto: solo per chi narra e, a partita finita, per tutti. */
   log: LogEntry[];
-  /** Chi chiede di rientrare da un altro dispositivo: lo vede solo chi gestisce la stanza. */
+  /** Chi chiede di rientrare da un altro dispositivo: lo vedono solo chi narra e chi gestisce la stanza. */
   claims: { id: string; name: string }[];
   /** Avviso per tutti. */
   notice: { text: string; at: number } | null;

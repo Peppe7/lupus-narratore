@@ -144,7 +144,27 @@ describe('nuovi ruoli online', () => {
     expect(t.g.day).toMatchObject({ step: 'esito', eliminated: t.who('lupo').id });
   });
 
-  it('Cupido sceglie due nomi, o aspetta; i frecciati lo vedono sul loro telefono', () => {
+  it('chi è spaventato non parla: non decide nemmeno quando si vota', () => {
+    const t = table(['fantasma']);
+    const target = t.who('veggente').id;
+    t.set({
+      phase: 'giorno',
+      morning: { night: 1, dead: null, seerDead: null, victim: null, coinsBefore: 0, coinsAfter: 0, scared: target } as unknown as GameState['morning'],
+      day: { step: 'discussione', round: 1, candidates: null, lastTally: null, eliminated: null, finalTie: false },
+    });
+    expect(t.view(target).task).toBeNull();
+    expect(t.as(target, { t: 'readyToVote', ready: true }).error).toMatch(/fantasma/);
+    // Dodici vivi, undici che parlano: bastano in sei.
+    const others = alivePlayers(t.g).filter((p) => p.id !== target);
+    expect(t.view(others[0].id).task).toMatchObject({ k: 'discuss', needed: 6 });
+    for (const p of others.slice(0, 6)) {
+      expect(t.g.day!.step).toBe('discussione');
+      expect(t.as(p.id, { t: 'readyToVote', ready: true }).error).toBeUndefined();
+    }
+    expect(t.g.day!.step).toBe('voto');
+  });
+
+  it('Cupido sceglie due nomi, o aspetta; ai frecciati nessuno lo dice', () => {
     const t = table(['cupido']);
     const cupid = t.who('cupido').id;
     const pair = [t.who('cittadino').id, t.who('lupo').id] as [string, string];
@@ -157,8 +177,7 @@ describe('nuovi ruoli online', () => {
     expect(t.as(cupid, { t: 'pair', pair }).error).toBeUndefined();
     for (const p of t.g.players) {
       const v = t.view(p.id);
-      expect(v.me.struck).toBe(pair.includes(p.id));
-      if (p.id !== cupid) expect(JSON.stringify(v)).not.toContain('Hai legato');
+      if (p.id !== cupid) expect(JSON.stringify([v.me, v.game, v.log])).not.toMatch(/legat|frecciat|lovers/i);
     }
     // Una volta sola: la notte dopo Cupido non ha più niente da scegliere.
     t.set({ nightStep: 'cupido' });
@@ -289,14 +308,20 @@ describe('regole della partita completa online', () => {
     expect(v.game!.players.filter((p) => p.role && !p.wolf)).toHaveLength(0);
   });
 
-  it('lo spaventato sceglie potere e destinatario delle monete', () => {
+  it('lo spaventato non vota sulle monete: decidono gli altri, che possono dargli lo scudo', () => {
     const t = table(['fantasma']);
     const scared = t.who('veggente').id;
     t.set({ phase: 'mattina', coins: 2, morning: { scared, coinDecision: null } as GameState['morning'] });
-    expect(t.view(scared).task?.k).toBe('coinPower');
-    for (const p of alivePlayers(t.g)) expect(t.as(p.id, { t: 'coinPower', power: 'scudo' }).error).toBeUndefined();
-    expect(t.view(scared).task?.k).toBe('coinTarget');
-    expect(t.as(scared, { t: 'coinTarget', target: scared }).error).toBeUndefined();
+    const voters = alivePlayers(t.g).filter((p) => p.id !== scared);
+    expect(t.view(scared).task).toBeNull();
+    expect(t.as(scared, { t: 'coinPower', power: 'scudo' }).error).toMatch(/fantasma/);
+    expect(t.view(voters[0].id).task).toMatchObject({ k: 'coinPower', voters: voters.length });
+    for (const p of voters) expect(t.as(p.id, { t: 'coinPower', power: 'scudo' }).error).toBeUndefined();
+    expect(t.view(scared).task).toBeNull();
+    expect(t.as(scared, { t: 'coinTarget', target: scared }).error).toMatch(/fantasma/);
+    expect(t.view(voters[0].id).task).toMatchObject({ k: 'coinTarget', voters: voters.length });
+    for (const p of voters) expect(t.as(p.id, { t: 'coinTarget', target: scared }).error).toBeUndefined();
+    expect(t.g.morning!.coinDecision).toEqual({ kind: 'scudo', target: scared });
   });
 
   it('al ballottaggio decisivo anche due astensioni totali producono un esito', () => {

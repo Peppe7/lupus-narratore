@@ -95,8 +95,8 @@ const LINES: Record<string, readonly string[]> = {
   pettegolezzoSi: ['La pettegola giurò che {x} e {y} stavano dalla stessa parte.'],
   pettegolezzoNo: ['La pettegola giurò che {x} e {y} non stavano dalla stessa parte.'],
   spavento: [
-    '{x} vide qualcosa attraversare il muro: il giorno dopo non riuscì ad alzare la mano.',
-    'Una voce gelida chiamò {x} per nome. Quel giorno la sua mano non votò.',
+    '{x} vide qualcosa attraversare il muro: il giorno dopo non riuscì né a parlare né ad alzare la mano.',
+    'Una voce gelida chiamò {x} per nome. Quel giorno la sua sedia restò muta e la sua mano non votò.',
   ],
   frecce: ['Due frecce partirono nel buio: da allora {x} e {y} ebbero un solo destino.'],
   cuore: ['Il cuore di {x} si fermò insieme a quello di {y}.'],

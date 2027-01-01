@@ -1010,10 +1010,11 @@ export function resolveNight(state: GameState): GameState {
     s = addLog(s, 'notte', `Il truccavoti abbina ${who} e ${other}.`, { k: 'trucco', who, other });
   }
   const owlAlive = ifAlive(d.owl);
-  const penance = ifAlive(d.puppet?.id) ? d.puppet! : null;
-  if (penance) s = addLog(s, 'notte', penanceLine(nameOf(s, penance.id), penance.what), { k: 'penitenza', who: nameOf(s, penance.id), what: penance.what });
   // Si contano i vivi all’alba, dopo il legame di Cupido e l’eventuale risurrezione.
   const scared = alivePlayers(s).length <= 3 ? null : ifAlive(d.scare);
+  // Le penitenze si fanno con la voce: chi è spaventato oggi non parla.
+  const penance = ifAlive(d.puppet?.id) && d.puppet!.id !== scared ? d.puppet! : null;
+  if (penance) s = addLog(s, 'notte', penanceLine(nameOf(s, penance.id), penance.what), { k: 'penitenza', who: nameOf(s, penance.id), what: penance.what });
   if (scared) s = addLog(s, 'notte', scaredLine(nameOf(s, scared)), { k: 'spavento', who: nameOf(s, scared) });
   const morning: MorningState = {
     night: n,

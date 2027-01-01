@@ -983,7 +983,6 @@ function Ghosts({ g, dispatch }: StepProps) {
 /* ---------------- Cupido: due nomi, una volta a partita ---------------- */
 
 function Cupid({ g, dispatch }: StepProps) {
-  const { phones } = usePrefs();
   const [blocked, setBlocked] = useBlocked();
   const [sel, setSel] = useState<string[]>([]);
   /** «Non stanotte» scelto, ma non ancora confermato. */
@@ -1015,10 +1014,8 @@ function Cupid({ g, dispatch }: StepProps) {
       {can ? (
         <>
           <Todo>
-            Se vuole legare due persone, tocca i due nomi, altrimenti «Non stanotte», e conferma.{' '}
-            {phones
-              ? 'I due lo leggono aprendo la loro carta sul telefono: domattina di’ a tutti di guardarla, così non si capisce chi sono.'
-              : 'Poi, mentre tutti dormono, fai il giro del tavolo e tocca sulla spalla solo i due frecciati: non devono sapere con chi sono legati.'}
+            Se vuole legare due persone, tocca i due nomi, altrimenti «Non stanotte», e conferma. I due non devono sapere di essere stati
+            frecciati: non dirlo e non farlo capire.
             <span className="count-chip yes">{sel.length}/2 scelti</span>
           </Todo>
           <PlayerGrid

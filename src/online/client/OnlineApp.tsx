@@ -33,7 +33,7 @@ import {
   wakeTitle,
 } from '../../logic';
 import type { ExtraRole, NightStep, Role } from '../../logic';
-import { RoleIcon, MoonIcon, SunIcon, CoinIcon } from '../../ui/art/icons';
+import { BookIcon, RoleIcon, MoonIcon, SunIcon, CoinIcon } from '../../ui/art/icons';
 import { RoleCard, RoleScene } from '../../ui/art/RoleCard';
 import { useScrollTop, useSettled, useWakeLock } from '../../ui/hooks';
 import { local, usePersistent, withDefaults } from '../../ui/safeStorage';
@@ -52,6 +52,7 @@ import { Recap, Winners } from '../../ui/Finale';
 import { Entry } from '../../ui/Entry';
 import { Guide } from '../../ui/Guide';
 import { saveFinished } from '../../ui/storage';
+import { Presence, ShareRoom } from './Presence';
 import { RoomControls, SessionActions, TimeSettings } from './RoomControls';
 import { CardBack, NightCard, TornCard } from './Cards';
 import { Farewell, OutPlaque } from './Farewell';
@@ -368,7 +369,12 @@ function Room({
       sky={sky}
       scene={scene}
       universe={universeOf(view.config.universe).id}
-      top={<RoomBar view={view} status={status} latency={conn.latency} audio={audio} setAudio={setAudio} />}
+      top={
+        <>
+          <RoomBar view={view} status={status} latency={conn.latency} audio={audio} setAudio={setAudio} />
+          {g && g.phase !== 'fine' && !table && view.me.manages && <Presence view={view} offset={conn.offset} />}
+        </>
+      }
     >
       {banners}
       {view.stage === 'lobby' || !g ? (
@@ -388,12 +394,12 @@ function NotSaved() {
   return usePersistent() ? null : (
     <p className="hint" role="note">
       Questo browser non salva i dati (navigazione privata, cookie bloccati o spazio finito). Puoi giocare, ma tieni aperta la pagina: se la
-      chiudi o la ricarichi, per riprendere il posto rientra con lo stesso nome e fatti confermare da chi gestisce la stanza.
+      chiudi o la ricarichi, per riprendere il posto rientra con lo stesso nome e fatti confermare da chi narra o da chi gestisce la stanza.
     </p>
   );
 }
 
-/** Chi vuole riprendersi il posto da un altro dispositivo: decide chi gestisce la stanza. */
+/** Chi vuole riprendersi il posto da un altro dispositivo: decide chi narra o chi gestisce la stanza. */
 function Claims({ view, send }: { view: RoomView; send: Send }) {
   return view.claims.map((c) => (
     <section key={c.id} className="claim card-panel" role="alertdialog" aria-label={`Rientro di ${c.name}`}>
@@ -525,8 +531,9 @@ function RoomBar({
       )}
       <span className="spacer" />
       <Signal status={status} latency={latency} />
-      <button className="icon-btn" aria-label="Ruoli e regole" onClick={() => setGuide(true)}>
-        ?
+      <button className="btn small rules-btn" aria-label="Ruoli e regole" onClick={() => setGuide(true)}>
+        <BookIcon size={18} />
+        Regole
       </button>
       <OnlineAudio audio={audio} setAudio={setAudio} voice={view.config.mode === 'tavolo' ? false : undefined} card={isCard(view)} />
       {guide && createPortal(<Guide coins={withCoins(view)} trail={withTrail(view)} onClose={() => setGuide(false)} />, document.querySelector('.app')!)}
@@ -741,9 +748,6 @@ function LobbyGroup({ view, send }: { view: RoomView; send: Send }) {
   const host = me.manages;
   const { playing } = planOf(view);
   const bots = view.members.filter((m) => m.bot).length;
-  const link = `${location.origin}/?s=${view.code}`;
-  const [copied, setCopied] = useState(false);
-  const [manualLink, setManualLink] = useState(false);
 
   // Numero libero per il prossimo giocatore aperto da questo computer.
   const lastGuest = useRef(1);
@@ -754,28 +758,12 @@ function LobbyGroup({ view, send }: { view: RoomView; send: Send }) {
     openGuest(view.code, k);
   };
 
-  const share = async () => {
-    const text = `Vieni a giocare a lupi e villaggio! Stanza ${view.code}: ${link}`;
-    try {
-      if (navigator.share) await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-      }
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setManualLink(true);
-    }
-  };
-
   return (
     <div className="lobby-side">
       <section className="room-code card-panel">
         <span className="muted small">Codice della stanza</span>
         <strong className="code">{view.code}</strong>
-        <button className="btn wide" onClick={share}>
-          {copied ? 'Link copiato ✓' : 'Invita amici'}
-        </button>
-        {manualLink && <input aria-label="Link di invito da copiare" readOnly value={link} onFocus={e => e.currentTarget.select()} />}
+        <ShareRoom code={view.code} label="Invita amici" text="Vieni a giocare a lupi e villaggio!" />
       </section>
       <NotSaved />
 
@@ -1127,7 +1115,7 @@ function GameScreen({
       <Fallen view={view} />
       <aside className="t-card">
         {me.alive === false && <OutPlaque view={view} table={false} />}
-        {me.struck && <Struck />}
+        <Haunted view={view} />
         <MyCard view={view} />
       </aside>
       <div className="t-main">
@@ -1148,15 +1136,18 @@ function GameScreen({
   );
 }
 
-/** Frecciato da Cupido: chi è l'altro non lo sa. */
-const Struck = () => (
-  <p className="struck">
-    <RoleIcon role="cupido" size={22} />
-    <span>
-      <strong>Sei stato frecciato.</strong> Cupido ti ha legato a qualcuno, ma non sai a chi: se uno dei due muore, muore anche l’altro.
-    </span>
-  </p>
-);
+/** Chi ha visto un fantasma lo legge anche sul suo telefono, dal mattino fino a sera. */
+function Haunted({ view }: { view: RoomView }) {
+  const { scared } = view.game!;
+  return scared && scared === myPid(view) && view.me.alive ? (
+    <p className="haunted" role="status">
+      <RoleIcon role="fantasma" size={22} />
+      <span>
+        <strong>Hai visto un fantasma.</strong> Fino a stasera non parli e non voti, ma gli altri possono votare te.
+      </span>
+    </p>
+  ) : null;
+}
 
 /** Narratore al Tavolo, per chi gioca: la carta e gli appunti, finché la partita non finisce. */
 function TableCard({ view, offset }: { view: RoomView; offset: number }) {
@@ -1166,6 +1157,7 @@ function TableCard({ view, offset }: { view: RoomView; offset: number }) {
       {timer && <TableTimer timer={timer} offset={offset} />}
       <Farewell view={view} />
       {view.me.alive === false && <OutPlaque view={view} table />}
+      <Haunted view={view} />
       <MyCard view={view} />
     </div>
   );
@@ -1213,8 +1205,6 @@ function MyCard({ view }: { view: RoomView }) {
             <p className="small">{roleInfo(shown, withCoins(view), view.config.universe).power}</p>
             {pack.length > 0 && <p className="small">Il tuo branco: {pack.map((p) => p.name).join(', ')}</p>}
           </div>
-          {/* Al tavolo i vicini vedono lo schermo: si legge solo a carta scoperta. */}
-          {view.me.struck && isCard(view) && <Struck />}
           {isCard(view) && <RoleSheet role={shown} coins={withCoins(view)} trail={withTrail(view)} />}
         </div>
       )}
@@ -1807,7 +1797,7 @@ function PairTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
   return (
     <Wake role="cupido" title={`Tocca a te, ${roleCall('cupido')}`}>
       <p>
-        Vuoi legare due persone? Se muore una, muore anche l’altra. Sapranno di essere state frecciate, ma non con chi. Puoi farlo una volta sola in tutta la partita.
+        Vuoi legare due persone? Se muore una, muore anche l’altra. Non sapranno di essere state frecciate. Puoi farlo una volta sola in tutta la partita.
       </p>
       <Grid view={view} choices={task.choices} selected={sel} onPick={pick} />
       <Option
@@ -1900,7 +1890,6 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
       <SayBox key={step} lines={g.say} step={step} />
       {day?.decisive && day.step !== 'esito' && <p className="callout">Terzo giorno senza morti né risurrezioni. Al ballottaggio esce il più votato, con sorteggio in caso di parità.</p>}
       {day?.drawn && <p className="callout">Parità risolta con un sorteggio tra i primi.</p>}
-      {g.phase === 'mattina' && g.scared && task && (task.k === 'coinPower' || task.k === 'coinTarget') && <p className="hint">Sulle monete vota anche chi è spaventato.</p>}
       {talking && view.task && <Hush />}
       {g.coinResult && <p className="callout">{g.coinResult}</p>}
       {g.owlToday && day?.step !== 'esito' && day?.round === 1 && (
@@ -1911,8 +1900,7 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
       {g.phase === 'giorno' && day?.step !== 'esito' && (
         <>
           {g.penance && <p className="callout">{penanceLine(nameIn(view, g.penance.id), g.penance.what)}</p>}
-          {g.scared && <p className="muted small">{scaredLine(nameIn(view, g.scared))}</p>}
-          {day?.step === 'voto' && g.scared === view.me.pid && <p className="callout">Hai visto un fantasma: per oggi guardi votare gli altri.</p>}
+          {g.scared && g.scared !== view.me.pid && <p className="callout">{scaredLine(nameIn(view, g.scared))}</p>}
         </>
       )}
       {day?.step === 'discussione' && g.timer && <TimerView timer={g.timer} offset={offset} />}

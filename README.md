@@ -270,6 +270,8 @@ scoperte, e «Notti e giorni», che si sfoglia una notte o un giorno alla volta.
   Con l’audio acceso lo schermo non si spegne.
 - Il timer della discussione lo tiene il telefono di chi narra e la stanza lo ripete su quelli di chi gioca (messaggio `tableTimer`):
   l’ultimo minuto è in evidenza, con una vibrazione dove il telefono la consente. Allo scadere la partita non va avanti da sola.
+- Sotto la barra in alto chi narra vede sempre chi è in linea e il codice della stanza (`src/online/client/Presence.tsx`). Toccandola
+  trova l’elenco e il link da mandare a chi deve rientrare. Con il Narratore Automatico la stessa riga la vede chi gestisce la stanza.
 - Non ci sono voce registrata, tempi per le mosse, pause né subentri: se chi narra si scollega, la partita aspetta il suo rientro.
 - Per provarla da un telefono solo si aggiungono i giocatori di prova dalla sala, come con il Narratore Automatico. Qui le mosse sono
   tutte di chi narra: al turno di un bot (sospetti, notte, monete, voto) compare un pulsante che fa scegliere a caso l’app
@@ -291,7 +293,7 @@ ogni notte ha la sua scheda, anche se non si è fatto niente. Le risposte a lupe
 
 Per eliminare un giocatore o decidere come usare le monete serve più della metà dei voti disponibili.
 Le astensioni non abbassano la soglia. Il doppio voto aumenta di uno il totale dei voti disponibili
-per l’eliminazione e vale anche al ballottaggio. Per potere e destinatario ogni persona viva ha un voto.
+per l’eliminazione e vale anche al ballottaggio. Per potere e destinatario ogni persona viva ha un voto, tranne chi è spaventato.
 Senza maggioranza si rivota una volta fra i primi due, inclusi i pari merito. Se manca ancora la maggioranza,
 nessuno esce oppure si conservano le monete. Con il Gufo si applica la regola speciale descritta nella sua scheda.
 Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a voce.
@@ -299,7 +301,7 @@ Nella modalità rapida al tavolo il narratore conferma la maggioranza contata a 
 ### Regole per le partite complete
 
 - Il lupetto e il mitomane conservano il ruolo che avevano alla morte. Il mitomane non imita di nuovo.
-- Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato salta i due voti di eliminazione ma vota sulle monete.
+- Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato per quel giorno non parla e non vota, né per eliminare né sulle monete, ma può essere votato. Le penitenze si fanno con la voce: se tocca alla stessa persona, la penitenza si perde.
 - Il gufo può imporre il ballottaggio anche contro chi ha la maggioranza. Il truccavoti indica una persona a notte, mai la stessa due volte: due nomi formano una coppia, che si scambia i totali pesati in ogni scrutinio in cui entrambi ricevono almeno un voto. Lo scambio si annuncia solo se ha cambiato l’esito, e da quella notte la coppia si scioglie. Fino ad allora il truccavoti non indica nessuno. Se uno dei due esce, l’altro aspetta un nuovo nome.
 - Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
 - Al terzo giorno consecutivo senza morti né risurrezioni il primo turno resta a maggioranza assoluta. Le trasformazioni
@@ -330,7 +332,7 @@ un minuto. Questa opzione cambia solo il tempo della discussione.
 Chi gestisce la stanza può mettere in pausa e prolungare la discussione ordinaria. Se si scollega subentra temporaneamente la
 prima persona connessa, che può solo proporre di interrompere: serve il sì di oltre metà delle persone, comprese quelle fuori
 dal gioco, esclusi i bot. Dopo un minuto di assenza si può affidare un posto a un bot fino al rientro.
-Chi si scollega ritrova il suo posto dallo stesso dispositivo; da un altro, a partita iniziata, serve la conferma di chi gestisce.
+Chi si scollega ritrova il suo posto dallo stesso dispositivo; da un altro, a partita iniziata, serve la conferma di chi gestisce o di chi narra.
 Una stanza senza nessuno collegato si cancella dopo dodici ore. Se si scollegano tutti, la partita si ferma fino al primo rientro.
 
 ### Terminare, espellere, chiudere

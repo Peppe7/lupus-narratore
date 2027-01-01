@@ -6,7 +6,7 @@ export function Guide({ onClose, ...guide }: { onClose: () => void; initial?: Gu
   return (
     <dialog className="guide" ref={dialog} onCancel={onClose} aria-label="Ruoli e regole">
       <div className="guide-bar">
-        <strong>Guida al gioco</strong>
+        <strong>Ruoli e regole</strong>
         <button className="btn small" onClick={onClose}>Chiudi</button>
       </div>
       <div className="guide-body"><RulesScreen {...guide} /></div>

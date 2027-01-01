@@ -372,22 +372,36 @@ describe('Narratore al Tavolo', () => {
     expect(bots()).toBe(0);
   });
 
-  it('i due frecciati lo sanno, ma non con chi; nessun altro telefono lo dice', () => {
+  it('ai due frecciati non lo dice nessun telefono, nemmeno con gli appunti di una partita già cominciata', () => {
     const t = table(12, ['cupido', 'truccavoti']);
     const cupid = t.g.players.find((p) => p.role === 'cupido')!;
     const pair = t.g.players.filter((p) => p.role === 'cittadino').slice(0, 2).map((p) => p.id) as [string, string];
     while (t.g.nightStep !== 'cupido') t.move(anyMove(t.g, t.rand));
     t.move({ type: 'CUPID', pair });
+    t.room.notes[pair[0]] = [...(t.room.notes[pair[0]] ?? []), { k: 'notte', n: 1, mark: 'cupido', label: 'Frecciato', text: 'Cupido ti ha legato a qualcuno' }];
     for (const p of t.g.players) {
       const v = t.view(t.member(p.id));
-      expect(v.me.struck).toBe(pair.includes(p.id));
-      expect(v.me.notes.some((n) => n.label === 'Frecciato')).toBe(pair.includes(p.id));
-      const other = t.g.players.find((x) => x.id === pair.find((id) => id !== p.id))!.name;
-      if (pair.includes(p.id)) expect(JSON.stringify(v.me)).not.toContain(other);
-      if (p.id !== cupid.id) expect(JSON.stringify([v.me.notes, v.game])).not.toContain('Hai legato');
+      if (p.id !== cupid.id) expect(JSON.stringify([v.me, v.game, v.log])).not.toMatch(/legat|frecciat|lovers/i);
     }
-    t.move({ type: 'UNDO' });
-    expect(t.view(t.member(pair[0])).me).toMatchObject({ struck: false });
+    expect(t.view(t.narr).full!.lovers).toEqual(pair);
+  });
+
+  it('chi narra vede chi non è in linea e conferma lui chi rientra da un altro telefono', () => {
+    const t = table(8, []);
+    const lost = t.room.members.find((m) => m.id !== t.host && m.id !== t.narr)!;
+    const other = t.room.members.find((m) => ![t.host, t.narr, lost.id].includes(m.id))!;
+    t.room = setOnline(t.room, lost.id, false, 2000);
+    expect(t.view(t.narr).members.find((m) => m.id === lost.id)).toMatchObject({ online: false, offlineSince: 2000 });
+    const out = handle(t.room, null, { t: 'join', name: lost.name, token: 'telefono-nuovo-1', back: true }, 3000, t.rand);
+    const narrator = t.room.members.find((m) => m.id === t.narr)!.name;
+    expect(out).toMatchObject({ waiting: true, error: `${narrator} narra e deve confermare che sei tu. Appena lo fa, riprendi il tuo posto.` });
+    t.room = out.room;
+    expect(t.view(t.narr).claims).toEqual([{ id: lost.id, name: lost.name }]);
+    expect(t.view(other.id).claims).toEqual([]);
+    expect(t.send(other.id, { t: 'admit', id: lost.id, yes: true })).toMatch(/narra/);
+    t.ok(t.narr, { t: 'admit', id: lost.id, yes: true });
+    expect(t.room.members.find((m) => m.id === lost.id)!.token).toBe('telefono-nuovo-1');
+    expect(t.view(t.narr).claims).toEqual([]);
   });
 
   it('anche il tavolo più grande sta in un salvataggio (2 MB)', () => {

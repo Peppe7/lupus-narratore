@@ -152,7 +152,7 @@ const SCENARIOS = {
     v.page.on('requestfailed', (r) => r.url().startsWith(v.s.base) && lost.push(r.url().replace(v.s.base, '')));
     await v.page.reload();
     check(this.name, (await screen(v.page)).length > 20 && (await present(v.page)).nightStep === 'veggente');
-    for (const tab of ['Guida', 'Storico', 'Opzioni']) await v.page.locator('.bottomnav button', { hasText: tab }).click().then(() => screen(v.page));
+    for (const tab of ['Regole', 'Storico', 'Opzioni']) await v.page.locator('.bottomnav button', { hasText: tab }).click().then(() => screen(v.page));
     const broken = await v.page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src));
     check('nessuna immagine e nessun file mancante senza rete', !broken.length && !lost.length, [...broken, ...lost].join(' '));
     return v;

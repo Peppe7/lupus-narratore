@@ -768,6 +768,7 @@ h3 {
 }
 
 .callout {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 12px;

@@ -72,7 +72,7 @@ export function matchGuide(coins: boolean, trail = true): Chapter[] {
       ],
       steps: [
         ['Confrontate i sospetti', 'Chi è vivo può accusare, difendersi o bluffare. Il veggente può raccontare ciò che ha scoperto, ma rischia di attirare l’attenzione dei lupi.'],
-        ['Votate', 'Scegliete un’altra persona viva oppure astenetevi. Con tre vivi o meno all’alba lo spavento si annulla e votano tutti. Chi è spaventato può essere votato ma non vota e non conta per la soglia. Per eliminare qualcuno serve più della metà dei voti disponibili. Astenersi non abbassa la soglia.'],
+        ['Votate', 'Scegliete un’altra persona viva oppure astenetevi. Con tre vivi o meno all’alba lo spavento si annulla e votano tutti. Chi è spaventato non parla e non vota: può essere votato, ma non conta per la soglia. Per eliminare qualcuno serve più della metà dei voti disponibili. Astenersi non abbassa la soglia.'],
         ['Se manca la maggioranza', 'Si rivota una volta tra i due più votati e gli eventuali pari merito. Con un solo nome votate per confermarlo. Senza voti non esce nessuno, salvo l’intervento del gufo o il ballottaggio decisivo.'],
         ['Se interviene il gufo', 'Se il suo indicato è vivo e non è in testa, sfida chi è in testa anche se ha già la maggioranza. Se tutti si astengono, si vota solo sull’indicato.'],
         ['Ballottaggio decisivo', 'Al terzo giorno consecutivo senza morti né risurrezioni, al ballottaggio esce chi ha più voti dopo gli scambi. In parità si sorteggia tra i primi, anche a zero voti. Se al primo turno nessuno o una sola persona riceve voti, vanno al ballottaggio tutti i vivi. Se però il gufo ha indicato una persona viva, vale la sua regola: contro l’unica persona votata si sfidano solo in due. Se l’indicato è l’unico nome, ci va da solo ed esce.'],
@@ -121,7 +121,7 @@ export function matchGuide(coins: boolean, trail = true): Chapter[] {
       ['Di notte, prima dei lupi', 'Ogni persona viva indica in segreto un sospettato o si astiene. Nessuno viene eliminato dai sospetti.'],
       ['Braccia incrociate', 'Se c’è almeno una moneta, una volta a partita i lupi possono rinunciare all’attacco. Le monete spariscono e quella notte non se ne guadagnano.'],
       ['All’alba, contate i sospetti', `Valgono le scelte di chi era vivo a inizio notte con questi ruoli: ${listNames(SUSPECT_ROLES.map(r => CAST[r].name))}. Se un solo nome è in testa ed era già un lupo, guadagnate una moneta, fino a due. In parità non guadagnate nulla.`],
-      ['Di giorno, con due monete', 'Prima del voto di eliminazione scegliete il potere e poi chi lo riceve. Vota anche chi è spaventato. Serve la maggioranza assoluta dei vivi. Se rimandate o manca la maggioranza dopo il ballottaggio, conservate le monete. Dopo la spesa tornate a zero.'],
+      ['Di giorno, con due monete', 'Prima del voto di eliminazione scegliete il potere e poi chi lo riceve. Chi è spaventato non vota. Serve la maggioranza assoluta di chi può votare. Se rimandate o manca la maggioranza dopo il ballottaggio, conservate le monete. Dopo la spesa tornate a zero.'],
       ['Doppio voto o scudo?', 'Il doppio voto vale in entrambi i turni di eliminazione e aumenta anche il peso totale. Lo scudo ferma il morso e la trasformazione la notte seguente, ma non lo sguardo del veggente sul criceto né la morte per il legame di Cupido.'],
     ],
     example: 'Tre cittadini hanno sospettato Marco e uno ha indicato Eva. Il villaggio guadagna una moneta. Il narratore non rivela il nome di Marco. Per spendere bisogna aspettare la seconda moneta.',

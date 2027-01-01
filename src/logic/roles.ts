@@ -145,7 +145,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     limits: [
       'La penitenza la estrae l’app: parlare in rima, solo sottovoce, in terza persona…',
       'Non può scegliere se stesso.',
-      'Se la persona scelta muore nella notte, la penitenza si perde.',
+      'Se nella notte la persona scelta muore o viene spaventata da un fantasma, la penitenza si perde.',
     ],
     special: [
       'Al mattino il narratore annuncia chi fa la penitenza e quale, senza dire chi è il burattinaio.',
@@ -179,7 +179,7 @@ export const ROLES: Record<Role, RoleInfo> = {
     plural: 'Fantasmi',
     team: 'villaggio',
     optional: true,
-    power: 'Nessuno lo è all’inizio: lo diventano i primi tre che escono dal gioco e non stanno con i lupi. Ogni notte scelgono insieme chi perde il voto di eliminazione.',
+    power: 'Nessuno lo è all’inizio: lo diventano i primi tre che escono dal gioco e non stanno con i lupi. Ogni notte scelgono insieme una persona: il giorno dopo non parla e non vota.',
     limits: [
       'Lupi, indemoniato, truccavoti, lupetto e mitomane diventati lupi non diventano fantasmi e non occupano un posto.',
       'I fantasmi sono al massimo 3. Se uno torna in vita il posto si libera: lo prende chi esce dopo, non chi era già fuori.',
@@ -189,8 +189,8 @@ export const ROLES: Record<Role, RoleInfo> = {
     special: [
       'Il fantasma conserva la sua carta e la sua fazione: vince o perde con quella. Non usa più gli altri suoi poteri.',
       'Se due persone escono insieme e resta un posto solo, diventa fantasma la prima annunciata.',
-      'Al mattino il narratore annuncia chi è spaventato. Salta entrambi i turni di eliminazione, ma può essere votato.',
-      'Anche chi è spaventato vota sul potere delle monete e sul destinatario. Non può ricevere il doppio voto.',
+      'Al mattino il narratore annuncia chi è spaventato. Fino a sera non parla e non vota, nemmeno al ballottaggio, ma può essere votato.',
+      'Chi è spaventato non vota nemmeno sulle monete e non può ricevere il doppio voto. Lo scudo sì.',
       'Il voto che manca non si conta: la maggioranza si calcola su chi può votare.',
       'Agisce di notte, ma non parla, non vota e non scopre i ruoli degli altri.',
       'Chi è fantasma non si annuncia. Finché c’è qualcuno fuori si chiama ogni notte, anche se nessuno lo è diventato.',
@@ -229,7 +229,7 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Il legame parte subito, già dalla notte in cui scocca le frecce.',
     ],
     special: [
-      'I due scoprono di essere stati frecciati, ma non da chi né insieme a chi.',
+      'I due non sanno di essere stati frecciati: lo si scopre solo quando uno muore.',
       'Né il tenente né lo scudo impediscono la morte per il legame.',
       'Con la morte dei due il legame finisce: chi torna in vita è libero.',
       'Il legame non cambia fazione: ognuno vince con la sua squadra.',

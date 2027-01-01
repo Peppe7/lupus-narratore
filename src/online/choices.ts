@@ -39,7 +39,7 @@ export function tableNotes(before: GameState, now: GameState, open: boolean): Ta
     if (now.phase !== 'fine') {
       if (m.owl) add('gufo', role('gufo'), `ha indicato ${name(m.owl)}`);
       if (m.gossip) add('pettegola', role('pettegola'), `${names(m.gossip.pair)}, ${m.gossip.same ? 'stessa fazione' : 'fazioni diverse'}`);
-      if (m.scared) add('fantasma', role('fantasma'), `${name(m.scared)} oggi non vota`);
+      if (m.scared) add('fantasma', role('fantasma'), `${name(m.scared)} oggi non parla e non vota`);
       if (m.penance) add('burattinaio', role('burattinaio'), `${name(m.penance.id)} oggi deve ${m.penance.what}`);
     }
   }

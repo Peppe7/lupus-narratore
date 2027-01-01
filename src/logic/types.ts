@@ -75,7 +75,7 @@ export interface NightDraft {
   gossip?: string | null;
   /** Chi indica il truccavoti stanotte. */
   rig?: string | null;
-  /** Chi spaventano i fantasmi: domani non vota. */
+  /** Chi spaventano i fantasmi: domani non parla e non vota. */
   scare?: string | null;
 }
 
@@ -113,7 +113,7 @@ export interface MorningState {
   penance?: Penance | null;
   /** Confronto della pettegola tra il nome della notte scorsa e quello di stanotte. */
   gossip?: { pair: Pair; same: boolean } | null;
-  /** Spaventato dai fantasmi: oggi non vota. */
+  /** Spaventato dai fantasmi: oggi non parla e non vota. */
   scared?: string | null;
   /** Vittima scelta dai lupi e suo destino (informazione segreta). */
   victim: { id: string; fate: VictimFate } | null;

@@ -290,7 +290,6 @@ export function cupidPairError(state: GameState, pair: Pair): string | null {
 }
 
 /** Legato da Cupido a qualcuno, e il legame è ancora vivo. */
-export const isStruck = (state: GameState, id: string): boolean => !!state.lovers?.includes(id);
 
 /** Chi muore per il legame, quando almeno uno dei due è già morto (null = nessuno). */
 export function heartbroken(state: GameState): Player | null {
@@ -299,12 +298,12 @@ export function heartbroken(state: GameState): Player | null {
   return a.alive ? a : b;
 }
 
-export const scaredLine = (name: string): string => `${name} ha visto un fantasma: oggi non vota.`;
+export const scaredLine = (name: string): string => `${name} ha visto un fantasma: oggi non parla e non vota.`;
 
-/** Chi oggi non vota perché i fantasmi l'hanno spaventato. */
+/** Chi oggi non parla e non vota perché i fantasmi l'hanno spaventato. */
 export const scaredToday = (state: GameState): string | null => state.morning?.scared ?? null;
 
-/** Chi vota oggi: i vivi, tranne chi è spaventato. */
+/** Chi vota oggi, per eliminare e sulle monete: i vivi, tranne chi è spaventato. */
 export function dayVoters(state: GameState): Player[] {
   const scared = scaredToday(state);
   return alivePlayers(state).filter((p) => p.id !== scared);

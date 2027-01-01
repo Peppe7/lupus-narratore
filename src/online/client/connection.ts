@@ -78,7 +78,7 @@ export interface RoomConn {
   /** Il nome è già nella stanza: chi entra può dire «sono io» e riprendersi il posto. */
   canReturn: boolean;
   takeSeat: () => void;
-  /** Ha chiesto di riprendersi il posto e aspetta la conferma di chi gestisce la stanza. */
+  /** Ha chiesto di riprendersi il posto e aspetta la conferma di chi narra o di chi gestisce la stanza. */
   waiting: boolean;
   /** Non è più in questa stanza: è stato tolto dal tavolo, o la stanza è chiusa. */
   out: string | null;

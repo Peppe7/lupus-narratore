@@ -137,7 +137,7 @@ async function universe(u) {
     await look(page, `scheda-${tab.trim()}`, u);
   }
   // Le tre schede della guida, chiuse e con ogni dettaglio aperto, poi la ricerca.
-  await page.locator('.bottomnav button', { hasText: 'Guida' }).click();
+  await page.locator('.bottomnav button', { hasText: 'Regole' }).click();
   for (const name of ['Regolamento', 'Ruoli', 'FAQ']) {
     await page.locator('.manual-tabs button', { hasText: name }).click();
     await look(page, `guida-${name}`, u);

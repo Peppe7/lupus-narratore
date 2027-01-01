@@ -154,14 +154,75 @@
 .members .m-name {
   flex: 1;
 }
-.members .dot {
+:is(.members, .presence) .dot {
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: #666;
 }
-.members .dot.on {
+.members .dot.on,
+.presence .dot {
   background: #4ccf8a;
+}
+.presence.missing .dot {
+  background: #ff9f5a;
+}
+/* Sotto la barra in alto, sempre in vista: chi è in linea e il codice per rientrare. */
+.presence {
+  position: relative;
+  z-index: 19;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px calc(12px + var(--safe-right)) 4px calc(12px + var(--safe-left));
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bar-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+.presence-who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.presence.missing .presence-who {
+  font-weight: 700;
+}
+.presence-count {
+  font-variant-numeric: tabular-nums;
+}
+.presence-code {
+  white-space: nowrap;
+}
+.presence-code strong {
+  letter-spacing: 0.08em;
+}
+.restart-sheet .members {
+  margin: 12px 0;
+}
+/* Qui chi manca è la cosa da vedere per prima. */
+.restart-sheet .members li.away {
+  opacity: 1;
+  border-color: #ff9f5a;
+}
+.restart-sheet .members li.away .dot {
+  background: #ff9f5a;
+}
+.rules-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 .badge.narr {
   background: #b9a4ff;
@@ -795,7 +856,7 @@
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .online .topbar {
+  .online :is(.topbar, .presence) {
     padding-left: 32px;
     padding-right: 32px;
   }
@@ -1134,20 +1195,19 @@
   font-weight: 600;
   cursor: pointer;
 }
-.struck {
+.haunted {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0 0 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid #ff86ab;
-  background: color-mix(in srgb, #ff86ab 16%, transparent);
+  border: 2px solid color-mix(in srgb, #a8e4f0 70%, var(--text));
+  background: color-mix(in srgb, #a8e4f0 22%, var(--panel));
   font-size: 0.92rem;
 }
-.struck svg {
+.haunted svg {
   flex: none;
-  color: #ff86ab;
 }
 /* La colonna del testo non si allarga per un nome lungo (il branco). */
 .mycard-body > div {
