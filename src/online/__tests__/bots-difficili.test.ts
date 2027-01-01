@@ -7,15 +7,14 @@ import { handle, mindOf, newRoom, nextWake, tick, viewFor, type Room } from '../
 
 const NAMES = ['Ada', 'Bea', 'Ciro', 'Dora', 'Elio'];
 const ids = NAMES.map((_, i) => `p${i + 1}`);
-/** L'elenco dei ruoli: una carta di tutto, due lupi e due cittadini, tutti in gioco. */
-const CARDS: RoleTally[] = (Object.keys(ROLES) as Role[]).map((role) => ({ role, n: role === 'lupo' || role === 'cittadino' ? 2 : 1, alive: role === 'lupo' || role === 'cittadino' ? 2 : 1 }));
-const without = (gone: Role) => CARDS.map((c) => (c.role === gone ? { ...c, alive: c.alive - 1 } : c));
+/** L'elenco dei ruoli: una carta di tutto, due lupi e due cittadini. */
+const CARDS: RoleTally[] = (Object.keys(ROLES) as Role[]).map((role) => ({ role, n: role === 'lupo' || role === 'cittadino' ? 2 : 1 }));
 
 /** La testa di un bot al tavolo con Ada, Bea, Ciro, Dora ed Elio (p1…p5). */
 function mind(me: string, over: Partial<Mind> = {}, table: Partial<Mind['table']> = {}): Mind {
   return {
     me, role: 'cittadino', evil: false, pack: [], seen: [], guarded: null, ...over,
-    table: { game: 'prova', night: 1, seats: ids.map((id, i) => ({ id, name: NAMES[i], alive: true, night: false })), talk: [], rumors: [], quiet: false, wolves: 2, cards: CARDS, fallen: [], ...table },
+    table: { game: 'prova', night: 1, seats: ids.map((id, i) => ({ id, name: NAMES[i], alive: true, night: false })), talk: [], rumors: [], quiet: false, wolves: 2, cards: CARDS, ...table },
   };
 }
 const line = (from: string, over: Partial<TalkLine>): TalkLine => ({ id: 1, n: 1, from, text: '…', k: 'rivela', ...over });
@@ -80,15 +79,10 @@ describe('come ragionano i bot difficili', () => {
     }
   });
 
-  it('chi dichiara una carta già fuori, o cambia versione, si tradisce', () => {
-    const out = { cards: without('veggente'), fallen: [{ id: 'p5', role: 'veggente' as const }], seats: ids.map((id, i) => ({ id, name: NAMES[i], alive: id !== 'p5', night: false })) };
-    const left = (me: string) => others(me).filter((id) => id !== 'p5');
-    for (const me of ['p1', 'p3', 'p4']) expect(wish(mind(me, {}, { ...out, talk: [seer('p2', 'p4', true)] }), 'voto', left(me))).toBe('p2');
-    expect(nextLine([mind('p1', {}, { ...out, talk: [seer('p2', 'p4', true)] })], false, () => 0)).toMatchObject({ k: 'accusa', target: 'p2', text: expect.stringContaining('elenco dei ruoli') });
-    // Il veggente vero, uscito prima, resta creduto.
-    expect(wish(mind('p1', {}, { ...out, talk: [seer('p5', 'p3', true)] }), 'voto', left('p1'))).toBe('p3');
-    const two = [line('p2', { role: 'gufo' }), line('p2', { id: 2, role: 'tenente' })];
-    for (const me of ['p1', 'p3']) expect(wish(mind(me, {}, { talk: two }), 'voto', others(me))).toBe('p2');
+  it('chi cambia versione si tradisce', () => {
+    const talk = [line('p2', { role: 'gufo' }), line('p2', { id: 2, role: 'tenente' })];
+    for (const me of ['p1', 'p3']) expect(wish(mind(me, {}, { talk }), 'voto', others(me))).toBe('p2');
+    expect(nextLine([mind('p1', {}, { talk })], false, () => 0)).toMatchObject({ k: 'accusa', target: 'p2', text: expect.stringContaining('ha cambiato versione') });
   });
 
   it('chi ha la carta che un altro dichiara lo smentisce, se ce n’è una sola', () => {

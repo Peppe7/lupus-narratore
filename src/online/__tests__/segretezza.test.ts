@@ -13,11 +13,8 @@ const lcg = (seed: number) => {
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 };
 
-/**
- * La stessa stanza con altri segreti: `me` è il posto di chi guarda (o niente, per chi non gioca). `watched`: chi guarda ha
- * seguito l'elenco dei ruoli a ogni uscita, quindi di chi è fuori cambia solo ciò che l'elenco lascia in dubbio.
- */
-function otherSecrets(room: Room, me: string | undefined, rand: () => number, watched = false): Room {
+/** La stessa stanza con altri segreti: `me` è il posto di chi guarda (o niente, per chi non gioca). */
+function otherSecrets(room: Room, me: string | undefined, rand: () => number): Room {
   const r = structuredClone(room);
   const g = r.game!;
   const mine = g.players.find((p) => p.id === me);
@@ -28,9 +25,7 @@ function otherSecrets(room: Room, me: string | undefined, rand: () => number, wa
   const free = g.players.filter((p) => p.id !== me && !(meWolf && isWolf(g, p)) && !(mine?.role === 'medium' && p.id === g.lastVoted));
   const wolves = new Set(g.players.filter((p) => isWolf(g, p)).map((p) => p.id));
   // Vivi con vivi e fuori con fuori: così gli stessi ruoli restano in gioco, come sarebbe in un'altra partita possibile.
-  const exits = new Set(free.filter((p) => !p.alive).map((p) => (watched ? `${p.death?.phase} ${p.death?.n}` : '')));
-  const out = [...exits].map((x) => free.filter((p) => !p.alive && (!watched || x === `${p.death?.phase} ${p.death?.n}`)));
-  for (const group of [free.filter((p) => p.alive), ...out]) {
+  for (const group of [free.filter((p) => p.alive), free.filter((p) => !p.alive)]) {
     const roles = group.map((p) => p.role);
     for (let i = roles.length - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
@@ -126,6 +121,7 @@ describe('la vista di ognuno non dipende da ciò che non deve sapere', () => {
     let checked = 0;
     for (const seed of [3, 8]) {
       const rand = lcg(seed + 100);
+      let dealt: unknown;
       for (const [room, now] of rooms(extras, seed, coins, remote)) {
         const g: GameState = room.game!;
         phases.add(g.phase === 'notte' ? g.nightStep : g.phase);
@@ -134,9 +130,9 @@ describe('la vista di ognuno non dipende da ciò che non deve sapere', () => {
           const view = viewFor(room, m.id, now);
           expect(view.full).toBeNull();
           expect(view.log).toEqual([]);
-          // I ruoli in partita: quanti sono e quanti restano, mai di chi.
-          for (const r of view.game!.roles!) expect(Object.keys(r).sort()).toEqual(['alive', 'n', 'role']);
-          expect(view.game!.roles!.reduce((n, r) => n + r.alive, 0)).toBe(g.players.filter((p) => p.alive).length);
+          // I ruoli in partita restano quelli distribuiti, anche dopo che qualcuno è uscito.
+          expect(view.game!.roles).toEqual((dealt ??= view.game!.roles));
+          for (const r of view.game!.roles!) expect(Object.keys(r).sort()).toEqual(['n', 'role']);
           const other = viewFor(otherSecrets(room, pid, rand), m.id, now);
           expect(other, `${m.name} (${g.players.find((p) => p.id === pid)?.role}), notte ${g.night}, ${g.phase} ${g.nightStep}, seme ${seed}`).toEqual(view);
           checked++;
@@ -156,7 +152,7 @@ describe('la vista di ognuno non dipende da ciò che non deve sapere', () => {
       for (const [room, now] of rooms(ALL, seed, true, false, true)) {
         lines = Math.max(lines, room.talk?.length ?? 0);
         for (const p of room.game!.players) {
-          const other = otherSecrets(room, p.id, rand, true);
+          const other = otherSecrets(room, p.id, rand);
           // Quando si esce, e se al voto, lo sanno tutti.
           other.game!.players.forEach((x, i) => (x.death = room.game!.players[i].death));
           expect(mindOf(other, other.game!.players.find((x) => x.id === p.id)!), `${p.role}, notte ${room.game!.night}`).toEqual(mindOf(room, p));

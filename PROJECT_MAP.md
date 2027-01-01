@@ -19,7 +19,7 @@
 | Messaggi e stato stanza | src/online/protocol.ts · src/online/room.ts |
 | Bot difficili: cosa sanno, cosa dicono, chi votano | src/online/bots.ts · src/online/room.ts (mindOf, speech, botMsg) |
 | Pulsanti per parlare ai bot | src/online/say.ts · src/online/client/SayPanel.tsx |
-| Ruoli in partita, vivi e fuori | src/online/client/RolesInPlay.tsx · src/logic/rules.ts (rolesInPlay) |
+| Ruoli in partita, con le schede | src/online/client/RolesInPlay.tsx · src/logic/rules.ts (rolesInPlay) |
 | Voce online | src/online/client/voice.ts · src/online/voice-text.ts |
 | Registrazioni della voce, versione, uso senza rete | scripts/generate-voce-elevenlabs.py · src/online/voce-versione.json · src/ui/offlineVoice.ts |
 | Superadmin | src/site/Superadmin.tsx · worker/superadmin.ts |

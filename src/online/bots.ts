@@ -42,8 +42,6 @@ export interface Table {
   wolves: number;
   /** L'elenco dei ruoli in partita, quello che vedono tutti. */
   cards: RoleTally[];
-  /** Le carte di chi è uscito, dove si ricavano da quell'elenco: ogni volta che qualcuno esce si vede quale ruolo cala. */
-  fallen: { id: string; role: Role }[];
 }
 
 /** Quello che sa un bot. */
@@ -61,7 +59,7 @@ export interface Mind {
   table: Table;
 }
 
-type Why = { k: 'visione' | 'scagionato'; by: string } | { k: 'mia' | 'bugia' | 'carta' | 'confessa' | 'voci' | 'accuse' | 'tanti' | 'istinto' };
+type Why = { k: 'visione' | 'scagionato'; by: string } | { k: 'mia' | 'bugia' | 'versione' | 'confessa' | 'voci' | 'accuse' | 'tanti' | 'istinto' };
 interface Opinion {
   score: Map<string, number>;
   why: Map<string, Why>;
@@ -82,10 +80,8 @@ const SURE = 9;
 const today = (t: Table) => t.talk.filter((l) => l.n === t.night);
 const claimants = (t: Table, role: Role) => [...new Set(t.talk.filter((l) => l.role === role).map((l) => l.from))];
 const seat = (t: Table, id: string) => t.seats.find((s) => s.id === id);
-const card = (t: Table, role: Role) => t.cards.find((c) => c.role === role) ?? { n: 0, alive: 0 };
-/** Di questa carta ce n'è una sola, ed è ancora in gioco. */
-const unique = (t: Table, role: Role) => card(t, role).n === 1 && card(t, role).alive === 1;
-const TURNCOATS: readonly Role[] = ['lupetto', 'mitomane'];
+/** Di questa carta ce n'è una sola. */
+const unique = (t: Table, role: Role) => t.cards.some((c) => c.role === role && c.n === 1);
 /** Carte che nessuno direbbe di avere, se non per scherzo o per confondere. */
 const CONFESSED: Partial<Record<Role, number>> = { lupo: 3, indemoniato: 2.5, truccavoti: 2.5, criceto: 1.5 };
 /** Quanto rassicura una carta dichiarata e non contestata: le altre valgono -1.5. */
@@ -97,8 +93,7 @@ const top = (ids: string[], value: (id: string) => number): string | null =>
 function opinion(m: Mind): Opinion {
   const t = m.table;
   const seen = m.evil ? [] : m.seen;
-  const known = new Map<string, boolean>(t.fallen.filter((f) => !TURNCOATS.includes(f.role)).map((f) => [f.id, f.role === 'lupo']));
-  for (const f of seen) known.set(f.id, f.wolf);
+  const known = new Map<string, boolean>(seen.map((f) => [f.id, f.wolf]));
   known.set(m.me, false);
   const score = new Map(t.seats.map((s) => [s.id, trait(t.game, m.me, s.id) * 0.8]));
   const why = new Map<string, Why>(t.seats.map((s) => [s.id, { k: 'istinto' }]));
@@ -116,13 +111,10 @@ function opinion(m: Mind): Opinion {
   const exposed = new Set<string>();
   for (const { from, role } of claims) {
     if (trust.has(from)) continue;
-    const roles = new Set(claims.filter((l) => l.from === from).map((l) => l.role!));
-    const was = t.fallen.find((f) => f.id === from)?.role;
-    if (was || roles.size > 1 || (seat(t, from)?.alive && !card(t, role!).alive)) {
-      // Chi cambia versione, o dice di avere una carta che è già fuori, si è tradito. Di chi è uscito si può sapere se era vero.
-      const honest = was === role && roles.size === 1;
-      trust.set(from, honest ? 1 : 0.05);
-      if (!honest) exposed.add(from);
+    // Chi cambia versione si è tradito.
+    if (claims.some((l) => l.from === from && l.role !== role)) {
+      trust.set(from, 0.05);
+      exposed.add(from);
       continue;
     }
     if (CONFESSED[role!]) {
@@ -131,7 +123,7 @@ function opinion(m: Mind): Opinion {
     }
     const rivals = claimants(t, role!).filter((id) => id !== from);
     const facts = claims.filter((l) => l.from === from).flatMap((l) => l.facts ?? []);
-    const only = card(t, role!).n === 1;
+    const only = unique(t, role!);
     const named = [...new Set(facts.filter((f) => f.wolf).map((f) => f.id))];
     let c = 1;
     if (known.get(from) || (only && m.role === role && !m.evil)) c = 0;
@@ -164,7 +156,7 @@ function opinion(m: Mind): Opinion {
     }
     // Una carta dichiarata e non contestata fa buona impressione, una bugia scoperta no.
     if (c >= 0.9) add(from, CALM[role!] ?? -1.5, { k: 'istinto' });
-    else add(from, (1 - c) * 3, { k: exposed.has(from) ? 'carta' : 'bugia' });
+    else add(from, (1 - c) * 3, { k: exposed.has(from) ? 'versione' : 'bugia' });
     const told = new Map(claims.filter((l) => l.from === from).flatMap((l) => (l.facts ?? []).map((f) => [f.id, { ...f, role: l.role }] as const)));
     for (const f of told.values()) add(f.id, (f.wolf ? 5 : f.role === 'tenente' ? -1.5 : -4) * c, { k: 'visione', by: from });
     // Chi è stato scagionato da un bugiardo scoperto fa pensare a un compagno.
@@ -283,7 +275,7 @@ function urge(m: Mind, rushed: boolean): Urge | null {
 
   const seers = claimants(t, 'veggente');
   const fake = mine.some((l) => l.role === 'veggente');
-  const free = card(t, 'veggente').alive > 0 && !mine.some((l) => l.role && l.role !== 'veggente') && !seers.some((id) => id === m.me || m.pack.includes(id));
+  const free = !mine.some((l) => l.role && l.role !== 'veggente') && !seers.some((id) => id === m.me || m.pack.includes(id));
   const accuser = today(t).find((l) => l.from !== m.me && l.facts?.some((f) => f.id === m.me && f.wolf))?.from;
   if (accuser && !said('difesa', 'smentita')) {
     if (m.evil && free && trait(t.game, m.me, 'bluff') < 0.7)
@@ -338,13 +330,13 @@ function answer(m: Mind, mine: TalkLine[], alive: string[], o: Opinion): Urge | 
     return say(why ? { k: 'accusa', target: foe, why: why.k, ...('by' in why && { by: why.by }) } : { k: 'evasiva', ask: 'voto' });
   }
   const role = mine.find((l) => l.role)?.role ?? (m.evil ? 'cittadino' : m.role);
-  const open = mine.some((l) => l.role) || (role === 'cittadino' ? card(t, role).alive > 0 : trait(t.game, m.me, 'risponde') < 0.5);
+  const open = mine.some((l) => l.role) || (role === 'cittadino' ? t.cards.some((c) => c.role === role) : trait(t.game, m.me, 'risponde') < 0.5);
   return say(open ? { k: 'rivela', role } : { k: 'evasiva', ask: 'ruolo' });
 }
 
 const ACCUSE: Record<Why['k'], readonly string[]> = {
   visione: ['{y} dice che è {x}, e io ci credo.', 'Dopo quello che ha detto {y}, per me è {x}.'],
-  carta: ['La versione di {x} non regge: confrontatela con l’elenco dei ruoli.', 'La storia di {x} non sta in piedi. Io voto lì.', '{x} ha detto una cosa che non può essere vera.'],
+  versione: ['{x} ha cambiato versione. Chi dice la verità non ne ha bisogno.', 'Prima una carta, poi un’altra: {x} non me la racconta giusta.', 'La storia di {x} non sta in piedi. Io voto lì.'],
   confessa: ['L’ha detto da sé: {x} sta con i lupi.', 'Se {x} scherzava, ha scelto il giorno sbagliato.', 'Una confessione così non la ignoro: voto {x}.', 'Forse {x} ci prende in giro, ma io non rischio.', 'Grazie della sincerità, {x}. Il mio voto è tuo.'],
   istinto: ['Non ho prove, ma {x} non mi convince.', 'Se devo fare un nome, faccio {x}.', 'A pelle dico {x}.', 'Io terrei d’occhio {x}.', '{x} oggi ha una calma sospetta.', 'Mi sbaglierò, ma il mio dubbio è {x}.'],
   accuse: ['Anche a me {x} non convince.', 'Su {x} sono d’accordo con chi ha già parlato.', 'Stavo per dirlo io: {x}.'],

@@ -1480,12 +1480,6 @@
   font-style: normal;
   text-align: right;
 }
-.roles-in-play li.dead strong {
-  text-decoration: line-through;
-}
-.roles-in-play li.dead button {
-  opacity: 0.62;
-}
 .role-open {
   display: flex;
   gap: 14px;
@@ -1501,10 +1495,6 @@
 }
 .role-open p {
   margin: 0;
-}
-.role-open .role-open-state {
-  margin-bottom: 6px;
-  font-weight: 600;
 }
 
 /* Mentre parla il narratore */

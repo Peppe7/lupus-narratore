@@ -264,7 +264,7 @@ export interface PublicGame {
   waiting: string | null;
   /** Le scelte del tavolo finora, per gli appunti: le stesse per tutti. Mancano se il server è di una versione precedente. */
   choices?: TableNote[];
-  /** I ruoli in partita, e quanti di ognuno sono ancora vivi. Manca se il server è di una versione precedente. */
+  /** I ruoli distribuiti, sempre tutti: chi esce non li cambia. Manca se il server è di una versione precedente. */
   roles?: RoleTally[];
   /** Cosa si è detto al tavolo con i bot difficili, dal primo giorno. */
   talk?: Spoken[];

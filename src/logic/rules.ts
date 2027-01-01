@@ -56,16 +56,13 @@ export interface RoleTally {
   role: Role;
   /** Quante carte. Zero per il fantasma, che non è una carta. */
   n: number;
-  /** Quante sono ancora in gioco. */
-  alive: number;
 }
 
-/** I ruoli in partita e quanti restano, per tutti: mai di chi sono. Chi si è trasformato conta con la carta che ha ricevuto, così non si scopre. */
+/** I ruoli distribuiti in questa partita, per tutti: mai di chi sono né chi è già fuori, o da chi esce si capirebbe la sua carta. */
 export function rolesInPlay(state: GameState): RoleTally[] {
   return ROLE_ORDER.flatMap((role) => {
-    const cards = state.players.filter((p) => !p.hidden && p.role === role);
-    if (!cards.length && !(role === 'fantasma' && state.ghosts)) return [];
-    return { role, n: cards.length, alive: cards.filter((p) => p.alive).length };
+    const n = state.players.filter((p) => !p.hidden && p.role === role).length;
+    return n || (role === 'fantasma' && state.ghosts) ? [{ role, n }] : [];
   });
 }
 

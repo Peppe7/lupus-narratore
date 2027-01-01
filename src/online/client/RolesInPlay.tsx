@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { inUniverse, onCard, roleInfo, type Role, type RoleTally } from '../../logic';
+import { inUniverse, onCard, roleInfo, type Role } from '../../logic';
 import { Sheet } from '../../ui/Sheet';
 import { RoleIcon } from '../../ui/art/icons';
 import { ZoomCard } from '../../ui/art/ZoomCard';
@@ -22,48 +22,36 @@ export function RoleSheet({ role, coins, trail }: { role: Role; coins: boolean; 
   );
 }
 
-function stateOf({ n, alive }: RoleTally): string {
-  if (!n) return 'per chi esce';
-  if (n === 1) return alive ? 'in gioco' : 'fuori';
-  return alive === n ? `${n} in gioco` : alive ? `${alive} in gioco, ${n - alive} fuori` : `${n} fuori`;
-}
-
-/** I ruoli di questa partita: quali sono ancora in gioco, quali sono fuori e cosa fanno. Mai di chi sono. */
+/** I ruoli distribuiti in questa partita e cosa fanno. Mai di chi sono, né quali sono già usciti. */
 export function RolesInPlay({ view, open = false }: { view: RoomView; open?: boolean }) {
   const { roles } = view.game!;
   const { id } = useUniverse();
   const [shown, setShown] = useState<Role | null>(null);
   if (!roles?.length) return null;
   const { coins = true, falseTrail = true } = view.config;
-  const alive = roles.reduce((n, r) => n + r.alive, 0);
-  const all = roles.reduce((n, r) => n + r.n, 0);
-  const tally = roles.find((r) => r.role === shown);
   return (
     <details className="roles-in-play" open={open}>
-      <summary>Ruoli in partita ({alive === all ? `${all} in gioco` : `${alive} in gioco, ${all - alive} fuori`})</summary>
+      <summary>Ruoli in partita ({roles.length})</summary>
       <ul>
         {roles.map((r) => (
-          <li key={r.role} className={r.n && !r.alive ? 'dead' : ''}>
+          <li key={r.role}>
             <button type="button" onClick={() => setShown(r.role)}>
               <RoleIcon role={r.role} size={22} />
               <span>
                 <strong>{onCard(id, r.role).name}</strong>
                 <small>{inUniverse(id, ROLE_TEXT[r.role])}</small>
               </span>
-              <em>{stateOf(r)}</em>
+              <em>{r.n ? `×${r.n}` : 'per chi esce'}</em>
             </button>
           </li>
         ))}
       </ul>
-      <p className="muted small">Tocca un ruolo per leggere cosa fa. Chi si trasforma resta segnato con la carta che ha ricevuto.</p>
+      <p className="muted small">Tocca un ruolo per leggere cosa fa. L’elenco non cambia quando qualcuno esce.</p>
       {shown && (
         <Sheet title={onCard(id, shown).name} onClose={() => setShown(null)}>
           <div className="role-open">
             <ZoomCard role={shown} width={120} />
-            <div>
-              {tally && <p className="role-open-state">{stateOf(tally)}</p>}
-              <p>{roleInfo(shown, coins, id, falseTrail).power}</p>
-            </div>
+            <p>{roleInfo(shown, coins, id, falseTrail).power}</p>
           </div>
           <RoleSheet role={shown} coins={coins} trail={falseTrail} />
           <button className="btn wide" onClick={() => setShown(null)}>

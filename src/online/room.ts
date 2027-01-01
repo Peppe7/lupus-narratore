@@ -1352,16 +1352,8 @@ export function mindOf(room: Room, p: Player): Mind {
       quiet: quietNight(g),
       wolves: roleCount(g, 'lupo') + roleCount(g, 'lupetto') + roleCount(g, 'mitomane'),
       cards: rolesInPlay(g),
-      fallen: fallenCards(g),
     },
   };
-}
-
-/** Le carte di chi è fuori che chiunque ricava confrontando l'elenco dei ruoli prima e dopo: se sono usciti in due con carte diverse non si sa di chi è quale. */
-function fallenCards(g: GameState): Mind['table']['fallen'] {
-  const out = g.players.filter((p) => !p.alive);
-  const together = (a: Player, b: Player) => a.death?.phase === b.death?.phase && a.death?.n === b.death?.n;
-  return out.filter((p) => out.every((x) => !together(x, p) || x.role === p.role)).map((p) => ({ id: p.id, role: p.role }));
 }
 
 /** Le persone vere fra questi giocatori. */
@@ -1761,7 +1753,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
   const ended = g?.phase === 'fine';
   // Al tavolo i telefoni fanno da carte: finché si gioca ognuno vede solo la sua, anche da fuori.
   const table = atTable(room);
-  // Chi è fuori dorme come gli altri e scopre solo alla fine di chi erano le carte. Quali ruoli restano lo sanno tutti (`roles`).
+  // Chi è fuori dorme come gli altri e scopre le carte solo alla fine. Mostrarle prima direbbe anche che la guaritrice non può più agire.
   const seesAll = narrator || !!ended;
   const meWolf = !!g && !!p && isWolf(g, p);
 
