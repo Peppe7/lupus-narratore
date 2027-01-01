@@ -743,7 +743,7 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
     case 'CUPID':
       if (!action.pair) return;
       night('cupido', 'cupido', 'Hai legato', listNames(action.pair.map(name)));
-      // I due non lo sanno: lo scoprono solo quando uno muore.
+      // I due non lo sanno: del legame si parla solo se uno esce al voto.
       return;
     case 'RIG':
       return night('truccavoti', 'truccavoti', 'Hai indicato per lo scambio', name(action.target), action.target);

@@ -229,7 +229,7 @@ export const ROLES: Record<Role, RoleInfo> = {
       'Il legame parte subito, già dalla notte in cui scocca le frecce.',
     ],
     special: [
-      'I due non sanno di essere stati frecciati: lo si scopre solo quando uno muore.',
+      'I due non sanno di essere stati frecciati. Se uno esce al voto, il narratore annuncia che il legame si porta via anche l’altro; di notte si dicono solo i nomi di chi è morto.',
       'Né il tenente né lo scudo impediscono la morte per il legame.',
       'Con la morte dei due il legame finisce: chi torna in vita è libero.',
       'Il legame non cambia fazione: ognuno vince con la sua squadra.',
