@@ -5,4 +5,4 @@ Le carte di `harrypotter` sono 3:4, con il ruolo scritto in alto e il personaggi
 Quelle di `pirati` hanno già disegnati ruolo e personaggio: anche queste si mostrano intere.
 Le immagini mancanti sono sostituite dal disegno (classico) o dallo stemma del ruolo (altri universi).
 Sotto ogni immagine la carta aggiunge una fascia con il nome (il personaggio o, nel classico, il ruolo) e la squadra.
-Tutti gli universi sono completi. Per Harry Potter e One Piece il personaggio di ogni ruolo è in `src/logic/universes.ts` (`characters`); i ruoli che in un universo hanno un altro nome (contadino nel classico; babbano e pettegolo in Harry Potter) sono in `words`, ma il file si chiama sempre con il ruolo di gioco. I prompt per il classico sono in `docs/prompt-carte.md`.
+Tutti gli universi sono completi. Per Harry Potter e One Piece il personaggio di ogni ruolo è in `src/logic/universes.ts` (`characters`); i ruoli che in un universo hanno un altro nome (contadino nel classico; babbano e pettegolo in Harry Potter; marinaio nei pirati) sono in `words`, ma il file si chiama sempre con il ruolo di gioco. I prompt per il classico sono in `docs/prompt-carte.md`.

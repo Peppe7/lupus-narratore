@@ -246,6 +246,7 @@ const pirati: Universe = {
     mitomane: { name: 'Mr. 2 Bon Clay' },
     cittadino: { name: 'Usopp' },
   },
+  words: { cittadino: 'marinaio', cittadini: 'marinai' },
   lines: {
     night: [
       'Cala il buio sulla {borgo}. Tutti in branda: chiudete gli occhi.',
@@ -311,8 +312,8 @@ const pirati: Universe = {
       visioneLupo: ['Il veggente girò una carta per {x}: il Lupo.', 'Le carte del veggente su {x} non mentivano: zanne.'],
       visioneTraccia: ['Il veggente girò il Lupo per {x}… ma qualcuno aveva truccato il mazzo.'],
       visioneNo: ['Il veggente girò una carta per {x}: mare calmo.', 'Le carte del veggente su {x} parlavano di lealtà.'],
-      fiutato: ['I cittadini videro giusto su {x}: una moneta nella cassa della ciurma.'],
-      diviso: ['Ogni cittadino accusava il vicino di branda: la ciurma era divisa.'],
+      fiutato: ['I marinai videro giusto su {x}: una moneta nella cassa della ciurma.'],
+      diviso: ['Ogni marinaio accusava il vicino di branda: la ciurma era divisa.'],
       doppioVoto: ['La ciurma spese le monete: la voce di {x} valse il doppio.'],
       scudo: ['Con le monete la ciurma comprò una corazza per {x}.'],
       rimanda: ['Le monete tornarono nel forziere.'],
@@ -338,7 +339,7 @@ export function universeOf(id: unknown): Universe {
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * Un testo con i nomi che i ruoli hanno nell'universo: in Harry Potter «La pettegola» diventa «Il pettegolo», nel villaggio il cittadino è un contadino.
+ * Un testo con i nomi che i ruoli hanno nell'universo: in Harry Potter «La pettegola» diventa «Il pettegolo», nel villaggio il cittadino è un contadino, tra i pirati un marinaio.
  * Va usato prima di inserire i nomi di chi gioca, perché qualcuno potrebbe chiamarsi come un ruolo.
  */
 export function inUniverse(id: unknown, text: string): string {

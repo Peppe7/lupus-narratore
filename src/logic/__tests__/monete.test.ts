@@ -9,6 +9,7 @@ import {
   initHistory,
   historyReducer,
   identifyRole,
+  inUniverse,
   morningLines,
   nightSteps,
   randomMove,
@@ -110,8 +111,8 @@ describe('partita senza monete', () => {
 
   it('le schede dei ruoli non parlano di monete, e con le monete non cambiano', () => {
     for (const role of ROLE_ORDER) {
-      // I pirati usano i nomi di gioco così come sono.
-      expect(roleInfo(role, true, 'pirati')).toBe(ROLES[role]);
+      // Con le monete la scheda è quella di base: cambiano solo i nomi dell'universo.
+      expect(roleInfo(role, true, 'pirati').limits).toEqual(ROLES[role].limits.map((line) => inUniverse('pirati', line)));
       const { power, limits, special } = roleInfo(role, false);
       expect([power, ...limits, ...special].join(' '), role).not.toMatch(COINS);
       expect(power && limits.length, role).toBeTruthy();

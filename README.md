@@ -150,8 +150,8 @@ I file della tabella sono stati normalizzati e convertiti in AAC per la compatib
 
 Villaggio, Harry Potter e One Piece cambiano luoghi, illustrazioni, frasi, racconto e colori (`src/logic/universes.ts`);
 regole e frasi delle monete restano uguali. I ruoli si chiamano allo stesso modo ovunque, tranne due, nei testi e
-nella voce: il cittadino è il **contadino** nel Villaggio e il **babbano** in Harry Potter, dove la pettegola è il
-**pettegolo**. I nomi cambiati sono in `words` e li applica `inUniverse`. Harry Potter e One Piece hanno musiche proprie
+nella voce: il cittadino è il **contadino** nel Villaggio, il **marinaio** in One Piece e il **babbano** in Harry Potter, dove la
+pettegola è il **pettegolo**. I nomi cambiati sono in `words` e li applica `inUniverse`. Harry Potter e One Piece hanno musiche proprie
 prima della partita, di giorno e di notte (`public/sounds/<universo>-<attesa|giorno|notte>.m4a`). Le illustrazioni
 vanno in `src/assets/carte/<universo>/<ruolo>.webp`; in `docs/prompt-carte.md` ci sono prompt per generarne di nuove. Sotto ogni carta ci sono il nome e la squadra: in Harry Potter e One Piece il
 nome è quello del personaggio associato al ruolo (`characters`), ma la voce chiama sempre il ruolo. Nomi e personaggi di

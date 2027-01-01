@@ -98,7 +98,7 @@ describe('universi', () => {
     expect(UNIVERSES.classico.characters).toBeUndefined();
   });
 
-  it('il cittadino è un contadino nel villaggio e un babbano in Harry Potter, dove la pettegola è un pettegolo', () => {
+  it('il cittadino è un contadino nel villaggio, un marinaio tra i pirati e un babbano in Harry Potter, dove la pettegola è un pettegolo', () => {
     const hp = (t: string) => inUniverse('harrypotter', t);
     expect(onCard('harrypotter', 'cittadino')).toEqual({ name: 'Babbano', the: 'un babbano' });
     expect(onCard('harrypotter', 'pettegola')).toEqual({ name: 'Pettegolo', the: 'il pettegolo' });
@@ -110,13 +110,16 @@ describe('universi', () => {
     expect([isFeminine('harrypotter', 'pettegola'), isFeminine('harrypotter', 'guaritrice'), isFeminine('classico', 'pettegola')]).toEqual([false, true, true]);
     for (const id of ['classico', 'pirati', undefined] as const)
       for (const r of ROLE_ORDER)
-        expect(onCard(id, r)).toEqual(r === 'cittadino' && id !== 'pirati' ? { name: 'Contadino', the: 'un contadino' } : { name: CAST[r].name, the: CAST[r].the });
+        expect(onCard(id, r)).toEqual(
+          r !== 'cittadino' ? { name: CAST[r].name, the: CAST[r].the } : id === 'pirati' ? { name: 'Marinaio', the: 'un marinaio' } : { name: 'Contadino', the: 'un contadino' },
+        );
+    expect(inUniverse('pirati', 'Tutti gli altri sono cittadini.')).toBe('Tutti gli altri sono marinai.');
   });
 
   it.each([
     ['harrypotter', /pettegol[ae]|cittadin|contadin/i],
     ['classico', /cittadin|babban/i],
-    ['pirati', /contadin|babban/i],
+    ['pirati', /cittadin|contadin|babban/i],
   ] as const)('in %s nessun testo di gioco usa i nomi degli altri universi, ma i nomi di chi gioca restano', (universe, OLD) => {
     for (const r of ROLE_ORDER)
       for (const coins of [true, false]) {
@@ -154,7 +157,7 @@ describe('universi', () => {
         expect(only(seen)).not.toMatch(OLD);
         // Il nome di chi gioca non cambia.
         expect(seen.join(' ')).toMatch(/\bPettegola\b/);
-        expect(seen.join(' ')).not.toMatch(/\b(?:Babbano|Contadino) (?:è|ha|e)\b/);
+        expect(seen.join(' ')).not.toMatch(/\b(?:Babbano|Contadino|Marinaio) (?:è|ha|e)\b/);
       }
   });
 
