@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import type { ExtraRole } from '../../logic';
+import { coinWish, nextLine, wish, type Mind, type TalkLine } from '../bots';
+import type { ClientMsg } from '../protocol';
+import { handle, mindOf, newRoom, nextWake, tick, viewFor, type Room } from '../room';
+
+const NAMES = ['Ada', 'Bea', 'Ciro', 'Dora', 'Elio'];
+const ids = NAMES.map((_, i) => `p${i + 1}`);
+
+/** La testa di un bot al tavolo con Ada, Bea, Ciro, Dora ed Elio (p1…p5). */
+function mind(me: string, over: Partial<Mind> = {}, table: Partial<Mind['table']> = {}): Mind {
+  return {
+    me, role: 'cittadino', evil: false, pack: [], seen: [], guarded: null, ...over,
+    table: { game: 'prova', night: 1, seats: ids.map((id, i) => ({ id, name: NAMES[i], alive: true, night: false })), talk: [], rumors: [], quiet: false, wolves: 2, ...table },
+  };
+}
+const line = (from: string, over: Partial<TalkLine>): TalkLine => ({ id: 1, n: 1, from, text: '…', k: 'rivela', ...over });
+const seer = (from: string, id: string, wolf: boolean, over: Partial<TalkLine> = {}) => line(from, { role: 'veggente', facts: [{ id, wolf, how: 'visione' }], ...over });
+const others = (me: string) => ids.filter((id) => id !== me);
+
+describe('come ragionano i bot difficili', () => {
+  it('chi ha visto un lupo lo dice a tutti e lo vota', () => {
+    const m = mind('p1', { role: 'veggente', seen: [{ id: 'p3', wolf: true, how: 'visione' }] });
+    const said = nextLine([m], false, () => 0)!;
+    expect(said).toMatchObject({ from: 'p1', k: 'rivela', role: 'veggente', n: 1 });
+    expect(said.text.toLowerCase()).toContain('sono il veggente');
+    expect(said.text).toContain('Ho guardato Ciro: è un lupo!');
+    expect(wish(m, 'voto', others('p1'))).toBe('p3');
+    // Lo dice anche se le persone hanno fretta di votare, ma una volta sola.
+    expect(nextLine([m], true, () => 0)).toMatchObject({ k: 'rivela' });
+    expect(nextLine([{ ...m, table: { ...m.table, talk: [said] } }], true, () => 0)).toBeNull();
+  });
+
+  it('medium, mitomane e tenente raccontano quello che hanno scoperto', () => {
+    const say = (m: Mind) => nextLine([m], true, () => 0)?.text;
+    expect(say(mind('p1', { role: 'medium', seen: [{ id: 'p2', wolf: false, how: 'spiriti' }] }))).toContain('Bea non era un lupo');
+    expect(say(mind('p1', { role: 'mitomane', seen: [{ id: 'p2', wolf: false, how: 'imitazione' }] }))).toContain('Ho imitato Bea');
+    expect(say(mind('p1', { role: 'tenente', guarded: 'p2' }, { quiet: true }))).toContain('ho protetto Bea');
+    expect(say(mind('p1', { role: 'tenente', guarded: 'p2' }))).toBeUndefined();
+  });
+
+  it('il villaggio crede a chi vede, e lo protegge', () => {
+    const table = { talk: [seer('p2', 'p4', true)] };
+    for (const me of ['p1', 'p3', 'p5']) expect(wish(mind(me, {}, table), 'voto', others(me))).toBe('p4');
+    expect(wish(mind('p1', { role: 'tenente' }, table), 'guardia', ids)).toBe('p2');
+    expect(coinWish(mind('p1', {}, table), ['doppioVoto', 'scudo', 'rimanda'])).toBe('scudo');
+    expect(wish(mind('p1', {}, table), 'scudo', ids)).toBe('p2');
+  });
+
+  it('chi sa di essere innocente non crede a chi lo accusa, e si difende', () => {
+    const m = mind('p4', {}, { talk: [seer('p2', 'p4', true)] });
+    expect(nextLine([m], true, () => 0)).toMatchObject({ k: 'difesa', target: 'p2' });
+    expect(wish(m, 'voto', others('p4'))).toBe('p2');
+  });
+
+  it('il medium smaschera il falso veggente, anche agli occhi degli altri', () => {
+    const talk = [seer('p2', 'p4', true), line('p1', { id: 2, n: 2, role: 'medium', facts: [{ id: 'p4', wolf: false, how: 'spiriti' }] })];
+    const seats = ids.map((id, i) => ({ id, name: NAMES[i], alive: id !== 'p4', night: false }));
+    for (const me of ['p3', 'p5']) expect(wish(mind(me, {}, { night: 2, seats, talk }), 'voto', others(me).filter((id) => id !== 'p4'))).toBe('p2');
+  });
+
+  it('chi nomina più lupi di quanti ce ne siano mente', () => {
+    const talk = [seer('p2', 'p4', true), seer('p2', 'p5', true, { id: 2, n: 2 })];
+    expect(wish(mind('p1', {}, { night: 2, wolves: 1, talk }), 'voto', others('p1'))).toBe('p2');
+  });
+
+  it('i lupi cercano chi vede, e non tradiscono il branco', () => {
+    const wolf = mind('p1', { role: 'lupo', evil: true, pack: ['p1', 'p3'] }, { talk: [seer('p2', 'p5', false)] });
+    expect(wish(wolf, 'vittima', ['p2', 'p4', 'p5'])).toBe('p2');
+    for (const game of Array.from({ length: 40 }, (_, i) => `partita ${i}`)) {
+      const m = { ...wolf, table: { ...wolf.table, game } };
+      expect(wish(m, 'voto', others('p1'))).not.toBe('p3');
+      const said = nextLine([m], false, () => 0);
+      if (said?.facts) expect(said.facts.some((f) => f.wolf && m.pack.includes(f.id))).toBe(false);
+      expect(said?.text ?? '').not.toMatch(/sono (un|il) lupo/i);
+    }
+  });
+
+  it('contro una persona sola vota solo se la sospetta', () => {
+    expect(wish(mind('p1', { seen: [{ id: 'p3', wolf: false, how: 'visione' }] }), 'voto', ['p3'])).toBeNull();
+    expect(wish(mind('p1', { seen: [{ id: 'p3', wolf: true, how: 'visione' }] }), 'voto', ['p3'])).toBe('p3');
+  });
+});
+
+function table(seed: number, extras: ExtraRole[] = [], hardBots = true) {
+  let s = seed * 7919;
+  const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  const t = { room: newRoom('TEST') as Room, now: 1000 };
+  const send = (id: string | null, msg: ClientMsg) => {
+    const out = handle(t.room, id, msg, t.now, rand);
+    t.room = out.room;
+    return out;
+  };
+  const wake = () => {
+    t.now = Math.max(t.now, nextWake(t.room)!);
+    t.room = tick(t.room, t.now, rand);
+  };
+  const anna = send(null, { t: 'join', name: 'Anna', token: 'token-Anna-xx' }).memberId!;
+  send(anna, { t: 'config', config: { mode: 'auto', extras, hardBots } });
+  send(anna, { t: 'bots', fill: true });
+  return { t, send, wake, anna };
+}
+const discussing = (r: Room) => r.game!.phase === 'giorno' && r.game!.day!.step === 'discussione';
+
+describe('i bot difficili in partita', () => {
+  it('li sceglie chi gestisce la stanza, e da facili restano muti', () => {
+    const { t, send } = table(1, [], false);
+    expect(t.room.config.hardBots).toBeUndefined();
+    const bea = send(null, { t: 'join', name: 'Bea', token: 'token-Bea-xx' }).memberId!;
+    expect(send(bea, { t: 'config', config: { hardBots: true } }).error).toBeTruthy();
+    expect(send(t.room.hostId, { t: 'config', config: { hardBots: 'sì' as unknown as boolean } }).room.config.hardBots).toBeUndefined();
+    send(t.room.hostId, { t: 'start' });
+    const wake = () => ((t.now = Math.max(t.now, nextWake(t.room)!)), (t.room = tick(t.room, t.now, () => 0.3)));
+    for (let i = 0; i < 400 && t.room.game!.phase !== 'fine' && t.room.game!.night < 3; i++) wake();
+    expect(t.room.talk).toBeUndefined();
+    expect(viewFor(t.room, bea, t.now).game).not.toHaveProperty('talk');
+  });
+
+  it('prima del voto chi ha un’informazione l’ha detta, e si parla uno alla volta', { timeout: 30_000 }, () => {
+    const told = new Set<string>();
+    for (let seed = 1; seed <= 25; seed++) {
+      const { t, send, wake, anna } = table(seed, ['medium', 'mitomane', 'pettegola']);
+      send(anna, { t: 'start' });
+      for (let i = 0; i < 3000 && t.room.game!.phase !== 'fine'; i++) {
+        const before = t.room;
+        wake();
+        expect((t.room.talk?.length ?? 0) - (before.talk?.length ?? 0)).toBeLessThanOrEqual(1);
+        if (!discussing(before) || discussing(t.room) || t.room.game!.phase !== 'giorno') continue;
+        for (const m of t.room.members.filter((x) => x.bot)) {
+          const p = t.room.game!.players.find((x) => x.id === t.room.seat[m.id])!;
+          const mine = mindOf(t.room, p);
+          if (!p.alive || mine.evil) continue;
+          const facts = t.room.talk!.filter((l) => l.from === p.id).flatMap((l) => l.facts ?? []);
+          for (const f of mine.seen) {
+            expect(facts.some((x) => x.id === f.id && x.wolf === f.wolf), `${p.role}, seme ${seed}`).toBe(true);
+            told.add(`${p.role} ${f.how}`);
+          }
+        }
+      }
+      expect(t.room.game!.phase).toBe('fine');
+    }
+    expect([...told]).toEqual(expect.arrayContaining(['veggente visione', 'medium spiriti', 'mitomane imitazione', 'mitomane visione']));
+  });
+
+  it('aspettano le persone; se sono pronte dicono solo ciò che sanno e poi si vota', () => {
+    const { t, send, wake, anna } = table(4);
+    send(anna, { t: 'start' });
+    while (!discussing(t.room)) wake();
+    expect(t.room.game!.players.find((p) => p.id === t.room.seat[anna])!.alive).toBe(true);
+    const night = t.room.game!.night;
+    send(anna, { t: 'readyToVote', ready: true });
+    while (discussing(t.room) && t.room.game!.night === night) {
+      expect(t.now).toBeLessThan(t.room.timer!.endsAt);
+      wake();
+    }
+    expect(t.room.game!.day!.step).toBe('voto');
+    for (const l of t.room.talk ?? []) expect(['rivela', 'smentita', 'difesa']).toContain(l.k);
+  });
+
+  it('chi sostituisce una persona fino al rientro non parla al posto suo', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { t, send, wake, anna } = table(seed);
+      send(null, { t: 'join', name: 'Bea', token: 'token-Bea-xx' });
+      send(anna, { t: 'start' });
+      const bea = t.room.members.find((m) => m.name === 'Bea')!;
+      bea.online = false;
+      bea.substitute = true;
+      for (let i = 0; i < 3000 && t.room.game!.phase !== 'fine'; i++) wake();
+      expect(t.room.talk!.length).toBeGreaterThan(0);
+      expect(t.room.talk!.some((l) => [t.room.seat[bea.id], t.room.seat[anna]].includes(l.from))).toBe(false);
+    }
+  });
+
+  it('a ogni partita si ricomincia da capo', () => {
+    const { t, send, wake, anna } = table(2, ['pettegola']);
+    send(anna, { t: 'start' });
+    while (!t.room.talk) wake();
+    send(anna, { t: 'restart', to: 'sala' });
+    expect(t.room.talk).toBeUndefined();
+    expect(t.room.rumors).toBeUndefined();
+    expect(t.room.config.hardBots).toBe(true);
+  });
+});

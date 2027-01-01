@@ -1363,6 +1363,16 @@
   display: block;
   font-size: 0.75rem;
 }
+.bot-talk ul {
+  max-height: 300px;
+}
+.wolf-chat li.day-mark {
+  justify-self: center;
+  padding: 2px 0;
+  background: none;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
 .wolf-chat form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

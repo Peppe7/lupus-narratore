@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CAST,
@@ -748,6 +748,7 @@ function LobbyGroup({ view, send }: { view: RoomView; send: Send }) {
   const host = me.manages;
   const { playing } = planOf(view);
   const bots = view.members.filter((m) => m.bot).length;
+  const hard = !!config.hardBots && config.mode !== 'tavolo';
 
   // Numero libero per il prossimo giocatore aperto da questo computer.
   const lastGuest = useRef(1);
@@ -797,11 +798,20 @@ function LobbyGroup({ view, send }: { view: RoomView; send: Send }) {
         <section className="bots card-panel">
           <p>
             {bots > 0
-              ? `Partita di prova: ${bots === 1 ? '1 giocatore finto sceglie' : `${bots} giocatori finti scelgono`} a caso${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende ${bots === 1 ? 'il suo posto' : 'il posto di uno di loro'}.`
+              ? `Partita di prova: ${bots === 1 ? '1 giocatore finto sceglie' : `${bots} giocatori finti scelgono`} ${hard ? (bots === 1 ? 'ragionando, parla e può mentire' : 'ragionando, parlano e possono mentire') : 'a caso'}${config.mode === 'tavolo' ? ', quando glielo dice chi narra' : ''}. Se entra qualcuno, prende ${bots === 1 ? 'il suo posto' : 'il posto di uno di loro'}.`
               : config.mode === 'tavolo'
                 ? 'Vuoi provare senza altri telefoni? I posti liberi li occupano giocatori finti: nel loro turno chi narra tocca un pulsante e scelgono a caso.'
                 : 'Siete in pochi? Fai un giro di prova: i posti liberi li occupano giocatori finti che scelgono da soli.'}
           </p>
+          {bots > 0 && config.mode !== 'tavolo' && (
+            <div className="seg wide-seg" role="group" aria-label="Difficoltà dei bot">
+              {[false, true].map((x) => (
+                <button key={`${x}`} className={`seg-btn${hard === x ? ' sel' : ''}`} aria-pressed={hard === x} onClick={() => send({ t: 'config', config: { hardBots: x } })}>
+                  {x ? 'Bot difficili' : 'Bot facili'}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="row">
             {playing < testTable(config.extras) && (
               <button className="btn" onClick={() => send({ t: 'bots', fill: true })}>
@@ -1008,6 +1018,7 @@ function LobbySummary({ view, minutes }: { view: RoomView; minutes: boolean }) {
     ['Modalità', withCoins(view) ? 'Party, con monete' : 'Classica, senza monete'],
     ['Cronaca', u.name],
     ['Giocatori', playing],
+    ...(config.hardBots && config.mode !== 'tavolo' && view.members.some((m) => m.bot) ? [['Bot', 'difficili, possono mentire'] as [string, ReactNode]] : []),
     ...(minutes ? [['Discussione', config.minutes === 1 ? '1 minuto' : `${config.minutes} minuti`] as [string, ReactNode]] : []),
     ['Fantasmi', config.extras.includes('fantasma') ? 'sì' : 'no'],
     [w('Falsa traccia dei lupi'), withTrail(view) ? 'sì' : 'no'],
@@ -1677,19 +1688,16 @@ function WolvesTask({ view, task, send }: { view: RoomView; task: Extract<Task, 
 }
 
 /** Chat del branco: solo durante il turno dei lupi, poi sparisce. */
-function WolfChat({ task, me, send }: { task: Extract<Task, { k: 'wolves' }>; me: string; send: Send }) {
-  const [text, setText] = useState('');
+/** Un elenco di messaggi che resta in fondo quando ne arriva uno, se non si stanno rileggendo quelli di prima. `newest`: l'ultimo messaggio. */
+function useChatScroll(newest: string | undefined, mine = false) {
   const list = useRef<HTMLUListElement>(null);
   /** Il primo messaggio in vista e la sua altezza, se si stanno rileggendo quelli di prima. */
   const reading = useRef<{ li: Element; top: number } | null>(null);
   const top = (el: Element) => el.getBoundingClientRect().top;
-  const last = task.chat.at(-1);
-  const newest = last && `${last.n ?? task.chat.length}`;
-  // Il server tiene solo gli ultimi messaggi: conta quale è l'ultimo, non quanti sono.
   useLayoutEffect(() => {
     const box = list.current;
     if (!box) return;
-    const held = last?.from === me ? null : reading.current;
+    const held = mine ? null : reading.current;
     if (!held) box.scrollTop = box.scrollHeight;
     else if (held.li.isConnected) box.scrollTop += top(held.li) - top(box) - held.top;
   }, [newest]);
@@ -1698,11 +1706,42 @@ function WolfChat({ task, me, send }: { task: Extract<Task, { k: 'wolves' }>; me
     const li = box.scrollHeight - box.scrollTop - box.clientHeight > 40 && [...box.children].find((x) => x.getBoundingClientRect().bottom > top(box));
     reading.current = li ? { li, top: top(li) - top(box) } : null;
   };
+  return { ref: list, onScroll };
+}
+
+/** Cosa dicono i bot difficili al tavolo, dal primo giorno. */
+function BotTalk({ view }: { view: RoomView }) {
+  const { talk = [], night } = view.game!;
+  const scroll = useChatScroll(talk.length ? `${talk.at(-1)!.id}` : undefined);
+  if (!talk.length) return null;
+  return (
+    <section className="wolf-chat bot-talk" aria-label="Cosa dicono i bot">
+      <p className="muted small">I bot parlano qui. Chi sta con i lupi può mentire.</p>
+      <ul {...scroll} aria-live="polite">
+        {talk.map((l, i) => (
+          <Fragment key={l.id}>
+            {l.n !== talk[i - 1]?.n && <li className="day-mark">{l.n === night ? 'Oggi' : `Giorno ${l.n}`}</li>}
+            <li>
+              <strong>{nameIn(view, l.from)}</strong>
+              <span>{l.text}</span>
+            </li>
+          </Fragment>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function WolfChat({ task, me, send }: { task: Extract<Task, { k: 'wolves' }>; me: string; send: Send }) {
+  const [text, setText] = useState('');
+  const last = task.chat.at(-1);
+  // Il server tiene solo gli ultimi messaggi: conta quale è l'ultimo, non quanti sono.
+  const scroll = useChatScroll(last && `${last.n ?? task.chat.length}`, last?.from === me);
   return (
     <section className="wolf-chat" aria-label="Chat del branco">
       <p className="muted small">Chat del branco: la leggete solo voi, e si cancella appena finisce il vostro turno.</p>
       {last && (
-        <ul ref={list} aria-live="polite" onScroll={onScroll}>
+        <ul {...scroll} aria-live="polite">
           {task.chat.map((m, i) => (
             <li key={m.n ?? i} className={m.from === me ? 'mine' : ''}>
               {m.from !== me && <strong>{m.name}</strong>}
@@ -1889,6 +1928,7 @@ function DayArea({ view, send, offset, talking = false }: { view: RoomView; send
         </>
       )}
       {day?.step === 'discussione' && g.timer && <TimerView timer={g.timer} offset={offset} />}
+      {day?.step === 'discussione' && <BotTalk view={view} />}
       {task?.k === 'discuss' && (
         <button className={`btn wide ${task.ready ? 'sel' : ''}`} onClick={() => send({ t: 'readyToVote', ready: !task.ready })}>
           {task.ready ? 'Sei pronto a votare ✓' : 'Sono pronto a votare'}
@@ -1980,6 +2020,7 @@ function VoteTask({ view, task, send }: { view: RoomView; task: Extract<Task, { 
             ? 'Puoi cambiare idea finché non votano tutti.'
             : `Per ora vale ${task.mine ? `il voto a ${nameIn(view, task.mine)}` : 'la tua astensione'}: per cambiare, conferma.`}
       </p>
+      <BotTalk view={view} />
       <PastChoices view={view} />
       <ConfirmBar sel={sel} mine={task.mine} say={say} onConfirm={(target) => send({ t: 'vote', target })} />
     </section>

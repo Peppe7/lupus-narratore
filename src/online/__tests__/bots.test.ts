@@ -57,16 +57,16 @@ describe('giocatori di prova', () => {
     ['lupetto', 'medium', 'guaritrice', 'indemoniato', 'mitomane'],
     ['burattinaio', 'pettegola', 'fantasma', 'guaritrice', 'cupido', 'scemo', 'truccavoti'],
   ];
-  for (const extras of SETS) {
-    it(`due persone e i bot arrivano alla fine (${extras.join(' ')})`, { timeout: 30_000 }, () => {
+  for (const hardBots of [false, true]) for (const extras of SETS) {
+    it(`due persone e i bot ${hardBots ? 'difficili ' : ''}arrivano alla fine (${extras.join(' ')})`, { timeout: 30_000 }, () => {
       const used = new Set<string>();
-      for (let seed = 1; seed <= 40; seed++) {
+      for (let seed = 1; seed <= (hardBots ? 20 : 40); seed++) {
         const { t, send, join } = table(seed);
         const a = join('Anna');
         const b = join('Bea');
         // Con cinque ruoli in più servono 13 giocatori: devono restare 4 cittadini.
         const more = extras.length > 2 ? ['Ciro', 'Dora', 'Elio', 'Fina', 'Gino', 'Ines', 'Lello', 'Mina', 'Nino', 'Olga', 'Pia'].map(join) : [];
-        send(a, { t: 'config', config: { mode: 'auto', extras } });
+        send(a, { t: 'config', config: { mode: 'auto', extras, hardBots } });
         send(a, { t: 'bots', fill: true });
         expect(send(a, { t: 'start' }).error).toBeUndefined();
         let guard = 0;

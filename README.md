@@ -222,7 +222,9 @@ l’attacco e il volume dei nomi dentro una frase in `JOIN` e `JOINED_LEVEL` (`s
 ## Gioco online (con gli amici su Discord)
 
 Per provarlo in pochi, chi crea la stanza può aggiungere giocatori di prova: scelgono a caso e lasciano il
-posto a chi entra. Da computer può anche aprire altri giocatori, ognuno in una scheda (`?g=…` dà a ogni scheda
+posto a chi entra. Con il Narratore Automatico possono anche essere **difficili**: ragionano su quello che la loro carta
+può sapere, lo scrivono a tutti durante la discussione e, se stanno con i lupi, mentono (`src/online/bots.ts`, senza servizi
+esterni). Non sentono cosa dite a voce. Da computer può anche aprire altri giocatori, ognuno in una scheda (`?g=…` dà a ogni scheda
 un'identità sua). Gli sfondi in `src/online/client/sfondi` si rigenerano con
 `python3 scripts/generate-sfondi.py` (numpy e Pillow).
 

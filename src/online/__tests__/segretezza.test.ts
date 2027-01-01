@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EXTRA_ROLES, isWolf, type ExtraRole, type GameState, type Pair } from '../../logic';
 import { tableNotes } from '../choices';
 import type { ClientMsg } from '../protocol';
-import { handle, newRoom, nextWake, tick, upgradeRoom, viewFor, type Room } from '../room';
+import { handle, mindOf, newRoom, nextWake, tick, upgradeRoom, viewFor, type Room } from '../room';
 
 /**
  * Se un segreto cambia e la vista di chi non lo sa resta identica, dalla vista non si può ricavare.
@@ -78,7 +78,7 @@ function otherSecrets(room: Room, me: string | undefined, rand: () => number): R
 }
 
 /** `remote`: una partita cominciata con il Narratore Remoto, che va avanti con quello automatico mentre chi narrava guarda. */
-function* rooms(extras: ExtraRole[], seed: number, coins = true, remote = false): Generator<[Room, number]> {
+function* rooms(extras: ExtraRole[], seed: number, coins = true, remote = false, hardBots = false): Generator<[Room, number]> {
   const rand = lcg(seed);
   let now = 1000;
   let room = newRoom('SEGRE');
@@ -88,7 +88,7 @@ function* rooms(extras: ExtraRole[], seed: number, coins = true, remote = false)
     return out;
   };
   const host = send(null, { t: 'join', name: 'Anna', token: 'segretezza-1' }).memberId!;
-  send(host, { t: 'config', config: { mode: remote ? 'tavolo' : 'auto', extras, coins } });
+  send(host, { t: 'config', config: { mode: remote ? 'tavolo' : 'auto', extras, coins, hardBots } });
   if (remote) send(host, { t: 'narrator', id: host });
   send(host, { t: 'bots', fill: true });
   if (!remote) room.members[0].bot = true;
@@ -138,6 +138,28 @@ describe('la vista di ognuno non dipende da ciò che non deve sapere', () => {
     expect(checked).toBeGreaterThan(500);
     expect(phases).toContain('lupi');
     expect(phases).toContain('giorno');
+  }, 30_000);
+
+  it('i bot difficili sanno solo quello che saprebbe una persona al loro posto', () => {
+    let checked = 0;
+    let lines = 0;
+    for (const seed of [3, 8, 12]) {
+      const rand = lcg(seed + 300);
+      for (const [room, now] of rooms(ALL, seed, true, false, true)) {
+        lines = Math.max(lines, room.talk?.length ?? 0);
+        for (const p of room.game!.players) {
+          const other = otherSecrets(room, p.id, rand);
+          // Quando si esce, e se al voto, lo sanno tutti.
+          other.game!.players.forEach((x, i) => (x.death = room.game!.players[i].death));
+          expect(mindOf(other, other.game!.players.find((x) => x.id === p.id)!), `${p.role}, notte ${room.game!.night}`).toEqual(mindOf(room, p));
+          const memberId = Object.keys(room.seat).find((id) => room.seat[id] === p.id)!;
+          for (const l of viewFor(room, memberId, now).game!.talk ?? []) expect(Object.keys(l).sort()).toEqual(['from', 'id', 'n', 'text']);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+    expect(lines).toBeGreaterThan(5);
   }, 30_000);
 
   it.each(TABLES)('le scelte del tavolo negli appunti dicono solo ciò che hanno sentito tutti: %s', (_, extras, coins, remote) => {

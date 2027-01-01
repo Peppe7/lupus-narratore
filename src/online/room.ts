@@ -54,11 +54,13 @@ import {
   reviveTargetError,
   revivesLeft,
   roleAlive,
+  roleCount,
   scaredToday,
   scareTargetError,
   seerOfStep,
   seerResult,
   seerTargetError,
+  teamOf,
   testTable,
   universeOf,
   upgradeGame,
@@ -67,6 +69,7 @@ import {
   wakeTitle,
   withLupetto,
 } from '../logic';
+import { coinWish, nextLine, wish, type Mind, type TalkLine, type Wish } from './bots';
 import { tableNotes } from './choices';
 import { calledRole, sayLines } from './narration';
 import { clipId, speechPlan } from './voice-text';
@@ -83,6 +86,7 @@ import type {
   PublicGame,
   RoomConfig,
   RoomView,
+  Seen,
   Task,
   TimerState,
   WolfDraft,
@@ -100,7 +104,7 @@ export interface Member {
   online: boolean;
   offlineSince?: number;
   substitute?: boolean;
-  /** Giocatore di prova: sceglie da solo, a caso. */
+  /** Giocatore di prova: sceglie da solo, a caso o ragionando (`config.hardBots`). */
   bot?: boolean;
   /** Bot al posto di una persona espulsa: resta fino alla fine della partita. */
   standIn?: true;
@@ -166,6 +170,9 @@ export interface Room {
   notes: Record<string, Note[]>;
   /** Le scelte del tavolo, uguali negli appunti di tutti. Mancano nelle partite cominciate prima che ci fossero. */
   choices?: TableNote[];
+  /** Cosa hanno detto i bot difficili, e i confronti della pettegola che ricordano. */
+  talk?: TalkLine[];
+  rumors?: Mind['table']['rumors'];
   timer: TimerState | null;
   /** In sala: la schermata di chi gestisce, che gli altri seguono. */
   lobbyPage?: LobbyPage;
@@ -402,6 +409,7 @@ export function handle(room0: Room, memberId: string | null, msg: ClientMsg, now
         ...(c.falseTrail === false && { falseTrail: false }),
         relaxed: c.relaxed === true,
         antiStall: c.antiStall === true,
+        ...(c.hardBots === true && { hardBots: true }),
       };
       balanceBots(room);
       return { room };
@@ -513,6 +521,8 @@ function backToLobby(room: Room) {
   room.seat = {};
   room.notes = {};
   delete room.choices;
+  delete room.talk;
+  delete room.rumors;
   room.timer = null;
   room.scheduled = null;
   room.botMove = null;
@@ -668,6 +678,8 @@ function start(room: Room, now: number, rand: Rand): Outcome {
   room.seat = Object.fromEntries(seated.map((m, i) => [m.id, game.players[i].id]));
   room.notes = {};
   delete room.choices;
+  delete room.talk;
+  delete room.rumors;
   room.timer = null;
   room.scheduled = null;
   room.pending = emptyPending('');
@@ -692,6 +704,7 @@ function apply(room: Room, action: GameAction): string | null {
   if (g.phase === 'notte' && next.phase !== 'notte') {
     noteRebirth(room, next);
     noteRig(room, g, next);
+    if (room.config.hardBots && next.morning?.gossip) room.rumors = [...(room.rumors ?? []), next.morning.gossip];
   }
   if (next.night !== g.night) {
     room.quietCycles = g.day?.eliminated || g.morning?.dead || g.morning?.seerDead ? 0 : (room.quietCycles ?? 0) + 1;
@@ -699,8 +712,8 @@ function apply(room: Room, action: GameAction): string | null {
   return null;
 }
 
-function note(room: Room, pid: string, k: Note['k'], n: number, mark: Note['mark'], label: string, text: string, target?: string | null) {
-  room.notes[pid] = [...(room.notes[pid] ?? []), { k, n, mark, label, text, target }];
+function note(room: Room, pid: string, k: Note['k'], n: number, mark: Note['mark'], label: string, text: string, target?: string | null, seen?: Seen) {
+  room.notes[pid] = [...(room.notes[pid] ?? []), { k, n, mark, label, text, target, ...(seen && { seen }) }];
 }
 
 /** Negli appunti di chi l'ha fatta va ogni mossa, che arrivi dal suo telefono o la registri chi narra. `g`: la partita prima della mossa. */
@@ -708,9 +721,9 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
   // Lupetto e medium non fanno mosse: quello che hanno saputo si scrive quando il loro turno finisce.
   if (action.type === 'NEXT') return noteAnswer(room, g);
   const name = (id: string | null) => (id ? nameOf(g, id) : 'nessuno');
-  const night = (role: Role, mark: Note['mark'], label: string, text: string, target?: string | null) => {
+  const night = (role: Role, mark: Note['mark'], label: string, text: string, target?: string | null, seen?: Seen) => {
     const p = g.players.find((x) => x.role === role);
-    if (p) note(room, p.id, 'notte', g.night, mark, label, text, target);
+    if (p) note(room, p.id, 'notte', g.night, mark, label, text, target, seen);
   };
   switch (action.type) {
     case 'SUSPECT':
@@ -728,7 +741,7 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
     case 'SEE': {
       const who = seerOfStep(g)!;
       const res = seerResult(room.game!, who)!;
-      for (const id of res.targets) night(who, 'veggente', 'Hai guardato', `${name(id)} → ${res.results[id] ? 'SÌ, è un lupo' : 'NO, non è un lupo'}`, id);
+      for (const id of res.targets) night(who, 'veggente', 'Hai guardato', `${name(id)} → ${res.results[id] ? 'SÌ, è un lupo' : 'NO, non è un lupo'}`, id, { id, wolf: res.results[id], how: 'visione' });
       return;
     }
     case 'OWL':
@@ -752,7 +765,7 @@ function noteMove(room: Room, g: GameState, action: GameAction) {
     case 'COPY': {
       const { becomes } = room.game!.draft.copy!;
       const text = becomes === 'lupo' ? 'era un lupo: lo sei anche tu' : becomes ? 'era il veggente: lo sei anche tu' : 'non cambia niente';
-      return night('mitomane', 'mitomane', 'Hai imitato', `${name(action.target)} → ${text}`, action.target);
+      return night('mitomane', 'mitomane', 'Hai imitato', `${name(action.target)} → ${text}`, action.target, { id: action.target, wolf: becomes === 'lupo', how: 'imitazione', ...(becomes === 'veggente' && { seer: true }) });
     }
     case 'DAY_VOTES': {
       const label = g.day!.round === 2 ? 'Ballottaggio' : 'Voto';
@@ -785,7 +798,7 @@ function noteAnswer(room: Room, g: GameState) {
     if (sig === 'si' || sig === 'no') note(room, p.id, 'notte', g.night, 'lupetto', 'Risposta', sig === 'si' ? 'SÌ, ora sei un lupo' : 'NO, resti con il villaggio');
   } else if (p.role === 'medium') {
     const m = mediumAnswer(g);
-    note(room, p.id, 'notte', g.night, 'medium', 'Gli spiriti', m ? `${nameOf(g, m.id)} → ${m.wolf ? 'SÌ, era un lupo' : 'NO, non era un lupo'}` : 'tacciono, ieri non è uscito nessuno al voto');
+    note(room, p.id, 'notte', g.night, 'medium', 'Gli spiriti', m ? `${nameOf(g, m.id)} → ${m.wolf ? 'SÌ, era un lupo' : 'NO, non era un lupo'}` : 'tacciono, ieri non è uscito nessuno al voto', undefined, m ? { ...m, how: 'spiriti' } : undefined);
   }
 }
 
@@ -1275,6 +1288,56 @@ function schedule(room: Room, g: GameState, now: number) {
 
 /* ---------------- Giocatori di prova ---------------- */
 
+/** Quanto passa fra una frase e l'altra di un bot, per dare il tempo di leggere. */
+const TALK_MS = [3500, 6000] as const;
+
+/** Questo posto lo gioca un bot difficile? Chi sostituisce una persona fino al rientro no: parlerebbe al suo posto. */
+const thinks = (room: Room, memberId: string): boolean =>
+  !!room.config.hardBots && !atTable(room) && !!room.members.find((m) => m.id === memberId)?.bot;
+
+/** Cosa sa questo giocatore: la sua carta, i suoi appunti, il suo branco e ciò che hanno sentito tutti. Niente altro di `g` deve arrivare ai bot. */
+export function mindOf(room: Room, p: Player): Mind {
+  const g = room.game!;
+  const notes = (room.notes[p.id] ?? []).filter((n) => typeof n === 'object');
+  const outTonight = g.players.some((x) => !x.alive && x.death?.phase === 'notte' && x.death.n === g.night);
+  return {
+    me: p.id,
+    role: p.role,
+    evil: teamOf(g, p) === 'lupi',
+    pack: isWolf(g, p) ? g.players.filter((x) => isWolf(g, x)).map((x) => x.id) : [],
+    seen: notes.flatMap((n) => n.seen ?? []),
+    guarded: (p.role === 'tenente' && notes.findLast((n) => n.k === 'notte' && n.n === g.night && n.mark === 'tenente')?.target) || null,
+    table: {
+      game: g.id,
+      universe: g.settings.universe,
+      night: g.night,
+      seats: g.players.map((x) => ({ id: x.id, name: x.name.replace(/ \(bot\)$/, ''), alive: x.alive, night: !x.alive && x.death?.phase === 'notte' })),
+      talk: room.talk ?? [],
+      rumors: room.rumors ?? [],
+      quiet: g.phase === 'giorno' && !outTonight,
+      wolves: roleCount(g, 'lupo') + roleCount(g, 'lupetto') + roleCount(g, 'mitomane'),
+    },
+  };
+}
+
+/** Le persone vere fra questi giocatori. */
+const humansIn = (room: Room, players: { id: string }[]) =>
+  players.filter((x) => room.members.some((m) => !m.bot && !m.substitute && room.seat[m.id] === x.id));
+
+/** Le persone ancora in gioco sono tutte pronte a votare (vero anche se non ce n'è più nessuna). */
+const humansReady = (room: Room, g: GameState) => humansIn(room, dayVoters(g)).every((x) => room.pending.readyToVote[x.id]);
+
+/** Nella discussione: cosa direbbe adesso il prossimo bot difficile. */
+function speech(room: Room, g: GameState, rand: Rand): TalkLine | null {
+  if (!room.config.hardBots || atTable(room) || !discussing(g)) return null;
+  const voters = dayVoters(g);
+  const minds = room.members.filter((m) => thinks(room, m.id)).flatMap((m) => {
+    const p = playerOf(room, m.id);
+    return p && voters.includes(p) ? [mindOf(room, p)] : [];
+  });
+  return nextLine(minds, humansIn(room, voters).length > 0 && humansReady(room, g), rand);
+}
+
 /** Cosa farebbe adesso un giocatore di prova (null = niente, o aspetta le persone vere). */
 function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
   const g = room.game;
@@ -1286,11 +1349,16 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
     const ok = choices.filter((c) => !c.reason);
     return ok.length ? ok[Math.floor(rand() * ok.length)].id : null;
   };
-  const humans = (players: { id: string }[]) =>
-    players.filter((x) => room.members.some((m) => !m.bot && !m.substitute && room.seat[m.id] === x.id));
+  const mind = thinks(room, memberId) ? mindOf(room, p) : null;
+  const wanted = (what: Wish, choices: Choice[]) => mind && wish(mind, what, choices.filter((c) => !c.reason).map((c) => c.id));
+  /** Il bot difficile sceglie ragionando, l'altro a caso. */
+  const best = (what: Wish, choices: Choice[]) => wanted(what, choices) ?? any(choices);
+  /** Come `best`, dove si può anche non scegliere nessuno. */
+  const maybe = (what: Wish, choices: Choice[]) => (mind ? wanted(what, choices) : any(choices));
+  const humans = (players: { id: string }[]) => humansIn(room, players);
   switch (task.k) {
     case 'suspect':
-      return task.done ? null : { t: 'suspect', target: any(task.choices) };
+      return task.done ? null : { t: 'suspect', target: best('sospetto', task.choices) };
     case 'wolves': {
       if (task.ready[p.id]) return null;
       // Nel branco decidono le persone vere: i bot si accodano quando sono d'accordo.
@@ -1299,31 +1367,31 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       if (task.agreed) return { t: 'wolfReady', ready: true };
       const lead = people.length ? agreed(pend, people) : Object.values(task.picks)[0];
       if (lead) return samePick(task.picks[p.id], lead) ? null : { t: 'wolfPick', pick: lead };
-      const target = people.length ? null : any(task.victims);
+      const target = people.length ? null : best('vittima', task.victims);
       return target ? { t: 'wolfPick', pick: { kind: 'uccidi', target } } : null;
     }
     case 'protect': {
-      const target = any(task.choices);
+      const target = best('guardia', task.choices);
       return target ? { t: 'protect', target } : null;
     }
     case 'lupetto':
       return task.acked ? null : { t: 'ack' };
     case 'see': {
       if (task.result) return task.acked ? null : { t: 'ack' };
-      const target = any(task.choices);
+      const target = best('visione', task.choices);
       return target ? { t: 'see', targets: [target] } : null;
     }
     case 'medium':
       return task.acked ? null : { t: 'ack' };
     case 'revive':
-      return task.left && task.choices.length ? { t: 'revive', target: rand() < 0.6 ? any(task.choices) : null } : null;
+      return task.left && task.choices.length ? { t: 'revive', target: rand() < 0.6 ? maybe('ritorno', task.choices) : null } : null;
     case 'copy': {
       if (task.result) return task.acked ? null : { t: 'ack' };
       const target = any(task.choices);
       return target ? { t: 'copy', target } : null;
     }
     case 'owl':
-      return { t: 'owl', target: any(task.choices) };
+      return { t: 'owl', target: maybe('gufo', task.choices) };
     case 'puppet': {
       const target = any(task.choices);
       return target ? { t: 'puppet', target } : null;
@@ -1341,24 +1409,24 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
       const people = humans(task.ghosts);
       const lead = task.picks[(people[0] ?? task.ghosts.find((x) => task.picks[x.id]) ?? p).id];
       if (people.length && !(lead && people.every((x) => task.picks[x.id] === lead))) return null;
-      const target = lead ?? any(task.choices);
+      const target = lead ?? best('sospetto', task.choices);
       return target && task.picks[p.id] !== target ? { t: 'scare', target } : null;
     }
     case 'arrow':
       return { t: 'arrow', target: rand() < 0.5 ? null : any(task.choices) };
     case 'coinPower': {
       const options = task.runoff ?? POWERS;
-      return task.mine ? null : { t: 'coinPower', power: options[Math.floor(rand() * options.length)] };
+      return task.mine ? null : { t: 'coinPower', power: mind ? coinWish(mind, options) : options[Math.floor(rand() * options.length)] };
     }
     case 'coinTarget': {
-      const target = task.mine ? null : any(task.choices);
+      const target = task.mine ? null : best(task.power, task.choices);
       return target ? { t: 'coinTarget', target } : null;
     }
     case 'vote':
-      return task.mine === undefined ? { t: 'vote', target: any(task.choices) } : null;
+      return task.mine === undefined ? { t: 'vote', target: maybe('voto', task.choices) } : null;
     case 'discuss':
       // Pronti solo quando lo sono tutte le persone vere ancora vive.
-      return !task.ready && humans(dayVoters(g)).every((x) => pend.readyToVote[x.id])
+      return !task.ready && humansReady(room, g)
         ? { t: 'readyToVote', ready: true }
         : null;
   }
@@ -1366,14 +1434,23 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
 
 function scheduleBots(room: Room, g: GameState, now: number, rand: Rand) {
   const key = stepKey(g);
-  if (!room.members.some((m) => (m.bot || m.substitute) && botMsg(room, m.id, () => 0))) room.botMove = null;
-  else if (room.botMove?.key !== key) room.botMove = { at: Math.max(now, room.pending.openAt ?? 0) + between(rand, ...BOT_MS), key };
+  const talks = !!speech(room, g, () => 0);
+  // Se nessuno deve più pensarci, le ultime frasi vanno più svelte.
+  const [least, most] = talks && !humansReady(room, g) ? TALK_MS : BOT_MS;
+  if (!talks && !room.members.some((m) => (m.bot || m.substitute) && botMsg(room, m.id, () => 0))) room.botMove = null;
+  else if (room.botMove?.key !== key) room.botMove = { at: Math.max(now, room.pending.openAt ?? 0) + between(rand, least, most), key };
 }
 
 function moveBots(room0: Room, now: number, rand: Rand): Room {
   let room = clone(room0);
   const key = stepKey(room.game!);
   room.botMove = null;
+  // Si parla uno alla volta, così chi viene dopo può rispondere. Si dicono pronti quando hanno finito.
+  const line = speech(room, room.game!, rand);
+  if (line) {
+    room.talk = [...(room.talk ?? []), line];
+    return sync(room, now, rand);
+  }
   for (const m of room.members.filter((x) => x.bot || x.substitute)) {
     if (!room.game || stepKey(room.game) !== key) break;
     const msg = botMsg(room, m.id, rand);
@@ -1707,6 +1784,7 @@ export function viewFor(room: Room, memberId: string, now: number, error: string
       timer: room.timer,
       waiting: waitingText(room, g),
       choices: room.choices ?? [],
+      ...(room.talk && { talk: room.talk.map(({ id, n, from, text }) => ({ id, n, from, text })) }),
     };
   }
 

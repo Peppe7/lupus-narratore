@@ -31,6 +31,8 @@ export interface RoomConfig {
   relaxed?: boolean;
   /** Dopo due cicli senza eliminazioni, discussione di un minuto e voto obbligatorio. */
   antiStall?: boolean;
+  /** I bot ragionano su quello che sanno, lo dicono al tavolo e possono mentire. Se manca scelgono a caso. Solo con il Narratore Automatico. */
+  hardBots?: boolean;
 }
 
 export type WolfPick = { kind: 'uccidi'; target: string } | { kind: 'braccia' };
@@ -259,6 +261,27 @@ export interface PublicGame {
   waiting: string | null;
   /** Le scelte del tavolo finora, per gli appunti: le stesse per tutti. Mancano se il server è di una versione precedente. */
   choices?: TableNote[];
+  /** Cosa hanno detto i bot difficili, dal primo giorno. */
+  talk?: Spoken[];
+}
+
+/** Una frase di un bot, detta davanti a tutti. */
+export interface Spoken {
+  id: number;
+  /** Giorno. */
+  n: number;
+  /** Id del giocatore. */
+  from: string;
+  text: string;
+}
+
+/** Cosa si è saputo di una persona, e come. */
+export interface Seen {
+  id: string;
+  wolf: boolean;
+  how: 'visione' | 'spiriti' | 'imitazione' | 'guardia';
+  /** Il mitomane ha scoperto che è il veggente. */
+  seer?: true;
 }
 
 /** Una mossa o una cosa scoperta da un giocatore, per i suoi appunti. */
@@ -271,6 +294,8 @@ export interface Note {
   text: string;
   /** La persona scelta, per segnare se è fuori. */
   target?: string | null;
+  /** La risposta ricevuta, per il bot che gioca con questa carta. */
+  seen?: Seen;
 }
 
 /** Una scelta del tavolo o una notizia data a tutti: uguale negli appunti di ognuno, dal mattino in poi. */
