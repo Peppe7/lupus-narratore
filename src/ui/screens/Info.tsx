@@ -4,6 +4,7 @@ import { CAST, ROLES, ROLE_ORDER, UNIVERSES, UNIVERSE_IDS,
   type GameState, type Role, type UniverseId } from '../../logic';
 import { Chronicle } from '../Chronicle';
 import { RoleCard } from '../art/RoleCard';
+import { ZoomCard } from '../art/ZoomCard';
 import { useUniverse } from '../art/universe';
 import { RoleList } from './Game';
 import { rulingsFor, type Ruling } from './faq';
@@ -51,7 +52,7 @@ function CardEntry({ role, id, coins, trail, related }: { role: Role; id: Univer
       </summary>
       <div className="reading">
         <div className="card-intro">
-          <RoleCard role={role} width={124} universe={id} />
+          <ZoomCard role={role} width={124} universe={id} />
           <div><em>{inUniverse(id, character?.who ?? CAST[role].who)}</em><p>{info.power}</p></div>
         </div>
         {info.limits.length > 0 && <><h3>Limiti</h3><ul>{info.limits.map(t => <li key={t}>{t}</li>)}</ul></>}

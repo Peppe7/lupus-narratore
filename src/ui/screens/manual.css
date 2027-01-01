@@ -34,7 +34,8 @@
 .manual .entry-text { display: block; font-size: .92rem; font-weight: 400; }
 .manual .card-intro { display: flex; gap: 16px; align-items: center; }
 .manual .rolecard { flex: none; }
-.manual .card-intro .rolecard { width: min(34%,124px); height: auto; }
+.manual .card-intro .zoom-card { width: min(34%,124px); }
+.manual .card-intro .rolecard { display: block; width: 100%; height: auto; }
 .manual em { display: block; margin-bottom: 8px; color: var(--muted); }
 .manual > .btn { margin-top: 24px; }
 .manual h2[tabindex] { scroll-margin-top: 12px; }
