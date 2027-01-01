@@ -9,13 +9,15 @@ export interface Phrase {
   id: string;
   /** La carta che si dichiara. Senza, è una frase che può dire chiunque. */
   role?: Role;
+  /** Uno sfogo: sta con le emozioni, non con i ragionamenti. */
+  mood?: true;
   /** Sul pulsante. I puntini dicono che si sceglie una persona. */
   label: string;
   /** {x} è la persona scelta. */
   text: string;
   /** Fra chi si sceglie: gli altri vivi, o chi è già fuori. */
   who?: 'vivi' | 'fuori';
-  means: (x: string, table: { quiet: boolean }) => Pick<TalkLine, 'k' | 'ask' | 'facts'> & { target?: string };
+  means: (x: string, table: { quiet: boolean }) => Pick<TalkLine, 'k' | 'ask' | 'facts' | 'feel'> & { target?: string };
 }
 
 const claim = (role: Role, rest: Omit<Phrase, 'role' | 'means' | 'id'> & { id: string; means?: Phrase['means'] }): Phrase => ({
@@ -34,6 +36,30 @@ export const PHRASES: readonly Phrase[] = [
   { id: 'chi', label: 'Chiedo chi vota a…', text: '{x}, tu chi voteresti?', who: 'vivi', means: (target) => ({ k: 'domanda', ask: 'voto', target }) },
   { id: 'difesa', label: 'Mi difendo', text: 'Non sono un lupo. Se esco io, i lupi ringraziano.', means: () => ({ k: 'difesa' }) },
   { id: 'scherzo', label: 'Provoco', text: 'Votatemi pure: non mi offendo.', means: () => ({ k: 'battuta' }) },
+  { id: 'menti', label: 'Stai mentendo…', text: '{x}, stai mentendo. Si vede da qui.', who: 'vivi', means: (target) => ({ k: 'dubbio', target }) },
+  { id: 'difenditi', label: 'Difenditi…', text: '{x}, convincimi che non sei un lupo.', who: 'vivi', means: (target) => ({ k: 'domanda', ask: 'difesa', target }) },
+  { id: 'perche', label: 'Chiedo perché a…', text: '{x}, perché dici così? Spiegati.', who: 'vivi', means: (target) => ({ k: 'domanda', ask: 'perche', target }) },
+  { id: 'notte', label: 'Chiedo della notte a…', text: '{x}, cosa hai fatto stanotte?', who: 'vivi', means: (target) => ({ k: 'domanda', ask: 'notte', target }) },
+  { id: 'fidi', label: 'Ti fidi di me…', text: '{x}, tu ti fidi di me?', who: 'vivi', means: (target) => ({ k: 'domanda', ask: 'fiducia', target }) },
+  { id: 'accordo', label: 'Do ragione a…', text: 'Ha ragione {x}: la penso allo stesso modo.', who: 'vivi', means: (target) => ({ k: 'accordo', target }) },
+  { id: 'contrario', label: 'Do torto a…', text: 'No, {x}, su questo ti sbagli.', who: 'vivi', means: (target) => ({ k: 'contrario', target }) },
+  { id: 'aiuto', label: 'Chi sa qualcosa?', text: 'Chi sa qualcosa parli adesso: domani può essere tardi.', means: () => ({ k: 'domanda', ask: 'aiuto' }) },
+  { id: 'indeciso', label: 'Non so chi votare', text: 'Non so chi votare. Ditemi un nome e perché.', means: () => ({ k: 'domanda', ask: 'voto' }) },
+  { id: 'fretta', label: 'Decidiamo', text: 'Basta girare in tondo: scegliamo un nome.', means: () => ({ k: 'chiacchiera', feel: 'fretta' }) },
+
+  { id: 'rabbia', mood: true, label: 'Mi arrabbio con…', text: '{x}, adesso mi hai proprio stancato!', who: 'vivi', means: (target) => ({ k: 'rabbia', target }) },
+  { id: 'smettila', mood: true, label: 'Smettila…', text: '{x}, smettila di puntare il dito a caso!', who: 'vivi', means: (target) => ({ k: 'rabbia', target }) },
+  { id: 'vergogna', mood: true, label: 'Vergognati…', text: 'Vergognati, {x}! Ci stai facendo perdere!', who: 'vivi', means: (target) => ({ k: 'rabbia', target }) },
+  { id: 'delusione', mood: true, label: 'Che delusione…', text: '{x}, da te non me l’aspettavo.', who: 'vivi', means: (target) => ({ k: 'rabbia', target }) },
+  { id: 'calma', mood: true, label: 'Calmati…', text: '{x}, respira. Ne parliamo con calma.', who: 'vivi', means: (target) => ({ k: 'calma', target }) },
+  { id: 'silenzio', mood: true, label: 'Calma tutti', text: 'Basta urlare! Parliamo uno alla volta.', means: () => ({ k: 'calma' }) },
+  { id: 'scusa', mood: true, label: 'Chiedo scusa a…', text: 'Scusa, {x}: su di te ho esagerato.', who: 'vivi', means: (target) => ({ k: 'scuse', target }) },
+  { id: 'grazie', mood: true, label: 'Ringrazio…', text: 'Grazie, {x}: almeno tu mi ascolti.', who: 'vivi', means: (target) => ({ k: 'accordo', target }) },
+  { id: 'risata', mood: true, label: 'Rido di…', text: 'Ahah, {x}, questa è la più bella di oggi!', who: 'vivi', means: (target) => ({ k: 'chiacchiera', feel: 'risata', target }) },
+  { id: 'paura', mood: true, label: 'Ho paura', text: 'Ho paura: stanotte potrebbe toccare a me.', means: () => ({ k: 'chiacchiera', feel: 'paura' }) },
+  { id: 'lutto', mood: true, label: 'Che tristezza', text: 'Mi manca chi non c’è più. Troviamo chi è stato.', means: () => ({ k: 'chiacchiera', feel: 'lutto' }) },
+  { id: 'sfogo', mood: true, label: 'Non ne posso più', text: 'Non ne posso più di bugie e mezze frasi!', means: () => ({ k: 'chiacchiera', feel: 'sfogo' }) },
+  { id: 'giuro', mood: true, label: 'Lo giuro', text: 'Ve lo giuro su quello che volete: sto dalla vostra parte.', means: () => ({ k: 'difesa' }) },
 
   claim('lupo', { id: 'confesso', label: 'Confesso', text: 'Sì, sono un lupo. E adesso che fate?' }),
   claim('lupo', { id: 'branco', label: 'Il mio branco è…', text: 'Sono un lupo, e nel branco con me c’è {x}.', who: 'vivi', means: (target) => ({ k: 'rivela', target }) }),
@@ -77,4 +103,4 @@ export const phrasesFor = (roles: readonly RoleTally[]): Phrase[] => PHRASES.fil
 export const phraseText = (p: Phrase, universe: UniverseId | undefined, x = ''): string => inUniverse(universe, p.text).replaceAll('{x}', () => x);
 
 /** Quante frasi al giorno può dire ognuno: oltre coprirebbe quelle degli altri. */
-export const MAX_SAY = 8;
+export const MAX_SAY = 30;

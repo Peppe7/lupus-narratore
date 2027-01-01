@@ -69,7 +69,7 @@ import {
   wakeTitle,
   withLupetto,
 } from '../logic';
-import { coinWish, nextLine, wish, type Mind, type TalkLine, type Wish } from './bots';
+import { coinWish, nextLine, talkative, wish, type Mind, type TalkLine, type Wish } from './bots';
 import { tableNotes } from './choices';
 import { MAX_SAY, phrasesFor, phraseText } from './say';
 import { calledRole, sayLines } from './narration';
@@ -1052,6 +1052,8 @@ function play(room: Room, room0: Room, memberId: string, msg: ClientMsg, now: nu
         ...(phrase.role && { role: phrase.role }), ...phrase.means(target ? target.id : '', { quiet: quietNight(g) }),
       };
       room.talk = [...talk, line];
+      // Chi viene interpellato risponde subito, senza aspettare il suo turno.
+      if (room.botMove) room.botMove.at = Math.min(room.botMove.at, Math.max(now, pend.openAt ?? 0) + between(rand, ...BOT_MS));
       break;
     }
     default:
@@ -1310,6 +1312,10 @@ function schedule(room: Room, g: GameState, now: number) {
 
 /** Quanto passa fra una frase e l'altra di un bot, per dare il tempo di leggere. */
 const TALK_MS = [3500, 6000] as const;
+/** Senza più persone che possono dirsi pronte, dopo quante frasi si va al voto: chi guarda non deve aspettare il timer. */
+const ALONE_LINES = 20;
+/** Quando i bot sentono che il tempo sta per finire. */
+const LATE_MS = 30_000;
 
 /** Questo posto lo gioca un bot difficile? Chi sostituisce una persona fino al rientro no: parlerebbe al suo posto. */
 const thinks = (room: Room, memberId: string): boolean =>
@@ -1328,7 +1334,7 @@ function sayLeft(room: Room, g: GameState, p: Player): number | undefined {
 }
 
 /** Cosa sa questo giocatore: la sua carta, i suoi appunti, il suo branco e ciò che hanno sentito tutti. Niente altro di `g` deve arrivare ai bot. */
-export function mindOf(room: Room, p: Player): Mind {
+export function mindOf(room: Room, p: Player, now = 0): Mind {
   const g = room.game!;
   const notes = (room.notes[p.id] ?? []).filter((n) => typeof n === 'object');
   return {
@@ -1349,6 +1355,9 @@ export function mindOf(room: Room, p: Player): Mind {
       talk: room.talk ?? [],
       rumors: room.rumors ?? [],
       quiet: quietNight(g),
+      lost: g.players.filter((x) => !x.alive && x.death?.phase === 'notte' && x.death.n === g.night).map((x) => x.id),
+      out: g.players.find((x) => !x.alive && x.death?.vote && x.death.n === g.night - 1)?.id ?? null,
+      late: !!room.timer && now > room.timer.endsAt - LATE_MS,
       wolves: roleCount(g, 'lupo') + roleCount(g, 'lupetto') + roleCount(g, 'mitomane'),
       cards: rolesInPlay(g),
     },
@@ -1362,15 +1371,19 @@ const humansIn = (room: Room, players: { id: string }[]) =>
 /** Le persone ancora in gioco sono tutte pronte a votare (vero anche se non ce n'è più nessuna). */
 const humansReady = (room: Room, g: GameState) => humansIn(room, dayVoters(g)).every((x) => room.pending.readyToVote[x.id]);
 
-/** Nella discussione: cosa direbbe adesso il prossimo bot difficile. */
-function speech(room: Room, g: GameState, rand: Rand): TalkLine | null {
+/**
+ * Nella discussione: le teste dei bot difficili che possono parlare, e se ormai si può votare. Finché una persona ci pensa
+ * ancora, parlano (null = nessuno).
+ */
+function speakers(room: Room, g: GameState, now: number): { minds: Mind[]; over: boolean } | null {
   if (!room.config.hardBots || atTable(room) || !discussing(g)) return null;
   const voters = dayVoters(g);
   const minds = room.members.filter((m) => thinks(room, m.id)).flatMap((m) => {
     const p = playerOf(room, m.id);
-    return p && voters.includes(p) ? [mindOf(room, p)] : [];
+    return p && voters.includes(p) ? [mindOf(room, p, now)] : [];
   });
-  return nextLine(minds, humansIn(room, voters).length > 0 && humansReady(room, g), rand);
+  const over = humansIn(room, voters).length ? humansReady(room, g) : (room.talk ?? []).filter((l) => l.n === g.night).length >= ALONE_LINES;
+  return { minds, over };
 }
 
 /** Cosa farebbe adesso un giocatore di prova (null = niente, o aspetta le persone vere). */
@@ -1471,7 +1484,8 @@ function botMsg(room: Room, memberId: string, rand: Rand): ClientMsg | null {
 
 function scheduleBots(room: Room, g: GameState, now: number, rand: Rand) {
   const key = stepKey(g);
-  const talks = !!speech(room, g, () => 0);
+  const at = speakers(room, g, now);
+  const talks = !!at && talkative(at.minds, at.over);
   // Se nessuno deve più pensarci, le ultime frasi vanno più svelte.
   const [least, most] = talks && !humansReady(room, g) ? TALK_MS : BOT_MS;
   if (!talks && !room.members.some((m) => (m.bot || m.substitute) && botMsg(room, m.id, () => 0))) room.botMove = null;
@@ -1483,7 +1497,8 @@ function moveBots(room0: Room, now: number, rand: Rand): Room {
   const key = stepKey(room.game!);
   room.botMove = null;
   // Si parla uno alla volta, così chi viene dopo può rispondere. Si dicono pronti quando hanno finito.
-  const line = speech(room, room.game!, rand);
+  const at = speakers(room, room.game!, now);
+  const line = at && nextLine(at.minds, at.over, rand);
   if (line) {
     room.talk = [...(room.talk ?? []), line];
     return sync(room, now, rand);

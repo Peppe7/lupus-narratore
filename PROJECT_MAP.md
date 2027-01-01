@@ -17,7 +17,8 @@
 | Appunti dei giocatori | src/ui/Notes.tsx · src/ui/noteSections.ts · src/online/choices.ts |
 | Comandi stanza e stile | src/online/client/RoomControls.tsx · src/online/client/room-controls.css |
 | Messaggi e stato stanza | src/online/protocol.ts · src/online/room.ts |
-| Bot difficili: cosa sanno, cosa dicono, chi votano | src/online/bots.ts · src/online/room.ts (mindOf, speech, botMsg) |
+| Bot difficili: cosa sanno, cosa dicono, chi votano | src/online/bots.ts · src/online/room.ts (mindOf, speakers, botMsg) |
+| Frasi dei bot, secondo l'umore | src/online/bot-lines.ts |
 | Pulsanti per parlare ai bot | src/online/say.ts · src/online/client/SayPanel.tsx |
 | Ruoli in partita, con le schede | src/online/client/RolesInPlay.tsx · src/logic/rules.ts (rolesInPlay) |
 | Voce online | src/online/client/voice.ts · src/online/voice-text.ts |

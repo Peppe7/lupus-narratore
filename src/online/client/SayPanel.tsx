@@ -5,7 +5,7 @@ import { useUniverse } from '../../ui/art/universe';
 import type { ClientMsg, Note, RoomView } from '../protocol';
 import { PHRASES, phrasesFor, phraseText, type Phrase } from '../say';
 
-const TABS = [['tutti', 'Frasi'], ['serio', 'La tua carta'], ['bluff', 'Bluff']] as const;
+const TABS = [['tutti', 'Frasi'], ['umore', 'Emozioni'], ['serio', 'La tua carta'], ['bluff', 'Bluff']] as const;
 type Tab = (typeof TABS)[number][0];
 
 const plain = (name: string) => name.replace(/ \(bot\)$/, '');
@@ -36,7 +36,7 @@ export function SayPanel({ view, left, send }: { view: RoomView; left: number; s
   const name = (id: string) => plain(players.find((p) => p.id === id)?.name ?? '');
   const all = phrasesFor(roles);
   const masks = roles.filter((r) => r.n && r.role !== mine).map((r) => r.role);
-  const shown = tab === 'tutti' ? all.filter((p) => !p.role) : all.filter((p) => p.role === (tab === 'serio' ? mine : mask));
+  const shown = tab === 'tutti' || tab === 'umore' ? all.filter((p) => !p.role && !!p.mood === (tab === 'umore')) : all.filter((p) => p.role === (tab === 'serio' ? mine : mask));
   // Di chi si può parlare: un vivo per chi si guarda o si protegge, chi è fuori per gli spiriti.
   const people = (p: Phrase) => players.filter((x) => x.id !== pid && x.alive === (p.who === 'vivi'));
   const usable = (p: Phrase) => !p.who || people(p).length > 0;

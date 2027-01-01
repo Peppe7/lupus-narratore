@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROLES, rolesInPlay, type ExtraRole, type Role, type RoleTally } from '../../logic';
+import { ACCUSE, EXPLAIN, OPENERS, SAY, TALK } from '../bot-lines';
 import { coinWish, nextLine, wish, type Mind, type TalkLine } from '../bots';
 import type { ClientMsg } from '../protocol';
 import { MAX_SAY, PHRASES, phrasesFor } from '../say';
@@ -122,6 +123,64 @@ describe('come ragionano i bot difficili', () => {
     }
   });
 
+  /** Il tavolo con Bea che è una persona vera. */
+  const withBea = (me: string, over: Partial<Mind>, table: Partial<Mind['table']>) => {
+    const m = mind(me, over, table);
+    m.table.seats = m.table.seats.map((s) => (s.id === 'p2' ? { ...s, human: true } : s));
+    return m;
+  };
+  const games = Array.from({ length: 30 }, (_, i) => `partita ${i}`);
+
+  it('a ogni pulsante qualcuno risponde, che parli a un bot o a tutti', () => {
+    for (const p of PHRASES) for (const game of games.slice(0, 8)) {
+      const talk = [{ ...line('p2', {}), ...(p.role && { role: p.role }), ...p.means(p.who ? 'p1' : '', { quiet: false }) }];
+      const minds = ['p1', 'p3', 'p4'].map((me) => withBea(me, {}, { game, talk }));
+      const said = nextLine(minds, false, () => 0)!;
+      expect(said.answers ?? said.target, `${p.id}, ${game}`).toBe(said.answers ? 1 : 'p2');
+      if (p.who === 'vivi' && !p.role) expect(said.from, p.id).toBe('p1');
+      expect(said.text, p.id).not.toMatch(/[{}]|undefined| {2}| [,.!?]/);
+    }
+  });
+
+  it('chi viene accusato di continuo si arrabbia, con le scuse si calma, e la carta non c’entra', () => {
+    const many = Array.from({ length: 7 }, (_, i) => line('p2', { id: i + 1, k: 'accusa', target: 'p1' }));
+    const sorry = [...many.slice(0, 2), line('p2', { id: 3, k: 'scuse', target: 'p1' })];
+    const reply = (game: string, talk: TalkLine[], over: Partial<Mind> = {}) => nextLine([withBea('p1', over, { game, talk })], false, () => 0)!;
+    for (const game of games) {
+      expect(reply(game, many), game).toMatchObject({ k: 'rabbia', target: 'p2', answers: 7 });
+      expect(reply(game, many.slice(0, 1)), game).toMatchObject({ k: 'difesa', target: 'p2', answers: 1 });
+      expect(reply(game, sorry), game).toMatchObject({ target: 'p2', answers: 3 });
+      expect(reply(game, sorry).k, game).not.toBe('rabbia');
+      const wolf = reply(game, many, { role: 'lupo', evil: true, pack: ['p1', 'p3'] });
+      expect(wolf).toEqual(reply(game, many));
+    }
+  });
+
+  it('chi sta con i lupi non accusa il branco nemmeno chiacchierando', () => {
+    let s = 5;
+    const rand = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    for (const game of games) {
+      const talk: TalkLine[] = [];
+      for (let i = 0; i < 25; i++) {
+        const said = nextLine([mind('p1', { role: 'lupo', evil: true, pack: ['p1', 'p3'] }, { game, talk }), mind('p3', { role: 'lupo', evil: true, pack: ['p1', 'p3'] }, { game, talk })], false, rand)!;
+        expect(said.text).not.toMatch(/[{}]|undefined| {2}/);
+        if (said.k === 'accusa' || said.k === 'appoggio') expect(['p1', 'p3']).not.toContain(said.target);
+        talk.push(said);
+      }
+    }
+  });
+
+  it('le frasi non si ripetono, e non dicono il genere di nessuno', () => {
+    const lists = [ACCUSE, EXPLAIN, OPENERS, SAY, TALK].flatMap((set) => Object.values(set).flatMap((x) => (Array.isArray(x) ? [x] : Object.values(x)))) as string[][];
+    const all = lists.flat();
+    expect(all.length).toBeGreaterThan(800);
+    expect(new Set(all).size).toBe(all.length);
+    for (const text of all) {
+      expect(text.replace(/\{(x|y|ruolo|Ruolo)\}/g, '')).not.toMatch(/[{}]/);
+      expect(text).not.toMatch(/\b(sono|sei|sembri|ti vedo) (stanc|sicur|arrabbiat|convint|pront|nervos|tranquill|zitt|brav|pazz|matt|offes|delus|furb|sincer)[oa]\b/i);
+    }
+  });
+
   it('contro una persona sola vota solo se la sospetta', () => {
     expect(wish(mind('p1', { seen: [{ id: 'p3', wolf: false, how: 'visione' }] }), 'voto', ['p3'])).toBeNull();
     expect(wish(mind('p1', { seen: [{ id: 'p3', wolf: true, how: 'visione' }] }), 'voto', ['p3'])).toBe('p3');
@@ -164,7 +223,8 @@ describe('i bot difficili in partita', () => {
 
   it('prima del voto chi ha un’informazione l’ha detta, e si parla uno alla volta', { timeout: 30_000 }, () => {
     const told = new Set<string>();
-    for (let seed = 1; seed <= 25; seed++) {
+    // Nelle ultime due il mitomane imita il veggente: capita di rado.
+    for (const seed of [...Array.from({ length: 24 }, (_, i) => i + 1), 39, 60]) {
       const { t, send, wake, anna } = table(seed, ['medium', 'mitomane', 'pettegola']);
       send(anna, { t: 'start' });
       for (let i = 0; i < 3000 && t.room.game!.phase !== 'fine'; i++) {
@@ -201,6 +261,41 @@ describe('i bot difficili in partita', () => {
     }
     expect(t.room.game!.day!.step).toBe('voto');
     for (const l of t.room.talk ?? []) expect(['rivela', 'smentita', 'difesa']).toContain(l.k);
+  });
+
+  it('parlano per tutta la discussione, senza lunghi silenzi e quasi senza ripetersi', () => {
+    for (const seed of [4, 7, 9]) {
+      const { t, send, wake, anna } = table(seed);
+      send(anna, { t: 'start' });
+      while (!discussing(t.room)) wake();
+      const { night } = t.room.game!;
+      const { openAt } = t.room.pending;
+      const end = t.room.timer!.endsAt;
+      const at = [openAt!];
+      while (discussing(t.room)) {
+        const before = t.room.talk?.length ?? 0;
+        wake();
+        if ((t.room.talk?.length ?? 0) > before) at.push(t.now);
+      }
+      for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeLessThanOrEqual(6000);
+      expect(end - at.at(-1)!).toBeLessThanOrEqual(6000);
+      const talk = t.room.talk!.filter((l) => l.n === night);
+      expect(talk.length).toBeGreaterThan(25);
+      expect(new Set(talk.map((l) => l.text)).size).toBeGreaterThan(talk.length * 0.95);
+      expect(new Set(talk.map((l) => l.from)).size).toBeGreaterThan(5);
+    }
+  });
+
+  it('se non resta nessuna persona in gioco parlano un po’ e votano, senza aspettare il timer', () => {
+    const { t, send, wake, anna } = table(4);
+    send(anna, { t: 'start' });
+    while (!discussing(t.room)) wake();
+    const { night } = t.room.game!;
+    t.room.game!.players.find((p) => p.id === t.room.seat[anna])!.alive = false;
+    const end = t.room.timer!.endsAt;
+    while (discussing(t.room)) wake();
+    expect(t.now).toBeLessThan(end);
+    expect(t.room.talk!.filter((l) => l.n === night).length).toBeGreaterThanOrEqual(20);
   });
 
   it('chi sostituisce una persona fino al rientro non parla al posto suo', () => {
@@ -249,7 +344,7 @@ describe('i bot difficili in partita', () => {
     expect(left()).toBe(MAX_SAY - 2);
 
     const all = phrasesFor(rolesInPlay(t.room.game!));
-    for (const p of all.slice(0, 30)) send(anna, { t: 'say', phrase: p.id, target: bot.id });
+    for (const p of [...all, ...all]) send(anna, { t: 'say', phrase: p.id, target: bot.id });
     expect(left()).toBe(0);
     expect(t.room.talk!.filter((l) => l.from === me)).toHaveLength(MAX_SAY);
   });

@@ -1,4 +1,5 @@
 import { CAST, inUniverse, type Pair, type Role, type RoleTally, type UniverseId } from '../logic';
+import { ACCUSE, EXPLAIN, FACT, OPENERS, SAY, TALK, type Lines, type Tone, type Topic } from './bot-lines';
 import type { CoinPower, Seen } from './protocol';
 
 /**
@@ -15,16 +16,21 @@ export interface TalkLine {
   n: number;
   from: string;
   text: string;
-  k: 'rivela' | 'smentita' | 'difesa' | 'appoggio' | 'dubbio' | 'accusa' | 'battuta' | 'fiducia' | 'domanda' | 'evasiva';
+  k:
+    | 'rivela' | 'smentita' | 'difesa' | 'appoggio' | 'dubbio' | 'accusa' | 'battuta' | 'fiducia' | 'domanda' | 'evasiva'
+    /* Come ci si tratta: non cambiano i sospetti, ma l'umore sì. */
+    | 'rabbia' | 'calma' | 'scuse' | 'accordo' | 'contrario' | 'chiacchiera';
   /** La carta che dice di avere. Può non essere vero. */
   role?: Role;
   facts?: Seen[];
   /** Di chi parla: chi accusa, chi sta smentendo, a chi fa una domanda. */
   target?: string;
-  /** Cosa chiede a `target`. */
-  ask?: 'ruolo' | 'voto';
-  /** La domanda a cui risponde. */
+  /** Cosa chiede a `target`, o a tutti. */
+  ask?: 'ruolo' | 'voto' | 'perche' | 'notte' | 'fiducia' | 'difesa' | 'aiuto';
+  /** La frase a cui risponde. */
   answers?: number;
+  /** Cosa si prova: qualcuno può raccoglierlo. */
+  feel?: 'paura' | 'risata' | 'lutto' | 'fretta' | 'sfogo';
 }
 
 /** Quello che sanno tutti. */
@@ -38,6 +44,11 @@ export interface Table {
   rumors: { pair: Pair; same: boolean }[];
   /** Stanotte non è morto nessuno. */
   quiet: boolean;
+  /** Chi è morto stanotte, e chi è uscito ieri al voto. */
+  lost?: string[];
+  out?: string | null;
+  /** La discussione sta per finire. */
+  late?: boolean;
   /** Quanti lupi possono esserci stati finora, contando chi può esserlo diventato. */
   wolves: number;
   /** L'elenco dei ruoli in partita, quello che vedono tutti. */
@@ -59,7 +70,7 @@ export interface Mind {
   table: Table;
 }
 
-type Why = { k: 'visione' | 'scagionato'; by: string } | { k: 'mia' | 'bugia' | 'versione' | 'confessa' | 'voci' | 'accuse' | 'tanti' | 'istinto' };
+type Why = { k: 'visione' | 'scagionato'; by: string } | { k: 'mia' | 'bugia' | 'versione' | 'confessa' | 'voci' | 'accuse' | 'tanti' | 'rabbia' | 'istinto' };
 interface Opinion {
   score: Map<string, number>;
   why: Map<string, Why>;
@@ -162,11 +173,22 @@ function opinion(m: Mind): Opinion {
     // Chi è stato scagionato da un bugiardo scoperto fa pensare a un compagno.
     if (c < 0.3) for (const f of told.values()) if (!f.wolf) add(f.id, 1.5, { k: 'scagionato', by: from });
   }
+  // Di ognuno conta l'ultima cosa detta su ciascuno. Un bot ha un sospetto alla volta, una persona quanti ne vuole.
+  const stance = new Map<string, TalkLine>();
+  const latest = new Map<string, string>();
+  for (const l of today(t)) {
+    if (!l.target || l.from === m.me || !['accusa', 'dubbio', 'fiducia', 'scuse'].includes(l.k)) continue;
+    stance.set(`${l.from}|${l.target}`, l);
+    if (l.k === 'accusa' || l.k === 'dubbio') latest.set(l.from, l.target);
+  }
   for (const s of t.seats) {
-    const against = new Set(today(t).filter((l) => (l.k === 'accusa' || l.k === 'dubbio') && l.target === s.id && l.from !== m.me).map((l) => l.from)).size;
+    const about = [...stance.values()].filter((l) => l.target === s.id);
+    const against = about.filter((l) => (l.k === 'accusa' || l.k === 'dubbio') && (latest.get(l.from) === s.id || seat(t, l.from)?.human)).length;
     if (against) add(s.id, Math.min(4, against) * 0.35, { k: against > 1 ? 'tanti' : 'accuse' });
-    const backed = new Set(today(t).filter((l) => l.k === 'fiducia' && l.target === s.id && l.from !== m.me).map((l) => l.from)).size;
+    const backed = about.filter((l) => l.k === 'fiducia').length;
     if (backed) add(s.id, Math.min(3, backed) * -0.35, { k: 'istinto' });
+    // Chi perde la testa a qualcuno sembra sincero, ad altri no.
+    if (today(t).some((l) => l.k === 'rabbia' && l.from === s.id)) add(s.id, trait(t.game, m.me, s.id, 'urla') < 0.4 ? 0.35 : -0.1, { k: 'rabbia' });
     if (today(t).some((l) => l.k === 'battuta' && l.from === s.id)) add(s.id, 0.4, { k: 'istinto' });
     // A chi si difende c'è chi crede e chi no.
     if (today(t).some((l) => l.k === 'difesa' && l.from === s.id)) add(s.id, trait(t.game, m.me, s.id, 'crede') < 0.6 ? -0.5 : 0.2, { k: 'istinto' });
@@ -244,17 +266,76 @@ export function coinWish(m: Mind, options: readonly CoinPower[]): CoinPower {
   return options.includes(want) ? want : options[0];
 }
 
+/* ---------------- Come si sentono ---------------- */
+
+/** Il carattere, uguale per tutta la partita. */
+type Temper = Exclude<Tone, 'furioso'>;
+/** Quanto in fretta si arrabbia. */
+const FUSE: Record<Temper, number> = { irritato: 1.6, ansioso: 1, ironico: 0.85, calmo: 0.65 };
+function temper(t: Table, id: string): Temper {
+  const x = trait(t.game, id, 'carattere');
+  return x < 0.28 ? 'irritato' : x < 0.52 ? 'ansioso' : x < 0.78 ? 'ironico' : 'calmo';
+}
+
+/** Quanto scalda, o calma, una frase rivolta a qualcuno. */
+const HEAT: Partial<Record<TalkLine['k'], number>> = {
+  accusa: 0.9, dubbio: 0.6, rabbia: 1.1, smentita: 1.2, rivela: 1.4, contrario: 0.4, domanda: 0.1, fiducia: -0.9, accordo: -0.5, scuse: -1.5, calma: -0.5,
+};
+const ANGRY = 1.1;
+const FURIOUS = 2.3;
+
+const clears = (l: TalkLine, id: string) => !!l.facts?.some((f) => f.id === id && !f.wolf);
+/** Questa frase riguarda `id`: gli parla, o racconta cosa ha scoperto di lui. */
+const aims = (l: TalkLine, id: string) => l.target === id || !!l.facts?.some((f) => f.id === id);
+const HOSTILE: TalkLine['k'][] = ['accusa', 'dubbio', 'smentita', 'rivela'];
+const hostile = (l: TalkLine, id: string) => HOSTILE.includes(l.k) && aims(l, id) && !clears(l, id);
+
+/** Come si sente e con chi ce l'ha. Viene solo da quello che hanno sentito tutti: se dipendesse dalla carta, la tradirebbe. */
+function mood(m: Mind): { tone: Tone; level: number; at: string | null } {
+  const t = m.table;
+  const base = temper(t, m.me);
+  const by = new Map<string, number>();
+  let level = 0;
+  // Il rancore di ieri pesa ancora un po'.
+  for (const l of t.talk.filter((x) => x.n >= t.night - 1)) {
+    level *= 0.96;
+    if (l.from === m.me) {
+      // Sfogarsi aiuta.
+      if (l.k === 'rabbia') level *= 0.8;
+    } else if (aims(l, m.me)) {
+      const heat = (clears(l, m.me) ? -1 : HEAT[l.k] ?? 0) * (l.n === t.night ? 1 : 0.25) * FUSE[base];
+      level = Math.max(0, level + heat);
+      by.set(l.from, (by.get(l.from) ?? 0) + heat);
+    }
+  }
+  // Più si discute, più sale la tensione.
+  level += Math.min(0.6, today(t).length * 0.012);
+  const at = top([...by.keys()].filter((id) => by.get(id)! > 0.5 && seat(t, id)?.alive), (id) => by.get(id)!);
+  return { tone: level > FURIOUS ? 'furioso' : level > ANGRY ? 'irritato' : base, level, at };
+}
+
 /* ---------------- Cosa dicono ---------------- */
 
-type Draft = Omit<TalkLine, 'id' | 'n' | 'from' | 'text'> & { by?: string; why?: Why['k'] };
+type Draft = Omit<TalkLine, 'id' | 'n' | 'from' | 'text'> & {
+  by?: string;
+  why?: Why['k'];
+  /** Da quali frasi si sceglie, se non bastano le altre voci. */
+  topic?: Topic;
+  /** Spiega un sospetto. */
+  explain?: true;
+  /** Gliel'hanno già chiesto. */
+  again?: boolean;
+};
 type Urge = { weight: number; draft: Draft };
 
-/** Le opinioni in un giorno: oltre diventa un muro di testo. Chi sa qualcosa parla comunque. */
-const MAX_OPINIONS = 6;
 const OPINIONS: TalkLine['k'][] = ['appoggio', 'dubbio', 'accusa', 'battuta'];
+const reason = (why: Why): Pick<Draft, 'why' | 'by'> => ({ why: why.k, ...('by' in why && { by: why.by }) });
 
-/** Cosa ha da dire adesso, e quanto gli preme. `rushed`: le persone sono pronte a votare, resta solo chi sa qualcosa. */
-function urge(m: Mind, rushed: boolean): Urge | null {
+/**
+ * Cosa gli preme dire adesso, e quanto. `rushed`: le persone sono pronte a votare, resta solo chi sa qualcosa o deve una
+ * risposta. `voices`: chi sono i bot che possono parlare oggi.
+ */
+function urge(m: Mind, rushed: boolean, voices: string[]): Urge | null {
   const t = m.table;
   const mine = t.talk.filter((l) => l.from === m.me);
   const now = mine.filter((l) => l.n === t.night);
@@ -276,147 +357,356 @@ function urge(m: Mind, rushed: boolean): Urge | null {
   const seers = claimants(t, 'veggente');
   const fake = mine.some((l) => l.role === 'veggente');
   const free = !mine.some((l) => l.role && l.role !== 'veggente') && !seers.some((id) => id === m.me || m.pack.includes(id));
-  const accuser = today(t).find((l) => l.from !== m.me && l.facts?.some((f) => f.id === m.me && f.wolf))?.from;
-  if (accuser && !said('difesa', 'smentita')) {
+  const charge = today(t).find((l) => l.from !== m.me && l.facts?.some((f) => f.id === m.me && f.wolf));
+  if (charge && !said('difesa', 'smentita', 'rabbia')) {
+    const { from: target, id: answers } = charge;
     if (m.evil && free && trait(t.game, m.me, 'bluff') < 0.7)
-      return { weight: 6, draft: { k: 'smentita', role: 'veggente', target: accuser, facts: [{ id: accuser, wolf: true, how: 'visione' }] } };
-    if (m.role !== 'scemo') return { weight: 6, draft: { k: 'difesa', target: accuser } };
+      return { weight: 6, draft: { k: 'smentita', role: 'veggente', target, answers, facts: [{ id: target, wolf: true, how: 'visione' }] } };
+    if (m.role !== 'scemo') return { weight: 6, draft: { k: 'difesa', target, answers } };
   }
 
   const o = opinion(m);
-  const reply = answer(m, mine, alive, o);
-  if (reply) return reply;
+  const ready: (Urge | null)[] = [answer(m, mine, alive, o), react(m, now, o, rushed)];
   if (m.evil && !now.some((l) => l.role) && (fake || (free && trait(t.game, m.me, 'inganno') < 0.45 / Math.max(1, m.pack.length)))) {
     // Il falso veggente inventa una visione al giorno: accusa un innocente o scagiona un compagno.
     const told = mine.flatMap((l) => l.facts ?? []).map((f) => f.id);
     const mates = m.pack.filter((id) => alive.includes(id) && !told.includes(id));
     const clear = mates.length > 0 && trait(t.game, m.me, t.night, 'scagiona') < 0.4;
     const id = clear ? mates[0] : enemy(m, alive.filter((x) => !told.includes(x) && !m.pack.includes(x)), o);
-    if (id) return { weight: 4, draft: { k: 'rivela', role: 'veggente', facts: [{ id, wolf: !clear, how: 'visione' }] } };
+    if (id) ready.push({ weight: 3.3, draft: { k: 'rivela', role: 'veggente', facts: [{ id, wolf: !clear, how: 'visione' }] } });
   }
-  if (rushed) return null;
+  if (!rushed) {
+    ready.push(comment(m, o, voices, alive), peace(m));
+    if (!said(...OPINIONS)) ready.push(view(m, alive, o));
+  }
+  return ready.reduce<Urge | null>((best, u) => (u && (!best || u.weight > best.weight) ? u : best), null);
+}
 
-  const pointing = [...new Set(today(t).filter((l) => l.k === 'accusa' && l.target === m.me).map((l) => l.from))];
-  const person = pointing.find((id) => seat(t, id)?.human);
-  if ((pointing.length > 1 || person) && !said('difesa', 'smentita') && m.role !== 'scemo') return { weight: 3, draft: { k: 'difesa', ...(person && { target: person }) } };
-  if (said(...OPINIONS) || today(t).filter((l) => OPINIONS.includes(l.k) && !seat(t, l.from)?.human).length >= MAX_OPINIONS) return null;
+/** Cosa pensa oggi: la prima volta che lo dice. */
+function view(m: Mind, alive: string[], o: Opinion): Urge | null {
+  const t = m.table;
   if (m.role === 'scemo') return { weight: 1, draft: { k: 'battuta' } };
-
   const mate = m.evil && today(t).find((l) => l.role && l.facts?.some((f) => f.wolf && m.pack.includes(f.id) && f.id !== m.me) && !m.pack.includes(l.from));
   if (mate) return { weight: 3, draft: { k: 'dubbio', target: mate.from } };
   const foe = enemy(m, alive, o);
   if (!foe) return null;
   const why = o.why.get(foe)!;
   if (why.k === 'visione' && o.score.get(foe)! > 1.5) return { weight: 3, draft: { k: 'appoggio', target: foe, by: why.by } };
-  if (why.k === 'scagionato') return { weight: 2, draft: { k: 'accusa', target: foe, by: why.by, why: why.k } };
-  const rivals = seers.filter((id) => id !== m.me && seat(t, id)?.alive);
+  if (why.k === 'scagionato') return { weight: 2, draft: { k: 'accusa', target: foe, ...reason(why) } };
+  const rivals = claimants(t, 'veggente').filter((id) => id !== m.me && seat(t, id)?.alive);
   if (rivals.length > 1 && rivals.includes(foe)) {
     const by = top(rivals.filter((id) => id !== foe), (id) => -o.score.get(id)!)!;
     return { weight: 2, draft: { k: 'dubbio', target: foe, by } };
   }
-  return o.score.get(foe)! > 0.4 ? { weight: 1, draft: { k: 'accusa', target: foe, why: why.k, ...('by' in why && { by: why.by }) } } : null;
+  return o.score.get(foe)! > 0.4 ? { weight: 1, draft: { k: 'accusa', target: foe, ...reason(why) } } : null;
 }
 
 /** Risponde a chi gli ha fatto una domanda. Chi sta con i lupi, se dice una carta, dice la più comune. */
 function answer(m: Mind, mine: TalkLine[], alive: string[], o: Opinion): Urge | null {
   const t = m.table;
-  const asked = today(t).find((l) => l.k === 'domanda' && l.target === m.me && !mine.some((x) => x.answers === l.id));
+  const lines = today(t);
+  // Quello che chiede un bot si può lasciar cadere, quello che chiede una persona no.
+  const asked = lines.find((l, i) => l.k === 'domanda' && l.target === m.me && (seat(t, l.from)?.human || i >= lines.length - 10) && !mine.some((x) => x.answers === l.id));
   if (!asked) return null;
-  const say = (draft: Draft): Urge => ({ weight: 5, draft: { ...draft, answers: asked.id } });
+  const again = lines.some((l) => l.id < asked.id && l.k === 'domanda' && l.from === asked.from && l.target === m.me && l.ask === asked.ask);
+  const say = (draft: Draft): Urge => ({ weight: seat(t, asked.from)?.human ? 5.5 : 3.4, draft: { ...draft, again, answers: asked.id } });
+  const target = asked.from;
+  if (asked.ask === 'notte') return say({ k: 'evasiva', ask: 'notte', topic: 'notte', target });
+  if (asked.ask === 'fiducia') {
+    const doubt = m.pack.includes(target) ? 0 : o.score.get(target)!;
+    return say(doubt < 0.3 ? { k: 'fiducia', topic: 'fidoSi', target } : doubt < 1 ? { k: 'evasiva', ask: 'fiducia', topic: 'fidoBoh', target } : { k: 'dubbio', topic: 'fidoNo', target });
+  }
+  if (asked.ask === 'perche') {
+    const foe = lines.findLast((l) => l.from === m.me && l.target && ['accusa', 'dubbio', 'appoggio'].includes(l.k) && alive.includes(l.target))?.target;
+    return say(foe ? { k: 'accusa', target: foe, explain: true, ...reason(o.why.get(foe)!) } : { k: 'evasiva', ask: 'perche', topic: 'percheNiente', target });
+  }
   if (m.role === 'scemo') return say({ k: 'battuta' });
+  if (asked.ask === 'difesa') return say({ k: 'difesa', topic: 'discolpa', target });
   if (asked.ask === 'voto') {
     const foe = enemy(m, alive, o);
-    const why = foe && o.why.get(foe)!;
-    return say(why ? { k: 'accusa', target: foe, why: why.k, ...('by' in why && { by: why.by }) } : { k: 'evasiva', ask: 'voto' });
+    return say(foe ? { k: 'accusa', target: foe, ...reason(o.why.get(foe)!) } : { k: 'evasiva', ask: 'voto' });
   }
   const role = mine.find((l) => l.role)?.role ?? (m.evil ? 'cittadino' : m.role);
   const open = mine.some((l) => l.role) || (role === 'cittadino' ? t.cards.some((c) => c.role === role) : trait(t.game, m.me, 'risponde') < 0.5);
   return say(open ? { k: 'rivela', role } : { k: 'evasiva', ask: 'ruolo' });
 }
 
-const ACCUSE: Record<Why['k'], readonly string[]> = {
-  visione: ['{y} dice che è {x}, e io ci credo.', 'Dopo quello che ha detto {y}, per me è {x}.'],
-  versione: ['{x} ha cambiato versione. Chi dice la verità non ne ha bisogno.', 'Prima una carta, poi un’altra: {x} non me la racconta giusta.', 'La storia di {x} non sta in piedi. Io voto lì.'],
-  confessa: ['L’ha detto da sé: {x} sta con i lupi.', 'Se {x} scherzava, ha scelto il giorno sbagliato.', 'Una confessione così non la ignoro: voto {x}.', 'Forse {x} ci prende in giro, ma io non rischio.', 'Grazie della sincerità, {x}. Il mio voto è tuo.'],
-  istinto: ['Non ho prove, ma {x} non mi convince.', 'Se devo fare un nome, faccio {x}.', 'A pelle dico {x}.', 'Io terrei d’occhio {x}.', '{x} oggi ha una calma sospetta.', 'Mi sbaglierò, ma il mio dubbio è {x}.'],
-  accuse: ['Anche a me {x} non convince.', 'Su {x} sono d’accordo con chi ha già parlato.', 'Stavo per dirlo io: {x}.'],
-  tanti: ['In tanti sospettano di {x}. Forse un motivo c’è.', 'Su {x} la pensiamo quasi tutti uguale. Votiamo.', 'Mi unisco: {x}.'],
-  voci: ['Ripenso ai confronti della pettegola: per me il problema è {x}.', 'Se la voce del mattino è giusta, {x} sta con i lupi.'],
-  bugia: ['Quello che ha detto {x} non torna. Io voto lì.', 'Qualcuno sta mentendo, e secondo me è {x}.'],
-  scagionato: ['{y} ha mentito, e difendeva {x}. Per me sono d’accordo.', 'Se {y} era dalla parte dei lupi, perché scagionava {x}?'],
-  mia: ['Ve lo ripeto: {x} è un lupo.', 'Io so quello che ho visto: votiamo {x}.'],
+/** Quanto è facile che un bot risponda a un altro che parla di lui. A una persona si risponde sempre. */
+const EAGER: Partial<Record<TalkLine['k'], number>> = {
+  accusa: 0.8, dubbio: 0.7, smentita: 0.9, rivela: 0.9, rabbia: 0.9, calma: 0.5, scuse: 0.9, fiducia: 0.5, accordo: 0.15, contrario: 0.5, difesa: 0.4, battuta: 0.2,
 };
-const SAY = {
-  appoggio: ['Mi fido di {y}: voto {x}.', 'Se {y} dice il vero, oggi si vota {x}.', '{y} mi convince. Punto su {x}.', 'Io sto con {y}: fuori {x}.'],
-  ricordo: ['Non dimentichiamo le parole di {y}: {x} è un lupo.', '{y} ce l’aveva detto: il problema è {x}.', 'Ripenso a quello che ha detto {y}. Voto {x}.'],
-  rivali: ['Fra {x} e {y} uno mente. Io credo a {y}.', 'Due versioni diverse: mi convince di più {y}, quindi {x} mente.'],
-  dubbio: ['{x} parla con troppa sicurezza. Non mi fido.', 'E se fosse {x} a mentire? Un lupo direbbe proprio così.', 'Andiamoci piano: chi ci garantisce che {x} dica il vero?'],
-  risposta: ['{x} si sbaglia o mente: non sono un lupo.', 'Io un lupo? Guardate piuttosto chi mi accusa: {x}.', 'Non sono un lupo. Se mi mandate fuori per le parole di {x}, domani ve ne pentite.'],
-  difesa: ['State perdendo tempo con me: non sono un lupo.', 'Perché proprio io? Non ho fatto niente di strano.', 'Non sono un lupo. Se esco io, i lupi ringraziano.'],
-  smentita: ['{x} mente: {ruolo} sono io.', 'Non credete a {x}. {Ruolo} sono io.'],
-  controaccusa: ['{x} mente: {ruolo} sono io, e il lupo è {x}.', 'Non credete a {x}: {ruolo} sono io, e stanotte ho visto che il lupo è {x}.'],
-  battuta: ['Stanotte ho sognato di correre nel bosco a quattro zampe. Bellissimo.', 'Se volete votarmi fate pure, io non mi offendo.', 'Strano, stamattina non ho fame: devo aver mangiato bene stanotte.', 'Non dico di essere un lupo. Ma nemmeno di non esserlo.'],
-  prima: ['Sono {ruolo}.', 'Ve lo dico chiaro: sono {ruolo}.', 'È ora che lo sappiate: sono {ruolo}.'],
-  ripeto: ['Ve l’ho già detto: sono {ruolo}.', 'Non cambio versione: sono {ruolo}.'],
-  ruolo: ['Il mio ruolo me lo tengo: i lupi ascoltano.', 'Preferisco non dirlo adesso. Capirete perché.', 'Perché lo vuoi sapere proprio tu?'],
-  voto: ['Non ho ancora deciso.', 'Aspetto di sentire gli altri.', 'Per ora non ho un nome.'],
-  poi: ['Ho una novità.', 'Ascoltate.', 'Altra notte, altra notizia.'],
-};
-const FACT: Record<Seen['how'], (f: Seen) => string> = {
-  visione: (f) => (f.wolf ? 'Ho guardato {x}: è un lupo!' : 'Ho guardato {x}: non è un lupo.'),
-  spiriti: (f) => (f.wolf ? 'Gli spiriti dicono che {x} era un lupo.' : 'Gli spiriti dicono che {x} non era un lupo.'),
-  imitazione: (f) => (f.seer ? 'Ho imitato {x}, che è il veggente: ora vedo anch’io.' : 'Ho imitato {x} e non è cambiato niente: non è un lupo, e nemmeno il veggente.'),
-  guardia: () => 'Stanotte ho protetto {x} e non è morto nessuno: secondo me volevano {x}, che quindi non è un lupo.',
-};
+/** Quante frasi si sono scambiati di recente questi due. */
+const clash = (t: Table, a: string, b: string) =>
+  today(t).slice(-8).filter((l) => (l.from === a && l.target === b) || (l.from === b && l.target === a)).length;
+
+/** Risponde a chi ha parlato di lui: si difende, si arrabbia, ringrazia. */
+function react(m: Mind, now: TalkLine[], o: Opinion, rushed: boolean): Urge | null {
+  const t = m.table;
+  const lines = today(t);
+  const answered = (l: TalkLine) => now.some((x) => x.answers === l.id);
+  const toMe = lines.filter((l) => l.from !== m.me && l.k !== 'domanda' && aims(l, m.me));
+  // Di ogni persona conta l'ultima cosa detta: a quelle di prima ormai si è risposto.
+  const people = toMe.filter((l) => seat(t, l.from)?.human);
+  const person = people.findLast((l) => !answered(l) && !people.some((x) => x.from === l.from && x.id > l.id));
+  if (person) return { weight: 5, draft: reply(m, person, o) };
+  if (rushed) return null;
+  const last = Math.max(0, ...now.map((l) => l.answers ?? 0));
+  const bot = toMe.findLast((l) => l.id > last && lines.indexOf(l) >= lines.length - 6 && !seat(t, l.from)?.human
+    && trait(t.game, m.me, l.id, 'replica') < (EAGER[l.k] ?? 0) && clash(t, m.me, l.from) < 5);
+  return bot ? { weight: 3, draft: reply(m, bot, o) } : null;
+}
+
+function reply(m: Mind, l: TalkLine, o: Opinion): Draft {
+  const { tone } = mood(m);
+  const t = m.table;
+  const to = { target: l.from, answers: l.id };
+  if (clears(l, m.me)) return { k: 'accordo', topic: 'ringrazio', ...to };
+  switch (l.k) {
+    case 'accusa':
+    case 'dubbio':
+    case 'smentita':
+    case 'rivela': {
+      if (m.role === 'scemo') return { k: 'battuta', answers: l.id };
+      const k = tone === 'furioso' ? 'rabbia' : 'difesa';
+      const times = today(t).filter((x) => x.from === l.from && x.id <= l.id && hostile(x, m.me)).length;
+      return { k, topic: times > 1 && trait(t.game, m.me, l.id, 'ancora') < 0.6 ? 'ancoraTu' : 'accusato', ...to };
+    }
+    case 'rabbia':
+      return { k: ({ calmo: 'calma', ansioso: 'scuse', ironico: 'chiacchiera', irritato: 'rabbia', furioso: 'rabbia' } as const)[tone], topic: 'insultato', ...to };
+    case 'calma':
+      return { k: tone === 'furioso' ? 'rabbia' : 'chiacchiera', topic: 'calmato', ...to };
+    case 'scuse':
+      return tone === 'furioso' || o.score.get(l.from)! > 2 ? { k: 'contrario', topic: 'scuseRifiutate', ...to } : { k: 'accordo', topic: 'scuseAccettate', ...to };
+    case 'fiducia':
+      return { k: 'accordo', topic: 'ringrazio', ...to };
+    case 'accordo':
+      return { k: 'chiacchiera', topic: 'spalleggiato', ...to };
+    case 'contrario':
+      return { k: tone === 'furioso' ? 'rabbia' : 'contrario', topic: 'contraddetto', ...to };
+    case 'difesa':
+      // A chi ha appena accusato con una visione non può credere, neanche se la visione è inventata.
+      return (o.score.get(l.from)! > 1 && !m.pack.includes(l.from)) || t.talk.some((x) => x.from === m.me && x.facts?.some((f) => f.id === l.from && f.wolf)) ? { k: 'dubbio', topic: 'nonCredoDifesa', ...to } : { k: 'chiacchiera', topic: 'credoDifesa', ...to };
+    default:
+      return { k: 'chiacchiera', topic: l.feel === 'risata' || l.k === 'battuta' ? 'deriso' : 'annuisco', ...to };
+  }
+}
+
+const ECHO: Record<NonNullable<TalkLine['feel']>, Topic> = { paura: 'ecoPaura', risata: 'ecoRisata', lutto: 'ecoLutto', fretta: 'ecoFretta', sfogo: 'ecoSfogo' };
+
+/** Si intromette. Una persona non parla mai a vuoto: se non risponde chi è stato chiamato in causa, risponde qualcun altro. */
+function comment(m: Mind, o: Opinion, voices: string[], alive: string[]): Urge | null {
+  const t = m.table;
+  const lines = today(t);
+  for (const l of lines.slice(-12).reverse()) {
+    if (!seat(t, l.from)?.human || lines.some((x) => x.from === l.from && x.id > l.id)) continue;
+    const replies = lines.filter((x) => x.answers === l.id);
+    const waiting = !replies.length && !(l.target && voices.includes(l.target)) && !l.facts?.some((f) => voices.includes(f.id));
+    const chorus = replies.length === 1 && replies[0].from !== m.me && l.k !== 'domanda' && trait(t.game, l.id, 'coro') < 0.6;
+    const draft = (waiting || chorus) && l.target !== m.me && remark(m, l, o, alive);
+    if (draft) return { weight: waiting ? 3.6 : 2.5, draft: { ...draft, answers: l.id } };
+  }
+  const last = lines.at(-1);
+  if (last?.feel && !last.answers && last.from !== m.me && trait(t.game, m.me, last.id, 'eco') < 0.08)
+    return { weight: 1.5, draft: { k: 'chiacchiera', topic: ECHO[last.feel], target: last.from, answers: last.id } };
+  return null;
+}
+
+/** Cosa dice di una frase che non era per lui. */
+function remark(m: Mind, l: TalkLine, o: Opinion, alive: string[]): Draft | null {
+  const t = m.table;
+  const target = l.from;
+  const doubt = (id: string) => (m.pack.includes(id) ? -1 : o.score.get(id)!);
+  const about = l.target && seat(t, l.target) ? l.target : null;
+  const pair = about ? { target, by: about } : null;
+  if (l.role) {
+    if (CONFESSED[l.role]) return { k: 'chiacchiera', topic: 'confessione', target };
+    const trust = o.trust.get(target) ?? 0.5;
+    return trust >= 0.7 ? { k: 'accordo', topic: 'credo', target } : trust < 0.4 && !m.pack.includes(target) ? { k: 'dubbio', topic: 'nonCredo', target } : { k: 'chiacchiera', topic: 'vedremo', target };
+  }
+  switch (l.k) {
+    case 'accusa':
+    case 'dubbio':
+      if (!pair) return null;
+      return doubt(pair.by) > 0.6 ? { k: 'accusa', topic: 'concordo', target: pair.by, by: target } : { k: 'contrario', topic: 'difendo', ...pair };
+    case 'fiducia':
+      return pair && (doubt(pair.by) > 0.6 ? { k: 'contrario', topic: 'nonMiFido', ...pair } : { k: 'accordo', topic: 'anchio', ...pair });
+    case 'difesa':
+      return doubt(target) > 1 ? { k: 'dubbio', topic: 'nonCredoDifesa', target } : { k: 'accordo', topic: 'credoDifesa', target };
+    case 'rabbia':
+      return pair && { k: 'calma', topic: 'pace', ...pair };
+    case 'calma':
+      return { k: 'chiacchiera', topic: 'ecoCalma', target };
+    case 'battuta':
+      return { k: 'chiacchiera', topic: 'ecoRisata', target };
+    case 'domanda': {
+      if (about) return seat(t, about)?.human ? { k: 'chiacchiera', topic: 'rispondi', target: about, by: target } : null;
+      const foe = l.ask === 'voto' ? enemy(m, alive, o) : null;
+      return foe ? { k: 'accusa', target: foe, ...reason(o.why.get(foe)!) } : { k: 'chiacchiera', topic: 'aiuto', target };
+    }
+    default:
+      return { k: 'chiacchiera', topic: l.feel ? ECHO[l.feel] : 'annuisco', target };
+  }
+}
+
+/** Fra due che litigano da un po' qualcuno si mette in mezzo. */
+function peace(m: Mind): Urge | null {
+  const t = m.table;
+  const recent = today(t).slice(-8);
+  const last = recent.at(-1);
+  if (!last?.target || last.from === m.me || last.target === m.me || recent.some((l) => l.k === 'calma')) return null;
+  return clash(t, last.from, last.target) >= 4 && trait(t.game, m.me, last.id, 'pace') < 0.5
+    ? { weight: 3.2, draft: { k: 'calma', topic: 'pace', target: last.from, by: last.target } }
+    : null;
+}
+
+function pick<T>(list: readonly (readonly [number, T])[], rand: Rand): T {
+  let left = rand() * list.reduce((sum, [w]) => sum + w, 0);
+  return (list.find(([w]) => (left -= w) < 0) ?? list[list.length - 1])[1];
+}
+
+/** Quando nessuno ha niente di urgente qualcuno parla lo stesso: insiste, chiede, si sfoga, pensa ad alta voce. */
+function idle(minds: Mind[], rand: Rand): { m: Mind; draft: Draft } {
+  const lines = today(minds[0].table);
+  const last = lines.at(-1)?.from;
+  const others = minds.filter((m) => m.me !== last);
+  // Chi ha parlato meno ha più cose da dire, chi si scalda facilmente parla di più.
+  const m = pick((others.length ? others : minds).map((x) => [FUSE[temper(x.table, x.me)] / (1 + lines.filter((l) => l.from === x.me).length), x] as const), rand);
+  return { m, draft: pick(thoughts(m, rand), rand) };
+}
+
+function thoughts(m: Mind, rand: Rand): [number, Draft][] {
+  const t = m.table;
+  const lines = today(t);
+  const o = opinion(m);
+  const { tone, level, at } = mood(m);
+  const mine = lines.filter((l) => l.from === m.me);
+  const alive = t.seats.filter((s) => s.alive && s.id !== m.me).map((s) => s.id);
+  const feel = ({ calmo: undefined, ansioso: 'paura', ironico: 'risata', irritato: 'sfogo', furioso: 'sfogo' } as const)[tone];
+  const out: [number, Draft][] = [[3, { k: 'chiacchiera', topic: 'umore', ...(feel && { feel }) }]];
+  if (t.late) out.push([8, { k: 'chiacchiera', topic: 'fretta', feel: 'fretta' }]);
+  if (m.role === 'scemo') out.push([2, { k: 'battuta' }]);
+  if (at && (tone === 'irritato' || tone === 'furioso')) out.push([level * 1.5, { k: 'rabbia', topic: 'sfogo', target: at }]);
+
+  // Il suo sospetto: lo ripete, o ammette di averlo cambiato.
+  const before = mine.findLast((l) => l.target && ['accusa', 'dubbio', 'appoggio'].includes(l.k));
+  const foe = m.role === 'scemo' ? null : enemy(m, alive, o);
+  if (foe && before && o.score.get(foe)! > 0.4 && lines.length - lines.indexOf(before) > 6)
+    out.push([2.5, before.target === foe || !alive.includes(before.target!) ? { k: 'accusa', topic: 'insisto', target: foe } : { k: 'accusa', topic: 'cambio', target: foe, by: before.target }]);
+  const friend = top(alive, (id) => -o.score.get(id)!);
+  if (friend && o.score.get(friend)! < 0 && !mine.some((l) => l.k === 'fiducia')) out.push([0.8, { k: 'fiducia', topic: 'fiducia', target: friend }]);
+  const wronged = t.talk.find((l) => l.from === m.me && l.n >= t.night - 1 && (l.k === 'accusa' || l.k === 'dubbio') && alive.includes(l.target!) && o.score.get(l.target!)! < -1)?.target;
+  if (wronged && !t.talk.some((l) => l.from === m.me && l.k === 'scuse' && l.target === wronged)) out.push([4, { k: 'scuse', topic: 'scuse', target: wronged }]);
+
+  const question = inquire(m, alive, foe, o, rand);
+  if (question) out.push([2.5, question]);
+
+  // Quello che è successo: se ne parla all'inizio.
+  if (lines.length < 18) {
+    const [lost] = t.lost ?? [];
+    if (lost) out.push([1, { k: 'chiacchiera', topic: 'lutto', target: lost, feel: 'lutto' }]);
+    if (lost && t.night > 1) out.push([1, { k: 'chiacchiera', topic: 'luttoDopo', target: lost, feel: 'lutto' }]);
+    if (t.quiet) out.push([1, { k: 'chiacchiera', topic: 'quieta' }]);
+    if (t.out) out.push([0.8, { k: 'chiacchiera', topic: 'ieri', target: t.out }]);
+    if (t.night === 1) out.push([0.8, { k: 'chiacchiera', topic: 'primo' }]);
+  }
+  if (alive.length < 5) out.push([1, { k: 'chiacchiera', topic: 'pochi', feel: 'paura' }]);
+  return out;
+}
+
+/** Una domanda a qualcuno, che non gli sia già stata fatta. A chi tace si dà una scossa, senza assillarlo. */
+function inquire(m: Mind, alive: string[], foe: string | null, o: Opinion, rand: Rand): Draft | null {
+  const t = m.table;
+  const lines = today(t);
+  if (!alive.length || lines.slice(-3).some((l) => l.k === 'domanda')) return null;
+  const target = pick(alive.map((id) => [(id === foe ? 3 : 1) * (seat(t, id)?.human ? 1.5 : 1), id] as const), rand);
+  const silent = lines.slice(lines.findLastIndex((l) => l.from === target) + 1);
+  const asked = silent.filter((l) => l.k === 'domanda' && l.target === target);
+  if (asked.length > 2) return null;
+  if (asked.some((l) => l.from === m.me)) return lines.length - lines.findLastIndex((l) => l.k === 'domanda' && l.target === target) > 5 ? { k: 'domanda', ask: 'voto', topic: 'silenzioDopo', target } : null;
+  if (silent.length === lines.length && lines.length > 10) return { k: 'domanda', ask: 'voto', topic: 'silenzio', target };
+  const options: [number, NonNullable<TalkLine['ask']>, Topic][] = [[2, 'voto', 'chiediVoto'], [1, 'notte', 'chiediNotte'], [0.7, 'fiducia', 'chiediFiducia']];
+  if (lines.some((l) => l.from === target && l.k === 'accusa')) options.push([2, 'perche', 'chiediPerche']);
+  if (o.score.get(target)! > 1 && !m.pack.includes(target)) options.push([2, 'difesa', 'chiediDifesa']);
+  // Le carte dei bot non si chiedono: finirebbero tutte scoperte, a vantaggio dei lupi.
+  if (seat(t, target)?.human && !t.talk.some((l) => l.from === target && l.role)) options.push([1.5, 'ruolo', 'chiediRuolo']);
+  const fresh = options.filter(([, ask]) => !lines.some((l) => l.k === 'domanda' && l.target === target && l.ask === ask && l.from === m.me));
+  if (!fresh.length) return null;
+  const [ask, topic] = pick(fresh.map(([w, a, p]) => [w, [a, p] as const] as const), rand);
+  return { k: 'domanda', ask, topic, target };
+}
 
 function write(m: Mind, d: Draft, rand: Rand): string {
   const t = m.table;
-  // Prima si sceglie fra le frasi che oggi nessuno ha ancora detto.
+  const { tone } = mood(m);
   const fill = (text: string, x = d.target) => {
     const the = d.role ? CAST[d.role].the : '';
     const named = inUniverse(t.universe, text.replaceAll('{ruolo}', the).replaceAll('{Ruolo}', the.charAt(0).toUpperCase() + the.slice(1)));
     return named.replaceAll('{x}', () => seat(t, x ?? '')?.name ?? '').replaceAll('{y}', () => seat(t, d.by ?? '')?.name ?? '');
   };
   const shape = (text: string) => t.seats.reduce((s, { name }) => s.replaceAll(name, '·'), text);
-  const used = today(t).map((l) => shape(l.text));
-  const one = (list: readonly string[]) => {
-    const all = list.map((x) => fill(x));
-    const fresh = all.filter((x) => !used.some((u) => u.includes(shape(x))));
-    const from = fresh.length ? fresh : all;
-    return from[Math.floor(rand() * from.length)];
+  const used = t.talk.map((l) => shape(l.text));
+  /** Prima le frasi che in questa partita nessuno ha ancora detto, poi quelle sentite da più tempo. */
+  const one = (set: Lines) => {
+    const list = Array.isArray(set) ? (set as readonly string[]) : [...((set as Partial<Record<Tone, readonly string[]>>)[tone] ?? []), ...((set as { tutti?: readonly string[] }).tutti ?? [])];
+    const all = list.map((line) => {
+      const text = fill(line);
+      const plain = shape(text);
+      return { text, last: used.findLastIndex((u) => u.includes(plain)) };
+    });
+    const fresh = all.filter((x) => x.last < 0);
+    const from = fresh.length ? fresh : all.sort((a, b) => a.last - b.last).slice(0, Math.ceil(all.length / 3));
+    return from[Math.floor(rand() * from.length)].text;
   };
-  switch (d.k) {
-    case 'rivela': {
-      const known = t.talk.some((l) => l.from === m.me && l.role === d.role);
-      return [one(!known ? SAY.prima : d.facts ? SAY.poi : SAY.ripeto), ...(d.facts ?? []).map((f) => fill(FACT[f.how](f), f.id))].join(' ');
+  const text = (): string => {
+    if (d.topic) return one(TALK[d.topic]);
+    switch (d.k) {
+      case 'rivela': {
+        const known = t.talk.some((l) => l.from === m.me && l.role === d.role);
+        return [one(!known ? SAY.prima : d.facts ? SAY.poi : SAY.ripeto), ...(d.facts ?? []).map((f) => fill(FACT[f.how](f), f.id))].join(' ');
+      }
+      case 'evasiva':
+        return one(d.ask === 'voto' ? SAY.voto : SAY.ruolo);
+      case 'smentita':
+        return one(d.facts ? SAY.controaccusa : SAY.smentita);
+      case 'difesa':
+        return one(SAY.risposta);
+      case 'dubbio':
+        return one(d.by ? SAY.rivali : SAY.dubbio);
+      case 'accusa':
+        return one((d.explain ? EXPLAIN : ACCUSE)[d.why ?? 'istinto']);
+      case 'appoggio':
+        return one(today(t).some((l) => l.from === d.by && l.facts?.some((f) => f.id === d.target)) ? SAY.appoggio : SAY.ricordo);
+      default:
+        return one(SAY.battuta);
     }
-    case 'evasiva':
-      return one(d.ask === 'voto' ? SAY.voto : SAY.ruolo);
-    case 'smentita':
-      return one(d.facts ? SAY.controaccusa : SAY.smentita);
-    case 'difesa':
-      return one(d.target ? SAY.risposta : SAY.difesa);
-    case 'dubbio':
-      return one(d.by ? SAY.rivali : SAY.dubbio);
-    case 'accusa':
-      return one(ACCUSE[d.why ?? 'istinto']);
-    case 'appoggio':
-      return one(today(t).some((l) => l.from === d.by && l.facts?.some((f) => f.id === d.target)) ? SAY.appoggio : SAY.ricordo);
-    default:
-      return one(SAY.battuta);
-  }
+  };
+  if (d.again) return `${one(TALK.giaChiesto)} ${text()}`;
+  // Ogni tanto l'umore si sente già dall'attacco.
+  return (d.k === 'accusa' || d.k === 'dubbio') && !d.explain && !d.answers && rand() < 0.25 ? `${one(OPENERS[tone])} ${text()}` : text();
 }
 
-/** La prossima frase al tavolo: parla chi ha più da dire (null = nessuno ha altro da aggiungere). */
+/** Qualcuno ha ancora qualcosa da dire? Finché le persone discutono sì. */
+export const talkative = (minds: Mind[], rushed: boolean): boolean => minds.length > 0 && (!rushed || minds.some((m) => urge(m, true, []) !== null));
+
+/**
+ * La prossima frase al tavolo: parla chi ha più da dire. Finché le persone discutono c'è sempre qualcuno che parla;
+ * null = si può votare.
+ */
 export function nextLine(minds: Mind[], rushed: boolean, rand: Rand): TalkLine | null {
+  if (!minds.length) return null;
+  const voices = minds.map((m) => m.me);
   const ready = minds.flatMap((m) => {
-    const u = urge(m, rushed);
+    const u = urge(m, rushed, voices);
     return u ? [{ m, ...u }] : [];
   });
-  if (!ready.length) return null;
-  const weight = Math.max(...ready.map((r) => r.weight));
+  if (!ready.length && rushed) return null;
+  const weight = Math.max(0, ...ready.map((r) => r.weight));
+  const last = today(minds[0].table).at(-1)?.from;
   const first = ready.filter((r) => r.weight === weight);
-  const { m, draft } = first[Math.floor(rand() * first.length)];
-  const { by: _by, why: _why, ...line } = draft;
+  const others = first.filter((r) => r.m.me !== last);
+  const from = others.length ? others : first;
+  // Le opinioni non escono tutte in fila: in mezzo si chiacchiera.
+  const { m, draft } = !ready.length || (!rushed && weight <= 1 && rand() > 0.6) ? idle(minds, rand) : from[Math.floor(rand() * from.length)];
+  const { by: _by, why: _why, topic: _topic, explain: _explain, again: _again, ...line } = draft;
   return { ...line, id: (m.table.talk.at(-1)?.id ?? 0) + 1, n: m.table.night, from: m.me, text: write(m, draft, rand) };
 }

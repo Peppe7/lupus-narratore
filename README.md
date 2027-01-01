@@ -226,8 +226,10 @@ l’attacco e il volume dei nomi dentro una frase in `JOIN` e `JOINED_LEVEL` (`s
 Per provarlo in pochi, chi crea la stanza può aggiungere giocatori di prova: scelgono a caso e lasciano il
 posto a chi entra. Con il Narratore Automatico possono anche essere **difficili**: ragionano su quello che la loro carta
 può sapere, lo scrivono a tutti durante la discussione e, se stanno con i lupi, mentono (`src/online/bots.ts`, senza servizi
-esterni). Non sentono cosa dite a voce, ma si può parlare con loro con i **pulsanti** della discussione: frasi pronte per accusare,
-difendere o fare domande, e per ogni ruolo in partita, vere o di bluff (`PHRASES`, `src/online/say.ts`). Compaiono solo se c'è
+esterni). Parlano finché le persone discutono: rispondono, fanno domande, litigano e fanno pace. Ognuno ha un carattere e si
+arrabbia se lo accusano troppo; l'umore dipende solo da ciò che hanno sentito tutti, così non tradisce la carta. Le frasi sono in
+`src/online/bot-lines.ts`. Non sentono cosa dite a voce, ma si può parlare con loro con i **pulsanti** della discussione: frasi pronte per accusare,
+difendere, fare domande o sfogarsi, e per ogni ruolo in partita, vere o di bluff (`PHRASES`, `src/online/say.ts`). Compaiono solo se c'è
 almeno un bot difficile in gioco; il testo lo scrive il server. Da computer può anche aprire altri giocatori, ognuno in una scheda (`?g=…` dà a ogni scheda
 un'identità sua). Gli sfondi in `src/online/client/sfondi` si rigenerano con
 `python3 scripts/generate-sfondi.py` (numpy e Pillow).
