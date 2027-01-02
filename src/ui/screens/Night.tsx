@@ -14,6 +14,7 @@ import {
   falseTrailAvailability,
   falseTrailTargetError,
   ghostsOf,
+  gossipLeft,
   gossipTargetError,
   identifyRole,
   identifyTargetError,
@@ -221,6 +222,7 @@ export function Night({ g, dispatch }: { g: GameState; dispatch: Dispatch }) {
           g={g}
           dispatch={dispatch}
           role="pettegola"
+          idle={gossipLeft(g) ? undefined : 'Ha già indicato tutti quelli in gioco, ma la chiamata si fa lo stesso per non farlo capire.'}
           todo={inUniverse(g.settings.universe, 'La pettegola indica una persona: tocca il nome e conferma. Non dire niente: il confronto lo annunci a tutti domattina.')}
           reason={(id) => gossipTargetError(g, id)}
           action={(target) => ({ type: 'GOSSIP', target })}
@@ -786,7 +788,7 @@ function Mythoman({ g, dispatch }: StepProps) {
       {!copy && <Call g={g}>{wakeCall('mitomane')}</Call>}
       {choosing ? (
         <>
-          <Todo>Il mitomane indica chi vuole imitare: tocca il nome e conferma. Vale una volta sola.</Todo>
+          <Todo>Il mitomane indica chi vuole imitare: tocca il nome e conferma. Non può cambiare idea.</Todo>
           <PlayerGrid
             g={g}
             players={alivePlayers(g)}

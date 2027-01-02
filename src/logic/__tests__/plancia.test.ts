@@ -39,7 +39,7 @@ describe('plancia di chi narra', () => {
     expect(texts(g, 'scemo')).toEqual(['domani non parla e non vota', 'Pettegola: stanotte', 'frecciato']);
     expect(boardFacts(g)).toEqual([
       'Monete: 0', 'Braccia incrociate: disponibili', 'Falsa traccia: disponibile', 'Risurrezioni rimaste: 2',
-      'Cupido: frecce finite',
+      'Cupido: ha già una coppia',
     ]);
 
     // Al mattino restano gli effetti sul giorno.

@@ -177,7 +177,7 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
   }
   const g = game;
   const coins = coinsOn(g);
-  const lastGossip = inUniverse(g.settings.universe, 'Ultima persona indicata dalla pettegola');
+  const byGossip = inUniverse(g.settings.universe, 'dalla pettegola');
   return (
     <div className="screen">
       <h1 className="title">Riepilogo segreto</h1>
@@ -203,8 +203,8 @@ export function SummaryScreen({ game }: { game: GameState | null }) {
         )}
         {trailOn(g) && <li>Falsa traccia: {g.used.falsaTraccia ? 'usata' : 'disponibile'}</li>}
         {roleInGame(g, 'guaritrice') && <li>Risurrezioni rimaste: {revivesLeft(g)}</li>}
-        {roleInGame(g, 'pettegola') && <li>{lastGossip}: {g.lastGossip ? nameOf(g, g.lastGossip) : 'nessuna'}</li>}
-        {roleInGame(g, 'cupido') && <li>Legati da Cupido: {g.lovers ? listNames(g.lovers.map((id) => nameOf(g, id))) : g.used.cupido ? 'nessuno, legame finito' : g.cupidFirst ? `${nameOf(g, g.cupidFirst)}, manca la seconda freccia` : 'nessuno'}</li>}
+        {roleInGame(g, 'pettegola') && <li>Già indicati {byGossip}: {g.gossipNames?.length ? listNames(g.gossipNames.map((id) => nameOf(g, id))) : 'nessuno'}{g.lastGossip ? `. ${nameOf(g, g.lastGossip)} aspetta la seconda persona` : ''}</li>}
+        {roleInGame(g, 'cupido') && <li>Legati da Cupido: {g.lovers ? listNames(g.lovers.map((id) => nameOf(g, id))) : g.cupidFirst ? `${nameOf(g, g.cupidFirst)}, manca la seconda freccia` : 'nessuno'}</li>}
         {roleInGame(g, 'truccavoti') && <li>Già indicati dal truccavoti: {g.rigNames?.length ? listNames(g.rigNames.map((id) => nameOf(g, id))) : 'nessuno'}</li>}
         {roleInGame(g, 'truccavoti') && <li>Coppia del truccavoti: {g.rigged ? listNames(g.rigged.map((id) => nameOf(g, id))) : g.rigFirst ? `${nameOf(g, g.rigFirst)}, manca la seconda persona` : 'nessuna'}</li>}
         {g.fool && <li>Scemo del villaggio: ha vinto</li>}

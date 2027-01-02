@@ -9,6 +9,7 @@ import {
   currentSuspectCaller,
   copyTargetError,
   cupidLeft,
+  gossipLeft,
   cupidTargetError,
   dayCandidates,
   dayVoteResult,
@@ -204,7 +205,7 @@ export function validateAction(state: GameState, action: GameAction): string | n
       if (state.phase !== 'notte' || state.nightStep !== 'cupido') return 'Non è il turno di Cupido.';
       if (needsIdentify(state, 'cupido')) return `Prima indica ${IDENTIFY_WHO.cupido}.`;
       if (!roleAlive(state, 'cupido')) return 'Cupido è morto: chiama e chiudi senza scegliere.';
-      if (!cupidLeft(state)) return 'Cupido ha già usato il suo potere.';
+      if (!cupidLeft(state)) return state.lovers ? 'Cupido ha già una coppia: chiama e chiudi senza scegliere.' : 'Cupido ha già colpito tutti: chiama e chiudi senza scegliere.';
       return action.target === null ? null : cupidTargetError(state, action.target);
     }
 
@@ -278,7 +279,7 @@ function validateNext(state: GameState): string | null {
       case 'burattinaio':
         return roleAlive(state, 'burattinaio') ? 'Scegli a chi tocca la penitenza.' : null;
       case 'pettegola':
-        return roleAlive(state, 'pettegola') ? inUniverse(state.settings.universe, 'Scegli chi indica la pettegola.') : null;
+        return roleAlive(state, 'pettegola') && gossipLeft(state) ? inUniverse(state.settings.universe, 'Scegli chi indica la pettegola.') : null;
       case 'fantasma':
         return ghostsOf(state).length ? 'Scegli chi viene spaventato.' : null;
       case 'cupido':
@@ -374,8 +375,10 @@ function expel(state: GameState, id: string): GameState {
     ...state,
     players: state.players.map((p) => (p.id === id ? { ...p, alive: false, gone: true, death: p.death ?? { phase, n: state.night } } : p)),
     ...(state.ghosts && { ghosts: state.ghosts.filter((x) => x !== id) }),
-    ...(state.lovers?.includes(id) && { lovers: null }),
+    // Chi era legato a chi esce tiene la prima freccia: Cupido può abbinare una persona nuova.
+    ...(state.lovers?.includes(id) && { lovers: null, cupidFirst: state.lovers.find((x) => x !== id) }),
     ...(state.cupidFirst === id && { cupidFirst: null }),
+    ...(state.lastGossip === id && { lastGossip: null }),
     doubleVote: drop(state.doubleVote),
     shield: drop(state.shield),
     owlToday: drop(state.owlToday),
@@ -522,7 +525,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'GOSSIP': {
       const s = addLog(
-        { ...state, draft: { ...state.draft, gossip: action.target } },
+        { ...state, gossipNames: named(state.gossipNames, state.lastGossip, action.target), draft: { ...state.draft, gossip: action.target } },
         'notte',
         `La pettegola indica ${nameOf(state, action.target)}.`,
       );
@@ -542,13 +545,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'CUPID': {
       const { target } = action;
       const first = state.cupidFirst;
+      const cupidNames = named(state.cupidNames, first, target);
       let s: GameState;
       if (target === null) s = addLog(state, 'notte', 'Cupido non scocca nessuna freccia.');
-      else if (!first) s = addLog({ ...state, cupidFirst: target }, 'notte', `Cupido colpisce ${nameOf(state, target)} con la prima freccia.`);
+      else if (!first) s = addLog({ ...state, cupidNames, cupidFirst: target }, 'notte', `Cupido colpisce ${nameOf(state, target)} con la prima freccia.`);
       else {
         const [who, other] = [nameOf(state, first), nameOf(state, target)];
         s = addLog(
-          { ...state, lovers: [first, target], cupidFirst: null, used: { ...state.used, cupido: true } },
+          { ...state, cupidNames, lovers: [first, target], cupidFirst: null },
           'notte',
           `Cupido lega ${who} e ${other}.`,
           { k: 'frecce', who, other },
@@ -837,6 +841,9 @@ function applyNext(state: GameState): GameState {
   return state;
 }
 
+/** I nomi già usati, più quelli di adesso. Le partite di prima non li segnavano: chi aspetta la coppia conta lo stesso. */
+const named = (names: string[] | undefined, ...more: (string | null | undefined)[]): string[] => [...new Set([...(names ?? []), ...more.filter((id): id is string => !!id)])];
+
 /** I nomi del truccavoti ancora in gioco: due sono la coppia, uno solo aspetta il prossimo. */
 function settleRig(state: GameState, names: (string | null | undefined)[]): GameState {
   const [one, two] = names.filter((id): id is string => !!playerById(state, id)?.alive);
@@ -850,7 +857,9 @@ function startNextNight(state: GameState): GameState {
   const rig = settleRig(state, state.rigShown ? [] : rigStanding(state));
   return {
     ...rig,
-    ...(state.rigged && { rigNames: [...new Set([...(state.rigNames ?? []), ...state.rigged])] }),
+    ...(state.rigged && { rigNames: named(state.rigNames, ...state.rigged) }),
+    // Chi aspettava il confronto ed è uscito oggi non rientra nella coppia, nemmeno se torna in vita.
+    lastGossip: playerById(state, state.lastGossip)?.alive ? state.lastGossip : null,
     rigShown: false,
     night: state.night + 1,
     phase: 'notte',
@@ -977,6 +986,8 @@ export function resolveNight(state: GameState): GameState {
         const { death: _death, ...rest } = p;
         return { ...rest, alive: true };
       }),
+      // Il mitomane torna quello dell'inizio, senza poteri: dalla prossima notte sceglie di nuovo chi imitare.
+      ...(back.role === 'mitomane' && { mythoman: null, mythoAgain: true }),
       // Chi risorge smette subito di essere un fantasma, anche se la partita finisce proprio all'alba.
       ...(s.ghosts && { ghosts: s.ghosts.filter((id) => id !== back.id) }),
     };
@@ -984,7 +995,7 @@ export function resolveNight(state: GameState): GameState {
   }
 
   // Il mitomane prende il ruolo imitato.
-  if (d.copy) s = { ...s, mythoman: d.copy.becomes };
+  if (d.copy) s = { ...s, mythoman: d.copy.becomes, mythoAgain: false };
 
   if (d.falseTrail) {
     // Anche con due visioni nella stessa notte, il branco spende un solo potere.
@@ -993,9 +1004,10 @@ export function resolveNight(state: GameState): GameState {
   // 4. Lo scudo scade a fine notte; la falsa traccia vale solo stanotte (resta nella bozza della notte).
   s = { ...s, shield: null, lastProtected: d.protect };
 
-  // La pettegola confronta le fazioni di inizio notte, prima delle trasformazioni.
+  // La pettegola confronta le fazioni di inizio notte, prima delle trasformazioni. Servono due persone in gioco:
+  // se una esce l'altra aspetta il nome della notte dopo, e fatto il confronto si ricomincia da due persone nuove.
   let gossip: MorningState['gossip'] = null;
-  const [first, second] = [playerById(s, s.lastGossip), playerById(s, d.gossip)];
+  const [first, second] = [s.lastGossip, d.gossip].map((id) => playerById(s, id)).filter((p) => p?.alive);
   if (first && second) {
     gossip = { pair: [first.id, second.id], same: teamOf(state, first) === teamOf(state, second) };
     s = addLog(s, 'notte', `La pettegola confronta ${first.name} e ${second.name}: ${gossip.same ? 'stessa fazione' : 'fazioni diverse'}.`, {
@@ -1005,7 +1017,7 @@ export function resolveNight(state: GameState): GameState {
       same: gossip.same,
     });
   }
-  s = { ...s, lastGossip: d.gossip ?? null };
+  s = { ...s, lastGossip: gossip ? null : (first?.id ?? null) };
 
   const ifAlive = (id: string | null | undefined) => (id && playerById(s, id)?.alive ? id : null);
   s = settleRig(s, [...rigStanding(s), d.rig]);

@@ -260,12 +260,12 @@ const SCENARIOS = {
     await u.page.locator('.grid .pbtn', { hasText: 'Nome 6' }).click();
     if (process.env.FOTO) await u.page.waitForTimeout(4500).then(() => u.page.screenshot({ path: `${process.env.FOTO}/cupido-seconda.png` }));
     await go.click();
-    check(this.name, (await u.game()).lovers?.join() === 'p5,p6' && (await u.game()).used.cupido === true);
+    check(this.name, (await u.game()).lovers?.join() === 'p5,p6' && (await u.game()).cupidNames?.join() === 'p5,p6');
     const w = await open({ ...night, night: 2, cupidFirst: 'p5' });
     await w.pass(1);
     await w.button('Non stanotte').click();
     await w.page.locator('.actionbar .btn.primary').click();
-    check('aspettando tiene la prima freccia', (await w.game()).cupidFirst === 'p5' && !(await w.game()).used.cupido && (await w.game()).nightStep !== 'cupido');
+    check('aspettando tiene la prima freccia', (await w.game()).cupidFirst === 'p5' && !(await w.game()).lovers && (await w.game()).nightStep !== 'cupido');
     t.errors.push(...u.errors, ...w.errors);
     await u.close();
     await w.close();

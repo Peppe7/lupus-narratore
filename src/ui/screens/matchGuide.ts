@@ -42,7 +42,7 @@ export function matchGuide(coins: boolean, trail = true): Chapter[] {
         ['I lupi attaccano', `Il branco concorda una vittima viva che non sia un lupo.${trail ? ' Una volta a partita può lasciare una falsa traccia su un non lupo vivo, che quella notte apparirà come lupo al veggente. Sul veggente e sul mitomane già veggente la traccia si spreca.' : ''}`],
         ['Il tenente protegge', 'Sceglie una persona, anche se stesso. Non può proteggere la stessa persona due notti di fila. Se c’è il lupetto, ora riceve il segnale della trasformazione.'],
         ['Il veggente indaga', 'Indica un’altra persona viva. Il narratore risponde in segreto con un sì o un no alla domanda «È un lupo?». La risposta rimane privata.'],
-        ['Prima di svegliare il villaggio', 'Seguite le altre chiamate indicate dall’app. Il mitomane sceglie chi imitare solo la prima notte. Le trasformazioni e i cambi di potere valgono dall’alba. Per i confronti della pettegola conta la fazione di inizio notte.'],
+        ['Prima di svegliare il villaggio', 'Seguite le altre chiamate indicate dall’app. Il mitomane sceglie chi imitare la prima notte, e di nuovo solo se torna in vita. Le trasformazioni e i cambi di potere valgono dall’alba. Per i confronti della pettegola conta la fazione di inizio notte.'],
       ],
       example: 'Marco attacca Luca. Senza conoscere la scelta del lupo, Sara protegge proprio Luca. Anna interroga Eva e riceve un no. Nessuno parla.',
     },
@@ -88,7 +88,7 @@ export function matchGuide(coins: boolean, trail = true): Chapter[] {
       ],
       steps: [
         ['Il ciclo ricomincia', 'Se nessuno ha vinto, richiudete gli occhi. Ripetete la notte, il risveglio e il voto. Chi narra continua a chiamare anche i ruoli morti o con poteri già usati, lasciando qualche secondo di silenzio.'],
-        ['Dalla seconda notte', 'Il medium scopre se chi è uscito al voto era un lupo. La pettegola può confrontare due scelte consecutive. La guaritrice può riportare in vita una persona già morta prima di questa notte, al massimo due volte a partita. Chi risorge mantiene il ruolo che aveva alla morte, anche se era un lupetto o un mitomane trasformato. I poteri usati non si ricaricano. Se era un fantasma smette di esserlo, e il suo posto va a chi esce dopo.'],
+        ['Dalla seconda notte', 'Il medium scopre se chi è uscito al voto era un lupo. Ogni due nomi indicati dalla pettegola si annuncia un confronto, poi si ricomincia con altri due. La guaritrice può riportare in vita una persona già morta prima di questa notte, al massimo due volte a partita. Chi risorge mantiene il ruolo che aveva alla morte, anche se era un lupetto trasformato; solo il mitomane torna quello dell’inizio e sceglie di nuovo. I poteri usati non si ricaricano. Se era un fantasma smette di esserlo, e il suo posto va a chi esce dopo.'],
       ],
       example: 'Marco attacca Nico. Sara protegge Anna. Anna interroga Marco e riceve un sì. All’alba esce Nico. Restano cinque giocatori.',
     },

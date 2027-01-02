@@ -188,9 +188,19 @@ export const rulings: Ruling[] = [
     answer: 'Niente: il legame parte con la seconda freccia. La notte dopo Cupido ricomincia con una persona nuova. Se invece è Cupido a uscire dal gioco, non si forma nessun legame.',
   },
   {
+    roles: ['cupido'],
+    question: 'Cupido può legare più di una coppia?',
+    answer: 'Sì, una alla volta. Quando il legame finisce, dalla notte dopo può colpire altre due persone, una a notte. Chi è già stato colpito non si può scegliere di nuovo.',
+  },
+  {
+    roles: ['pettegola'],
+    question: 'Una delle due persone indicate dalla pettegola muore prima del confronto. Che cosa succede?',
+    answer: 'Quella mattina non si annuncia niente. L’altra aspetta, e la notte dopo la pettegola le abbina una persona nuova. Dopo ogni confronto si ricomincia con due nomi mai usati.',
+  },
+  {
     roles: ['guaritrice', 'cupido'],
     question: 'Se torna in vita una persona legata da Cupido, torna anche l’altra?',
-    answer: 'No. La guaritrice riporta in vita solo la persona scelta. Il vecchio legame è sciolto.',
+    answer: 'No. La guaritrice riporta in vita solo la persona scelta. Il vecchio legame è sciolto, e Cupido non può colpire di nuovo nessuno dei due.',
   },
   {
     roles: ['scemo', 'guaritrice', 'lupo'],
@@ -210,7 +220,7 @@ export const rulings: Ruling[] = [
   {
     roles: ['guaritrice', 'lupetto', 'mitomane'],
     question: 'Che cosa diventa il lupetto trasformato se torna in vita? E il mitomane?',
-    answer: 'Conservano il ruolo che avevano alla morte. Il lupetto trasformato resta lupo. Il mitomane resta lupo, veggente o abitante senza poteri e non sceglie di nuovo.',
+    answer: 'Il lupetto trasformato resta lupo. Il mitomane invece torna quello dell’inizio, qualunque cosa fosse diventato: il giorno della risurrezione non ha poteri, e la notte dopo sceglie di nuovo chi imitare. Se era un lupo ricorda chi è nel branco, ma non ne fa più parte.',
   },
   {
     roles: ['mitomane', 'lupetto', 'cittadino'],

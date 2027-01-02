@@ -6,6 +6,7 @@ import {
   chronicle,
   compositionFor,
   createGame,
+  cupidLeft,
   extrasError,
   ghostsOf,
   identifyRole,
@@ -51,7 +52,7 @@ function night(state: GameState, { kill, revive, cupid, scare }: Plan): GameStat
     if (s.nightStep === 'lupi') s = act(s, { type: 'WOLVES', choice: { kind: 'uccidi', target: kill! } });
     else if (s.nightStep === 'tenente') s = act(s, { type: 'PROTECT', target: s.players.find((p) => p.alive && p.id !== kill && p.id !== s.lastProtected)!.id });
     else if (s.nightStep === 'guaritrice' && s.night > 1) s = act(s, { type: 'REVIVE', target: revive ?? null });
-    else if (s.nightStep === 'cupido' && !s.used.cupido) s = act(cupid ? { ...s, cupidFirst: cupid[0] } : s, { type: 'CUPID', target: cupid?.[1] ?? null });
+    else if (s.nightStep === 'cupido' && cupidLeft(s)) s = act(cupid ? { ...s, cupidFirst: cupid[0] } : s, { type: 'CUPID', target: cupid?.[1] ?? null });
     else if (s.nightStep === 'fantasma' && scare) s = act(s, { type: 'SCARE', target: scare });
     else s = act(s, randomMove(s, () => 0.3) ?? { type: 'NEXT' });
   }

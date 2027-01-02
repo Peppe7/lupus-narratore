@@ -204,7 +204,10 @@ export function stateProblem(g: GameState): string | null {
   if (g.powers.falsaTraccia > 1 || (g.powers.falsaTraccia > 0 && !g.used.falsaTraccia)) return 'falsa traccia';
   if (g.lovers && !g.lovers.every((id) => playerById(g, id)!.alive)) return 'legame rimasto con un morto';
   if (g.cupidFirst && !playerById(g, g.cupidFirst)!.alive) return 'prima freccia rimasta su un morto';
-  if (g.cupidFirst && g.used.cupido) return 'una freccia di troppo';
+  if (g.cupidFirst && g.lovers) return 'una freccia di troppo';
+  if (g.lastGossip && (g.phase === 'notte' || g.phase === 'mattina') && !playerById(g, g.lastGossip)!.alive) return 'confronto in attesa di un morto';
+  for (const names of [g.cupidNames, g.gossipNames, g.rigNames]) if (names && new Set(names).size !== names.length) return 'la stessa persona indicata due volte';
+  if (g.mythoAgain && g.mythoman) return 'mitomane tornato con il ruolo di prima';
   const { wolves, village } = aliveCounts(g);
   const due = wolves === 0 ? 'villaggio' : wolves >= village ? 'lupi' : null;
   if ((g.phase === 'fine') !== (g.winner !== null)) return `fase ${g.phase} con vincitore ${g.winner}`;
@@ -257,11 +260,19 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
     if (q.id !== p.id || q.name !== p.name) return `identità cambiata: ${p.id}`;
     if (q.role !== p.role && !(a.discovering && p.hidden)) return `carta cambiata: ${p.id}`;
   }
-  for (const k of ['braccia', 'falsaTraccia', 'cupido'] as const) if (a.used[k] && !b.used[k]) return `potere ricaricato: ${k}`;
+  for (const k of ['braccia', 'falsaTraccia'] as const) if (a.used[k] && !b.used[k]) return `potere ricaricato: ${k}`;
   if (a.lupettoTransformedNight !== null && b.lupettoTransformedNight !== a.lupettoTransformedNight) return 'il lupetto è tornato indietro';
-  if (a.mythoman !== undefined && b.mythoman !== a.mythoman) return 'il mitomane ha imitato di nuovo';
+  // Il mitomane cambia solo all'alba: quando torna in vita, e dopo aver scelto chi imitare.
+  const dawn = a.phase === 'notte' && b.phase !== 'notte' && action.type !== 'EXPEL';
+  if (dawn && playerById(a, a.draft.revive)?.role === 'mitomane') {
+    if (b.mythoman !== null || !b.mythoAgain) return 'il mitomane risorto non è tornato quello dell’inizio';
+  } else if (dawn && a.draft.copy) {
+    if (a.night > 1 && !a.mythoAgain) return 'il mitomane ha imitato di nuovo senza essere risorto';
+    if (b.mythoman !== a.draft.copy.becomes || b.mythoAgain) return 'il mitomane non è diventato chi ha imitato';
+  } else if (b.mythoman !== a.mythoman || b.mythoAgain !== a.mythoAgain) return 'il mitomane è cambiato da solo';
   if (b.lovers && b.lovers !== a.lovers && !(action.type === 'CUPID' && a.cupidFirst && b.lovers.join() === [a.cupidFirst, action.target].join())) return 'legame nato senza la seconda freccia';
-  if (b.cupidFirst && b.cupidFirst !== a.cupidFirst && !(action.type === 'CUPID' && !a.cupidFirst && b.cupidFirst === action.target)) return 'prima freccia cambiata';
+  const left = action.type === 'EXPEL' && a.lovers?.includes(action.target) ? a.lovers.find((id) => id !== action.target) : null;
+  if (b.cupidFirst && b.cupidFirst !== a.cupidFirst && b.cupidFirst !== left && !(action.type === 'CUPID' && !a.cupidFirst && b.cupidFirst === action.target)) return 'prima freccia cambiata';
   const alive = (g: GameState) => g.players.filter((p) => p.alive).map((p) => p.id);
   const died = alive(a).filter((id) => !playerById(b, id)!.alive);
   const born = alive(b).filter((id) => !playerById(a, id)!.alive);
@@ -288,6 +299,8 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
     if (b.shield) return 'scudo oltre la notte';
     const names = [...(a.rigged ?? [a.rigFirst]), a.draft.rig].filter((id) => id && playerById(b, id)!.alive);
     if ((b.rigged ?? [b.rigFirst]).filter(Boolean).join() !== names.join() || !!b.rigged !== (names.length === 2)) return 'coppia del truccavoti sbagliata';
+    const pair = [a.lastGossip, a.draft.gossip].filter((id) => id && playerById(b, id)!.alive);
+    if ((b.morning!.gossip?.pair ?? []).join() !== (pair.length === 2 ? pair.join() : '') || (b.lastGossip ?? null) !== (pair.length === 1 ? pair[0] : null)) return 'confronto della pettegola sbagliato';
     const gained = b.coins - a.coins;
     if (gained > 1 || (a.draft.wolves?.kind === 'braccia' ? b.coins !== 0 : gained < 0)) return `monete da ${a.coins} a ${b.coins}`;
   } else if (action.type === 'DAY_VOTES' || action.type === 'DAY_ELIMINATE') {
@@ -325,7 +338,7 @@ export function moveProblem(a: GameState, action: GameAction, b: GameState): str
     if (b.draft.aliveAtStart.join() !== alive(b).join()) return 'vivi di inizio notte sbagliati';
     const stay = a.rigShown ? [] : (a.rigged ?? [a.rigFirst]).filter((id) => id && playerById(b, id)!.alive);
     if ((b.rigged ?? [b.rigFirst]).filter(Boolean).join() !== stay.join() || !!b.rigged !== (stay.length === 2)) return 'coppia del truccavoti rimasta o persa';
-    if (new Set(b.rigNames).size !== (b.rigNames ?? []).length) return 'il truccavoti ha indicato due volte la stessa persona';
+    if ((b.lastGossip ?? null) !== (a.lastGossip && playerById(b, a.lastGossip)!.alive ? a.lastGossip : null)) return 'confronto in attesa perso o rimasto su un morto';
   }
   return null;
 }
@@ -341,8 +354,8 @@ function actorProblem(g: GameState, action: GameAction, truth: Role[]): string |
     case 'COPY': return alive('mitomane') ? null : 'agisce un mitomane morto';
     case 'OWL': return alive('gufo') ? null : 'agisce un gufo morto';
     case 'PUPPET': return alive('burattinaio') ? null : 'agisce un burattinaio morto';
-    case 'GOSSIP': return alive('pettegola') ? null : 'agisce una pettegola morta';
-    case 'CUPID': return alive('cupido') && !g.used.cupido ? null : 'Cupido non può';
+    case 'GOSSIP': return alive('pettegola') && !g.gossipNames?.includes(action.target) ? null : 'la pettegola non può';
+    case 'CUPID': return alive('cupido') && !g.lovers && !(action.target && g.cupidNames?.includes(action.target)) ? null : 'Cupido non può';
     case 'RIG': return alive('truccavoti') && !g.rigged && !g.rigNames?.includes(action.target) ? null : 'il truccavoti non può';
     case 'SCARE': return g.ghosts?.length && playerById(g, action.target)?.alive ? null : 'spavento senza fantasmi';
     default: return null;

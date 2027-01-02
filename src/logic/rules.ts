@@ -203,9 +203,9 @@ export function copyTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
-/** Il mitomane deve ancora scegliere chi imitare? Solo nella prima notte, anche se poi risorge. */
+/** Il mitomane deve ancora scegliere chi imitare? Nella prima notte, e di nuovo ogni volta che torna in vita. */
 export function mythoMustCopy(state: GameState): boolean {
-  return state.night === 1 && roleAlive(state, 'mitomane') && !state.draft.copy;
+  return (state.night === 1 || !!state.mythoAgain) && roleAlive(state, 'mitomane') && !state.draft.copy;
 }
 
 /** Cosa dice il narratore al medium: chi è uscito al voto e se era un lupo (null = nessuno). */
@@ -261,9 +261,12 @@ export function gossipTargetError(state: GameState, id: string): string | null {
   if (!p.alive) return `${p.name} è già morto.`;
   const the = capital(onCard(state.settings.universe, 'pettegola').the);
   if (p.role === 'pettegola') return `${the} deve indicare un’altra persona.`;
-  if (state.lastGossip === id) return `${the} ha già indicato ${p.name} la notte scorsa: serve un altro nome.`;
+  if (state.lastGossip === id || state.gossipNames?.includes(id)) return `${the} ha già indicato ${p.name}: ogni persona si può indicare una volta sola.`;
   return null;
 }
+
+/** Alla pettegola resta almeno un nome mai indicato. */
+export const gossipLeft = (state: GameState): boolean => state.players.some((p) => !gossipTargetError(state, p.id));
 
 export function rigTargetError(state: GameState, id: string): string | null {
   const p = playerById(state, id);
@@ -286,8 +289,8 @@ export function scareTargetError(state: GameState, id: string): string | null {
   return null;
 }
 
-/** A Cupido resta almeno una freccia: lega una sola coppia in tutta la partita. */
-export const cupidLeft = (state: GameState): boolean => !state.used.cupido;
+/** Cupido può scoccare una freccia: una coppia alla volta, e resta un nome mai colpito. */
+export const cupidLeft = (state: GameState): boolean => !state.lovers && state.players.some((p) => !cupidTargetError(state, p.id));
 
 export function cupidTargetError(state: GameState, id: string): string | null {
   const p = playerById(state, id);
@@ -296,6 +299,7 @@ export function cupidTargetError(state: GameState, id: string): string | null {
   // I due non devono sapere con chi sono legati: Cupido saprebbe di sé.
   if (p.role === 'cupido') return 'Cupido non può legare se stesso.';
   if (state.cupidFirst === id) return `Cupido ha già colpito ${p.name}: la seconda freccia va a un’altra persona.`;
+  if (state.lovers?.includes(id) || state.cupidNames?.includes(id)) return `Cupido ha già colpito ${p.name}: ogni persona si può colpire una volta sola.`;
   return null;
 }
 

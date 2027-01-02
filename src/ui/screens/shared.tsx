@@ -73,7 +73,7 @@ export const EXTRA_TEXT: Record<ExtraCard, string> = {
   lupetto: 'Se i lupi lo mordono, diventa lupo',
   gufo: 'Manda qualcuno al ballottaggio',
   burattinaio: 'Dà una penitenza per il giorno dopo',
-  pettegola: 'Svela se due persone sono alleate',
+  pettegola: 'Un nome a notte: ogni due, svela se sono alleati',
   cupido: 'In due notti lega due persone: muoiono insieme',
   scemo: 'Se esce al voto, vince con il villaggio',
   truccavoti: 'Un nome a notte: ogni due si scambiano i voti',

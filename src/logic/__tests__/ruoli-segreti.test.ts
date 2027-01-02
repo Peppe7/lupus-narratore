@@ -172,7 +172,7 @@ describe('burattinaio', () => {
 });
 
 describe('pettegola', () => {
-  it('confronta con la notte prima, dalla seconda notte', () => {
+  it('confronta ogni due nomi, dalla seconda notte', () => {
     const { g, id } = table(['pettegola', 'indemoniato', 'criceto']);
     let s = night(g, { kill: id('cittadino'), gossip: id('lupo') });
     expect(s.morning!.gossip ?? null).toBeNull();
@@ -182,10 +182,12 @@ describe('pettegola', () => {
     expect(morningLines(s).at(-1)).toBe(`La pettegola ha confrontato ${nameOf(s, id('lupo'))} e ${nameOf(s, id('indemoniato'))}: stessa fazione.`);
     s = act(out(s, null), { type: 'NEXT' });
     s = night(s, { kill: id('cittadino', 2), gossip: id('criceto'), see: id('tenente') });
-    expect(s.morning!.gossip).toEqual({ pair: [id('indemoniato'), id('criceto')], same: false });
+    expect(s.morning!.gossip).toBeNull();
+    s = night(act(out(s, null), { type: 'NEXT' }), { kill: id('cittadino', 3), gossip: id('veggente'), see: id('tenente') });
+    expect(s.morning!.gossip).toEqual({ pair: [id('criceto'), id('veggente')], same: false });
   });
 
-  it('mai se stessa né la stessa persona di fila; vale anche se poi muore lei', () => {
+  it('mai se stessa né la stessa persona due volte; vale anche se poi muore lei', () => {
     const { g, id } = table(['pettegola']);
     let s = night(g, { kill: id('cittadino'), gossip: id('tenente') });
     s = act(act(out(s, null), { type: 'NEXT' }), { type: 'NEXT' });
@@ -207,8 +209,10 @@ describe('pettegola', () => {
     s = night(act(out(s, null), { type: 'NEXT' }), { kill: id('lupetto'), gossip: id('lupetto'), protect: id('tenente') });
     expect(s.lupettoTransformedNight).toBe(2);
     expect(s.morning!.gossip!.same).toBe(false);
-    s = night(act(out(s, null), { type: 'NEXT' }), { gossip: id('lupo'), kill: id('cittadino', 1) });
-    expect(s.morning!.gossip!.same).toBe(true);
+    // Da quella dopo il lupetto è del branco: la coppia è nuova, quindi si guarda con l'altro lupo.
+    s = act(out(s, null), { type: 'NEXT' });
+    s = night({ ...s, lastGossip: id('lupetto') }, { gossip: id('lupo', 1), kill: id('cittadino', 1) });
+    expect(s.morning!.gossip).toEqual({ pair: [id('lupetto'), id('lupo', 1)], same: true });
   });
 });
 
@@ -285,7 +289,7 @@ describe('Cupido', () => {
   it('due frecce in due notti, quando vuole, mai su se stesso né due volte sulla stessa persona', () => {
     const { g, id, pair } = setup();
     let s = night(g, { kill: id('cittadino') });
-    expect(s.used.cupido ?? false).toBe(false);
+    expect(s.cupidNames).toBeUndefined();
     s = act(act(out(s, null), { type: 'NEXT' }), { type: 'NEXT' });
     // I lupi uccidono sempre un cittadino: i due restano vivi.
     const toCupid = () => { while (s.nightStep !== 'cupido') s = act(s, calm(s)); };
@@ -314,11 +318,11 @@ describe('Cupido', () => {
     expect(validateAction(s, { type: 'CUPID', target: pair[0] })).toMatch(/ha già colpito/);
     s = act(s, { type: 'CUPID', target: pair[1] });
     expect(s.lovers).toEqual(pair);
-    expect(s.used.cupido).toBe(true);
+    expect(s.cupidNames).toEqual(pair);
     nextNight();
     expect(validateAction(s, { type: 'NEXT' })).toBeNull();
     expect(validateAction(s, { type: 'CUPID', target: id('tenente') })).toBeTruthy();
-    expect(arrowLine(s)).toMatch(/Ha già scoccato/);
+    expect(arrowLine(s)).toMatch(/La coppia c’è già/);
   });
 
   it('il criceto visto dal veggente porta con sé chi è legato a lui', () => {
@@ -432,7 +436,7 @@ describe('scemo del villaggio', () => {
   });
 });
 
-describe('chi risorge conserva il ruolo alla morte', () => {
+describe('che ruolo ha chi risorge', () => {
   const isWolfNow = (s: GameState, id: string) => isWolf(s, s.players.find((p) => p.id === id)!);
   /** La notte dopo l'uscita al voto, la guaritrice lo riporta in vita. */
   const back = (s: GameState, target: string, kill: string) => night(act(out(s, target), { type: 'NEXT' }), { revive: target, kill });
@@ -452,17 +456,19 @@ describe('chi risorge conserva il ruolo alla morte', () => {
     expect(s.lupettoTransformedNight).toBe(1);
   });
 
-  it.each(['lupo', 'veggente', 'cittadino'] as const)('il mitomane che ha copiato %s non sceglie di nuovo', (role) => {
+  it.each(['lupo', 'veggente', 'cittadino'] as const)('il mitomane che ha copiato %s torna senza poteri e sceglie di nuovo', (role) => {
     const { g, id } = table(['mitomane', 'guaritrice']);
     const m = id('mitomane');
     let s = night(g, { copy: id(role), kill: id('cittadino') });
     s = back(s, m, id('cittadino', 1));
-    expect(s.mythoman).toBe(role === 'cittadino' ? null : role);
-    expect(isWolfNow(s, m)).toBe(role === 'lupo');
+    expect(s).toMatchObject({ mythoman: null, mythoAgain: true });
+    expect(isWolfNow(s, m)).toBe(false);
     s = act(out(s, null), { type: 'NEXT' });
-    expect(mythoMustCopy(s)).toBe(false);
-    s = night(s, { kill: id('cittadino', 2) });
-    expect(!!s.draft.mythoSeer).toBe(role === 'veggente');
+    expect(mythoMustCopy(s)).toBe(true);
+    s = night(s, { kill: id('cittadino', 2), copy: id('veggente') });
+    expect(s).toMatchObject({ mythoman: 'veggente', mythoAgain: false, draft: { mythoSeer: null } });
+    s = night(act(out(s, null), { type: 'NEXT' }), { kill: id('cittadino', 3) });
+    expect(s.draft.mythoSeer).toBeTruthy();
   });
 
   it('una traccia sul mitomane veggente si consuma senza ingannare il veggente', () => {
@@ -477,7 +483,7 @@ describe('chi risorge conserva il ruolo alla morte', () => {
     expect(describeEntry(s.log.at(-1)!)?.text).toMatch(/sul mitomane già veggente \(/);
   });
 
-  it('i poteri già usati non si ricaricano', () => {
+  it('Cupido che torna in vita tiene la coppia già formata', () => {
     const { g, id } = table(['cupido', 'guaritrice']);
     const s = back(night(g, { cupid: [id('lupo'), id('cittadino', 4)], kill: id('cittadino') }), id('cupido'), id('cittadino', 1));
     expect(alive(s, id('cupido'))).toBe(true);

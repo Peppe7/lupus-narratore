@@ -227,19 +227,23 @@ export interface GameState {
   coinsHeld: boolean;
   lupettoTransformedNight: number | null;
   lastProtected: string | null;
-  used: { braccia: boolean; falsaTraccia: boolean; cupido?: boolean };
+  used: { braccia: boolean; falsaTraccia: boolean };
   /** Risurrezioni già avvenute. */
   revives?: number;
   /** Cosa è diventato il mitomane, dalla mattina dopo la scelta. */
   mythoman?: MythoRole | null;
+  /** Il mitomane è tornato in vita: è di nuovo quello dell’inizio e deve scegliere ancora chi imitare. */
+  mythoAgain?: boolean;
   /** Notti consecutive senza morti né risurrezioni, azzerate anche dalle eliminazioni diurne. */
   quietNights?: number;
   /** Chi è stato eliminato al voto il giorno prima: lo chiede il medium. */
   lastVoted?: string | null;
-  /** Legati da Cupido: se muore uno muore anche l'altro, e il legame finisce. */
+  /** Legati da Cupido: se muore uno muore anche l'altro. Finito il legame, Cupido ne forma un altro con due persone nuove. */
   lovers?: Pair | null;
   /** Colpito dalla prima freccia di Cupido: il legame parte con la seconda. */
   cupidFirst?: string | null;
+  /** Tutti quelli già colpiti da Cupido: nessuno due volte. */
+  cupidNames?: string[];
   /** La coppia del truccavoti: vale ogni giorno finché lo scambio non viene annunciato o uno dei due esce. */
   rigged?: Pair | null;
   /** Indicato dal truccavoti e ancora senza la seconda persona. */
@@ -248,8 +252,10 @@ export interface GameState {
   rigNames?: string[];
   /** Oggi lo scambio è stato annunciato: con la notte la coppia si scioglie. */
   rigShown?: boolean;
-  /** Chi ha indicato la pettegola la notte scorsa. */
+  /** Indicato dalla pettegola e ancora senza la seconda persona per il confronto. */
   lastGossip?: string | null;
+  /** Tutti quelli già indicati dalla pettegola: nessuno due volte. */
+  gossipNames?: string[];
   /** Ultima penitenza estratta: non esce due volte di fila. */
   lastPenance?: string | null;
   /** Lo scemo del villaggio, quando ha vinto. */

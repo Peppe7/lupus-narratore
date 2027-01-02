@@ -216,7 +216,7 @@ describe('nuovi ruoli online', () => {
       expect(t.g.nightStep).not.toBe(step);
     }
     expect(t.g.draft).toMatchObject({ puppet: { id: expect.any(String), what: expect.any(String) }, gossip: expect.any(String), rig: expect.any(String) });
-    expect(t.g.used).not.toMatchObject({ cupido: true });
+    expect(t.g.cupidNames).toBeUndefined();
     expect(t.g.cupidFirst ?? null).toBeNull();
   });
 
@@ -309,18 +309,22 @@ describe('chi è fuori', () => {
 });
 
 describe('chi torna in vita', () => {
-  it('il mitomane risorto conserva il branco e non ricopia', () => {
+  it('il mitomane risorto esce dal branco e la notte dopo sceglie di nuovo', () => {
     const t = table(['mitomane', 'guaritrice']);
     const m = t.who('mitomane').id;
     t.set({ players: dead(t.g, [m]), night: 3, mythoman: 'lupo', nightStep: 'giro', draft: { ...t.g.draft, wolves: { kind: 'uccidi', target: t.who('cittadino').id }, revive: m } });
     t.wait();
     expect(t.g.morning?.revived).toBe(m);
-    expect(t.view(m).me.notes.at(-1)).toMatchObject({ label: 'Di nuovo in vita' });
-    t.set({ phase: 'notte', night: 4, nightStep: 'mitomane', draft: { ...t.g.draft, copy: null } });
+    expect(t.view(m).me.notes.at(-1)).toMatchObject({ label: 'Di nuovo in vita', text: expect.stringContaining('scegli di nuovo') });
+    expect(t.view(m).game!.players.filter((p) => p.wolf)).toHaveLength(0);
+    t.set({ phase: 'notte', night: 4, nightStep: 'lupi', draft: { ...t.g.draft, revive: null, copy: null } });
     expect(t.view(m).task).toBeNull();
-    expect(t.view(m).me).toMatchObject({ wolf: true, became: 'lupo' });
-    t.set({ nightStep: 'lupi' });
-    expect(t.view(m).task).toMatchObject({ k: 'wolves' });
+    t.set({ nightStep: 'mitomane' });
+    expect(t.view(m).task).toMatchObject({ k: 'copy', result: null });
+    expect(t.view(m).me.wolf).toBeFalsy();
+    const lupo = t.who('lupo').id;
+    expect(t.as(m, { t: 'copy', target: lupo }).error).toBeUndefined();
+    expect(t.view(m).task).toMatchObject({ k: 'copy', result: { id: lupo, becomes: 'lupo' } });
   });
 });
 

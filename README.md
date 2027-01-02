@@ -16,8 +16,8 @@ in segreto e nell’app si annota chi ha quale ruolo.
   ruoli prima di cominciare.
 - **Composizione a scelta**: da 3 a 30 giocatori, narratore escluso; numero di lupi deciso dal narratore; veggente e tenente
   sempre uno; ruoli facoltativi **lupetto**, **medium**, **gufo**, **burattinaio** (una penitenza al giorno), **pettegola**
-  (confronta le fazioni di due persone), **guaritrice** (riporta in vita,
-  2 volte a partita; chi torna conserva il ruolo che aveva alla morte), **Cupido** (lega due destini), **scemo del villaggio** (se esce al voto, vince con il villaggio), **criceto mannaro**
+  (un nome a notte: ogni due ne confronta le fazioni), **guaritrice** (riporta in vita,
+  2 volte a partita; chi torna conserva il ruolo che aveva alla morte, tranne il mitomane), **Cupido** (lega due destini), **scemo del villaggio** (se esce al voto, vince con il villaggio), **criceto mannaro**
   (se è vivo, vince con i lupi),
   **indemoniato**, **truccavoti** (un nome a notte: ogni due formano una coppia che si scambia i voti) e **mitomane**.
 - **Fantasmi** a scelta, senza carta: nessuno lo è all’inizio, lo diventano i primi tre che escono, tranne chi sta con i lupi, e ogni notte
@@ -312,11 +312,12 @@ i pari merito; se manca ancora, le monete si conservano.
 
 ### Regole per le partite complete
 
-- Il lupetto e il mitomane conservano il ruolo che avevano alla morte. Il mitomane non imita di nuovo.
+- Il lupetto conserva il ruolo che aveva alla morte. Il mitomane che torna in vita è di nuovo quello dell’inizio: la notte dopo sceglie ancora chi imitare.
+- Pettegola, truccavoti e Cupido formano coppie allo stesso modo: un nome a notte, mai lo stesso due volte in tutta la partita. Finita una coppia se ne forma un’altra con due persone nuove; se una delle due esce prima, l’altra aspetta il nome seguente. La coppia della pettegola finisce con il confronto, quella del truccavoti quando si annuncia lo scambio, quella di Cupido con la morte dei due.
 - Con tre vivi o meno all’alba, dopo le risurrezioni, lo spavento si annulla. Chi è spaventato per quel giorno non parla e non vota, né per eliminare né sulle monete, ma può essere votato. Le penitenze si fanno con la voce: se tocca alla stessa persona, la penitenza si perde.
 - Il gufo può imporre il ballottaggio anche contro chi ha già più voti di tutti. Il truccavoti indica una persona a notte, mai la stessa due volte: due nomi formano una coppia, che si scambia i totali pesati in ogni scrutinio in cui entrambi ricevono almeno un voto. Lo scambio si annuncia solo se ha cambiato l’esito, e da quella notte la coppia si scioglie. Fino ad allora il truccavoti non indica nessuno. Se uno dei due esce, l’altro aspetta un nuovo nome.
 - Lo scudo ferma il morso e la trasformazione, ma non lo sguardo sul criceto né il legame di Cupido.
-- Cupido scocca al massimo una freccia a notte e può sempre aspettare. Il legame parte con la seconda ed è uno solo in tutta la partita. Se chi ha ricevuto la prima esce prima della seconda, Cupido sceglie un’altra persona; se esce Cupido non si forma nessun legame.
+- Cupido scocca al massimo una freccia a notte e può sempre aspettare. Il legame parte con la seconda e ce n’è uno alla volta. Se chi ha ricevuto la prima esce prima della seconda, Cupido sceglie un’altra persona; se esce Cupido non si forma nessun legame.
 - Al terzo giorno consecutivo senza morti né risurrezioni qualcuno esce di sicuro. Le trasformazioni
   non interrompono il conto, altrimenti si scoprirebbero. Al primo turno, se nessuno vota, passano al ballottaggio tutti i vivi;
   se però il gufo ha indicato una persona viva, passa da sola ed esce. Al ballottaggio decisivo si registrano

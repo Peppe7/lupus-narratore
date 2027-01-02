@@ -1363,15 +1363,114 @@
   display: block;
   font-size: 0.75rem;
 }
-.bot-talk ul {
-  max-height: 300px;
+
+/* La chat al tavolo: un colore e un tondo per ogni persona, più spazio quando cambia chi parla. */
+.bot-talk {
+  --talk-l: 0.82;
+  --talk-c: 0.12;
+  --talk-ink: #10152b;
 }
-.wolf-chat li.day-mark {
-  justify-self: center;
+.theme-giorno .bot-talk {
+  --talk-l: 0.45;
+  --talk-c: 0.13;
+  --talk-ink: #fff;
+}
+.bot-talk ul {
+  gap: 3px;
+  max-height: 340px;
+  padding-right: 4px;
+}
+.wolf-chat li.talk-line {
+  --who: oklch(var(--talk-l) var(--talk-c) var(--hue));
+  position: relative;
+  max-width: 94%;
+  padding: 0 0 0 38px;
+  border-radius: 0;
+  background: none;
+}
+.wolf-chat li.talk-line.first {
+  margin-top: 11px;
+}
+.talk-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--who);
+  color: var(--talk-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.talk-says {
+  padding: 7px 11px;
+  border-left: 3px solid var(--who);
+  border-radius: 4px 14px 14px 4px;
+  background: color-mix(in srgb, var(--who) 15%, transparent);
+  line-height: 1.35;
+}
+.talk-says strong {
+  margin-bottom: 1px;
+  font-size: 0.82rem;
+  color: var(--who);
+}
+.wolf-chat li.talk-line.mine {
+  max-width: 85%;
+  padding: 0;
+  background: none;
+}
+.talk-line.mine .talk-says {
+  border-left: 0;
+  border-right: 3px solid var(--who);
+  border-radius: 14px 4px 4px 14px;
+  background: color-mix(in srgb, var(--who) 28%, transparent);
+}
+.bot-talk li.day-mark {
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: none;
+  margin-top: 14px;
   padding: 2px 0;
   background: none;
-  font-size: 0.75rem;
-  opacity: 0.75;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.bot-talk li.day-mark:first-child,
+.bot-talk li.talk-line:first-child {
+  margin-top: 0;
+}
+.bot-talk li.day-mark::before,
+.bot-talk li.day-mark::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+.night-talk {
+  padding: 4px 12px;
+}
+.night-talk ul {
+  max-height: 260px;
+}
+.talk-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
 }
 .wolf-chat form {
   display: grid;

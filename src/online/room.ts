@@ -28,6 +28,7 @@ import {
   gameReducer,
   ghostsOf,
   manyGhosts,
+  gossipLeft,
   gossipTargetError,
   inUniverse,
   isWolf,
@@ -782,12 +783,11 @@ function noteRig(room: Room, g: GameState, next: GameState) {
     note(room, p.id, 'notte', next.night, 'truccavoti', 'Coppia pronta', `${listNames(next.rigged.map((id) => nameOf(next, id)))}, finché lo scambio non viene annunciato`);
 }
 
-/** Il risorto conserva il ruolo che aveva alla morte. */
+/** Il risorto conserva il ruolo che aveva alla morte, tranne il mitomane: torna quello dell'inizio. */
 function noteRebirth(room: Room, g: GameState) {
   const p = playerById(g, g.morning?.revived);
   if (p?.role !== 'lupetto' && p?.role !== 'mitomane') return;
-  const role = becameOf(g, p) ?? (p.role === 'lupetto' ? 'lupetto' : 'abitante senza poteri');
-  note(room, p.id, 'notte', g.night, p.role, 'Di nuovo in vita', `resti ${role}`);
+  note(room, p.id, 'notte', g.night, p.role, 'Di nuovo in vita', p.role === 'mitomane' ? 'torni mitomane: la prossima notte scegli di nuovo chi imitare' : `resti ${becameOf(g, p) ?? 'lupetto'}`);
 }
 
 /** La risposta che lupetto e medium ricevono senza scegliere: va negli appunti anche se non toccano «Ho capito» in tempo. */
@@ -1677,7 +1677,7 @@ function taskFor(room: Room, g: GameState, p: Player): Task | null {
       case 'burattinaio':
         return p.role === 'burattinaio' ? { k: 'puppet', choices: choicesOf(g, alive, (id) => puppetTargetError(g, id)) } : null;
       case 'pettegola':
-        if (p.role !== 'pettegola') return null;
+        if (p.role !== 'pettegola' || !gossipLeft(g)) return null;
         return { k: 'gossip', choices: choicesOf(g, alive, (id) => gossipTargetError(g, id)), last: g.lastGossip ?? null };
       case 'fantasma': {
         if (!hauntsNow(g, p)) return null;

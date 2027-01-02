@@ -60,11 +60,11 @@ function otherSecrets(room: Room, me: string | undefined, rand: () => number): R
   }
   if (role !== 'tenente' && !(role === 'lupetto' && step === 'lupetto')) { d.protect = someone(); g.lastProtected = someone(); }
   if (role !== 'veggente') d.seer = { targets: [someone()], results: {} };
-  if (role !== 'mitomane') { d.mythoSeer = { targets: [someone()], results: {} }; d.copy = { target: someone(), becomes: 'lupo' }; }
-  if (role !== 'pettegola') { d.gossip = someone(); g.lastGossip = someone(); }
+  if (role !== 'mitomane') { d.mythoSeer = { targets: [someone()], results: {} }; d.copy = { target: someone(), becomes: 'lupo' }; g.mythoAgain = !g.mythoAgain; }
+  if (role !== 'pettegola') { d.gossip = someone(); g.lastGossip = someone(); g.gossipNames = [someone()]; }
   if (role !== 'guaritrice') { d.revive = someone(); g.revives = 1; }
   if (role !== 'truccavoti') { d.rig = someone(); g.rigFirst = someone(); g.rigNames = [someone()]; g.rigged = [others[0], others[1]] as Pair; }
-  if (role !== 'cupido') { g.used = { ...g.used, cupido: !g.used.cupido }; g.cupidFirst = someone(); }
+  if (role !== 'cupido') { g.cupidFirst = someone(); g.cupidNames = [someone()]; }
   if (role !== 'medium') g.lastVoted = someone();
   d.owl = someone();
   d.puppet = { id: someone(), what: 'SEGRETO' };

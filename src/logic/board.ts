@@ -62,7 +62,7 @@ export function boardTags(g: GameState): Record<string, BoardTag[]> {
     add(d.scare, 'domani non parla e non vota', 'male');
     const gossip = onCard(g.settings.universe, 'pettegola').name;
     add(d.gossip, `${gossip}: stanotte`);
-    if (roleAlive(g, 'pettegola')) add(g.lastGossip, `${gossip}: ieri`);
+    if (roleAlive(g, 'pettegola')) add(g.lastGossip, `${gossip}: aspetta il confronto`);
     add(d.rig, `${CAST.truccavoti.name}: stanotte`);
     if (roleAlive(g, 'truccavoti')) add(g.rigFirst, `${CAST.truccavoti.name}: aspetta la coppia`);
     if (roleAlive(g, 'tenente') && !d.protect) add(g.lastProtected, 'protetto ieri');
@@ -98,6 +98,6 @@ export function boardFacts(g: GameState): string[] {
   }
   if (trailOn(g)) facts.push(`Falsa traccia: ${g.used.falsaTraccia ? 'usata' : 'disponibile'}`);
   if (roleInGame(g, 'guaritrice')) facts.push(`Risurrezioni rimaste: ${revivesLeft(g)}`);
-  if (roleInGame(g, 'cupido')) facts.push(`${CAST.cupido.name}: ${!cupidLeft(g) ? 'frecce finite' : g.cupidFirst ? 'gli resta una freccia' : 'ha due frecce'}`);
+  if (roleInGame(g, 'cupido')) facts.push(`${CAST.cupido.name}: ${g.lovers ? 'ha già una coppia' : !cupidLeft(g) ? 'nessuno da colpire' : g.cupidFirst ? 'gli resta una freccia' : 'ha due frecce'}`);
   return facts;
 }

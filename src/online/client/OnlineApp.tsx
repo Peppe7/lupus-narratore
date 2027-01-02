@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CAST,
@@ -44,7 +44,7 @@ import { GameModePicker, EXTRA_TEXT, Option } from '../../ui/screens/shared';
 import { fmt } from '../../ui/screens/Timer';
 import { Sheet } from '../../ui/Sheet';
 import { LOBBY_PAGES } from '../protocol';
-import type { Choice, ClientMsg, CoinPower as Power, LobbyPage, NarratorMode, PlayerPublic, RoomView, Task, TimerState } from '../protocol';
+import type { Choice, ClientMsg, CoinPower as Power, LobbyPage, NarratorMode, PlayerPublic, RoomView, Spoken, Task, TimerState } from '../protocol';
 import { AudioMenu, type AudioPrefs } from '../../ui/AudioMenu';
 import { NameList, namesOrCount } from '../../ui/NameList';
 import { Notes } from '../../ui/Notes';
@@ -1130,6 +1130,7 @@ function GameScreen({
         {me.alive === false && <OutPlaque view={view} table={false} />}
         <Haunted view={view} />
         <MyCard view={view} />
+        {g.phase === 'notte' && <NightTalk view={view} />}
       </aside>
       <div className="t-main">
         {g.phase === 'notte' ? (
@@ -1418,8 +1419,8 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
           title={inUniverse(view.config.universe, `Tocca a te, ${roleCall('pettegola')}`)}
           text={
             task.last
-              ? `La notte scorsa hai indicato ${nameIn(view, task.last)}. Con chi vuoi fare il confronto? Al mattino tutti sapranno se stanno nella stessa fazione.`
-              : 'Chi vuoi indicare? Domani notte lo confronterai con un’altra persona.'
+              ? `Con chi vuoi confrontare ${nameIn(view, task.last)}? Al mattino tutti sapranno se stanno nella stessa fazione.`
+              : 'Chi vuoi indicare? È la prima persona della coppia: la prossima notte indicherai la seconda.'
           }
           choices={task.choices}
           onConfirm={(id) => send({ t: 'gossip', target: id })}
@@ -1545,7 +1546,7 @@ function TaskPanel({ view, task, send }: { view: RoomView; task: Task; send: Sen
           view={view}
           role="mitomane"
           title={`Tocca a te, ${roleCall('mitomane')}`}
-          text="Chi vuoi imitare? Se è un lupo diventi lupo, se è il veggente diventi veggente. Scegli una volta sola."
+          text="Chi vuoi imitare? Se è un lupo diventi lupo, se è il veggente diventi veggente. Non puoi cambiare idea."
           choices={task.choices}
           onConfirm={(id) => send({ t: 'copy', target: id })}
         />
@@ -1701,26 +1702,65 @@ function useChatScroll(newest: string | undefined, mine = false) {
   return { ref: list, onScroll };
 }
 
+/** Le frasi dette al tavolo: ognuno ha il suo colore, e chi parla più volte di fila ha un nome solo sopra le sue. */
+function TalkList({ view, talk, live }: { view: RoomView; talk: Spoken[]; live?: boolean }) {
+  const { players, night } = view.game!;
+  const me = myPid(view);
+  const last = talk.at(-1);
+  const scroll = useChatScroll(last && `${last.id}`, last?.from === me);
+  return (
+    <ul {...scroll} {...(live && { 'aria-live': 'polite' })}>
+      {talk.map((l, i) => {
+        const before = talk[i - 1];
+        const newDay = l.n !== before?.n;
+        const first = newDay || l.from !== before.from;
+        const mine = l.from === me;
+        const name = mine ? 'Tu' : nameIn(view, l.from);
+        // L'angolo aureo tiene lontani i colori di chi siede vicino, anche con trenta persone.
+        const hue = (players.findIndex((p) => p.id === l.from) * 137.5) % 360;
+        return (
+          <Fragment key={l.id}>
+            {live && newDay && <li className="day-mark">{l.n === night ? 'Oggi' : `Giorno ${l.n}`}</li>}
+            <li className={`talk-line${mine ? ' mine' : ''}${first ? ' first' : ''}`} style={{ '--hue': hue } as CSSProperties}>
+              {first && !mine && <span className="talk-face" aria-hidden="true">{[...name][0].toUpperCase()}</span>}
+              <div className="talk-says">
+                {first && <strong>{name}</strong>}
+                {l.text}
+              </div>
+            </li>
+          </Fragment>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** Cosa si è detto al tavolo con i bot difficili, dal primo giorno. */
 function BotTalk({ view }: { view: RoomView }) {
-  const { talk = [], night } = view.game!;
-  const last = talk.at(-1);
-  const scroll = useChatScroll(last && `${last.id}`, last?.from === myPid(view));
+  const { talk = [] } = view.game!;
   if (!talk.length) return null;
   return (
     <section className="wolf-chat bot-talk" aria-label="Cosa si dice al tavolo">
       <p className="muted small">Qui parlano i bot e chi risponde con i pulsanti. Chiunque può mentire.</p>
-      <ul {...scroll} aria-live="polite">
-        {talk.map((l, i) => (
-          <Fragment key={l.id}>
-            {l.n !== talk[i - 1]?.n && <li className="day-mark">{l.n === night ? 'Oggi' : `Giorno ${l.n}`}</li>}
-            <li className={l.from === myPid(view) ? 'mine' : ''}>
-              {l.from !== myPid(view) && <strong>{nameIn(view, l.from)}</strong>}
-              <span>{l.text}</span>
-            </li>
-          </Fragment>
-        ))}
-      </ul>
+      <TalkList view={view} talk={talk} live />
+    </section>
+  );
+}
+
+/** Di notte, sotto la carta: cosa si è detto il giorno prima. Sul telefono si chiude da sola quando tocca a te, perché i nomi da scegliere stanno sotto. */
+function NightTalk({ view }: { view: RoomView }) {
+  const [wanted, setWanted] = useState<boolean | null>(null);
+  const { talk = [], night } = view.game!;
+  const past = talk.filter((l) => l.n === night - 1);
+  if (!past.length) return null;
+  const open = wanted ?? (!view.task || matchMedia('(min-width: 960px)').matches);
+  return (
+    <section className="wolf-chat bot-talk night-talk card-panel" aria-label={`Cosa si è detto il giorno ${night - 1}`}>
+      <button className="talk-toggle" aria-expanded={open} onClick={() => setWanted(!open)}>
+        <span>La chat del giorno {night - 1}</span>
+        <span className="muted small">{open ? 'Chiudi' : `Apri (${past.length})`}</span>
+      </button>
+      {open && <TalkList view={view} talk={past} />}
     </section>
   );
 }

@@ -13,6 +13,7 @@ import {
   mediumAnswer,
   mythoMustCopy,
   cupidLeft,
+  gossipLeft,
   playerById,
   playersWithRole,
   rigLeft,
@@ -56,7 +57,8 @@ export function rigLine(state: GameState): string {
 
 /** Cosa registra chi narra per Cupido, a seconda di quale freccia gli tocca. */
 export function arrowLine(state: GameState): string {
-  if (!cupidLeft(state)) return 'Ha già scoccato le due frecce, ma va chiamato lo stesso per non farlo capire.';
+  if (state.lovers) return `La coppia c’è già: ${listNames(state.lovers.map((id) => nameOf(state, id)))}. Ne forma un’altra quando il legame finisce. Stanotte non scocca frecce, ma va chiamato lo stesso per non farlo capire.`;
+  if (!cupidLeft(state)) return 'Ha già colpito tutti quelli in gioco, ma va chiamato lo stesso per non farlo capire.';
   return state.cupidFirst
     ? `${nameOf(state, state.cupidFirst)} ha la prima freccia. Se Cupido vuole scoccare la seconda tocca il nome, altrimenti «Non stanotte», e conferma. Il legame parte subito. Non far capire chi è stato colpito.`
     : 'Se Cupido vuole scoccare la prima freccia tocca il nome, altrimenti «Non stanotte», e conferma. Il legame parte con la seconda, in un’altra notte. Non far capire chi è stato colpito.';
@@ -178,9 +180,11 @@ export function reminders(state: GameState): string[] {
         push(deadRoleLine(state, 'pettegola', capital(onCard(state.settings.universe, 'pettegola').the)));
         if (roleAlive(state, 'pettegola'))
           push(
-            state.lastGossip
-              ? `La notte scorsa ha indicato ${nameOf(state, state.lastGossip)}: domattina dirai a tutti se le due persone stanno nella stessa fazione.`
-              : 'Stanotte indica soltanto: il confronto si fa con il nome della notte prossima.',
+            !gossipLeft(state)
+              ? 'Ha già indicato tutti quelli in gioco: chiama comunque, aspetta qualche secondo, poi chiudi.'
+              : state.lastGossip
+                ? `La persona di stanotte si confronta con ${nameOf(state, state.lastGossip)}: domattina dirai a tutti se stanno nella stessa fazione.`
+                : 'È la prima persona della coppia: il confronto si fa quando avrà indicato anche la seconda.',
           );
         break;
       case 'fantasma': {
@@ -209,12 +213,13 @@ export function reminders(state: GameState): string[] {
           const n = revivesLeft(state);
           push(n ? `Risurrezioni rimaste: ${n}. Può anche non usarle.` : 'Risurrezioni finite: chiama comunque, aspetta qualche secondo, poi chiudi.');
           push('Domattina annuncerai solo il nome di chi torna.');
-          if (n) push('Chi torna conserva il ruolo che aveva alla morte. Il mitomane non sceglie di nuovo.');
+          if (n) push('Chi torna conserva il ruolo che aveva alla morte, tranne il mitomane: torna quello dell’inizio e la notte dopo sceglie di nuovo chi imitare.');
         }
         break;
       case 'mitomane':
         push(deadRoleLine(state, 'mitomane', 'Il mitomane'));
         if (roleAlive(state, 'mitomane')) {
+          if (state.mythoAgain && mythoMustCopy(state)) push('È tornato in vita: sceglie di nuovo, come la prima notte.');
           if (mythoMustCopy(state)) push('Se imita un lupo diventa lupo, se imita il veggente diventa veggente; altrimenti non cambia niente.');
           else if (state.mythoman === 'veggente') push('È diventato veggente: ogni notte indica una persona e riceve SÌ o NO.');
           else if (state.night > 1) push('Stanotte non ha niente da fare: chiama e chiudi per copertura.');
